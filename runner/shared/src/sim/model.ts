@@ -11,10 +11,9 @@ import type {
   ProjectileState,
   WeaponKind,
 } from '../types.js';
+import { NO_INPUT, centerX, centerY, type Input, type MoveState } from '@tggame/base/platformer/sim';
 
-export type Input = { left: boolean; right: boolean; jump: boolean };
-
-export const NO_INPUT: Input = { left: false, right: false, jump: false };
+export { NO_INPUT, centerX, centerY, type Input };
 
 export type BotBrain = {
   /** 0..1 — scales reaction time, steadiness and trigger speed. */
@@ -33,30 +32,13 @@ export type BotBrain = {
   stuckAt: number;
 };
 
-export type Player = {
+export type Player = MoveState & {
   id: string;
   name: string;
   color: string;
   bot: boolean;
   brain: BotBrain | null;
 
-  x: number; // top-left of the body box
-  y: number;
-  vx: number;
-  vy: number;
-  face: 1 | -1;
-  grounded: boolean;
-  platIdx: number;
-  coyoteMs: number;
-  jumpBufferMs: number;
-  prevJump: boolean;
-  /** Rising from a jump (releasing jump cuts it short). Pads and hits are not cuttable. */
-  cuttable: boolean;
-  airJumpsLeft: number;
-  dropFrom: number;
-  dropUntil: number;
-  prevBottom: number;
-  input: Input;
 
   life: LifeState;
   respawnAt: number;
@@ -64,10 +46,6 @@ export type Player = {
   shieldUntil: number;
   /** Speed shoes last until this sim ms. */
   shoesUntil: number;
-  /** In hitstun until this sim ms (reduced control, no speed clamp). */
-  launchUntil: number;
-  /** Speed clamp skipped until this sim ms (lunges, recoil, launches). */
-  boostUntil: number;
   /** Damage percent taken this life: slows the runner (see RUN.dmgSlow). */
   dmg: number;
   /** Max-speed multiplier this tick (damage + lead over the pack): set by updatePace(). */
@@ -284,12 +262,4 @@ export function isRacing(p: Player): boolean {
 /** The gate currently standing in the way, if any. */
 export function activeGate(w: World): GateDef | null {
   return w.level.gates[w.gateIdx] ?? null;
-}
-
-export function centerX(p: Player): number {
-  return p.x + PHYS.playerW / 2;
-}
-
-export function centerY(p: Player): number {
-  return p.y + PHYS.playerH / 2;
 }

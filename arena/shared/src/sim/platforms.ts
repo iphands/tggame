@@ -3,6 +3,8 @@ import { PHYS } from '../constants.js';
 import { platformPos, type LevelDef } from '../levels.js';
 import type { Plat, World } from './model.js';
 
+export { findLanding, isSolid } from '@tggame/base/platformer/sim';
+
 export function buildPlats(level: LevelDef, t: number): Plat[] {
   return level.platforms.map((def) => {
     const pos = platformPos(def, t);
@@ -55,38 +57,4 @@ export function updatePlats(w: World, dtMs: number): void {
       }
     }
   }
-}
-
-/** Platforms that can currently be stood on. */
-export function isSolid(pl: Plat): boolean {
-  return pl.state !== 'gone';
-}
-
-/**
- * Index of the platform a falling box lands on this tick, or -1.
- * `prevBottom` is the box bottom before the move, `newBottom` after.
- */
-export function findLanding(
-  plats: Plat[],
-  left: number,
-  width: number,
-  prevBottom: number,
-  newBottom: number,
-  skipIdx = -1
-): number {
-  let best = -1;
-  let bestY = Infinity;
-  for (let i = 0; i < plats.length; i++) {
-    if (i === skipIdx) continue;
-    const pl = plats[i];
-    if (!isSolid(pl)) continue;
-    const overlapX = left + width > pl.x && left < pl.x + pl.w;
-    if (!overlapX) continue;
-    // must have been above the (previous) top surface and now be at/below it
-    if (prevBottom <= Math.max(pl.prevY, pl.y) + 8 && newBottom >= pl.y && pl.y < bestY) {
-      best = i;
-      bestY = pl.y;
-    }
-  }
-  return best;
 }
