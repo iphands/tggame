@@ -1,4 +1,5 @@
 import type { Drawing } from '@tggame/base/party/draw/kit';
+import type { SeatView } from '@tggame/base/party/types';
 
 export type { Drawing, Stroke } from '@tggame/base/party/draw/kit';
 
@@ -9,16 +10,8 @@ export type Page =
   | { kind: 'word'; text: string; by: string; skipped?: boolean }
   | { kind: 'drawing'; strokes: Drawing; by: string; skipped?: boolean };
 
-export type PlayerView = {
-  id: string;
-  name: string;
-  color: string;
-  bot: boolean;
-  connected: boolean;
-  /** Joined mid-game: watching until the next one. */
-  spectator: boolean;
-  /** Here only to watch (a TV in the room): never given a seat. */
-  watcher: boolean;
+/** A person at the table. `spectator`: Joined mid-game: watching until the next one. */
+export type PlayerView = SeatView & {
   /** Has handed in this turn's page. */
   done: boolean;
 };

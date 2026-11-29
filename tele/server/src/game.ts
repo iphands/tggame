@@ -2,35 +2,23 @@
  * The whole game as a pure state machine: no sockets, no clocks. `index.ts`
  * feeds it player actions and asks it what each player is allowed to see.
  */
-import { randomBytes } from 'node:crypto';
 import { CARD_SIZE, DEFAULT_ORDER, HECKLE_COOLDOWN_MS, HECKLES_PER_LEVEL, MAX_PLAYERS, MIN_PLAYERS, PLAYER_COLORS } from '../../shared/src/constants.js';
 import { HECKLE_MAX_LEVEL, pickHeckle } from '../../shared/src/heckles.js';
-import { hasInk, sanitizeDrawing, sanitizeGuess, sanitizeName } from '../../shared/src/drawing.js';
+import { hasInk, sanitizeDrawing, sanitizeGuess } from '../../shared/src/drawing.js';
 import { bookHeldBy, passingSteps, turnCount, turnKind } from '../../shared/src/rotation.js';
 import { heartKey } from '../../shared/src/awards.js';
 import { WORDS } from '../../shared/src/words.js';
 import type { Heckle, Order, Page, PageRef, Phase, PlayerView, Settings, StateView, Task } from '../../shared/src/types.js';
-import { Roster, shuffle } from '@tggame/base/party/roster';
+import { Roster, shuffle, type Joined, type Seated } from '@tggame/base/party/roster';
 import { BOT_NAMES, botDoodle, botGuess, type Rng } from './bots.js';
 import { pick } from '@tggame/base/shared/rng';
 
 /** Players plus spectators a server will hold on to. */
 const MAX_PEOPLE = 40;
 
-type Player = {
-  id: string;
-  name: string;
-  color: string;
-  bot: boolean;
-  /** Secret that lets a reconnecting client reclaim this seat. */
-  token: string;
-  connected: boolean;
-  spectator: boolean;
-  /** Only ever watches: never seated, whatever the phase. */
-  watcher: boolean;
-};
+type Player = Seated;
 
-export type JoinResult = { id: string; token: string; resumed: boolean };
+export type JoinResult = Joined;
 
 export class Game extends Roster<Player> {
   phase: Phase = 'lobby';
@@ -64,28 +52,10 @@ export class Game extends Roster<Player> {
   // ---- joining and leaving
 
   join(rawName: unknown, token?: string, watch = false): JoinResult | null {
-    if (token) {
-      for (const p of this.players.values()) {
-        if (!p.bot && p.token === token) {
-          p.connected = true;
-          this.watch(p.id, watch);
-          return { id: p.id, token: p.token, resumed: true };
-        }
-      }
-    }
+    const back = this.resume(token, watch);
+    if (back) return back;
     if (this.players.size >= MAX_PEOPLE) return null;
-    const inLobby = this.phase === 'lobby';
-    this.bumpBot(watch);
-    const player: Player = {
-      id: `p${this.nextId++}`,
-      name: this.uniqueName(sanitizeName(rawName) || 'Doodler'),
-      color: this.freeColor(),
-      bot: false,
-      token: randomBytes(16).toString('hex'),
-      connected: true,
-      spectator: this.unseated(watch, inLobby),
-      watcher: watch,
-    };
+    const player: Player = this.newSeat(rawName, 'Doodler', this.phase === 'lobby', watch);
     this.players.set(player.id, player);
     return { id: player.id, token: player.token, resumed: false };
   }
@@ -106,17 +76,8 @@ export class Game extends Roster<Player> {
 
   addBot(by: string): void {
     if (!this.canAddBot(by)) return;
-    const id = `b${this.nextId++}`;
-    this.players.set(id, {
-      id,
-      name: this.botName(BOT_NAMES, 'Doodlebot'),
-      color: this.freeColor(),
-      bot: true,
-      token: '',
-      connected: true,
-      spectator: false,
-      watcher: false,
-    });
+    const bot = this.botSeat(BOT_NAMES, 'Doodlebot');
+    this.players.set(bot.id, bot);
   }
 
   // ---- game flow
@@ -397,8 +358,7 @@ export class Game extends Roster<Player> {
     this.pending = [];
     this.quietDown();
     this.hearts.clear();
-    for (const p of [...this.players.values()]) if (!p.connected) this.players.delete(p.id);
-    this.reseat();
+    this.settleLobby();
   }
 
 }

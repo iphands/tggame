@@ -1,4 +1,5 @@
 import type { LENGTHS, PACES } from './constants.js';
+import type { SeatView } from '@tggame/base/party/types';
 
 /**
  * `countdown`: the bikes are on the floor, engines running. `play`: riding (and the moment after
@@ -23,16 +24,8 @@ export type Settings = {
   erase: boolean;
 };
 
-export type PlayerView = {
-  id: string;
-  name: string;
-  color: string;
-  bot: boolean;
-  connected: boolean;
-  /** No bike right now: they arrived mid-match (or the floor is full) and ride from the next round. */
-  spectator: boolean;
-  /** Here only to watch (a TV in the room): never given a seat. */
-  watcher: boolean;
+/** A person at the table. `spectator`: No bike right now: they arrived mid-match (or the floor is full) and ride from the next round. */
+export type PlayerView = SeatView & {
   score: number;
 };
 

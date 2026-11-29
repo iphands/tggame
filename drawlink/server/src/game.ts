@@ -3,7 +3,6 @@
  * its own. `index.ts` feeds it player actions and the current time, and asks
  * it what each player is allowed to see.
  */
-import { randomBytes } from 'node:crypto';
 import {
   BETWEEN_MS,
   BOT_EUREKA,
@@ -20,29 +19,19 @@ import {
   ROUND_MS,
   ROUND_OPTIONS,
 } from '../../shared/src/constants.js';
-import { givesAway, hasInk, sameWord, sanitizeChat, sanitizeName, sanitizeStroke } from '../../shared/src/drawing.js';
+import { givesAway, hasInk, sameWord, sanitizeChat, sanitizeStroke } from '../../shared/src/drawing.js';
 import { awardAt, hintAt } from '../../shared/src/round.js';
 import { WORDS } from '../../shared/src/words.js';
 import type { InkEvent } from '../../shared/src/protocol.js';
 import type { ChatLine, Drawing, Phase, PlayerView, ResultView, Settings, StateView, Task } from '../../shared/src/types.js';
-import { Roster, shuffle } from '@tggame/base/party/roster';
+import { Roster, shuffle, type Joined, type Seated } from '@tggame/base/party/roster';
 import { BOT_NAMES, botGuess, type Rng } from './bots.js';
 import { randRange } from '@tggame/base/shared/rng';
 
 /** Players plus spectators a server will hold on to. */
 const MAX_PEOPLE = 40;
 
-type Player = {
-  id: string;
-  name: string;
-  color: string;
-  bot: boolean;
-  /** Secret that lets a reconnecting client reclaim this seat. */
-  token: string;
-  connected: boolean;
-  spectator: boolean;
-  /** Only ever watches: never seated, whatever the phase. */
-  watcher: boolean;
+type Player = Seated & {
   score: number;
   /** When the connection went away (only meaningful while `connected` is false). */
   goneAt: number;
@@ -52,7 +41,7 @@ type Player = {
 /** A chat line plus who may read it (everyone when `only` is absent). */
 type StoredLine = ChatLine & { only?: string[] };
 
-export type JoinResult = { id: string; token: string; resumed: boolean } | 'full' | 'booted';
+export type JoinResult = Joined | 'full' | 'booted';
 
 export class Game extends Roster<Player> {
   phase: Phase = 'lobby';
@@ -101,32 +90,12 @@ export class Game extends Roster<Player> {
 
   join(rawName: unknown, token: string | undefined, now: number, watch = false): JoinResult {
     this.tick(now);
-    if (token) {
-      if (this.banned.has(token)) return 'booted';
-      for (const p of this.players.values()) {
-        if (!p.bot && p.token === token) {
-          p.connected = true;
-          this.watch(p.id, watch);
-          return { id: p.id, token: p.token, resumed: true };
-        }
-      }
-    }
+    if (token && this.banned.has(token)) return 'booted';
+    const back = this.resume(token, watch);
+    if (back) return back;
     if (this.players.size >= MAX_PEOPLE) return 'full';
-    this.bumpBot(watch);
-    const player: Player = {
-      id: `p${this.nextId++}`,
-      name: this.uniqueName(sanitizeName(rawName) || 'Doodler'),
-      color: this.freeColor(),
-      bot: false,
-      token: randomBytes(16).toString('hex'),
-      connected: true,
-      // mid-game arrivals sit straight down while there is a free seat
-      spectator: this.unseated(watch, true),
-      watcher: watch,
-      score: 0,
-      goneAt: 0,
-      lastChatAt: 0,
-    };
+    // mid-game arrivals sit straight down while there is a free seat
+    const player: Player = { ...this.newSeat(rawName, 'Doodler', true, watch), score: 0, goneAt: 0, lastChatAt: 0 };
     this.players.set(player.id, player);
     this.info(`${player.name} ${player.spectator ? 'is watching' : 'sat down'}.`);
     return { id: player.id, token: player.token, resumed: false };
@@ -155,20 +124,8 @@ export class Game extends Roster<Player> {
 
   addBot(by: string): void {
     if (!this.canAddBot(by)) return;
-    const id = `b${this.nextId++}`;
-    this.players.set(id, {
-      id,
-      name: this.botName(BOT_NAMES, 'Guessbot'),
-      color: this.freeColor(),
-      bot: true,
-      token: '',
-      connected: true,
-      spectator: false,
-      watcher: false,
-      score: 0,
-      goneAt: 0,
-      lastChatAt: 0,
-    });
+    const bot: Player = { ...this.botSeat(BOT_NAMES, 'Guessbot'), score: 0, goneAt: 0, lastChatAt: 0 };
+    this.players.set(bot.id, bot);
   }
 
   // ---- game flow
@@ -580,8 +537,7 @@ export class Game extends Roster<Player> {
     this.result = null;
     this.plans.clear();
     this.boots.clear();
-    for (const p of [...this.players.values()]) if (!p.connected) this.players.delete(p.id);
-    this.reseat();
+    this.settleLobby();
   }
 
   private info(text: string, only?: string[]): void {

@@ -1,3 +1,5 @@
+import type { SeatView } from '@tggame/base/party/types';
+
 export type { Drawing, Stroke } from '@tggame/base/party/draw/kit';
 
 /** `draw`: a round is running. `between`: the answer is on show before the next round. */
@@ -9,16 +11,8 @@ export type Settings = {
   hints: boolean;
 };
 
-export type PlayerView = {
-  id: string;
-  name: string;
-  color: string;
-  bot: boolean;
-  connected: boolean;
-  /** No seat (the table is full): watching and chatting only. */
-  spectator: boolean;
-  /** Here only to watch (a TV in the room): never given a seat. */
-  watcher: boolean;
+/** A person at the table. `spectator`: No seat (the table is full): watching and chatting only. */
+export type PlayerView = SeatView & {
   score: number;
   /** Votes to boot this player so far. */
   boots: number;

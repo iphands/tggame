@@ -1,20 +1,13 @@
 import type { Card } from './cards.js';
+import type { SeatView } from '@tggame/base/party/types';
 
 /** `play`: cards are moving. `reveal`: the round's result is on show before the next deal. */
 export type Phase = 'lobby' | 'play' | 'reveal' | 'finale';
 
 export type Settings = { rounds: number };
 
-export type PlayerView = {
-  id: string;
-  name: string;
-  color: string;
-  bot: boolean;
-  connected: boolean;
-  /** No cards this round: the table is full, or they arrived mid-game and sit down at the next deal. */
-  spectator: boolean;
-  /** Here only to watch (a TV in the room): never given a seat. */
-  watcher: boolean;
+/** A person at the table. `spectator`: No cards this round: the table is full, or they arrived mid-game and sit down at the next deal. */
+export type PlayerView = SeatView & {
   /** Rounds ended without a spoon, false grabs included. Fewest wins. */
   losses: number;
   /** How many of those losses were false grabs. */

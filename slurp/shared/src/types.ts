@@ -1,4 +1,5 @@
 import type { DIFFICULTIES } from './constants.js';
+import type { SeatView } from '@tggame/base/party/types';
 
 /**
  * `countdown`: the table is laid and holes may move, nothing can be eaten yet. `play`: the clock
@@ -10,17 +11,8 @@ export type Difficulty = (typeof DIFFICULTIES)[number];
 /** `finale`: skip the first seven courses and play only the last, biggest one. */
 export type Settings = { difficulty: Difficulty; finale: boolean };
 
-export type PlayerView = {
-  id: string;
-  name: string;
-  color: string;
-  bot: boolean;
-  connected: boolean;
-  /** No hole right now: they arrived mid-course (or the table is full) and get one at the next course. */
-  spectator: boolean;
-  /** Here only to watch (a TV in the room): never given a seat. */
-  watcher: boolean;
-};
+/** A person at the table. `spectator`: No hole right now: they arrived mid-course (or the table is full) and get one at the next course. */
+export type PlayerView = SeatView;
 
 export type CourseView = {
   /** 1-based. */

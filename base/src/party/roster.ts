@@ -1,5 +1,6 @@
 /** Who is at the table. The part of a party game's server that every game does the same way. */
 
+import { randomBytes } from 'node:crypto';
 import { botName, freeColor, uniqueName } from '../shared/names.js';
 import type { Rng } from '../shared/rng.js';
 import { sanitizeName } from '../shared/text.js';
@@ -22,6 +23,9 @@ export type Seated = {
    */
   watcher: boolean;
 };
+
+/** What a join gives back: who the socket now is, and the secret that gets that seat back. */
+export type Joined = { id: string; token: string; resumed: boolean };
 
 /** This player (name compared without regard to case) hosts every game they are in. Names are unique per table. */
 export const HOUSE_HOST = 'easye';
@@ -98,6 +102,58 @@ export abstract class Roster<P extends Seated> {
         this.promote();
       } else this.unseat(p);
     }
+  }
+
+  /** The seat this token holds, taken up again (as a watcher or not, as asked now). Null when there is none. */
+  protected resume(token: string | undefined, watch: boolean): Joined | null {
+    if (!token) return null;
+    for (const p of this.players.values()) {
+      if (!p.bot && p.token === token) {
+        p.connected = true;
+        this.watch(p.id, watch);
+        return { id: p.id, token: p.token, resumed: true };
+      }
+    }
+    return null;
+  }
+
+  /**
+   * What every new human has: an id, a clean name nobody else has (`fallback` when they gave
+   * none), a colour and a seat token. `open`: the game is taking players right now. In a full
+   * lobby they take a bot's place. The game adds its own fields and puts them in `players`.
+   */
+  protected newSeat(rawName: unknown, fallback: string, open: boolean, watch: boolean): Seated {
+    this.bumpBot(watch);
+    return {
+      id: `p${this.nextId++}`,
+      name: this.uniqueName(sanitizeName(rawName) || fallback),
+      color: this.freeColor(),
+      bot: false,
+      token: randomBytes(16).toString('hex'),
+      connected: true,
+      spectator: this.unseated(watch, open),
+      watcher: watch,
+    };
+  }
+
+  /** What every new bot has. Check `canAddBot` first. */
+  protected botSeat(names: readonly string[], fallback: string): Seated {
+    return {
+      id: `b${this.nextId++}`,
+      name: this.botName(names, fallback),
+      color: this.freeColor(),
+      bot: true,
+      token: '',
+      connected: true,
+      spectator: false,
+      watcher: false,
+    };
+  }
+
+  /** The last thing `toLobby` does: whoever has gone is forgotten, and the rest sit down in arrival order. */
+  protected settleLobby(): void {
+    for (const p of [...this.players.values()]) if (!p.connected) this.players.delete(p.id);
+    this.reseat();
   }
 
   /**

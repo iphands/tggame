@@ -3,7 +3,6 @@
  * its own. `index.ts` feeds it player actions and the current time, and asks
  * it what each player is allowed to see.
  */
-import { randomBytes } from 'node:crypto';
 import { fourOfAKind, fullDeck, type Card } from '../../shared/src/cards.js';
 import {
   BOT_FOOLED,
@@ -28,26 +27,15 @@ import {
   ROUND_OPTIONS,
 } from '../../shared/src/constants.js';
 import { pickFumble, pickHeckle } from '../../shared/src/heckles.js';
-import { sanitizeName } from '@tggame/base/shared/text';
 import type { Phase, PlayerView, ResultView, Settings, Shout, StateView, Task } from '../../shared/src/types.js';
-import { Roster, shuffle } from '@tggame/base/party/roster';
+import { Roster, shuffle, type Joined, type Seated } from '@tggame/base/party/roster';
 import { BOT_NAMES, botPass, type Rng } from './bots.js';
 import { randRange } from '@tggame/base/shared/rng';
 
 /** Players plus spectators a server will hold on to. */
 const MAX_PEOPLE = 30;
 
-type Player = {
-  id: string;
-  name: string;
-  color: string;
-  bot: boolean;
-  /** Secret that lets a reconnecting client reclaim this seat. */
-  token: string;
-  connected: boolean;
-  spectator: boolean;
-  /** Only ever watches: never seated, whatever the phase. */
-  watcher: boolean;
+type Player = Seated & {
   losses: number;
   fumbles: number;
   slowMs: number;
@@ -76,7 +64,7 @@ type Seat = {
   autoGrabAt: number | null;
 };
 
-export type JoinResult = { id: string; token: string; resumed: boolean } | 'full';
+export type JoinResult = Joined | 'full';
 
 export class Game extends Roster<Player> {
   phase: Phase = 'lobby';
@@ -119,32 +107,11 @@ export class Game extends Roster<Player> {
 
   join(rawName: unknown, token: string | undefined, now: number, watch = false): JoinResult {
     this.tick(now);
-    if (token) {
-      for (const p of this.players.values()) {
-        if (!p.bot && p.token === token) {
-          p.connected = true;
-          this.watch(p.id, watch);
-          return { id: p.id, token: p.token, resumed: true };
-        }
-      }
-    }
+    const back = this.resume(token, watch);
+    if (back) return back;
     if (this.players.size >= MAX_PEOPLE) return 'full';
-    this.bumpBot(watch);
-    const player: Player = {
-      id: `p${this.nextId++}`,
-      name: this.uniqueName(sanitizeName(rawName) || 'Spooner'),
-      color: this.freeColor(),
-      bot: false,
-      token: randomBytes(16).toString('hex'),
-      connected: true,
-      // mid-game arrivals watch until the next deal
-      spectator: this.unseated(watch, this.phase === 'lobby'),
-      watcher: watch,
-      losses: 0,
-      fumbles: 0,
-      slowMs: 0,
-      lastHeckleAt: -Infinity,
-    };
+    // mid-game arrivals watch until the next deal
+    const player: Player = { ...this.newSeat(rawName, 'Spooner', this.phase === 'lobby', watch), losses: 0, fumbles: 0, slowMs: 0, lastHeckleAt: -Infinity };
     this.players.set(player.id, player);
     return { id: player.id, token: player.token, resumed: false };
   }
@@ -170,21 +137,8 @@ export class Game extends Roster<Player> {
 
   addBot(by: string): void {
     if (!this.canAddBot(by)) return;
-    const id = `b${this.nextId++}`;
-    this.players.set(id, {
-      id,
-      name: this.botName(BOT_NAMES, 'Spoonbot'),
-      color: this.freeColor(),
-      bot: true,
-      token: '',
-      connected: true,
-      spectator: false,
-      watcher: false,
-      losses: 0,
-      fumbles: 0,
-      slowMs: 0,
-      lastHeckleAt: -Infinity,
-    });
+    const bot: Player = { ...this.botSeat(BOT_NAMES, 'Spoonbot'), losses: 0, fumbles: 0, slowMs: 0, lastHeckleAt: -Infinity };
+    this.players.set(bot.id, bot);
   }
 
   // ---- game flow
@@ -608,8 +562,7 @@ export class Game extends Roster<Player> {
     this.dealerId = '';
     this.result = null;
     this.shout = null;
-    for (const p of [...this.players.values()]) if (!p.connected) this.players.delete(p.id);
-    this.reseat();
+    this.settleLobby();
   }
 
 }

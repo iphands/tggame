@@ -2,7 +2,6 @@
  * The whole game as a pure state machine: no sockets, no timers, no wall clock. `index.ts` feeds
  * it player actions and elapsed time, and asks it what to send.
  */
-import { randomBytes } from 'node:crypto';
 import {
   BEAST_START_CLEAR,
   BOT_THINK_MS,
@@ -26,8 +25,7 @@ import { MAPS } from '../../shared/src/maps.js';
 import type { SnapMessage } from '../../shared/src/protocol.js';
 import { sees } from '../../shared/src/sim.js';
 import type { BodySnap, Fx, Mode, Phase, PlayerView, ResultView, Settings, Side, StateView } from '../../shared/src/types.js';
-import { sanitizeName } from '@tggame/base/shared/text';
-import { Roster, shuffle } from '@tggame/base/party/roster';
+import { Roster, shuffle, type Joined, type Seated } from '@tggame/base/party/roster';
 import { BOT_NAMES, Bots } from './bots.js';
 import { World, type Body, type Rng } from './world.js';
 import { pick } from '@tggame/base/shared/rng';
@@ -36,20 +34,9 @@ import { MAX_CATCH_UP_MS } from '@tggame/base/shared/loop';
 /** Players plus spectators a server will hold on to. */
 const MAX_PEOPLE = 48;
 
-type Player = {
-  id: string;
-  name: string;
-  color: string;
-  bot: boolean;
-  /** Secret that lets a reconnecting client reclaim this seat. */
-  token: string;
-  connected: boolean;
-  spectator: boolean;
-  /** Only ever watches: never seated, whatever the phase. */
-  watcher: boolean;
-};
+type Player = Seated;
 
-export type JoinResult = { id: string; token: string; resumed: boolean } | 'full';
+export type JoinResult = Joined | 'full';
 
 /** One broadcast's worth of the round, worked out once and then cut down for each player. */
 export type Frame = { fx: Fx[]; noisy: boolean };
@@ -103,28 +90,11 @@ export class Game extends Roster<Player> {
   // ---- joining and leaving
 
   join(rawName: unknown, token: string | undefined, watch = false): JoinResult {
-    if (token) {
-      for (const p of this.players.values()) {
-        if (!p.bot && p.token === token) {
-          p.connected = true;
-          this.watch(p.id, watch);
-          return { id: p.id, token: p.token, resumed: true };
-        }
-      }
-    }
+    const back = this.resume(token, watch);
+    if (back) return back;
     if (this.players.size >= MAX_PEOPLE) return 'full';
-    this.bumpBot(watch);
-    const player: Player = {
-      id: `p${this.nextId++}`,
-      name: this.uniqueName(sanitizeName(rawName) || 'Cousin'),
-      color: this.freeColor(),
-      bot: false,
-      token: randomBytes(16).toString('hex'),
-      connected: true,
-      // arrivals during a round watch it, and are in the next one
-      spectator: this.unseated(watch, this.phase === 'lobby'),
-      watcher: watch,
-    };
+    // arrivals during a round watch it, and are in the next one
+    const player: Player = this.newSeat(rawName, 'Cousin', this.phase === 'lobby', watch);
     this.players.set(player.id, player);
     return { id: player.id, token: player.token, resumed: false };
   }
@@ -153,8 +123,8 @@ export class Game extends Roster<Player> {
 
   addBot(by: string): void {
     if (!this.canAddBot(by)) return;
-    const id = `b${this.nextId++}`;
-    this.players.set(id, { id, name: this.botName(BOT_NAMES, 'Cousin'), color: this.freeColor(), bot: true, token: '', connected: true, spectator: false, watcher: false });
+    const bot = this.botSeat(BOT_NAMES, 'Cousin');
+    this.players.set(bot.id, bot);
   }
 
   /** Nobody is left: clear the table (bots included) so the next visitor finds an open lobby. */
@@ -342,8 +312,7 @@ export class Game extends Roster<Player> {
     this.phase = 'lobby';
     this.world = null;
     this.result = null;
-    for (const p of [...this.players.values()]) if (!p.connected) this.players.delete(p.id);
-    this.reseat();
+    this.settleLobby();
   }
 
   // ---- what goes over the wire
