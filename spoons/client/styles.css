@@ -1,6 +1,7 @@
 /* Spoons: a card table in green felt, with the same paper and ink as the other games. */
 @import '@tggame/base/css/party.css';
 @import '@tggame/base/css/party-ranking.css';
+@import '@tggame/base/css/party-paper.css';
 
 :root {
   --desk: #1d7a5f;
@@ -37,10 +38,6 @@ body {
   -webkit-user-select: none;
 }
 
-input {
-  user-select: text;
-  -webkit-user-select: text;
-}
 .tagline {
   text-align: center;
   font-size: 1.5em;
@@ -57,18 +54,6 @@ input {
   border: var(--line);
   box-shadow: 3px 4px 0 rgba(12, 20, 60, 0.35);
   rotate: var(--tilt, 0deg);
-}
-input[type='text'] {
-  font: inherit;
-  font-size: 1.4em;
-  color: var(--ink);
-  width: 100%;
-  text-align: center;
-  padding: 0.25em 0.5em;
-  background: #fff;
-  border: var(--line);
-  border-radius: 12px 9px 13px 8px / 8px 13px 9px 12px;
-  box-shadow: inset 2px 3px 0 rgba(31, 36, 64, 0.1);
 }
 .pencil-spin {
   font-size: 3em;
@@ -88,42 +73,7 @@ input[type='text'] {
 
 /* ---- lobby */
 
-.lobby h2,
-.wait h2 {
-  font-family: var(--display);
-  font-weight: 400;
-  font-size: 1.9em;
-}
-.note {
-  position: relative;
-  width: 112px;
-  min-height: 84px;
-  padding: 16px 6px 8px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  border-radius: 2px 2px 16px 2px;
-  animation: note-in 0.3s cubic-bezier(0.2, 1.6, 0.5, 1) backwards;
-}
 /* a strip of tape holding the note down */
-.note::before {
-  content: '';
-  position: absolute;
-  top: -9px;
-  left: 50%;
-  width: 46px;
-  height: 17px;
-  translate: -50% 0;
-  rotate: -3deg;
-  background: rgba(255, 255, 255, 0.6);
-  border: 1px solid rgba(31, 36, 64, 0.15);
-}
-.howto b {
-  color: var(--sun);
-  font-weight: 400;
-}
 /* ---- cards and spoons */
 
 .card {
@@ -641,43 +591,6 @@ input[type='text'] {
 .finale {
   gap: 18px;
 }
-.ranking {
-  margin: 0;
-  list-style: none;
-  gap: 6px;
-  align-items: stretch;
-  text-align: left;
-}
-.rank {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 4px 10px;
-  border-radius: 10px;
-  rotate: var(--tilt);
-  animation: note-in 0.4s cubic-bezier(0.2, 1.6, 0.5, 1) backwards;
-}
-.rank.me {
-  outline: 2px dashed var(--coral);
-}
-.rank-1 {
-  background: var(--sun);
-  font-size: 1.3em;
-}
-.rank-2 {
-  background: #e3e6f2;
-  font-size: 1.12em;
-}
-.rank-no {
-  width: 1.4em;
-  text-align: center;
-  font-family: var(--display);
-}
-.rank-name {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
 .rank-score {
   font-family: var(--display);
   white-space: nowrap;
@@ -689,41 +602,3 @@ input[type='text'] {
 }
 
 /* ---- overlays */
-
-.confetti {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 60;
-  pointer-events: none;
-}
-#toast {
-  position: fixed;
-  left: 50%;
-  bottom: 22px;
-  z-index: 70;
-  max-width: calc(100% - 32px);
-  translate: -50% 80px;
-  padding: 8px 16px;
-  color: var(--paper);
-  background: var(--ink);
-  border-radius: 14px;
-  opacity: 0;
-  transition: translate 0.25s, opacity 0.25s;
-  pointer-events: none;
-}
-#toast.show {
-  translate: -50% 0;
-  opacity: 1;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
-}

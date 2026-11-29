@@ -485,3 +485,50 @@ input[type='text']::placeholder {
   border-radius: 50%;
   font-size: 0.85em;
 }
+
+/* ---- what base's fx.ts puts on the page */
+.confetti {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 60;
+  pointer-events: none;
+}
+
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  z-index: 70;
+  max-width: calc(100% - 32px);
+  translate: -50% 80px;
+  padding: 8px 16px;
+  color: var(--paper);
+  background: var(--ink);
+  border-radius: 14px;
+  opacity: 0;
+  transition: translate 0.25s, opacity 0.25s;
+  pointer-events: none;
+}
+
+#toast.show {
+  translate: -50% 0;
+  opacity: 1;
+}
+
+/* a name is typed, and may be selected */
+input {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

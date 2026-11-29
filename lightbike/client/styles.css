@@ -1,6 +1,7 @@
 /* Lightbikes: the party games' shell with the lights off. Dark floor, glowing edges, same bones. */
 @import '@tggame/base/css/party.css';
 @import '@tggame/base/css/party-ranking.css';
+@import '@tggame/base/css/party-canvas.css';
 
 :root {
   --desk: #07041a;
@@ -123,10 +124,6 @@ body {
   color: var(--muted);
   font-size: 0.9em;
   text-align: center;
-}
-input {
-  user-select: text;
-  -webkit-user-select: text;
 }
 input[type='text'] {
   font: inherit;
@@ -284,10 +281,6 @@ input[type='text']::placeholder {
 
 /* ---- play: the canvas fills the screen and the HUD floats over it */
 
-#game[data-screen='play'] #screen {
-  position: relative;
-  overflow: hidden;
-}
 .screen.play {
   position: absolute;
   inset: 0;
@@ -296,13 +289,6 @@ input[type='text']::placeholder {
   overflow: hidden;
   animation: none;
   touch-action: none;
-}
-.screen.play > canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
 }
 .hud {
   position: absolute;
@@ -644,15 +630,6 @@ input[type='text']::placeholder {
 
 /* ---- overlays */
 
-.confetti {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 60;
-  pointer-events: none;
-}
-
 @media (max-width: 520px) {
   body {
     font-size: 16px;
@@ -669,15 +646,5 @@ input[type='text']::placeholder {
     width: 70px;
     height: 70px;
     font-size: 0.8em;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
   }
 }

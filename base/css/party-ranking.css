@@ -22,3 +22,48 @@
   align-items: center;
   gap: 8px;
 }
+
+/* ---- the final ranking: one row a player, best first */
+.ranking {
+  margin: 0;
+  list-style: none;
+  gap: 6px;
+  align-items: stretch;
+  text-align: left;
+}
+
+.rank {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  rotate: var(--tilt);
+  animation: note-in 0.4s cubic-bezier(0.2, 1.6, 0.5, 1) backwards;
+}
+
+.rank.me {
+  outline: 2px dashed var(--coral);
+}
+
+.rank-1 {
+  background: var(--sun);
+  font-size: 1.3em;
+}
+
+.rank-2 {
+  background: #e3e6f2;
+  font-size: 1.12em;
+}
+
+.rank-no {
+  width: 1.4em;
+  text-align: center;
+  font-family: var(--display);
+}
+
+.rank-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
