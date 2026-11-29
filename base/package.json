@@ -6,6 +6,10 @@
   "private": true,
   "exports": {
     "./icons": "./scripts/icons.mjs",
+    "./vite": {
+      "types": "./config/vite.d.mts",
+      "default": "./config/vite.mjs"
+    },
     "./css/*": "./css/*",
     "./*": {
       "types": "./dist/*.d.ts",
