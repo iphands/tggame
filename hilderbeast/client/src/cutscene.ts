@@ -1,7 +1,7 @@
 /**
  * The catch: for as long as the server holds the round still, every screen shows Hilder biting
- * the Cousin she caught, the Cousin turning (into a Beast, or in Escape a ghost), and two of
- * her sayings.
+ * the Cousin she caught, the Cousin turning (into a Beast, or in Escape a ghost), and then one
+ * of her sayings, big, in the middle.
  */
 import { h, reducedMotion } from '@tggame/base/client/dom';
 import { CUTSCENE_MS } from '../../shared/src/constants';
@@ -9,7 +9,7 @@ import { drawBeast, drawCousin, drawGhost } from './art';
 import { sfx } from './audio';
 import { hilderSvg } from './hilder';
 
-/** What Hilder says. Two of these flash up with every catch. */
+/** What Hilder says. One of these is slammed up with every catch. */
 export const SAYINGS = [
   "That's SOMETHING BAD",
   'Now quit it!',
@@ -41,9 +41,10 @@ export const SAYINGS = [
   'I KNOW IT',
 ];
 
-/** When, in the 3 seconds, she bites, and when the Cousin turns. */
+/** When, in the 4 seconds, she bites, when the Cousin turns, and when she has her say. */
 const BITE_AT_MS = [1080, 1440];
 const TURN_AT_MS = 1860;
+const SAY_AT_MS = 2050;
 
 export type Catch = {
   /** Who caught and who was caught, as they should be named on this screen. */
@@ -53,18 +54,15 @@ export type Catch = {
   victimColor: string;
   /** Escape: the Cousin becomes a ghost, not a Beast. */
   ghost: boolean;
-  /** The same on every screen for the same catch, so everyone reads the same two sayings. */
+  /** The same on every screen for the same catch, so everyone reads the same saying. */
   seed: number;
   /** It was us. */
   mine: boolean;
 };
 
-/** Two different sayings, picked by `seed`. */
-export function sayingsFor(seed: number): [string, string] {
-  const n = SAYINGS.length;
-  const a = Math.abs(Math.floor(seed)) % n;
-  const b = (a + 1 + (Math.floor(Math.abs(seed) / n) % (n - 1))) % n;
-  return [SAYINGS[a], SAYINGS[b]];
+/** The saying for this catch, picked by `seed`. */
+export function sayingFor(seed: number): string {
+  return SAYINGS[Math.abs(Math.floor(seed)) % SAYINGS.length];
 }
 
 let showing: { el: HTMLElement; raf: number; timers: number[] } | null = null;
@@ -80,7 +78,7 @@ export function endCutscene(): void {
 /** Play the catch over `host`. A catch that arrives while another is playing takes its place. */
 export function playCutscene(host: HTMLElement, c: Catch): void {
   endCutscene();
-  const [first, second] = sayingsFor(c.seed);
+  const saying = sayingFor(c.seed);
   const picture = h('div', { class: 'cs-pic' });
   // our own drawing, in a colour from the game's own list: safe to set as markup
   picture.innerHTML = hilderSvg({ top: c.beastColor, angry: true }, 320, true);
@@ -96,8 +94,8 @@ export function playCutscene(host: HTMLElement, c: Catch): void {
     'div',
     { class: `cutscene${reducedMotion() ? ' still' : ''}` },
     h('div', { class: 'cs-stage' }, beast, caught),
-    h('div', { class: 'cs-say cs-a' }, first),
-    h('div', { class: 'cs-say cs-b' }, second),
+    // one word at a time, each a little late, so the line lands like a shout
+    h('div', { class: 'cs-say', style: `--at:${SAY_AT_MS}ms` }, ...saying.split(' ').map((word, i) => h('span', { style: `--i:${i}` }, word))),
   );
   host.append(el);
 
