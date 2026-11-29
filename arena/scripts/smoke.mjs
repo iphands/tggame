@@ -62,15 +62,15 @@ check(a.last.phase === 'playing', 'countdown finishes into play');
 a.send({ type: 'input', left: false, right: false, jump: true });
 await sleep(120);
 a.send({ type: 'input', left: false, right: false, jump: false });
-a.send({ type: 'punch' });
 a.send({ type: 'shoot' });
 await sleep(400);
 check(a.fx.some((f) => f.k === 'jump' && f.id === a.welcome.selfId), 'jump produced an fx event');
 check(a.fx.some((f) => f.k === 'shot'), 'shooting produced an fx event');
 
-b.ws.close();
+// a socket that just closes mid-round keeps its seat for a while (see tests/sim/seat.test.ts): leave outright
+b.send({ type: 'leave' });
 await sleep(300);
-check(!a.last.players.some((p) => p.name === 'Bob'), 'disconnect removes the player');
+check(!a.last.players.some((p) => p.name === 'Bob'), 'leaving removes the player');
 a.ws.close();
 console.log('SMOKE OK');
 process.exit(0);

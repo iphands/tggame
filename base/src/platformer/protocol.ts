@@ -28,3 +28,52 @@ export type SelfCore = MoveState & {
   /** The sim clock, exactly. */
   t: number;
 };
+
+/** What a client says in either platformer. A game may add messages of its own. */
+export type CoreClientMessage =
+  /**
+   * `token` is the seat token of an earlier welcome: a dropped player gets their body back with it.
+   * `watch`: a screen that only watches (a TV). It gets no body and is sent what everybody is.
+   */
+  | { type: 'join'; name?: string; token?: string; watch?: boolean }
+  /**
+   * Held buttons. With `seq` and `tick` the server does it on that very tick (the client has
+   * already done it there in its prediction); without them it is done as it arrives.
+   */
+  | { type: 'input'; left: boolean; right: boolean; jump: boolean; seq?: number; tick?: number }
+  | { type: 'shoot'; seq?: number; tick?: number }
+  | { type: 'drop'; seq?: number; tick?: number }
+  | { type: 'restart' }
+  | { type: 'leave' }
+  | { type: 'rename'; name: string }
+  | { type: 'addBot' }
+  | { type: 'removeBot' }
+  | { type: 'pickLevel'; dir: 1 | -1 };
+
+/** What the server says in either platformer, besides its snapshots. */
+export type CoreServerMessage =
+  /** `selfId` and `token` are empty for a screen that only watches. */
+  | { type: 'welcome'; selfId: string; token: string; capacity: number; serverTimeMs: number }
+  /** Somebody changed their name. Sent once, so nothing has to watch for it in every snapshot. */
+  | { type: 'renamed'; id: string; name: string }
+  | { type: 'full'; capacity: number };
+
+const CORE_NO_ARGS = new Set(['shoot', 'drop', 'restart', 'leave', 'addBot', 'removeBot']);
+
+export function isCoreClientMessage(v: unknown): v is CoreClientMessage {
+  if (!v || typeof v !== 'object') return false;
+  const m = v as Record<string, unknown>;
+  if (!isCount(m.seq) || !isCount(m.tick)) return false;
+  switch (m.type) {
+    case 'join':
+      return (m.name === undefined || typeof m.name === 'string') && (m.token === undefined || (typeof m.token === 'string' && m.token.length <= 64)) && (m.watch === undefined || typeof m.watch === 'boolean');
+    case 'input':
+      return typeof m.left === 'boolean' && typeof m.right === 'boolean' && typeof m.jump === 'boolean';
+    case 'pickLevel':
+      return m.dir === 1 || m.dir === -1;
+    case 'rename':
+      return typeof m.name === 'string' && m.name.length <= 64;
+    default:
+      return typeof m.type === 'string' && CORE_NO_ARGS.has(m.type);
+  }
+}

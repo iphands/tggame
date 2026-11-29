@@ -75,9 +75,10 @@ check(a.fx.some((f) => f.k === 'shot'), 'shooting produced an fx event');
 await sleep(4000);
 check(a.maxScroll > 100, `the screen scrolls after the bots (reached ${Math.round(a.maxScroll)} px)`);
 
-b.ws.close();
+// a socket that just closes mid-round keeps its seat for a while (see tests/sim/seat.test.ts): leave outright
+b.send({ type: 'leave' });
 await sleep(300);
-check(!a.last.players.some((p) => p.name === 'Bob'), 'disconnect removes the player');
+check(!a.last.players.some((p) => p.name === 'Bob'), 'leaving removes the player');
 a.ws.close();
 console.log('SMOKE OK');
 process.exit(0);
