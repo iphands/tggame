@@ -1,6 +1,7 @@
 /** Who is at the table. The part of a party game's server that every game does the same way. */
 
-import { pick, type Rng } from '../shared/rng.js';
+import { botName, freeColor, uniqueName } from '../shared/names.js';
+import type { Rng } from '../shared/rng.js';
 import { sanitizeName } from '../shared/text.js';
 
 export type { Rng };
@@ -147,9 +148,7 @@ export abstract class Roster<P extends Seated> {
 
   /** A bot name nobody at the table has, or `fallback` (made unique) when all are taken. */
   protected botName(names: readonly string[], fallback: string): string {
-    const taken = new Set([...this.players.values()].map((p) => p.name));
-    const free = names.filter((n) => !taken.has(n));
-    return this.uniqueName(free.length ? pick(this.rng, free) : fallback);
+    return botName(this.players.values(), names, fallback, this.rng);
   }
 
   /**
@@ -168,17 +167,11 @@ export abstract class Roster<P extends Seated> {
 
   /** `base`, or `base 2`, `base 3`… when somebody other than `except` already has it. */
   protected uniqueName(base: string, except?: string): string {
-    const taken = new Set([...this.players.values()].filter((p) => p.id !== except).map((p) => p.name.toLowerCase()));
-    if (!taken.has(base.toLowerCase())) return base;
-    for (let i = 2; ; i++) {
-      const candidate = `${base.slice(0, 13)} ${i}`;
-      if (!taken.has(candidate.toLowerCase())) return candidate;
-    }
+    return uniqueName(this.players.values(), base, except);
   }
 
   protected freeColor(): string {
-    const used = new Set([...this.players.values()].map((p) => p.color));
-    return this.colors.find((c) => !used.has(c)) ?? this.colors[this.players.size % this.colors.length];
+    return freeColor(this.players.values(), this.colors);
   }
 }
 

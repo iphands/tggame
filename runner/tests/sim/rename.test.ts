@@ -15,6 +15,7 @@ describe('changing your name', () => {
     g.join('B');
     expect(g.rename(a, 'B')).toBe('B 2');
     expect(g.rename(a, 'B 2')).toBeNull();
+    expect(g.rename(a, 'b')).toBe('b 2'); // case does not make a name new
     expect(g.rename(a, '***')).toBeNull();
     expect(g.rename('nobody', 'X')).toBeNull();
   });

@@ -19,7 +19,8 @@ import { applyInput, resolveSolids, separateBodies, stepPlayer, tryDrop, updateP
 import { buildPlats, solidIndices, updatePlats } from '../../../shared/src/sim/platforms.js';
 import { makeRng } from '@tggame/base/shared/rng';
 import { armGate, updateScroll } from '../../../shared/src/sim/scroll.js';
-import { pick } from '@tggame/base/shared/rng';
+import { botName, freeColor, uniqueName } from '@tggame/base/shared/names';
+import { sanitizeName } from '@tggame/base/shared/text';
 import { MAX_CATCH_UP_MS } from '@tggame/base/shared/loop';
 
 /** `levels` swaps the course list (tests use small static worlds). */
@@ -151,7 +152,7 @@ export class Game {
       // humans take priority over bots
       if (!this.removeBot()) return null;
     }
-    const p = this.addPlayer(uniqueName(this.w.players, sanitizeName(name) ?? `Player ${this.idSeq}`), false);
+    const p = this.addPlayer(uniqueName(this.w.players.values(), sanitizeName(name) || `Player ${this.idSeq}`), false);
     this.endPracticeIfJoined();
     const seat = randomBytes(16).toString('hex');
     this.tokens.set(p.id, seat);
@@ -179,10 +180,7 @@ export class Game {
 
   addBot(): Player | null {
     if (this.w.players.size >= MATCH.capacity || this.humanCount() === 0) return null;
-    const used = new Set([...this.w.players.values()].map((p) => p.name));
-    const pool = BOT_NAMES.filter((n) => !used.has(n));
-    const name = pool.length ? pick(this.w.rng, pool) : uniqueName(this.w.players, 'Bot');
-    const p = this.addPlayer(name, true);
+    const p = this.addPlayer(botName(this.w.players.values(), BOT_NAMES, 'Bot', this.w.rng), true);
     p.brain = makeBrain(this.w.rng);
     this.endPracticeIfJoined();
     return p;
@@ -207,9 +205,7 @@ export class Game {
 
   private addPlayer(name: string, bot: boolean): Player {
     const id = `${bot ? 'b' : 'p'}${this.idSeq++}`;
-    const used = new Set([...this.w.players.values()].map((p) => p.color));
-    const color = COLORS.find((c) => !used.has(c)) ?? COLORS[this.idSeq % COLORS.length];
-    const p = createPlayer(id, name, color, bot);
+    const p = createPlayer(id, name, freeColor(this.w.players.values(), COLORS), bot);
     this.w.players.set(id, p);
     const phase = this.w.phase;
     if (phase === 'playing' || phase === 'ended') {
@@ -225,8 +221,7 @@ export class Game {
     const p = this.w.players.get(id);
     const wanted = sanitizeName(name);
     if (!p || p.bot || !wanted) return null;
-    const others = new Map([...this.w.players].filter(([otherId]) => otherId !== id));
-    const next = uniqueName(others, wanted);
+    const next = uniqueName(this.w.players.values(), wanted, id);
     if (next === p.name) return null;
     p.name = next;
     return next;
@@ -825,19 +820,4 @@ function boxStates(w: World, viewL: number, viewR: number): [number, number][] {
 
 function r1(n: number): number {
   return Math.round(n * 10) / 10;
-}
-
-export function sanitizeName(name?: string): string | null {
-  if (typeof name !== 'string') return null;
-  const cleaned = name.replace(/[^\p{L}\p{N} _-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16);
-  return cleaned.length > 0 ? cleaned : null;
-}
-
-function uniqueName(players: Map<string, Player>, base: string): string {
-  const used = new Set([...players.values()].map((p) => p.name));
-  if (!used.has(base)) return base;
-  for (let i = 2; ; i++) {
-    const n = `${base.slice(0, 13)} ${i}`;
-    if (!used.has(n)) return n;
-  }
 }
