@@ -4,6 +4,7 @@ import type { SnapshotMessage } from '../../../shared/src/protocol';
 import { store } from '../store';
 import { play } from '@tggame/base/platformer/audio';
 import { Hud } from '../view/hud';
+import { prefKey } from '@tggame/base/platformer/prefs';
 
 /** Shared between the arena camera and the HUD overlay. */
 export const view = { x: 0, y: 0, w: 1280, h: 720, small: false };
@@ -22,9 +23,9 @@ export class HudScene extends Phaser.Scene {
   create(): void {
     this.hud = new Hud(this, store.touchMode, view.small ? 1.3 : 1);
     const onRenamed = () => this.hud.redrawCards();
-    window.addEventListener('lsa-renamed', onRenamed);
+    window.addEventListener(prefKey('renamed'), onRenamed);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      window.removeEventListener('lsa-renamed', onRenamed);
+      window.removeEventListener(prefKey('renamed'), onRenamed);
       this.hud.destroy();
     });
   }

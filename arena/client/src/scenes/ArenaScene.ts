@@ -12,6 +12,7 @@ import { Particles } from '@tggame/base/platformer/particles';
 import { view as camView } from './HudScene';
 import { setPerfExtra } from '@tggame/base/platformer/perfMeter';
 import { showScreen, syncGfxButton, syncMuteButton, syncRestartButton } from '../lobby';
+import { prefKey } from '@tggame/base/platformer/prefs';
 
 /** Camera zoom on phone-sized screens (the HUD is unaffected). */
 const SMALL_SCREEN_ZOOM = 1.45;
@@ -124,17 +125,17 @@ export class ArenaScene extends Phaser.Scene {
     this.vignette = this.add.image(640, 360, 'vignette').setScrollFactor(0).setDepth(95);
     this.createdAt = performance.now();
     const onQuality = () => this.applyQuality();
-    window.addEventListener('lsa-quality', onQuality);
+    window.addEventListener(prefKey('quality'), onQuality);
     const onRenamed = (e: Event) => {
       const { id, name } = (e as CustomEvent<{ id: string; name: string }>).detail;
       this.fighters.get(id)?.rename(name);
     };
-    window.addEventListener('lsa-renamed', onRenamed);
+    window.addEventListener(prefKey('renamed'), onRenamed);
     this.applyQuality();
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      window.removeEventListener('lsa-quality', onQuality);
-      window.removeEventListener('lsa-renamed', onRenamed);
+      window.removeEventListener(prefKey('quality'), onQuality);
+      window.removeEventListener(prefKey('renamed'), onRenamed);
       kb?.off('keydown-R', onRestart);
       kb?.off('keydown-M', onMute);
       this.input.off('pointerdown', onDown);
