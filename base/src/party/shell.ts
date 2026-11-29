@@ -1,0 +1,205 @@
+/**
+ * The page around a party game: the join screen, the socket, which screen is showing, the header
+ * with its menu, and going back to the join screen. Every party game's `index.html` has the same
+ * elements for these (`join`, `game`, `screen`, `join-form`, `name`, `join-error`, `progress`,
+ * `conn`, `mute`, `menu`, `menu-pop`, `rename`, `leave`, `end-game`, `watch`, `connecting`).
+ *
+ * The game hands over its parts once, here. Its `onMessage` goes to the socket as it is: no
+ * message passes through this file on its way to the game.
+ */
+import { blockTouchZoom } from '../client/noZoom.js';
+import { SocketClient, type ConnectionStatus } from '../client/net.js';
+import { askName } from '../client/rename.js';
+import { NAME_MAX, sanitizeName } from '../shared/text.js';
+
+/** A mounted screen: `update` is called on every state change while its key stays the same. */
+export interface Screen {
+  el: HTMLElement;
+  update(): void;
+  destroy?(): void;
+}
+
+export const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
+
+type LobbyOut = { type: 'rename'; name: string } | { type: 'leave' } | { type: 'abort' };
+
+export type ShellOptions<C extends { type: string }, S extends { type: string }, State extends { phase: string }> = {
+  /** The game server's address (the game's `defaultWsUrl`). */
+  url: string;
+  store: { state: State | null; status: ConnectionStatus };
+  /** The store's `wire`, `send`, `me`, `isHost` and `isSeated`. */
+  wire: (send: (msg: C) => void, render: () => void) => void;
+  send: (msg: C) => void;
+  me: () => { name: string } | undefined;
+  isHost: () => boolean;
+  isSeated: () => boolean;
+  saved: { name(): string; setName(v: string): void; token(): string | undefined; setToken(v: string | null): void };
+  watching: { on(): boolean; set(next: boolean): void; straightIn: boolean };
+  audio: { isMuted(): boolean; setMuted(m: boolean): void; unlockAudio(): void; pop(): void };
+  /** Everything the server says. The game stores it and calls the shell's `render` itself. */
+  onMessage: (msg: S) => void;
+  /** Back at the join screen: forget whatever the game keeps besides `store.state`. */
+  onReset: () => void;
+  /** Which screen the state calls for. A new key tears the old screen down; the same key updates it. */
+  screenKey: () => string;
+  makeScreen: (key: string) => Screen;
+  /** The header's progress label… */
+  progress?: (state: State) => string;
+  /** …or anything else the game draws in the header on each render. */
+  header?: (state: State) => void;
+  texts: {
+    /** Said on the join screen when the server is full. */
+    full: string;
+    /** …and when this player was voted out. */
+    booted?: string;
+    /** Asked before leaving a running game. */
+    leave: string;
+    /** Asked before the host ends the game for everyone. */
+    end: string;
+    /** The name of somebody who typed none. */
+    defaultName: string;
+  };
+};
+
+export function partyShell<C extends { type: string }, S extends { type: string }, State extends { phase: string }>(opts: ShellOptions<C, S, State>) {
+  const { store, saved, watching, audio, texts } = opts;
+  const send = opts.send as unknown as (msg: LobbyOut) => void;
+
+  const joinEl = $('join');
+  const gameEl = $('game');
+  const screenEl = $('screen');
+  const nameInput = $<HTMLInputElement>('name');
+  const joinError = $('join-error');
+  const progressEl = $('progress');
+  const connEl = $('conn');
+  const muteBtn = $<HTMLButtonElement>('mute');
+  const menuEl = $('menu-pop');
+
+  let client: SocketClient<C, S> | null = null;
+  let current: { key: string; screen: Screen } | null = null;
+
+  // ---- connection
+
+  function connect(name: string): void {
+    client?.disconnect();
+    client = new SocketClient<C, S>({ url: opts.url, name, token: saved.token, watch: watching.on, onMessage: opts.onMessage, onStatus });
+    opts.wire((msg) => client?.send(msg), render);
+    client.connect();
+  }
+
+  function onStatus(status: ConnectionStatus): void {
+    store.status = status;
+    if (status === 'full' || status === 'booted') {
+      backToJoin(status === 'full' ? texts.full : (texts.booted ?? 'You were asked to leave this table.'));
+      return;
+    }
+    render();
+  }
+
+  function backToJoin(error = ''): void {
+    client?.disconnect();
+    client = null;
+    store.state = null;
+    opts.onReset();
+    joinError.textContent = error;
+    render();
+  }
+
+  // ---- rendering
+
+  function render(): void {
+    const s = store.state;
+    joinEl.hidden = !!s || !!client;
+    gameEl.hidden = !s;
+    $('connecting').hidden = !!s || !client;
+    document.body.dataset.phase = s?.phase ?? 'join';
+    if (!s) {
+      current?.screen.destroy?.();
+      current = null;
+      return;
+    }
+    const key = opts.screenKey();
+    if (key !== current?.key) {
+      current?.screen.destroy?.();
+      current = { key, screen: opts.makeScreen(key) };
+      screenEl.replaceChildren(current.screen.el);
+      gameEl.dataset.screen = key.split(':')[0];
+    }
+    current.screen.update();
+    if (opts.progress) progressEl.textContent = opts.progress(s);
+    opts.header?.(s);
+    connEl.hidden = store.status === 'connected';
+    connEl.textContent = store.status === 'connecting' ? 'Connecting…' : 'Reconnecting…';
+    $('end-game').hidden = !opts.isHost() || s.phase === 'lobby';
+  }
+
+  // ---- chrome wiring
+
+  function setMuteIcon(): void {
+    muteBtn.textContent = audio.isMuted() ? '🔇' : '🔊';
+    muteBtn.setAttribute('aria-pressed', String(audio.isMuted()));
+  }
+  muteBtn.addEventListener('click', () => {
+    audio.setMuted(!audio.isMuted());
+    setMuteIcon();
+    audio.pop();
+  });
+  setMuteIcon();
+
+  $('menu').addEventListener('click', (e) => {
+    e.stopPropagation();
+    menuEl.hidden = !menuEl.hidden;
+  });
+  document.addEventListener('click', () => (menuEl.hidden = true));
+  $('rename').addEventListener('click', () => {
+    const name = askName(opts.me()?.name ?? saved.name());
+    if (!name) return;
+    saved.setName(name);
+    client?.setName(name);
+    send({ type: 'rename', name });
+  });
+  $('leave').addEventListener('click', () => {
+    const inGame = store.state && store.state.phase !== 'lobby' && opts.isSeated();
+    if (inGame && !confirm(texts.leave)) return;
+    send({ type: 'leave' });
+    saved.setToken(null);
+    backToJoin();
+  });
+  $('end-game').addEventListener('click', () => {
+    if (confirm(texts.end)) send({ type: 'abort' });
+  });
+
+  document.addEventListener('pointerdown', audio.unlockAudio, { capture: true });
+  document.addEventListener('keydown', audio.unlockAudio, { capture: true });
+  blockTouchZoom();
+
+  // ---- joining
+
+  function join(watch: boolean): void {
+    const name = sanitizeName(nameInput.value) || (watch ? 'TV' : texts.defaultName);
+    saved.setName(name);
+    watching.set(watch);
+    joinError.textContent = '';
+    audio.unlockAudio();
+    if (!watch) audio.pop();
+    connect(name);
+    render();
+  }
+
+  nameInput.maxLength = NAME_MAX;
+  nameInput.value = saved.name();
+  $<HTMLFormElement>('join-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    join(false);
+  });
+  // a screen that only watches: a TV in the room
+  $('watch').addEventListener('click', () => join(true));
+
+  // A saved seat means a reload mid-game: go straight back in.
+  if (saved.token() && saved.name()) connect(saved.name());
+  // a TV sent here with ?watch=1 needs nobody to press anything
+  else if (watching.straightIn) connect(saved.name() || 'TV');
+  render();
+
+  return { render, backToJoin };
+}

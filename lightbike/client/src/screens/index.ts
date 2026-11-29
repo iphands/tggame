@@ -4,13 +4,9 @@ import { clearedScreen } from './cleared';
 import { finaleScreen } from './finale';
 import { lobbyScreen } from './lobby';
 import { playScreen } from './play';
+import type { Screen } from '@tggame/base/party/shell';
 
-/** A mounted screen: `update` is called on every state change while its key stays the same. */
-export interface Screen {
-  el: HTMLElement;
-  update(): void;
-  destroy?(): void;
-}
+export type { Screen };
 
 /**
  * Which screen the current state calls for. A new key means "tear down and rebuild"; the same
