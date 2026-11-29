@@ -47,6 +47,7 @@ export const SAYINGS = [
   'You kiddin!',
   "That's perfik",
   "I'm horrified",
+  "That's hideous",
 ];
 
 /** When, in the 4 seconds, she bites, when the Cousin turns, and when she has her say. */
