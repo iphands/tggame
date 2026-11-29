@@ -27,6 +27,7 @@ import type { InkEvent } from '../../shared/src/protocol.js';
 import type { ChatLine, Drawing, Phase, PlayerView, ResultView, Settings, StateView, Task } from '../../shared/src/types.js';
 import { Roster, shuffle } from '@tggame/base/party/roster';
 import { BOT_NAMES, botGuess, type Rng } from './bots.js';
+import { randRange } from '@tggame/base/shared/rng';
 
 /** Players plus spectators a server will hold on to. */
 const MAX_PEOPLE = 40;
@@ -248,7 +249,7 @@ export class Game extends Roster<Player> {
         return; // the round is over
       }
       if (now >= plan.nextAt) {
-        plan.nextAt = now + this.between(BOT_GUESS_MS.min, BOT_GUESS_MS.max);
+        plan.nextAt = now + randRange(this.rng, BOT_GUESS_MS.min, BOT_GUESS_MS.max);
         const guess = botGuess(this.rng);
         if (!sameWord(guess, this.word)) this.say(id, guess, undefined, now);
       }
@@ -477,10 +478,6 @@ export class Game extends Roster<Player> {
     return (id && this.players.get(id)?.name) || 'someone';
   }
 
-  private between(lo: number, hi: number): number {
-    return lo + this.rng() * (hi - lo);
-  }
-
   private bootNeed(): number {
     const voters = this.participants().filter((p) => !p.bot && p.connected).length;
     return Math.floor(voters / 2) + 1;
@@ -519,8 +516,8 @@ export class Game extends Roster<Player> {
     for (const p of this.participants()) {
       if (!p.bot) continue;
       this.plans.set(p.id, {
-        nextAt: now + this.between(BOT_GUESS_MS.min, BOT_GUESS_MS.max),
-        eurekaAt: this.rng() < BOT_EUREKA.chance ? now + this.between(BOT_EUREKA.min, BOT_EUREKA.max) : null,
+        nextAt: now + randRange(this.rng, BOT_GUESS_MS.min, BOT_GUESS_MS.max),
+        eurekaAt: this.rng() < BOT_EUREKA.chance ? now + randRange(this.rng, BOT_EUREKA.min, BOT_EUREKA.max) : null,
       });
     }
   }

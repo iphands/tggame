@@ -2,8 +2,9 @@
 import { PRIZE, ROTTEN } from '../../shared/src/constants.js';
 import { canEat } from '../../shared/src/sim.js';
 import { ON, type Hole, type World } from './world.js';
+import { type Rng } from '@tggame/base/shared/rng';
 
-export type Rng = () => number;
+export type { Rng };
 
 export const BOT_NAMES = ['Gulp', 'Nibbles', 'Crumb', 'Munch', 'Chomp', 'Snackers', 'Guzzle', 'Morsel', 'Scoff', 'Noodle', 'Pudding', 'Biscuit', 'Dumpling', 'Gobble', 'Pickle', 'Waffle', 'Crouton', 'Nugget'];
 

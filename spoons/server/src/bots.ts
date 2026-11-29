@@ -1,7 +1,8 @@
 /** Spoonbots: they pass sensibly, grab when they should, and sometimes fall for a flinch. */
 import { rankOf, type Card } from '../../shared/src/cards.js';
+import { pick, type Rng } from '@tggame/base/shared/rng';
 
-export type Rng = () => number;
+export type { Rng };
 
 export const BOT_NAMES = [
   'Ladle', 'Teaspoon', 'Spork', 'Dessert', 'Soupy', 'Stirling', 'Runcible', 'Scoop', 'Dollop', 'Whisk', 'Tongs', 'Gravy',
@@ -17,5 +18,5 @@ export function botPass(cards: readonly Card[], rng: Rng): Card {
   for (const c of cards) count.set(rankOf(c), (count.get(rankOf(c)) ?? 0) + 1);
   const least = Math.min(...count.values());
   const spare = cards.filter((c) => count.get(rankOf(c)) === least);
-  return spare[Math.floor(rng() * spare.length)];
+  return pick(rng, spare);
 }

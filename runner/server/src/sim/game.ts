@@ -19,6 +19,7 @@ import { applyInput, resolveSolids, separateBodies, stepPlayer, tryDrop, updateP
 import { buildPlats, solidIndices, updatePlats } from '../../../shared/src/sim/platforms.js';
 import { makeRng } from '@tggame/base/shared/rng';
 import { armGate, updateScroll } from '../../../shared/src/sim/scroll.js';
+import { pick } from '@tggame/base/shared/rng';
 
 /** `levels` swaps the course list (tests use small static worlds). */
 export type GameOptions = {
@@ -179,7 +180,7 @@ export class Game {
     if (this.w.players.size >= MATCH.capacity || this.humanCount() === 0) return null;
     const used = new Set([...this.w.players.values()].map((p) => p.name));
     const pool = BOT_NAMES.filter((n) => !used.has(n));
-    const name = pool.length ? pool[Math.floor(this.w.rng() * pool.length)] : uniqueName(this.w.players, 'Bot');
+    const name = pool.length ? pick(this.w.rng, pool) : uniqueName(this.w.players, 'Bot');
     const p = this.addPlayer(name, true);
     p.brain = makeBrain(this.w.rng);
     this.endPracticeIfJoined();

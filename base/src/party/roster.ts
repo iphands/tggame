@@ -1,8 +1,9 @@
 /** Who is at the table. The part of a party game's server that every game does the same way. */
 
+import { pick, type Rng } from '../shared/rng.js';
 import { sanitizeName } from '../shared/text.js';
 
-export type Rng = () => number;
+export type { Rng };
 
 export type Seated = {
   id: string;
@@ -148,7 +149,7 @@ export abstract class Roster<P extends Seated> {
   protected botName(names: readonly string[], fallback: string): string {
     const taken = new Set([...this.players.values()].map((p) => p.name));
     const free = names.filter((n) => !taken.has(n));
-    return this.uniqueName(free.length ? free[Math.floor(this.rng() * free.length)] : fallback);
+    return this.uniqueName(free.length ? pick(this.rng, free) : fallback);
   }
 
   /**

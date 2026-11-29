@@ -2,13 +2,12 @@
 import { INK, PAGE_H, PAGE_W } from '../../shared/src/constants.js';
 import { BOT_ADJECTIVES, WORDS } from '../../shared/src/words.js';
 import type { Drawing, Stroke } from '../../shared/src/types.js';
+import { pick, randRange, type Rng } from '@tggame/base/shared/rng';
 
-export type Rng = () => number;
+export type { Rng };
 
 export const BOT_NAMES = ['Scribbles', 'Inky', 'Smudge', 'Sketchy', 'Crayon', 'Blot', 'Squiggle', 'Doodlebot', 'Fineliner', 'Splotch', 'Stencil', 'Charcoal', 'Pastel', 'Highlighter', 'Etch', 'Dabble', 'Chalky', 'Quill'];
 
-const pick = <T>(rng: Rng, list: readonly T[]): T => list[Math.floor(rng() * list.length)];
-const between = (rng: Rng, lo: number, hi: number): number => lo + rng() * (hi - lo);
 
 export function botGuess(rng: Rng): string {
   const word = pick(rng, WORDS);
@@ -20,9 +19,9 @@ export function botDoodle(rng: Rng): Drawing {
   const out: Drawing = [];
   const colour = () => Math.floor(rng() * INK.length);
   const add = (pts: [number, number][], c: number, w: number) => out.push(stroke(rng, pts, c, w));
-  const cx = between(rng, 380, 620);
-  const cy = between(rng, 300, 450);
-  const r = between(rng, 110, 190);
+  const cx = randRange(rng, 380, 620);
+  const cy = randRange(rng, 300, 450);
+  const r = randRange(rng, 110, 190);
   const main = colour();
 
   switch (Math.floor(rng() * 5)) {
@@ -62,15 +61,15 @@ export function botDoodle(rng: Rng): Drawing {
 
   const extras = 1 + Math.floor(rng() * 3);
   for (let i = 0; i < extras; i++) {
-    const x = between(rng, 120, PAGE_W - 120);
-    const y = between(rng, 100, PAGE_H - 100);
+    const x = randRange(rng, 120, PAGE_W - 120);
+    const y = randRange(rng, 100, PAGE_H - 100);
     if (rng() < 0.5) {
       const pts: [number, number][] = [];
-      const step = between(rng, 25, 45);
+      const step = randRange(rng, 25, 45);
       for (let k = 0; k < 7; k++) pts.push([x + k * step - 3 * step, y + (k % 2 ? -step : step) * 0.8]);
       add(pts, colour(), 5);
     } else {
-      add(arc(x, y, between(rng, 25, 60), 0, Math.PI * 2.1), colour(), 5);
+      add(arc(x, y, randRange(rng, 25, 60), 0, Math.PI * 2.1), colour(), 5);
     }
   }
   return out;
@@ -91,8 +90,8 @@ function stroke(rng: Rng, pts: [number, number][], c: number, w: number): Stroke
   const p: number[] = [];
   for (const [x, y] of pts) {
     p.push(
-      Math.max(0, Math.min(PAGE_W, Math.round(x + between(rng, -5, 5)))),
-      Math.max(0, Math.min(PAGE_H, Math.round(y + between(rng, -5, 5)))),
+      Math.max(0, Math.min(PAGE_W, Math.round(x + randRange(rng, -5, 5)))),
+      Math.max(0, Math.min(PAGE_H, Math.round(y + randRange(rng, -5, 5)))),
     );
   }
   return { c, w, p };

@@ -60,8 +60,9 @@ import {
 import { SPIKES_UP, T_CREAK, T_GOO, T_SPIKE, kindAt, spikesAt, type GameMap, type Spot } from '../../shared/src/map.js';
 import { moveBody, sees, speedOf, unit } from '../../shared/src/sim.js';
 import type { Catch, Fx, Mode, Role } from '../../shared/src/types.js';
+import { pick, type Rng } from '@tggame/base/shared/rng';
 
-export type Rng = () => number;
+export type { Rng };
 
 export type Body = {
   id: string;
@@ -264,7 +265,7 @@ export class World {
     if (this.beasts().length === 0) {
       const left = this.cousins();
       // whatever the mode, somebody has to be the Beast
-      if (left.length > 1) this.turn(left[Math.floor(rng() * left.length)], '');
+      if (left.length > 1) this.turn(pick(rng, left), '');
     }
   }
 

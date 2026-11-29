@@ -8,6 +8,7 @@
  * odd number one player never sees it (a full lap would end on a drawing).
  * By default it moves one seat per turn; `Steps` can scramble that.
  */
+import { pick } from '@tggame/base/shared/rng';
 
 export type TurnKind = 'draw' | 'guess';
 
@@ -71,7 +72,7 @@ export function passingSteps(players: number, mixed: boolean, rng: () => number)
   // stretched by a random amount that shares no factor with the table size.
   if (players % 2 === 0) {
     const units = Array.from({ length: players - 1 }, (_, i) => i + 1).filter((u) => gcd(u, players) === 1);
-    const unit = units[Math.floor(rng() * units.length)];
+    const unit = pick(rng, units);
     const zigzag = Array.from({ length: players }, (_, i) => (i % 2 === 0 ? i / 2 : players - (i + 1) / 2));
     return [0, ...zigzag.map((z) => (z * unit) % players)];
   }

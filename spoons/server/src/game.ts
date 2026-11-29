@@ -32,6 +32,7 @@ import { sanitizeName } from '@tggame/base/shared/text';
 import type { Phase, PlayerView, ResultView, Settings, Shout, StateView, Task } from '../../shared/src/types.js';
 import { Roster, shuffle } from '@tggame/base/party/roster';
 import { BOT_NAMES, botPass, type Rng } from './bots.js';
+import { randRange } from '@tggame/base/shared/rng';
 
 /** Players plus spectators a server will hold on to. */
 const MAX_PEOPLE = 30;
@@ -157,7 +158,7 @@ export class Game extends Roster<Player> {
     else {
       p.connected = false;
       const seat = this.seats.get(id);
-      if (seat?.drawn) seat.autoPassAt = now + this.between(BOT_PASS_MS.min, BOT_PASS_MS.max);
+      if (seat?.drawn) seat.autoPassAt = now + randRange(this.rng, BOT_PASS_MS.min, BOT_PASS_MS.max);
     }
   }
 
@@ -383,7 +384,7 @@ export class Game extends Roster<Player> {
       seat.drawn = card;
       seat.heldSince = now;
       seat.heckled = 0;
-      seat.autoPassAt = now + this.between(BOT_PASS_MS.min, BOT_PASS_MS.max);
+      seat.autoPassAt = now + randRange(this.rng, BOT_PASS_MS.min, BOT_PASS_MS.max);
     }
   }
 
@@ -475,7 +476,7 @@ export class Game extends Roster<Player> {
     for (const otherId of this.order) {
       const other = this.seats.get(otherId)!;
       if (otherId === id || !this.players.get(otherId)?.bot || other.autoGrabAt !== null) continue;
-      if (this.rng() < BOT_FOOLED) other.autoGrabAt = now + this.between(BOT_REACT_MS.min, BOT_REACT_MS.max);
+      if (this.rng() < BOT_FOOLED) other.autoGrabAt = now + randRange(this.rng, BOT_REACT_MS.min, BOT_REACT_MS.max);
     }
   }
 
@@ -488,8 +489,8 @@ export class Game extends Roster<Player> {
       if (!p || !seat || (!p.bot && p.connected)) continue;
       if (p.bot && seat.spoonAt === null) {
         if (seat.autoGrabAt === null) {
-          if (this.firstGrabAt !== null) seat.autoGrabAt = now + this.between(BOT_REACT_MS.min, BOT_REACT_MS.max);
-          else if (fourOfAKind(cardsOf(seat))) seat.autoGrabAt = now + this.between(BOT_GRAB_MS.min, BOT_GRAB_MS.max);
+          if (this.firstGrabAt !== null) seat.autoGrabAt = now + randRange(this.rng, BOT_REACT_MS.min, BOT_REACT_MS.max);
+          else if (fourOfAKind(cardsOf(seat))) seat.autoGrabAt = now + randRange(this.rng, BOT_GRAB_MS.min, BOT_GRAB_MS.max);
         } else if (now >= seat.autoGrabAt) {
           seat.autoGrabAt = null;
           this.doGrab(id, now);
@@ -579,10 +580,6 @@ export class Game extends Roster<Player> {
 
   private nameOf(id: string | null): string {
     return (id && this.players.get(id)?.name) || 'someone';
-  }
-
-  private between(lo: number, hi: number): number {
-    return lo + this.rng() * (hi - lo);
   }
 
   /** Take a player out for good, keeping a running game on its feet. */

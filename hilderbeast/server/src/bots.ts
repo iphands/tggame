@@ -8,6 +8,7 @@ import type { Spot } from '../../shared/src/map.js';
 import { sees } from '../../shared/src/sim.js';
 import { FAR, stepsAt, stepsFrom, towards } from './path.js';
 import { type Body, type Rng, type World } from './world.js';
+import { pick } from '@tggame/base/shared/rng';
 
 export const BOT_NAMES = [
   'Agnes', 'Barnaby', 'Clementine', 'Dudley', 'Edith', 'Fergus', 'Gertie', 'Horace', 'Ida', 'Jasper', 'Mabel', 'Ned', 'Olive', 'Percy',
@@ -65,7 +66,7 @@ export class Bots {
     }
     if (!mind.goal || Math.hypot(mind.goal.x - b.x, mind.goal.y - b.y) < TILE) {
       const spots = [...world.map.pills, ...world.map.tasks];
-      mind.goal = spots[Math.floor(rng() * spots.length)];
+      mind.goal = pick(rng, spots);
     }
     const d = Math.hypot(mind.goal.x - b.x, mind.goal.y - b.y) || 1;
     world.setInput(b.id, ((mind.goal.x - b.x) / d) * 0.6, ((mind.goal.y - b.y) / d) * 0.6, false, false);
@@ -114,7 +115,7 @@ export class Bots {
     // patrol: the places Cousins want to be
     if (!mind.goal || Math.hypot(mind.goal.x - b.x, mind.goal.y - b.y) < TILE) {
       const spots = [...map.pills, ...world.tasks.filter((t) => t.progress < 1), ...world.openExits()];
-      mind.goal = spots[Math.floor(rng() * spots.length)];
+      mind.goal = pick(rng, spots);
     }
     this.go(world, b, mind.goal);
   }
@@ -195,7 +196,7 @@ export class Bots {
     }
     if (!mind.goal || Math.hypot(mind.goal.x - b.x, mind.goal.y - b.y) < TILE) {
       const spots = [...map.pills, ...map.cousinStarts];
-      mind.goal = spots[Math.floor(rng() * spots.length)];
+      mind.goal = pick(rng, spots);
     }
     this.go(world, b, mind.goal);
   }

@@ -30,6 +30,7 @@ import { sanitizeName } from '@tggame/base/shared/text';
 import { Roster, shuffle } from '@tggame/base/party/roster';
 import { BOT_NAMES, Bots } from './bots.js';
 import { World, type Body, type Rng } from './world.js';
+import { pick } from '@tggame/base/shared/rng';
 
 /** Players plus spectators a server will hold on to. */
 const MAX_PEOPLE = 48;
@@ -182,7 +183,7 @@ export class Game extends Roster<Player> {
     // the Beast is whoever has had the fewest turns, by lot among them
     const fewest = Math.min(...ids.map((id) => this.beastTurns.get(id) ?? 0));
     const pool = ids.filter((id) => (this.beastTurns.get(id) ?? 0) === fewest);
-    const beast = pool[Math.floor(this.rng() * pool.length)];
+    const beast = pick(this.rng, pool);
     this.beastTurns.set(beast, fewest + 1);
     this.cousinsAtStart = ids.length - 1;
     const mode = this.settings.mode;
@@ -217,7 +218,7 @@ export class Game extends Roster<Player> {
     const fair = [map.den, ...map.pills, ...map.tasks].filter((at) =>
       map.cousinStarts.every((s) => Math.hypot(s.x - at.x, s.y - at.y) >= BEAST_START_CLEAR * TILE && !sees(map, at.x, at.y, s.x, s.y)),
     );
-    return fair.length ? fair[Math.floor(this.rng() * fair.length)] : map.den;
+    return fair.length ? pick(this.rng, fair) : map.den;
   }
 
   /**

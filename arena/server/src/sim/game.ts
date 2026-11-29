@@ -17,6 +17,7 @@ import { createPlayer, resetBody, resetForRound, type Input, type Player, type W
 import { applyInput, separateBodies, stepPlayer, tryDrop } from '../../../shared/src/sim/physics.js';
 import { buildPlats, updatePlats } from '../../../shared/src/sim/platforms.js';
 import { makeRng } from '@tggame/base/shared/rng';
+import { pick } from '@tggame/base/shared/rng';
 
 export type GameOptions = { seed?: number };
 
@@ -147,7 +148,7 @@ export class Game {
     if (this.w.players.size >= MATCH.capacity || this.humanCount() === 0) return null;
     const used = new Set([...this.w.players.values()].map((p) => p.name));
     const pool = BOT_NAMES.filter((n) => !used.has(n));
-    const name = pool.length ? pool[Math.floor(this.w.rng() * pool.length)] : uniqueName(this.w.players, 'Bot');
+    const name = pool.length ? pick(this.w.rng, pool) : uniqueName(this.w.players, 'Bot');
     const p = this.addPlayer(name, true);
     p.brain = makeBrain(this.w.rng);
     this.endPracticeIfJoined();

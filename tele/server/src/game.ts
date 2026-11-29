@@ -12,6 +12,7 @@ import { WORDS } from '../../shared/src/words.js';
 import type { Heckle, Order, Page, PageRef, Phase, PlayerView, Settings, StateView, Task } from '../../shared/src/types.js';
 import { Roster, shuffle } from '@tggame/base/party/roster';
 import { BOT_NAMES, botDoodle, botGuess, type Rng } from './bots.js';
+import { pick } from '@tggame/base/shared/rng';
 
 /** Players plus spectators a server will hold on to. */
 const MAX_PEOPLE = 40;
@@ -185,7 +186,7 @@ export class Game extends Roster<Player> {
     if (seat < 0 || this.pending[seat]) return;
     if (this.phase === 'pick') {
       const card = this.cards[seat];
-      this.submit(seat, { kind: 'word', text: card[Math.floor(this.rng() * card.length)], by: targetId, skipped: true });
+      this.submit(seat, { kind: 'word', text: pick(this.rng, card), by: targetId, skipped: true });
     } else if (this.phase === 'draw') {
       this.submit(seat, { kind: 'drawing', strokes: [], by: targetId, skipped: true });
     } else if (this.phase === 'guess') {

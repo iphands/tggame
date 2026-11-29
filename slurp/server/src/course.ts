@@ -15,8 +15,9 @@ import {
   tiersInCourse,
 } from '../../shared/src/constants.js';
 import { massForTier, startRing } from '../../shared/src/sim.js';
+import { pick, type Rng } from '@tggame/base/shared/rng';
 
-export type Rng = () => number;
+export type { Rng };
 export type Placed = { tier: number; x: number; y: number };
 export type Course = { no: number; w: number; h: number; tiers: number; foods: Placed[] };
 
@@ -96,7 +97,7 @@ export function makeCourse(no: number, players: number, rng: Rng): Course {
         if (attempt >= 60) p = { x: rng() * w, y: rng() * h };
         else if (rng() < edge) p = nearEdge(r);
         else {
-          const c = clusters[Math.floor(rng() * clusters.length)];
+          const c = pick(rng, clusters);
           const a = rng() * Math.PI * 2;
           const d = Math.sqrt(rng()) * (c.r + r);
           p = { x: c.x + Math.cos(a) * d, y: c.y + Math.sin(a) * d };
