@@ -6,7 +6,6 @@
  * Time only advances through step(); the sim runs in fixed 60 Hz ticks so
  * it's deterministic for a given seed and input sequence.
  */
-import { randomBytes } from 'node:crypto';
 import { ARENA, BOT_NAMES, COLORS, COMBAT, ITEMS, MATCH, PHYS, RUN, TICK_MS } from '../../../shared/src/constants.js';
 import { LEVELS, levelAt, safeSpots, type LevelDef } from '../../../shared/src/levels.js';
 import type { SelfState, Stamp, SnapshotBody } from '../../../shared/src/protocol.js';
@@ -19,9 +18,7 @@ import { applyInput, resolveSolids, separateBodies, stepPlayer, tryDrop, updateP
 import { buildPlats, solidIndices, updatePlats } from '../../../shared/src/sim/platforms.js';
 import { makeRng } from '@tggame/base/shared/rng';
 import { armGate, updateScroll } from '../../../shared/src/sim/scroll.js';
-import { botName, freeColor, uniqueName } from '@tggame/base/shared/names';
-import { sanitizeName } from '@tggame/base/shared/text';
-import { MAX_CATCH_UP_MS } from '@tggame/base/shared/loop';
+import { Table } from '@tggame/base/platformer/server/table';
 
 /** `levels` swaps the course list (tests use small static worlds). */
 export type GameOptions = {
@@ -38,27 +35,11 @@ export type GameOptions = {
 
 const FEED_MAX = 6;
 
-/** How long a runner is kept for a player whose connection dropped mid-round. */
-const SEAT_HOLD_MS = 20_000;
-/** A stamped command may ask for a tick at most this far ahead (a third of a second). */
-const MAX_LEAD_TICKS = 20;
-/** Stamped commands waiting for their tick, per player; beyond this the line is flooding. */
-const MAX_QUEUED = 32;
-
 /** What a stamped command does when its tick comes: hold these buttons, or one of the one-shot acts. */
-type Act = Input | 'drop' | 'shoot' | 'release';
-type Queued = Stamp & { act: Act };
-/** What the server keeps about a human's stamped commands. */
-type Line = { queue: Queued[]; ack: number; slack: number | null };
+type Act = Input | 'drop' | 'shoot';
 
-export class Game {
-  private readonly lines = new Map<string, Line>();
-  /** Each human's seat token, by player id: a dropped player gets their runner back with it. */
-  private readonly tokens = new Map<string, string>();
-  /** Humans whose socket dropped mid-round, and the sim ms their seat is given up at. */
-  private readonly gone = new Map<string, number>();
+export class Game extends Table<Player, Act> {
   readonly w: World;
-  tick = 0;
   countdownMs: number | null = null;
   timeLeftMs: number | null = null;
   winnerId: string | null = null;
@@ -73,12 +54,9 @@ export class Game {
   round = 0;
   readonly levels: LevelDef[];
   private endHoldMs: number | null = null;
-  private fallbackSince: number | null = null;
-  private startCount = 0;
-  private acc = 0;
-  private idSeq = 1;
 
   constructor(opts: GameOptions = {}) {
+    super(MATCH, COLORS, BOT_NAMES);
     const rng = makeRng(opts.seed ?? Date.now());
     this.levels = opts.levels ?? LEVELS;
     this.records = opts.records ?? {};
@@ -113,118 +91,12 @@ export class Game {
     };
   }
 
-  get phase(): Phase {
-    return this.w.phase;
-  }
-
-  get players(): Map<string, Player> {
-    return this.w.players;
-  }
-
-  get simTimeMs(): number {
-    return this.w.t;
-  }
-
-  humanCount(): number {
-    let n = 0;
-    for (const p of this.w.players.values()) if (!p.bot) n++;
-    return n;
-  }
-
-  botCount(): number {
-    return this.w.players.size - this.humanCount();
-  }
-
   // ------------------------------------------------------------ roster
 
-  /** Add a human. Returns null when the arena is full of humans. */
-  join(name?: string, token?: string): { id: string; name: string; color: string; token: string; resumed: boolean } | null {
-    if (token) {
-      // back after a dropped connection: the same runner, as the round left it
-      for (const [id, held] of this.tokens) {
-        const p = this.w.players.get(id);
-        if (held !== token || !p) continue;
-        this.gone.delete(id);
-        return { id, name: p.name, color: p.color, token, resumed: true };
-      }
-    }
-    if (this.w.players.size >= MATCH.capacity) {
-      // humans take priority over bots
-      if (!this.removeBot()) return null;
-    }
-    const p = this.addPlayer(uniqueName(this.w.players.values(), sanitizeName(name) || `Player ${this.idSeq}`), false);
-    this.endPracticeIfJoined();
-    const seat = randomBytes(16).toString('hex');
-    this.tokens.set(p.id, seat);
-    return { id: p.id, name: p.name, color: p.color, token: seat, resumed: false };
-  }
-
-  /**
-   * The socket closed. Mid-round the runner is kept, standing idle, for `SEAT_HOLD_MS` in case the
-   * player comes back (a dropped connection must not cost the round); otherwise they simply leave.
-   */
-  disconnect(id: string): void {
-    const p = this.w.players.get(id);
-    if (!p) return;
-    if (p.bot || this.w.phase === 'lobby' || p.life === 'waiting') return this.leave(id);
-    this.gone.set(id, this.w.t + SEAT_HOLD_MS);
-    applyInput(p, NO_INPUT);
-    const line = this.lines.get(id);
-    if (line) line.queue.length = 0;
-  }
-
-  /** Give up the seats whose players did not come back in time (or at all, once the round is over). */
-  private releaseGone(): void {
-    for (const [id, at] of this.gone) if (this.w.t >= at || this.w.phase === 'lobby') this.leave(id);
-  }
-
-  addBot(): Player | null {
-    if (this.w.players.size >= MATCH.capacity || this.humanCount() === 0) return null;
-    const p = this.addPlayer(botName(this.w.players.values(), BOT_NAMES, 'Bot', this.w.rng), true);
-    p.brain = makeBrain(this.w.rng);
-    this.endPracticeIfJoined();
+  protected makePlayer(id: string, name: string, color: string, bot: boolean): Player {
+    const p = createPlayer(id, name, color, bot);
+    if (bot) p.brain = makeBrain(this.w.rng);
     return p;
-  }
-
-  /** Remove the most recently added bot. */
-  removeBot(): boolean {
-    const bots = [...this.w.players.values()].filter((p) => p.bot);
-    const last = bots[bots.length - 1];
-    if (!last) return false;
-    this.leave(last.id);
-    return true;
-  }
-
-  /** A solo practice round restarts with company as soon as someone joins. */
-  private endPracticeIfJoined(): void {
-    if (this.w.phase === 'playing' && this.startCount < 2) {
-      this.resetToLobby();
-      this.beginCountdown();
-    }
-  }
-
-  private addPlayer(name: string, bot: boolean): Player {
-    const id = `${bot ? 'b' : 'p'}${this.idSeq++}`;
-    const p = createPlayer(id, name, freeColor(this.w.players.values(), COLORS), bot);
-    this.w.players.set(id, p);
-    const phase = this.w.phase;
-    if (phase === 'playing' || phase === 'ended') {
-      p.life = 'waiting'; // watch this round, play the next
-    } else if (phase === 'starting') {
-      this.placeAtSpawn(p, this.w.players.size - 1);
-    }
-    return p;
-  }
-
-  /** A human picks a new name. Returns it as it ended up (made unique), or null when nothing changed. */
-  rename(id: string, name?: string): string | null {
-    const p = this.w.players.get(id);
-    const wanted = sanitizeName(name);
-    if (!p || p.bot || !wanted) return null;
-    const next = uniqueName(this.w.players.values(), wanted, id);
-    if (next === p.name) return null;
-    p.name = next;
-    return next;
   }
 
   leave(id: string): void {
@@ -232,20 +104,7 @@ export class Game {
     if (!p) return;
     const inPlay = this.w.phase === 'playing' && isRacing(p);
     if (inPlay) this.pushFeed(p, null, 'left');
-    this.w.players.delete(id);
-    this.lines.delete(id);
-    this.tokens.delete(id);
-    this.gone.delete(id);
-    if (this.humanCount() === 0) {
-      // nobody left to play with: clear the bots and idle in the lobby
-      for (const q of [...this.w.players.values()]) this.w.players.delete(q.id);
-      this.lines.clear();
-      this.tokens.clear();
-      this.gone.clear();
-      this.resetToLobby();
-      this.fallbackSince = null;
-      return;
-    }
+    if (this.vacate(id)) return;
     if (inPlay) this.checkMatchEnd();
   }
 
@@ -260,19 +119,6 @@ export class Game {
     if (!p || p.bot) return;
     if (stamp) this.enqueue(id, stamp, { left: !!input.left, right: !!input.right, jump: !!input.jump });
     else applyInput(p, input);
-  }
-
-  private enqueue(id: string, stamp: Stamp, act: Act): void {
-    let line = this.lines.get(id);
-    if (!line) this.lines.set(id, (line = { queue: [], ack: 0, slack: null }));
-    const next = this.tick + 1;
-    const slack = stamp.tick - next;
-    line.slack = line.slack === null ? slack : Math.min(line.slack, slack);
-    const last = line.queue[line.queue.length - 1];
-    // never before the one ahead of it, never in the past, never far in the future
-    const tick = Math.max(last ? last.tick : 0, Math.min(Math.max(stamp.tick, next), next + MAX_LEAD_TICKS));
-    line.queue.push({ seq: stamp.seq, tick, act });
-    if (line.queue.length > MAX_QUEUED) for (const q of line.queue) q.tick = next;
   }
 
   /** Do the stamped commands whose tick has come. */
@@ -351,30 +197,9 @@ export class Game {
     this.nextLevelIndex = (((this.nextLevelIndex + dir) % n) + n) % n;
   }
 
-  /**
-   * Force a fresh round right now (lobby START / restart button). Mid-match it
-   * only works when you're the only human, so nobody can wipe a shared round.
-   */
-  restart(): void {
-    const humans = this.humanCount();
-    if (humans === 0) return;
-    if (this.w.phase === 'playing' && humans > 1) return;
-    this.resetToLobby();
-    this.beginCountdown();
-  }
-
   // ------------------------------------------------------------ time
 
-  /** Advance real time; the sim runs as many fixed ticks as fit. */
-  step(dtMs: number): void {
-    this.acc += Math.min(dtMs, MAX_CATCH_UP_MS);
-    while (this.acc >= TICK_MS - 1e-6) {
-      this.acc -= TICK_MS;
-      this.runTick();
-    }
-  }
-
-  private runTick(): void {
+  protected runTick(): void {
     const w = this.w;
     w.t += TICK_MS;
     this.tick++;
@@ -402,21 +227,8 @@ export class Game {
     }
   }
 
-  private tickLobby(): void {
-    const count = this.w.players.size;
-    if (count < MATCH.fallbackStartPlayers) {
-      this.fallbackSince = null;
-      return;
-    }
-    if (this.fallbackSince === null) this.fallbackSince = this.w.t;
-    if (this.humanCount() === 0) return;
-    const quick = count >= MATCH.quickStartPlayers;
-    const waited = this.w.t - this.fallbackSince >= MATCH.fallbackWaitMs;
-    if (quick || waited) this.beginCountdown();
-  }
-
   /** lobby → starting: build the course and line everyone up on the start pad. */
-  private beginCountdown(): void {
+  protected beginCountdown(): void {
     const w = this.w;
     this.levelIndex = this.nextLevelIndex;
     this.round++;
@@ -461,7 +273,7 @@ export class Game {
     scheduleFirstCrate(w);
   }
 
-  private resetToLobby(): void {
+  protected resetToLobby(): void {
     const w = this.w;
     w.phase = 'lobby';
     this.countdownMs = null;
@@ -684,7 +496,7 @@ export class Game {
     this.nextLevelIndex = (this.levelIndex + 1) % this.levels.length;
   }
 
-  private placeAtSpawn(p: Player, i: number): void {
+  protected placeAtSpawn(p: Player, i: number): void {
     const spawns = this.w.level.spawns;
     const s = spawns[i % spawns.length];
     const layer = Math.floor(i / spawns.length);
@@ -705,13 +517,6 @@ export class Game {
   }
 
   // ------------------------------------------------------------ snapshot
-
-  /** ms until the lobby auto-starts, or null if it isn't armed. */
-  autoStartMs(): number | null {
-    if (this.w.phase !== 'lobby' || this.fallbackSince === null || this.humanCount() === 0) return null;
-    if (this.w.players.size >= MATCH.quickStartPlayers) return 0;
-    return Math.max(0, Math.round(MATCH.fallbackWaitMs - (this.w.t - this.fallbackSince)));
-  }
 
   /** Build the broadcast payload. Drains the pending fx queue. */
   snapshot(): SnapshotBody {
