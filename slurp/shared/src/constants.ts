@@ -170,5 +170,3 @@ export const PLAYER_COLORS = ['#ffd23f', '#ff8fab', '#7bdff2', '#b8f2a6', '#ffb2
 /** Largest WebSocket frame a client may send. */
 export const MAX_PAYLOAD_BYTES = 4 * 1024;
 
-/** A game with no connected humans is cleared after this long (a reload or a dropped phone gets time to return). */
-export const ABANDON_MS = 90_000;

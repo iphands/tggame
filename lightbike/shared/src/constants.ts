@@ -7,8 +7,6 @@ export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 16;
 export { NAME_MAX } from '@tggame/base/shared/text';
 export const MAX_PAYLOAD_BYTES = 2048;
-/** A table nobody is connected to goes back to an empty lobby after this long. */
-export const ABANDON_MS = 90_000;
 
 // ---- match flow
 

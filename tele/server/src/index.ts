@@ -1,18 +1,16 @@
 /** WebSocket entrypoint (the HTTP side is shared). Sends each player only what they may see. */
-import path from 'node:path';
 import { WebSocket } from 'ws';
 import { createGameServer } from '@tggame/base/server/http';
+import { abandonWatch, pump, reclaimSeat, send as sendJson, type Peer as BasePeer } from '@tggame/base/server/peers';
 import { Game } from './game.js';
 import { isClientMessage, type ClientMessage, type ServerMessage } from '../../shared/src/protocol.js';
-import { ABANDON_MS, MAX_PLAYERS, BOT_DELAY_MS, MAX_PAYLOAD_BYTES } from '../../shared/src/constants.js';
+import { MAX_PLAYERS, BOT_DELAY_MS, MAX_PAYLOAD_BYTES } from '../../shared/src/constants.js';
 
 const PORT = Number(process.env.PORT ?? 8092);
 /** Max messages a socket may send per second before extras are dropped. */
 const MSG_BUDGET_PER_SEC = 40;
 
-type Peer = {
-  id: string | null;
-  budget: number;
+type Peer = BasePeer & {
   /** Last payloads sent, so unchanged state is not resent. */
   lastState: string;
   lastTask: string;
@@ -27,7 +25,6 @@ const peers = new Map<WebSocket, Peer>();
 const { wss, listen } = createGameServer({
   title: 'Doodle Telephone',
   port: PORT,
-  staticDir: process.env.STATIC_DIR ?? path.join('client', 'dist'),
   devPort: 5175,
   bg: '#fff8e7',
   fg: '#1f2440',
@@ -35,9 +32,7 @@ const { wss, listen } = createGameServer({
   health: () => ({ phase: game.phase, players: game.players.size, bots: game.botCount(), capacity: MAX_PLAYERS }),
 });
 
-function send(ws: WebSocket, msg: ServerMessage): void {
-  if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
-}
+const send: (ws: WebSocket, msg: ServerMessage) => void = sendJson;
 
 function handle(ws: WebSocket, peer: Peer, msg: ClientMessage): void {
   if (msg.type === 'join') {
@@ -48,13 +43,7 @@ function handle(ws: WebSocket, peer: Peer, msg: ClientMessage): void {
       send(ws, { type: 'full' });
       return;
     }
-    // a seat reclaimed from another tab: the old socket lets go of it
-    for (const [otherWs, other] of peers) {
-      if (other !== peer && other.id === joined.id) {
-        other.id = null;
-        otherWs.close(4000, 'replaced');
-      }
-    }
+    reclaimSeat(peers, peer, joined.id);
     peer.id = joined.id;
     peer.lastState = peer.lastTask = '';
     peer.sentGame = -1;
@@ -150,19 +139,7 @@ function sync(): void {
 }
 
 // An abandoned table (everyone closed the tab) must not strand the next visitor in a dead game.
-let abandonTimer: ReturnType<typeof setTimeout> | null = null;
-function watchAbandoned(): void {
-  const empty = game.humansConnected() === 0 && game.players.size > 0;
-  if (!empty) {
-    if (abandonTimer) clearTimeout(abandonTimer);
-    abandonTimer = null;
-  } else if (!abandonTimer) {
-    abandonTimer = setTimeout(() => {
-      abandonTimer = null;
-      if (game.humansConnected() === 0) game.reset();
-    }, ABANDON_MS);
-  }
-}
+const watchAbandoned = abandonWatch(game);
 
 // Bots hand their pages in one at a time after a short "thinking" pause.
 let botTimer: ReturnType<typeof setTimeout> | null = null;
@@ -177,36 +154,19 @@ function scheduleBots(): void {
   }, delay);
 }
 
-wss.on('connection', (ws) => {
-  const peer: Peer = { id: null, budget: MSG_BUDGET_PER_SEC, lastState: '', lastTask: '', sentGame: -1, sent: new Set() };
-  peers.set(ws, peer);
-
-  ws.on('message', (raw) => {
-    if (peer.budget <= 0) return;
-    peer.budget--;
-    let msg: unknown;
-    try {
-      msg = JSON.parse(raw.toString());
-    } catch {
-      return;
-    }
-    if (!isClientMessage(msg)) return;
+pump<ClientMessage, Peer>(wss, {
+  peers,
+  budgetPerSec: MSG_BUDGET_PER_SEC,
+  isMessage: isClientMessage,
+  open: () => ({ lastState: '', lastTask: '', sentGame: -1, sent: new Set() }),
+  message: (ws, peer, msg) => {
     handle(ws, peer, msg);
     sync();
-  });
-
-  const drop = () => {
-    if (!peers.delete(ws)) return;
+  },
+  closed: (peer) => {
     if (peer.id) game.drop(peer.id);
-    peer.id = null;
     sync();
-  };
-  ws.on('close', drop);
-  ws.on('error', drop);
+  },
 });
-
-setInterval(() => {
-  for (const peer of peers.values()) peer.budget = MSG_BUDGET_PER_SEC;
-}, 1000);
 
 listen();

@@ -1,10 +1,11 @@
 /** WebSocket entrypoint (the HTTP side is shared), plus the fixed-rate game loop. */
-import path from 'node:path';
 import { WebSocket } from 'ws';
 import { createGameServer } from '@tggame/base/server/http';
+import { fixedLoop } from '@tggame/base/server/loop';
+import { pump, reclaimSeat, send as sendJson, type Peer } from '@tggame/base/server/peers';
 import { Game } from './sim/game.js';
 import { isClientMessage, stampOf, type ClientMessage, type ServerMessage } from '../../shared/src/protocol.js';
-import { MATCH, SNAP_EVERY_TICKS, TICK_MS } from '../../shared/src/constants.js';
+import { MATCH, SNAP_EVERY_TICKS } from '../../shared/src/constants.js';
 
 const PORT = Number(process.env.PORT ?? 8090);
 /** A socket with this much still unsent is skipped until it catches up (a snapshot is a few kB). */
@@ -13,12 +14,11 @@ const BACKED_UP_BYTES = 48 * 1024;
 const MSG_BUDGET_PER_SEC = 240;
 
 const game = new Game();
-const peers = new Map<WebSocket, { id: string | null; budget: number }>();
+const peers = new Map<WebSocket, Peer>();
 
 const { wss, listen } = createGameServer({
   title: 'Last Survivor Arena',
   port: PORT,
-  staticDir: process.env.STATIC_DIR ?? path.join('client', 'dist'),
   devPort: 5173,
   bg: '#0b0e1a',
   fg: '#e8edf5',
@@ -26,11 +26,9 @@ const { wss, listen } = createGameServer({
   health: () => ({ phase: game.phase, players: game.players.size, bots: game.botCount(), capacity: MATCH.capacity }),
 });
 
-function send(ws: WebSocket, msg: ServerMessage): void {
-  if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
-}
+const send: (ws: WebSocket, msg: ServerMessage) => void = sendJson;
 
-function handle(ws: WebSocket, peer: { id: string | null }, msg: ClientMessage): void {
+function handle(ws: WebSocket, peer: Peer, msg: ClientMessage): void {
   if (msg.type === 'join') {
     if (msg.watch) {
       // a screen that only watches is not a player: no fighter, no seat, and every socket is sent
@@ -47,13 +45,7 @@ function handle(ws: WebSocket, peer: { id: string | null }, msg: ClientMessage):
       send(ws, { type: 'full', capacity: MATCH.capacity });
       return;
     }
-    // a seat reclaimed from another socket (a reconnect racing the old one's close): that one lets go
-    for (const [otherWs, other] of peers) {
-      if (other !== peer && other.id === joined.id) {
-        other.id = null;
-        otherWs.close(4000, 'replaced');
-      }
-    }
+    reclaimSeat(peers, peer, joined.id);
     peer.id = joined.id;
     send(ws, { type: 'welcome', selfId: joined.id, token: joined.token, capacity: MATCH.capacity, serverTimeMs: Date.now() });
     return;
@@ -100,40 +92,21 @@ function handle(ws: WebSocket, peer: { id: string | null }, msg: ClientMessage):
   }
 }
 
-wss.on('connection', (ws) => {
-  const peer = { id: null as string | null, budget: MSG_BUDGET_PER_SEC };
-  peers.set(ws, peer);
-
-  ws.on('message', (raw) => {
-    if (peer.budget <= 0) return;
-    peer.budget--;
-    let msg: unknown;
-    try {
-      msg = JSON.parse(raw.toString());
-    } catch {
-      return;
-    }
-    if (isClientMessage(msg)) handle(ws, peer, msg);
-  });
-
-  const drop = () => {
+pump<ClientMessage, Peer>(wss, {
+  peers,
+  budgetPerSec: MSG_BUDGET_PER_SEC,
+  isMessage: isClientMessage,
+  open: () => ({}),
+  message: handle,
+  closed: (peer) => {
     if (peer.id) game.disconnect(peer.id);
-    peer.id = null;
-    peers.delete(ws);
-  };
-  ws.on('close', drop);
-  ws.on('error', drop);
+  },
 });
-
-setInterval(() => {
-  for (const peer of peers.values()) peer.budget = MSG_BUDGET_PER_SEC;
-}, 1000);
 
 listen();
 
 // -------------------------------------------------------------- game loop
 
-let last = performance.now();
 let lastSnapTick = 0;
 
 function broadcast(): void {
@@ -151,16 +124,12 @@ function broadcast(): void {
   }
 }
 
-function loop(): void {
-  const now = performance.now();
-  game.step(now - last);
-  last = now;
-  if (game.tick - lastSnapTick >= SNAP_EVERY_TICKS) {
-    lastSnapTick = game.tick;
-    broadcast();
-  }
-  const behind = performance.now() - now;
-  setTimeout(loop, Math.max(1, TICK_MS / 2 - behind));
-}
-
-loop();
+fixedLoop(
+  (dtMs) => game.step(dtMs),
+  () => {
+    if (game.tick - lastSnapTick >= SNAP_EVERY_TICKS) {
+      lastSnapTick = game.tick;
+      broadcast();
+    }
+  },
+);

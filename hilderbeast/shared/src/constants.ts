@@ -15,8 +15,6 @@ export const MAX_PLAYERS = 24;
  */
 export const START_SPOTS = 10;
 export const MAX_PAYLOAD_BYTES = 2048;
-/** A table nobody is connected to is cleared after this long. */
-export const ABANDON_MS = 90_000;
 
 /** One for every seat, each told apart from the rest at a glance. */
 export const PLAYER_COLORS = [

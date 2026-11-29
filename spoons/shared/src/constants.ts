@@ -67,5 +67,3 @@ export const TICK_MS = 100;
 /** Largest WebSocket frame a client may send. */
 export const MAX_PAYLOAD_BYTES = 4 * 1024;
 
-/** A game with no connected humans is cleared after this long (a reload or a dropped phone gets time to return). */
-export const ABANDON_MS = 90_000;

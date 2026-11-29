@@ -9,8 +9,8 @@ export type GameServerOptions = {
   /** Shown in the log line and on the placeholder page. */
   title: string;
   port: number;
-  /** The built client, relative to the working directory unless absolute. */
-  staticDir: string;
+  /** The built client, relative to the working directory unless absolute. Left out: `STATIC_DIR`, or `client/dist`. */
+  staticDir?: string;
   /** The Vite dev port the placeholder page points at. */
   devPort: number;
   /** Placeholder page colours. */
@@ -54,7 +54,7 @@ export function buildId(staticDir: string): string {
 
 /** Builds the HTTP server and its WebSocket server. Nothing listens until `listen()` is called. */
 export function createGameServer(opts: GameServerOptions) {
-  const STATIC_DIR = path.resolve(process.cwd(), opts.staticDir);
+  const STATIC_DIR = path.resolve(process.cwd(), opts.staticDir ?? process.env.STATIC_DIR ?? path.join('client', 'dist'));
   const BUILD = buildId(STATIC_DIR);
 
   const server = http.createServer((req, res) => {
