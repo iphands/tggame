@@ -2,7 +2,7 @@
 import { clock as netClock } from '@tggame/base/client/clock';
 import { h } from '@tggame/base/client/dom';
 import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
-import { lerp } from '@tggame/base/platformer/interp';
+import { lerp } from '@tggame/base/client/interp';
 import {
   EAT_INSET,
   EXTRAS,

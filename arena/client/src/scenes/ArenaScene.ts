@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { COMBAT, PHYS } from '../../../shared/src/constants';
 import type { Fx, PlatformState, PlayerState } from '../../../shared/src/types';
 import { store } from '../store';
-import { lerp, lerpPlayer } from '@tggame/base/platformer/interp';
+import { lerp, lerpPlayer } from '@tggame/base/client/interp';
 import { fireHeld, mergeInput, requests, setTouchControlsVisible, touchInput } from '@tggame/base/platformer/controls';
 import { play, setMuted, isMuted } from '@tggame/base/platformer/audio';
 import { hexNum } from '@tggame/base/platformer/art/color';

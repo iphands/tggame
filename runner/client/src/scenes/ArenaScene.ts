@@ -3,7 +3,7 @@ import { COMBAT, PHYS, RUN } from '../../../shared/src/constants';
 import type { Fx, PlayerState } from '../../../shared/src/types';
 import { LEVELS, platformPos } from '../../../shared/src/levels';
 import { store } from '../store';
-import { lerp, lerpPlayer, lerpScroll } from '@tggame/base/platformer/interp';
+import { lerp, lerpPlayer, lerpScroll } from '@tggame/base/client/interp';
 import { fireHeld, mergeInput, requests, setTouchControlsVisible, touchInput } from '@tggame/base/platformer/controls';
 import { play, setMuted, isMuted } from '@tggame/base/platformer/audio';
 import { hexNum } from '@tggame/base/platformer/art/color';

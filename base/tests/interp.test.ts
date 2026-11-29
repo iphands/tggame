@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { INTERP_DELAY_MS, MAX_EXTRAP_MS, SnapshotBuffer, lerp } from '../src/platformer/interp.js';
+import { INTERP_DELAY_MS, MAX_EXTRAP_MS, SnapshotBuffer, lerp, lerpPlayer, lerpScroll } from '../src/client/interp.js';
 
 type Snap = { simTimeMs: number; x: number };
 
@@ -53,5 +53,57 @@ describe('SnapshotBuffer', () => {
     const late = buf.bracket(local + INTERP_DELAY_MS + 1000)!;
     expect(lerp(late.a.x, late.b.x, late.alpha)).toBeCloseTo(newest + MAX_EXTRAP_MS, 0);
     expect(buf.underruns).toBe(1);
+  });
+});
+
+type Body = { x: number; y: number; life: string };
+type World = { simTimeMs: number; players: Body[] };
+const body = (x: number, y = 100, life = 'alive'): Body => ({ x, y, life });
+const world = (t: number, x: number): World => ({ simTimeMs: t, players: [body(x)] });
+
+describe('snapshot interpolation', () => {
+  it('renders INTERP_DELAY_MS behind the server clock and interpolates between bracketing snapshots', () => {
+    const buf = new SnapshotBuffer<World>();
+    // server time t arrives at local time 1000 + t (constant latency)
+    for (let t = 0; t <= 200; t += 33) buf.push(world(t, t), 1000 + t);
+    const local = 1000 + 198;
+    expect(buf.renderTime(local)).toBeCloseTo(198 - INTERP_DELAY_MS);
+    const br = buf.bracket(local)!;
+    expect(br.a.simTimeMs).toBeLessThanOrEqual(buf.renderTime(local));
+    expect(br.b.simTimeMs).toBeGreaterThanOrEqual(buf.renderTime(local));
+    const p = lerpPlayer(br.a.players[0], br.b.players[0], br.alpha);
+    expect(p.x).toBeCloseTo(198 - INTERP_DELAY_MS, 0);
+  });
+
+  it('ignores duplicates and resets on a server restart', () => {
+    const buf = new SnapshotBuffer<World>();
+    buf.push(world(5000, 1), 0);
+    buf.push(world(5000, 2), 1);
+    expect(buf.latest!.players[0].x).toBe(1);
+    buf.push(world(10, 3), 2);
+    expect(buf.latest!.simTimeMs).toBe(10);
+  });
+
+  it('jitter: late packets do not drag the clock backwards', () => {
+    const buf = new SnapshotBuffer<World>();
+    buf.push(world(0, 0), 1000);
+    buf.push(world(33, 0), 1033);
+    const before = buf.renderTime(2000);
+    buf.push(world(66, 0), 1200); // arrived 100ms late
+    expect(buf.renderTime(2000)).toBeLessThanOrEqual(before);
+    expect(before - buf.renderTime(2000)).toBeLessThan(10);
+  });
+
+  it('does not smear teleports or interpolate dead players', () => {
+    expect(lerpPlayer(body(0), body(600), 0.5).x).toBe(600);
+    expect(lerpPlayer(body(0, 100, 'respawning'), body(10), 0.5).x).toBe(10);
+    expect(lerpPlayer(body(0), body(10), 0.5).x).toBe(5);
+  });
+
+  it('the screen scroll pans smoothly forward but cuts on a new round', () => {
+    expect(lerpScroll(100, 110, 0.5)).toBe(105);
+    expect(lerpScroll(100, 100, 0.5)).toBe(100);
+    expect(lerpScroll(5000, 0, 0.5)).toBe(0); // restart: never pan backwards across the course
+    expect(lerpScroll(0, 900, 0.5)).toBe(900); // a jump that big is a cut
   });
 });

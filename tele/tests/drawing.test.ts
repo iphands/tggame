@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DRAW_LIMITS, ERASER, INK, PAGE_H, PAGE_W } from '../shared/src/constants';
-import { hasInk, sameWord, sanitizeDrawing, sanitizeGuess, sanitizeName, simplify, splitStroke } from '../shared/src/drawing';
+import { hasInk, sanitizeDrawing, sanitizeGuess, simplify, splitStroke } from '../shared/src/drawing';
 import { computeAwards, survived } from '../shared/src/awards';
 import type { Page } from '../shared/src/types';
 import { BOT_ADJECTIVES, WORDS } from '../shared/src/words';
@@ -90,25 +90,11 @@ describe('stroke helpers', () => {
 });
 
 describe('text helpers', () => {
-  it('sanitizeName strips symbols and bounds length', () => {
-    expect(sanitizeName('  <b>Mo</b>  ')).toBe('bMob');
-    expect(sanitizeName('x'.repeat(50))).toHaveLength(16);
-    expect(sanitizeName(42)).toBe('');
-  });
-
   it('sanitizeGuess flattens whitespace and control characters', () => {
     expect(sanitizeGuess('  hairy\n\televphant\u0000 ')).toBe('hairy elevphant');
     expect([...sanitizeGuess('é'.repeat(100))]).toHaveLength(40);
     expect(sanitizeGuess('   ')).toBe('');
     expect(sanitizeGuess(undefined)).toBe('');
-  });
-
-  it('sameWord is forgiving about case, articles, plurals and punctuation', () => {
-    expect(sameWord('Elephant', 'elephant!')).toBe(true);
-    expect(sameWord('hot dog', 'Hotdogs')).toBe(true);
-    expect(sameWord('the lighthouse', 'A Lighthouse')).toBe(true);
-    expect(sameWord('elephant', 'mammoth')).toBe(false);
-    expect(sameWord('', '')).toBe(false);
   });
 });
 

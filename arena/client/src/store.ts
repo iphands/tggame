@@ -3,7 +3,7 @@ import type { Fx } from '../../shared/src/types';
 import type { ConnectionStatus, GameClient } from './net';
 import { clock } from '@tggame/base/client/clock';
 import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
-import { SnapshotBuffer } from '@tggame/base/platformer/interp';
+import { SnapshotBuffer } from '@tggame/base/client/interp';
 import { Predictor, isMoveFx } from './predict';
 import { QualityManager } from '@tggame/base/platformer/quality';
 

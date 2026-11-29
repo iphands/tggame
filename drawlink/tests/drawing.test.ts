@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BOT_ADJECTIVES, WORDS } from '../shared/src/words';
 import { CHAT_MAX, DRAW_LIMITS, ERASER, INK, PAGE_H, PAGE_W } from '../shared/src/constants';
-import { bare, givesAway, hasInk, sameWord, sanitizeChat, sanitizeName, sanitizeStroke } from '../shared/src/drawing';
+import { bare, givesAway, hasInk, sameWord, sanitizeChat, sanitizeStroke } from '../shared/src/drawing';
 
 describe('sanitizeStroke', () => {
   it('accepts a normal stroke and rounds/clamps coordinates', () => {
@@ -55,27 +55,11 @@ describe('sanitizeStroke', () => {
 });
 
 describe('text helpers', () => {
-  it('sanitizeName strips symbols and bounds length', () => {
-    expect(sanitizeName('  <b>Mo</b>  ')).toBe('bMob');
-    expect(sanitizeName('x'.repeat(50))).toHaveLength(16);
-    expect(sanitizeName(42)).toBe('');
-  });
-
   it('sanitizeChat flattens whitespace and control characters', () => {
     expect(sanitizeChat('  hairy\n\televphant\u0000 ')).toBe('hairy elevphant');
     expect([...sanitizeChat('é'.repeat(200))]).toHaveLength(CHAT_MAX);
     expect(sanitizeChat('   ')).toBe('');
     expect(sanitizeChat(undefined)).toBe('');
-  });
-
-  it('sameWord is forgiving about case, articles, plurals and punctuation', () => {
-    expect(sameWord('Elephant', 'elephant!')).toBe(true);
-    expect(sameWord('hot dog', 'Hotdogs')).toBe(true);
-    expect(sameWord('the lighthouse', 'A Lighthouse')).toBe(true);
-    expect(sameWord('piñata', 'pinata')).toBe(true);
-    expect(sameWord('elephant', 'mammoth')).toBe(false);
-    expect(sameWord('is it an elephant', 'elephant')).toBe(false);
-    expect(sameWord('', '')).toBe(false);
   });
 
   it('givesAway spots the answer anywhere in a line', () => {

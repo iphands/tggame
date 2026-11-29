@@ -3,7 +3,7 @@
  * Kept apart from the party store because it changes 30 times a second and nothing re-renders on it;
  * the play screen reads it every frame.
  */
-import { SnapshotBuffer } from '@tggame/base/platformer/interp';
+import { SnapshotBuffer } from '@tggame/base/client/interp';
 import { TIERS, itemRadius } from '../../shared/src/constants';
 import type { CourseMessage, SnapMessage } from '../../shared/src/protocol';
 import type { HoleSnap } from '../../shared/src/types';

@@ -34,7 +34,7 @@ change that touches input, movement, timing or messages is judged at that distan
   measured itself (a WebSocket ping frame the page has no say in): rules rest on that one.
   `shownPingOf(ws)` is what the page claims, fit only for showing. Never estimate the server's clock from one message, and never
   from when a message happened to arrive: a message that queued has the wrong time on it.
-- **Interpolation** (`base/src/platformer/interp.ts`): other players are drawn a little in the
+- **Interpolation** (`base/src/client/interp.ts`): other players are drawn a little in the
   past, between two snapshots, by the server's sim time and never by arrival time. The delay
   is 75 ms on a steady line and grows with the unevenness it measures; when the buffer runs dry,
   motion carries on for up to 100 ms (`alpha` passes 1) instead of freezing. Whatever reads a
