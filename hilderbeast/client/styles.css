@@ -345,8 +345,8 @@ input[type='text'] {
   justify-content: center;
   gap: 2%;
   width: min(96vw, 720px);
-  /* dimmed once she has her say, so the words stand out */
-  animation: cs-dim 0.3s 2s ease-out both;
+  /* dimmed a little once she has her say, so the words stand out and the bite still shows behind them */
+  animation: cs-dim 0.3s var(--at) ease-out both;
 }
 .cs-beast,
 .cs-caught {
@@ -450,7 +450,7 @@ input[type='text'] {
 }
 @keyframes cs-dim {
   to {
-    filter: brightness(0.45) blur(1px);
+    filter: brightness(0.7);
   }
 }
 @keyframes cs-in {

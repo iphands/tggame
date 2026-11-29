@@ -1,7 +1,7 @@
 /**
  * The catch: for as long as the server holds the round still, every screen shows Hilder biting
- * the Cousin she caught, the Cousin turning (into a Beast, or in Escape a ghost), and then one
- * of her sayings, big, in the middle.
+ * the Cousin she caught and the Cousin turning (into a Beast, or in Escape a ghost), with one
+ * of her sayings slammed up over the top almost at once, big, in the middle.
  */
 import { h, reducedMotion } from '@tggame/base/client/dom';
 import { CUTSCENE_MS } from '../../shared/src/constants';
@@ -50,10 +50,10 @@ export const SAYINGS = [
   "That's hideous",
 ];
 
-/** When, in the 4 seconds, she bites, when the Cousin turns, and when she has her say. */
+/** When, in the 4 seconds, she bites and when the Cousin turns. Her say comes first, early, over the top of the bite. */
 const BITE_AT_MS = [1080, 1440];
 const TURN_AT_MS = 1860;
-const SAY_AT_MS = 2050;
+const SAY_AT_MS = 450;
 
 export type Catch = {
   /** Who caught and who was caught, as they should be named on this screen. */
@@ -101,10 +101,10 @@ export function playCutscene(host: HTMLElement, c: Catch): void {
   const caught = h('div', { class: 'cs-caught' }, plate, victim);
   const el = h(
     'div',
-    { class: `cutscene${reducedMotion() ? ' still' : ''}` },
+    { class: `cutscene${reducedMotion() ? ' still' : ''}`, style: `--at:${SAY_AT_MS}ms` },
     h('div', { class: 'cs-stage' }, beast, caught),
     // one word at a time, each a little late, so the line lands like a shout
-    h('div', { class: 'cs-say', style: `--at:${SAY_AT_MS}ms` }, ...saying.split(' ').map((word, i) => h('span', { style: `--i:${i}` }, word))),
+    h('div', { class: 'cs-say' }, ...saying.split(' ').map((word, i) => h('span', { style: `--i:${i}` }, word))),
   );
   host.append(el);
 

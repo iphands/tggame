@@ -36,7 +36,7 @@ Phones on the same Wi-Fi join at `http://<your-ip>:5180`.
   them back.
 - **Caught.** Every catch stops the round for everybody for 4 seconds, clock and all, while it
   is shown: Hilder bites, the Cousin turns, each with their name on a plate over their head, and
-  then one of her sayings is slammed up, big, in the middle of the screen. When
+  almost at once one of her sayings is slammed up over them, big, in the middle of the screen. When
   the round goes on, the new Beast stands frozen for a moment longer before it can hunt.
 - **The start.** The Cousins can run at once. The first Beast starts somewhere different each
   round, never in sight of a Cousin or near one, and is held there for 3 seconds: a big, faint
