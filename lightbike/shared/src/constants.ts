@@ -1,13 +1,11 @@
 /** Every number that shapes the game. Speeds are in cells per second, energy runs from 0 to 1. */
 
-export const TICK_HZ = 60;
-export const TICK_MS = 1000 / TICK_HZ;
-/** A snapshot goes out every this many ticks (30 a second). */
-export const SNAP_EVERY_TICKS = 2;
+/** 60 ticks a second, a snapshot every other tick. */
+export { SNAP_EVERY_TICKS, TICK_HZ, TICK_MS } from '@tggame/base/shared/loop';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 16;
-export const NAME_MAX = 16;
+export { NAME_MAX } from '@tggame/base/shared/text';
 export const MAX_PAYLOAD_BYTES = 2048;
 /** A table nobody is connected to goes back to an empty lobby after this long. */
 export const ABANDON_MS = 90_000;

@@ -2,10 +2,8 @@
 
 // ---- the loop
 
-export const TICK_HZ = 60;
-export const TICK_MS = 1000 / TICK_HZ;
-/** A snapshot every other tick: 30 a second. */
-export const SNAP_EVERY_TICKS = 2;
+/** 60 ticks a second, a snapshot every other tick. */
+export { SNAP_EVERY_TICKS, TICK_HZ, TICK_MS } from '@tggame/base/shared/loop';
 
 // ---- the table
 

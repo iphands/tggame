@@ -6,10 +6,8 @@ export { NAME_MAX } from '@tggame/base/shared/text';
 
 // ---- the clock the simulation runs on
 
-export const TICK_HZ = 60;
-export const TICK_MS = 1000 / TICK_HZ;
-/** A snapshot goes out every this many ticks (30 per second). */
-export const SNAP_EVERY_TICKS = 2;
+/** 60 ticks a second, a snapshot every other tick. */
+export { SNAP_EVERY_TICKS, TICK_HZ, TICK_MS } from '@tggame/base/shared/loop';
 
 // ---- the table
 

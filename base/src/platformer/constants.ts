@@ -1,10 +1,6 @@
 /** Tuning the platformers agree on: the simulation clock, movement physics, player colours, bot names. */
 
-/** Simulation rate. */
-export const TICK_HZ = 60;
-export const TICK_MS = 1000 / TICK_HZ;
-/** A snapshot is broadcast every N sim ticks (2 → 30 Hz). */
-export const SNAP_EVERY_TICKS = 2;
+export { MAX_CATCH_UP_MS, SNAP_EVERY_TICKS, TICK_HZ, TICK_MS } from '../shared/loop.js';
 
 export const PHYS = {
   playerW: 32,

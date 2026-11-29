@@ -20,6 +20,7 @@ import { buildPlats, solidIndices, updatePlats } from '../../../shared/src/sim/p
 import { makeRng } from '@tggame/base/shared/rng';
 import { armGate, updateScroll } from '../../../shared/src/sim/scroll.js';
 import { pick } from '@tggame/base/shared/rng';
+import { MAX_CATCH_UP_MS } from '@tggame/base/shared/loop';
 
 /** `levels` swaps the course list (tests use small static worlds). */
 export type GameOptions = {
@@ -371,7 +372,7 @@ export class Game {
 
   /** Advance real time; the sim runs as many fixed ticks as fit. */
   step(dtMs: number): void {
-    this.acc += Math.min(dtMs, 250);
+    this.acc += Math.min(dtMs, MAX_CATCH_UP_MS);
     while (this.acc >= TICK_MS - 1e-6) {
       this.acc -= TICK_MS;
       this.runTick();

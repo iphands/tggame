@@ -18,6 +18,7 @@ import { applyInput, separateBodies, stepPlayer, tryDrop } from '../../../shared
 import { buildPlats, updatePlats } from '../../../shared/src/sim/platforms.js';
 import { makeRng } from '@tggame/base/shared/rng';
 import { pick } from '@tggame/base/shared/rng';
+import { MAX_CATCH_UP_MS } from '@tggame/base/shared/loop';
 
 export type GameOptions = { seed?: number };
 
@@ -348,7 +349,7 @@ export class Game {
 
   /** Advance real time; the sim runs as many fixed ticks as fit. */
   step(dtMs: number): void {
-    this.acc += Math.min(dtMs, 250);
+    this.acc += Math.min(dtMs, MAX_CATCH_UP_MS);
     while (this.acc >= TICK_MS - 1e-6) {
       this.acc -= TICK_MS;
       this.runTick();
