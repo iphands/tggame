@@ -39,8 +39,17 @@ change that touches input, movement, timing or messages is judged at that distan
   is 75 ms on a steady line and grows with the unevenness it measures; when the buffer runs dry,
   motion carries on for up to 100 ms (`alpha` passes 1) instead of freezing. Whatever reads a
   bracket must lerp plainly, with no clamp to 1.
-- **Stamped commands and prediction** (arena, runner: `client/src/predict.ts`, `Game.enqueue`):
-  the pattern for any game with a body the player steers. Copy it, do not reinvent it.
+- **Stamped commands and prediction** (arena, runner): the pattern for any game with a body the
+  player steers. The shared halves are `base/src/platformer/stamps.ts` (`StampLead`: the client
+  stamps each command and steers its lead) and `base/src/platformer/server/table.ts`
+  (`Table.enqueue`: the server holds it for its tick). A game extends both and adds its replay
+  (`client/src/predict.ts`) and what a due command does (`Game.applyDue`). Use them, do not
+  reinvent them.
+- **The plumbing around a game** is base's too: every server's sockets go through
+  `base/src/server/peers.ts` (`pump`) and its loop through `server/loop.ts` (`fixedLoop`); a party
+  game's page is `base/src/party/shell.ts` (`partyShell`) and its lobby `party/lobby.ts`; a
+  platformer's server is `platformer/server/serve.ts` and its page `platformer/client/`. Read
+  `base/README.md` before writing anything a second game might also need.
 
 - **Screens that only watch** (`base/src/party/roster.ts`, `client/watch.ts`, `party/watchRow.ts`):
   a TV in the room joins with `watch: true` (from **Just watch**, or `?watch=1` in the address)
@@ -48,7 +57,8 @@ change that touches input, movement, timing or messages is judged at that distan
   it again on every reconnect. Seat players only through `unseated`, `promote` and `reseat`, so a
   watcher is never dealt in, never costs a bot its seat and never counts toward the players a
   game needs. A game that can take a body out mid-game overrides `unseat` (hilderbeast does).
-  Arena and runner have no roster: there a watching socket joins nothing at all (`server/src/index.ts`)
+  Arena and runner have no roster: there a watching socket joins nothing at all
+  (`base/src/platformer/server/serve.ts`)
   and is sent the snapshots every socket is sent, with an empty `selfId`.
 
 ### Rules

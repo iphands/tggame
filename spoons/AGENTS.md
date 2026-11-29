@@ -37,10 +37,10 @@ node scripts/smoke.mjs ws://localhost:8194    # needs an empty lobby, takes ~30 
 | `server/src/game.ts` | the whole game as a pure state machine |
 | `server/src/index.ts` | HTTP static server, WebSocket, `sync()`, the tick and abandon timers |
 | `server/src/bots.ts` | Spoonbot names, `botPass` (which card to pass on) |
-| `client/src/main.ts` | join flow, connection, message handling, header, screen switching |
+| `client/src/main.ts` | this game's messages, its header and its words, handed to base's `partyShell` (join flow, connection, screen switching) |
 | `client/src/screens/` | `lobby`, `play` (the whole game is one screen), `finale`; `index.ts` maps state → screen key |
 | `client/src/cards.ts` | card elements and the spoon SVG |
-| `client/styles.css` | all styling |
+| `client/styles.css` | this game's styling, on top of the base sheets it imports |
 
 ## Rules that must hold
 

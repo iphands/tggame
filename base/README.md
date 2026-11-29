@@ -5,16 +5,18 @@ a game.
 
 | Folder | What | Used by |
 |---|---|---|
-| `src/server/http.ts` | static client, `/health`, placeholder page, WebSocket server setup | all games |
-| `src/client/` | `dom`, `fx` (confetti, toast), `textedit`, `storage`, `audio` engine, `net` (`SocketClient`, `wsUrl`) | party games; `net` and `textedit` also the platformers |
-| `src/party/` | client `store`, server `roster` (host, bots, names, colours), `draw/` (page, pens, stroke checks, fill, paint) | `tele`, `drawlink`, `spoons` |
-| `src/platformer/` | art (`color`, `themes`), `controls`, `quality`, `particles`, `audio`, `perfMeter`, `interp`, `levels` core, physics constants, wire types | `arena`, `runner` |
-| `src/shared/` | `text` (names, lines, word comparison), `rng` | server and browser |
-| `src/testing/` | `seeded` RNG for tests | game tests |
-| `css/` | `party.css`, `party-sketch.css`, `party-ranking.css`, `platformer.css` | imported at the top of each game's `styles.css` |
+| `src/server/` | `http` (static client, `/health`, placeholder page, WebSocket server, ping), `peers` (`pump`: budget, parse, the game's check and handler; `reclaimSeat`, `abandonWatch`, `send`), `loop` (`fixedLoop`) | all games |
+| `src/client/` | `dom`, `fx` (confetti, toast), `textedit`, `storage`, `audio` engine and the common cues, `net` (`SocketClient`, `wsUrl`), `clock`, `lag`, `netMeter`, `interp` (snapshot buffer), `watch`, `rename`, `noZoom` | all games |
+| `src/party/` | server: `roster` (host, bots, names, colours, seats, joining), `protocol` (the lobby messages). client: `store`, `shell` (the page around a game), `lobby` (`lobbyKit`), `watchRow`, `draw/` (page, pens, stroke checks, fill, paint). `types` (`SeatView`) | the six party games |
+| `src/platformer/` | `sim` (movement helpers both sides run), `protocol` (stamps, the core messages), `stamps` (the client's lead), `server/` (`Table`: seats, bots, lobby, command lines, the tick clock; `servePlatformer`), `client/` (socket, store, start-up, lobby overlay), art (`color`, `themes`, `sprites`), `controls`, `quality`, `particles`, `audio`, `perfMeter`, `levels` core, constants, wire types | `arena`, `runner` |
+| `src/shared/` | `text` (names, lines, word comparison, `pickLine`), `rng` (`Rng`, `makeRng`, `pick`, `randRange`), `names` (unique names, bot names, free colours), `loop` (the tick constants) | server and browser |
+| `src/testing/` | `seeded` RNG, `party` (`join`, `seat`, `run`, `runUntil`) | game tests |
+| `css/` | `party.css`, `party-paper.css`, `party-sketch.css`, `party-ranking.css`, `party-canvas.css`, `platformer.css` | imported at the top of each game's `styles.css` |
+| `config/` | `tsconfig.server.json`, `tsconfig.client.json` (the games extend them), `vite.mjs` (`gameVite`) | all games |
 | `scripts/icons.mjs` | PNG icon generator; each game supplies its pixel art | all games |
 
-Import by path: `@tggame/base/client/dom`, `@tggame/base/css/party.css`, `@tggame/base/icons`.
+Import by path: `@tggame/base/client/dom`, `@tggame/base/css/party.css`, `@tggame/base/icons`,
+`@tggame/base/vite`.
 
 ## Building
 
@@ -26,11 +28,21 @@ Source files use NodeNext imports (`./x.js`), because the servers load them as p
 
 ## What belongs here, and the performance rule
 
-Move code here when two games have the same code, not when they have similar code.
+Move code here when two games have the same code, not when they have similar code. A game keeps
+what is its own: its rules, its words, its art, its messages.
 
-Code that runs per simulation tick, per frame, per pointer event or per socket message is only
-ever moved **verbatim**. It gets no new callback, hook, option lookup or wrapper; if sharing it
-would need one, it stays in its game. Per-game differences are settled once at start-up (an
-options object read when a server, store or screen is created), and shared constants used in hot
-code are plain exports that the game re-exports. That is why the physics step, combat, the
-drawing pad's pointer handling, each game's `sync()` and the snapshot loop are still per game.
+Sharing must cost nothing while a game runs. Code that runs per simulation tick, per frame, per
+pointer event or per socket message may live here when it does the same work it did in the game:
+
+- It is moved as it was. Per-game differences are settled once at start-up: an options object
+  read when a server, store or screen is created, a handler handed over then and called directly
+  afterwards (`pump`, `fixedLoop`, `servePlatformer`, `partyShell`), or a base class the game
+  extends (`Roster`, `Table`, `StampLead`).
+- Nothing is looked up, wrapped or branched on per call that the game did not look up, wrap or
+  branch on before. A game's own messages are checked and handled first, so the frequent ones
+  never pass through shared checks meant for the rare ones.
+- Shared constants used in hot code are plain exports that the game re-exports.
+
+Where sharing would need a hook in the middle of a tick or a frame, the code stays in its game.
+That is why the physics step (`stepPlayer`), combat, bots, each predictor's replay, the drawing
+pad's pointer handling, each game's `sync()` and its snapshot body are still per game.

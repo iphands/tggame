@@ -148,14 +148,14 @@ shared/src/constants.ts   ALL gameplay tuning (PHYS, COMBAT, MATCH, ITEMS, ARENA
 shared/src/levels.ts      the five arena definitions + platformPos()
 shared/src/types.ts       snapshot entity types (players, platforms, projectiles, crates, fx, feed, results)
 shared/src/protocol.ts    client/server messages + isClientMessage()
-server/src/index.ts       HTTP (static client, /health) + WebSocket + 60 Hz loop / 30 Hz broadcast
+server/src/index.ts       HTTP (static client, /health) + WebSocket + 60 Hz loop / 30 Hz broadcast (the shared `servePlatformer`)
 server/src/sim/game.ts    Game: roster, lobby → starting → playing → ended, stocks, KOs, snapshot
 server/src/sim/physics.ts movement, jumps, one-way landing, drop-through, ice, bounce pads
 server/src/sim/combat.ts  knockback, stomp, pistol/boomstick/bombs, explosions
 server/src/sim/items.ts   crate spawning, falling, pickup, item effects
 server/src/sim/platforms.ts moving + crumbling platforms, landing test
 server/src/sim/bots.ts    bot brains (targeting, edge safety, recovery, attacks)
-client/src/main.ts        bootstrap: Phaser game, join flow, touch wiring
+client/src/main.ts        bootstrap: Phaser game, join flow, touch wiring (the shared `startPlatformer`)
 client/src/net.ts         WebSocket client (reconnect, input de-dupe, origin-aware URL)
 client/src/interp.ts      snapshot buffer + server-clock sync for smooth interpolation
 client/src/store.ts       shared client state + fx queue

@@ -183,7 +183,7 @@ shared/src/levels.ts      course types, LEVELS, platformPos(), safeSpots()
 shared/src/courses.ts     the five hand-built courses + the cursor builder they're written with
 shared/src/types.ts       snapshot entity types (players, projectiles, crates, fx, feed, results)
 shared/src/protocol.ts    client/server messages + isClientMessage()
-server/src/index.ts       HTTP (static client, /health) + WebSocket + 60 Hz loop / 30 Hz broadcast
+server/src/index.ts       HTTP (static client, /health) + WebSocket + 60 Hz loop / 30 Hz broadcast (the shared `servePlatformer`)
 server/src/sim/game.ts    Game: roster, lobby → starting → playing → ended, lives, finish, ranking, snapshot
 server/src/sim/scroll.ts  the scrolling screen: base pace, leader drag, gate hold, gate health
 server/src/sim/physics.ts movement, jumps, one-way landing, solid box sides, screen/gate walls
@@ -192,7 +192,7 @@ server/src/sim/combat.ts  shoves, stomp, guns, projectiles vs boxes and gates, e
 server/src/sim/items.ts   crate spawning ahead of the pack, falling, pickup, item effects
 server/src/sim/platforms.ts moving + crumbling platforms, box plats, landing test
 server/src/sim/bots.ts    bot brains (run, jump, shoot what's in the way)
-client/src/main.ts        bootstrap: Phaser game, join flow, touch wiring
+client/src/main.ts        bootstrap: Phaser game, join flow, touch wiring (the shared `startPlatformer`)
 client/src/net.ts         WebSocket client (reconnect, input de-dupe, origin-aware URL)
 client/src/interp.ts      snapshot buffer + server-clock sync for smooth interpolation
 client/src/store.ts       shared client state + fx queue

@@ -32,8 +32,10 @@ shared/src/constants.ts  ALL tuning: TICK_HZ/TICK_MS, ARENA (blast zones), PHYS,
 shared/src/levels.ts     LEVELS (5 arenas: platforms w/ kind + motion, spawns, theme, gravityScale), platformPos()
 shared/src/types.ts      snapshot entity types (PlayerState, PlatformState, Fx, FeedEntry, ResultRow…)
 shared/src/protocol.ts   ClientMessage / ServerMessage / SnapshotBody + isClientMessage()
-server/src/index.ts      HTTP static + /health, WebSocket dispatch, message budget, 60 Hz loop, 30 Hz broadcast
+server/src/index.ts      the port, the title and this game's own messages; the rest is base's `servePlatformer`
+                         (HTTP static + /health, WebSocket dispatch, message budget, 60 Hz loop, 30 Hz broadcast)
 server/src/sim/game.ts   Game: roster/bots, phases, stocks/KOs/respawn, results, snapshot()
+                         extends base's `Table` (seats, tokens, bots, names, lobby auto-start, command lines, tick clock)
 client/src/predict.ts    our own fighter carried ahead of the snapshots (prediction, corrections, lead)
 shared/src/sim/model.ts  internal Player/Plat/Projectile/Crate/World types + reset helpers
 shared/src/sim/physics.ts   applyInput, stepPlayer (gravity, jumps, ice, bounce, landing), tryDrop, separateBodies
@@ -42,14 +44,14 @@ server/src/sim/items.ts     crate spawn timer, falling/riding, pickup, grantItem
 shared/src/sim/platforms.ts buildPlats, updatePlats (motion + crumble), findLanding
 server/src/sim/bots.ts      thinkBot: targeting, edge safety, gap jumps, recovery, attacks
 server/src/sim/rng.ts       seedable PRNG (all sim randomness goes through World.rng)
-client/src/main.ts       bootstrap (Phaser config, join flow, touch + audio unlock)
-client/src/net.ts        GameClient (reconnect, input de-dupe) + defaultWsUrl() (same-origin; 5173 → 8090)
+client/src/main.ts       hands this game's parts to base's `startPlatformer` (Phaser config, join flow, touch + audio unlock)
+client/src/net.ts        defaultWsUrl() (same-origin; 5173 → 8090); the socket itself is base's `PlatformerClient`
 client/src/interp.ts     SnapshotBuffer: server-clock sync + interpolation (pure, unit-tested)
-client/src/store.ts      shared client state; onSnapshot() feeds buffer + fx queue
-client/src/lobby.ts      DOM overlay: join/lobby/game screens, roster, arena picker, buttons
+client/src/store.ts      shared client state, from base's `platformerStore`; onSnapshot() feeds buffer + fx queue
+client/src/lobby.ts      DOM overlay (base's `platformerLobby`): join/lobby/game screens, roster, arena picker, buttons
 client/src/controls.ts   touch buttons → touchInput / fireHeld / requests (DOM-free at import)
 client/src/audio.ts      WebAudio synthesized sfx (play('hit') etc.), mute persisted
-client/src/art/          color helpers, sprites.ts (fighter sheets, items, fx textures), themes.ts (backdrops, layers, platforms)
+client/src/art/          color helpers, sprites.ts (re-exports base's: fighter sheets, items, fx textures), themes.ts (backdrops, layers, platforms)
 client/src/view/         LevelView, FighterView, Hud, Particles
 client/src/scenes/       Boot (bake textures) → Lobby (live arena preview) → Arena (render + input + fx + camera)
                          HudScene: HUD overlay launched by Arena (unzoomed); shares `view` (visible world rect)
@@ -71,7 +73,7 @@ tests/*.test.ts          levels, interp, protocol, controls
   `shared/src/sim/`), starting from each snapshot's private `you` block and
   replaying the commands the server has not done yet. Rules that keep it exact:
   - `input` and `drop` are **stamped** with `seq` and the server `tick` they
-    are for; the server holds them until that tick (`Game.enqueue`,
+    are for; the server holds them until that tick (`Table.enqueue` in base,
     `applyDue`). Anything else that moves a fighter by the player's hand must
     be stamped and replayed the same way, or it will be corrected every time.
   - `SelfState` (`shared/src/protocol.ts`) must carry every field of `Player`
@@ -124,7 +126,9 @@ Skipping a step makes the message drop silently:
 
 1. `shared/src/protocol.ts`: add the variant to `ClientMessage` **and** accept it
    in `isClientMessage()` (no-arg messages go in the `NO_ARGS` set).
-2. `server/src/index.ts`: dispatch it in `handle()`.
+2. `server/src/index.ts`: dispatch it in `other`, the handler for this game's own messages. (The
+   messages both platformers have are dispatched in `base/src/platformer/server/serve.ts`; one
+   that both games need goes there and into `CoreClientMessage`.)
 3. `server/src/sim/game.ts`: add the `Game` method, guarded on phase / life.
 4. Client: send it with `store.client?.send({ type: ... })`. In the arena, wire
    it in `ArenaScene.handleInput()`. Every gameplay action needs a keyboard key
@@ -132,7 +136,7 @@ Skipping a step makes the message drop silently:
 5. Add a case to `tests/protocol.test.ts`.
 
 Adding server → client data: update `SnapshotBody` / the types in
-`shared/src/types.ts` and `Game.snapshot()`. `index.ts` forwards the whole
+`shared/src/types.ts` and `Game.snapshot()`. base's `servePlatformer` forwards the whole
 body (it splices `selfId` into the JSON string).
 
 ## Conventions

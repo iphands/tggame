@@ -37,12 +37,12 @@ node scripts/smoke.mjs ws://localhost:8193    # needs an empty lobby
 | `server/src/game.ts` | the whole game as a pure state machine |
 | `server/src/index.ts` | HTTP static server, WebSocket, `sync()`, the tick and abandon timers |
 | `server/src/bots.ts` | Guessbot names and wrong guesses |
-| `client/src/main.ts` | join flow, connection, message handling, header, screen switching |
+| `client/src/main.ts` | this game's messages, its header and its words, handed to base's `partyShell` (join flow, connection, screen switching) |
 | `client/src/screens/` | `lobby`, `play` (the whole game is one screen), `finale`; `index.ts` maps state → screen key |
 | `client/src/pad.ts` | the shared page: pointer input → streamed strokes for the drawer, painting for everyone |
 | `client/src/render.ts` `fill.ts` | stroke painting; bucket fills, flooded at a fixed resolution so every screen agrees |
 | `client/src/chat.ts` `players.ts` | chat/guess box, player list with whisper and vote-out |
-| `client/styles.css` | all styling |
+| `client/styles.css` | this game's styling, on top of the base sheets it imports |
 
 ## Rules that must hold
 
