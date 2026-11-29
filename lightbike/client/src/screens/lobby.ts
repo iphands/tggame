@@ -1,9 +1,9 @@
 import { LENGTHS, MAX_PLAYERS, MIN_PLAYERS, PACES, TARGETS } from '../../../shared/src/constants';
 import type { Settings } from '../../../shared/src/types';
 import { sfx } from '../audio';
-import { h, tilt } from '@tggame/base/client/dom';
+import { h } from '@tggame/base/client/dom';
 import { isHost, nameOf, send, store, watching } from '../store';
-import { watchRow } from '@tggame/base/party/watchRow';
+import { lobbyKit } from '@tggame/base/party/lobby';
 import type { Screen } from './index';
 
 const PACE_BLURB = { chill: 'time to think', normal: 'a fair lick', spicy: 'blink and you turn late', silly: 'good luck' } as const;
@@ -15,13 +15,8 @@ const TOYS: { key: 'boost' | 'bust' | 'slip' | 'erase'; label: string; blurb: st
 ];
 
 export function lobbyScreen(): Screen {
-  const notes = h('div', { class: 'notes' });
-  const status = h('p', { class: 'lobby-status' });
-  const start = h('button', { class: 'btn primary big', type: 'button', onclick: () => (sfx.pop(), send({ type: 'start' })) }, 'Lights out');
-  const addBot = h('button', { class: 'btn', type: 'button', onclick: () => (sfx.pop(), send({ type: 'addBot' })) }, '+ Bikebot');
-  const removeBot = h('button', { class: 'btn', type: 'button', onclick: () => send({ type: 'removeBot' }) }, '− Bikebot');
-  const hostRow = h('div', { class: 'row host-row' }, addBot, removeBot);
-  const share = h('p', { class: 'share' }, 'Friends join at ', h('b', null, location.host || 'this address'));
+  const kit = lobbyKit({ send, watching, pop: sfx.pop, startLabel: 'Lights out', botLabel: 'Bikebot', minPlayers: MIN_PLAYERS, maxPlayers: MAX_PLAYERS, tilt: 3 });
+  const { notes, status, start, hostRow, share } = kit;
 
   const paceBtns = PACES.map((pace) => h('button', { class: 'btn small', type: 'button', onclick: () => send({ type: 'settings', pace }) }, pace));
   const lengthBtns = LENGTHS.map((length) => h('button', { class: 'btn small', type: 'button', onclick: () => send({ type: 'settings', length }) }, `first to ${TARGETS[length]}`));
@@ -37,12 +32,10 @@ export function lobbyScreen(): Screen {
   );
   const summary = h('p', { class: 'share' });
 
-  const tv = watchRow(watching, (on) => send({ type: 'watch', on }));
-
   const el = h(
     'section',
     { class: 'screen lobby' },
-    h('div', { class: 'sheet' }, h('h2', null, "Who's riding?"), notes, status, settings, summary, hostRow, start, tv.els, share),
+    h('div', { class: 'sheet' }, h('h2', null, "Who's riding?"), notes, status, settings, summary, hostRow, start, kit.tv, share),
     h(
       'ol',
       { class: 'howto' },
@@ -59,33 +52,17 @@ export function lobbyScreen(): Screen {
     el,
     update() {
       const s = store.state!;
-      tv.update(s.players, s.selfId);
-      const seated = s.players.filter((p) => !p.spectator);
-      notes.replaceChildren(
-        ...seated.map((p) =>
-          h(
-            'div',
-            { class: 'note', style: `--c:${p.color};--tilt:${tilt(p.id, 3)}deg` },
-            h('span', { class: 'note-name' }, p.name),
-            h('span', { class: 'tags' }, p.id === s.selfId && h('i', { class: 'tag you' }, 'you'), p.id === s.hostId && h('i', { class: 'tag' }, 'host'), p.bot && h('i', { class: 'tag' }, 'bot')),
-          ),
-        ),
-      );
       const host = isHost();
       const online = store.status === 'connected';
+      const seated = kit.update(s, host, online);
       const enough = seated.length >= MIN_PLAYERS;
       const on = TOYS.filter((t) => s.settings[t.key]).map((t) => t.label.toLowerCase());
-      hostRow.hidden = !host;
-      start.hidden = !host;
       settings.hidden = !host;
       summary.hidden = host;
       summary.textContent = `Pace: ${s.settings.pace} (${PACE_BLURB[s.settings.pace]}) · first to ${TARGETS[s.settings.length]} · ${on.length ? on.join(', ') : 'no toys'}`;
       paceBtns.forEach((b, i) => b.classList.toggle('primary', PACES[i] === s.settings.pace));
       lengthBtns.forEach((b, i) => b.classList.toggle('primary', LENGTHS[i] === s.settings.length));
       toyBtns.forEach((b, i) => b.classList.toggle('primary', s.settings[TOYS[i].key]));
-      start.disabled = !online || !enough;
-      addBot.disabled = seated.length >= MAX_PLAYERS || !online;
-      removeBot.disabled = !seated.some((p) => p.bot) || !online;
       status.textContent = host
         ? enough
           ? `${seated.length} of ${MAX_PLAYERS} bikes. Invite friends, add a Bikebot, or just go.`
