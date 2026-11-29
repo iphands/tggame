@@ -99,7 +99,8 @@ async function play(n) {
   again.ws.on('open', () => again.send({ type: 'join', name: 'x', token: cs[2].token }));
   await until('resume', () => again.id === cs[2].id && again.pages.size === cs[2].pages.size && again.state?.phase === 'finale');
 
-  host.send({ type: 'again' });
+  // the host may be the very player whose seat just moved to the new socket
+  (host === cs[2] ? again : host).send({ type: 'again' });
   await until('back in lobby', () => cs[0].state.phase === 'lobby');
   for (const c of [...cs, again]) c.ws.close();
   await sleep(150);
