@@ -214,7 +214,7 @@ export class Game extends Roster<Player> {
   /** Advance by real elapsed time, in fixed ticks. */
   step(dtMs: number): void {
     this.acc += Math.min(dtMs, MAX_CATCH_UP_MS);
-    while (this.acc >= TICK_MS) {
+    while (this.acc >= TICK_MS - 1e-6) {
       this.acc -= TICK_MS;
       this.tickOnce();
     }
