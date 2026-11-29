@@ -2,6 +2,8 @@
  * What players who have finished shout at the ones who have not. `{name}` becomes the slow
  * player's name. Level 1 is a nudge; level 3 is the whole table yelling.
  */
+import { pickLine } from '@tggame/base/shared/text';
+
 export const HECKLE_MAX_LEVEL = 3;
 
 export const HECKLES: readonly (readonly string[])[] = [
@@ -52,10 +54,5 @@ export const HECKLES: readonly (readonly string[])[] = [
 /** A line for `level` (1-based, clamped), never the same line as `avoid`. */
 export function pickHeckle(level: number, name: string, rng: () => number, avoid = ''): string {
   const lines = HECKLES[Math.min(HECKLE_MAX_LEVEL, Math.max(1, Math.floor(level))) - 1];
-  const start = Math.floor(rng() * lines.length);
-  for (let k = 0; k < lines.length; k++) {
-    const text = lines[(start + k) % lines.length].replaceAll('{name}', name);
-    if (text !== avoid) return text;
-  }
-  return lines[start].replaceAll('{name}', name);
+  return pickLine(lines, name, rng, avoid);
 }

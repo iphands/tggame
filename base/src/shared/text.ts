@@ -30,3 +30,16 @@ export function sameWord(a: string, b: string): boolean {
   const x = norm(a);
   return x.length > 0 && x === norm(b);
 }
+
+/**
+ * One of `lines` with `{name}` filled in, never the same text as `avoid` (the line said last)
+ * unless there is no other.
+ */
+export function pickLine(lines: readonly string[], name: string, rng: () => number, avoid = ''): string {
+  const start = Math.floor(rng() * lines.length);
+  for (let k = 0; k < lines.length; k++) {
+    const text = lines[(start + k) % lines.length].replaceAll('{name}', name);
+    if (text !== avoid) return text;
+  }
+  return lines[start].replaceAll('{name}', name);
+}

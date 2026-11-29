@@ -3,6 +3,7 @@
  * slow player's name. Level 1 is a nudge; level 3 is the whole table yelling.
  */
 import { HECKLE_MAX_LEVEL } from './constants.js';
+import { pickLine } from '@tggame/base/shared/text';
 
 export const HECKLES: readonly (readonly string[])[] = [
   [
@@ -58,23 +59,12 @@ export const FUMBLES: readonly string[] = [
   '{name} flinched! Butterfingers.',
 ];
 
-const fill = (line: string, name: string): string => line.replaceAll('{name}', name);
-
 /** A line for `level` (1-based, clamped), never the same line as `avoid`. */
 export function pickHeckle(level: number, name: string, rng: () => number, avoid = ''): string {
   const lines = HECKLES[Math.min(HECKLE_MAX_LEVEL, Math.max(1, Math.floor(level))) - 1];
-  return pickFrom(lines, name, rng, avoid);
+  return pickLine(lines, name, rng, avoid);
 }
 
 export function pickFumble(name: string, rng: () => number, avoid = ''): string {
-  return pickFrom(FUMBLES, name, rng, avoid);
-}
-
-function pickFrom(lines: readonly string[], name: string, rng: () => number, avoid: string): string {
-  const start = Math.floor(rng() * lines.length);
-  for (let k = 0; k < lines.length; k++) {
-    const text = fill(lines[(start + k) % lines.length], name);
-    if (text !== avoid) return text;
-  }
-  return fill(lines[start], name);
+  return pickLine(FUMBLES, name, rng, avoid);
 }
