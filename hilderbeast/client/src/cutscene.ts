@@ -36,6 +36,9 @@ export const SAYINGS = [
   "And I don't need to be sittin there",
   "That's whachu need to do",
   "I'm gone add you my prayer list Arlene",
+  "I was thinking SHAZAM! I'm going!",
+  'Talk about something crazy',
+  'I KNOW IT',
 ];
 
 /** When, in the 3 seconds, she bites, and when the Cousin turns. */
