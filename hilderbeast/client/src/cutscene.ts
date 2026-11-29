@@ -42,6 +42,11 @@ export const SAYINGS = [
   'Now quit foolin with that',
   "You better not fix where I caint turn it back on",
   "Don't be doin it like that",
+  'Well yeah!!',
+  "That's something terrible",
+  'You kiddin!',
+  "That's perfik",
+  "I'm horrified",
 ];
 
 /** When, in the 4 seconds, she bites, when the Cousin turns, and when she has her say. */
