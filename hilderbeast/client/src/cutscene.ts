@@ -39,6 +39,9 @@ export const SAYINGS = [
   "I was thinking SHAZAM! I'm going!",
   'Talk about something crazy',
   'I KNOW IT',
+  'Now quit foolin with that',
+  "You better not fix where I caint turn it back on",
+  "Don't be doin it like that",
 ];
 
 /** When, in the 4 seconds, she bites, when the Cousin turns, and when she has her say. */
