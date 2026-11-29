@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { makeCommonTextures } from '../art/sprites';
+import { makeCommonTextures, makeCourseTextures } from '../art/sprites';
 
 /** Bakes all procedural textures once, then hands off to the lobby. */
 export class BootScene extends Phaser.Scene {
@@ -8,7 +8,8 @@ export class BootScene extends Phaser.Scene {
   }
 
   create(): void {
-    makeCommonTextures(this);
+    makeCommonTextures(this, ['boomstick', 'bombs', 'smg', 'rockets', 'railgun', 'shield', 'life', 'shoes']);
+    makeCourseTextures(this);
     this.scene.start('Lobby');
   }
 }

@@ -8,7 +8,7 @@ export class BootScene extends Phaser.Scene {
   }
 
   create(): void {
-    makeCommonTextures(this);
+    makeCommonTextures(this, ['boomstick', 'bombs', 'smg', 'rockets', 'railgun', 'shield', 'heal']);
     this.scene.start('Lobby');
   }
 }
