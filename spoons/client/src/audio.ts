@@ -4,11 +4,11 @@ import { saved } from './store';
 
 const audio = createAudio(saved);
 export const { isMuted, setMuted, unlockAudio } = audio;
-const { tone, noise } = audio;
+const { tone, noise, cues } = audio;
 
 export const sfx = {
   /** Button / pick. */
-  pop: () => tone('sine', 520, 880, 0.09, 0.5),
+  pop: cues.pop,
   /** A card lands in front of you. */
   card: () => noise(0.07, 0.22, 1800, 4200),
   /** You passed a card on. */
@@ -28,8 +28,8 @@ export const sfx = {
   },
   /** The table is on somebody's case: a nudge, a honk, an air horn. */
   heckle: audio.heckle,
-  tada: () => [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, i === 3 ? 0.5 : 0.14, 0.4, i * 0.11)),
+  tada: cues.tada,
   /** Sad trombone, short. */
   lose: () => [392, 370, 349, 311].forEach((f, i) => tone('sawtooth', f, f * 0.97, i === 3 ? 0.55 : 0.2, 0.25, i * 0.2)),
-  nope: () => tone('square', 180, 120, 0.16, 0.2),
+  nope: cues.nope,
 };

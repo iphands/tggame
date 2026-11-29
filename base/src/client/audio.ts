@@ -82,5 +82,28 @@ export function createAudio(saved: MuteStore) {
     }
   }
 
-  return { isMuted, setMuted, unlockAudio, tone, noise, heckle };
+  /** Cues more than one game plays, note for note. A game picks the ones it uses into its own `sfx`. */
+  const cues = {
+    /** Button / pick. */
+    pop: () => tone('sine', 520, 880, 0.09, 0.5),
+    /** A clock running out. */
+    tick: () => tone('square', 990, 990, 0.04, 0.14),
+    /** 3, 2, 1… */
+    count: () => tone('triangle', 440, 440, 0.12, 0.35),
+    /** …go. */
+    go: () => tone('triangle', 660, 1320, 0.22, 0.4),
+    /** No, not that. */
+    nope: () => tone('square', 180, 120, 0.16, 0.2),
+    /** You won. */
+    tada: () => [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, i === 3 ? 0.5 : 0.14, 0.4, i * 0.11)),
+    /** Not your round: a soft sigh, not a buzzer. */
+    lose: () => [392, 349, 294].forEach((f, i) => tone('sine', f, f * 0.96, i === 2 ? 0.6 : 0.24, 0.28, i * 0.22)),
+  };
+
+  /** A short buzz on phones that have one. */
+  function buzz(ms: number): void {
+    if (!isMuted()) navigator.vibrate?.(ms);
+  }
+
+  return { isMuted, setMuted, unlockAudio, tone, noise, heckle, cues, buzz };
 }

@@ -3,15 +3,15 @@ import { createAudio } from '@tggame/base/client/audio';
 import { saved } from './store';
 
 const audio = createAudio(saved);
-export const { isMuted, setMuted, unlockAudio } = audio;
-const { tone, noise } = audio;
+export const { isMuted, setMuted, unlockAudio, buzz } = audio;
+const { tone, noise, cues } = audio;
 
 /** The low figure of the dread music: two notes a semitone apart, then a step down and back. */
 const CREEP = [82.4, 87.3, 82.4, 87.3, 77.8, 87.3, 82.4, 98];
 
 export const sfx = {
   /** Button / pick. */
-  pop: () => tone('sine', 520, 880, 0.09, 0.5),
+  pop: cues.pop,
   /** A Cousin's boost: a light whoosh. */
   dash: () => noise(0.18, 0.12, 900, 2400),
   /** A Beast's burst: a low growl rising. */
@@ -108,14 +108,9 @@ export const sfx = {
     noise(0.1, mine ? 0.2 : 0.08, 3000, 800);
   },
   /** The last seconds. */
-  tick: () => tone('square', 990, 990, 0.04, 0.14),
-  count: () => tone('triangle', 440, 440, 0.12, 0.35),
-  go: () => tone('triangle', 660, 1320, 0.22, 0.4),
-  tada: () => [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, i === 3 ? 0.5 : 0.14, 0.4, i * 0.11)),
-  lose: () => [392, 349, 294].forEach((f, i) => tone('sine', f, f * 0.96, i === 2 ? 0.6 : 0.24, 0.28, i * 0.22)),
+  tick: cues.tick,
+  count: cues.count,
+  go: cues.go,
+  tada: cues.tada,
+  lose: cues.lose,
 };
-
-/** A short buzz on phones that have one. */
-export function buzz(ms: number): void {
-  if (!isMuted()) navigator.vibrate?.(ms);
-}

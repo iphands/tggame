@@ -3,15 +3,15 @@ import { createAudio } from '@tggame/base/client/audio';
 import { saved } from './store';
 
 const audio = createAudio(saved);
-export const { isMuted, setMuted, unlockAudio } = audio;
-const { tone, noise } = audio;
+export const { isMuted, setMuted, unlockAudio, buzz } = audio;
+const { tone, noise, cues } = audio;
 
 export const sfx = {
   /** Button / pick. */
-  pop: () => tone('sine', 520, 880, 0.09, 0.5),
+  pop: cues.pop,
   /** Your bike took a corner. */
   turn: () => tone('square', 880, 660, 0.04, 0.12),
-  count: () => tone('triangle', 440, 440, 0.12, 0.35),
+  count: cues.count,
   go: () => {
     tone('sawtooth', 220, 880, 0.3, 0.3);
     tone('triangle', 660, 1320, 0.25, 0.35, 0.03);
@@ -36,12 +36,7 @@ export const sfx = {
   shrink: () => tone('square', 140, 110, 0.12, 0.1),
   /** The rim is about to start moving. */
   alarm: () => [0, 0.22].forEach((d) => tone('sawtooth', 520, 390, 0.16, 0.22, d)),
-  tada: () => [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, i === 3 ? 0.5 : 0.14, 0.4, i * 0.11)),
+  tada: cues.tada,
   /** Not your round: a soft sigh, not a buzzer. */
-  lose: () => [392, 349, 294].forEach((f, i) => tone('sine', f, f * 0.96, i === 2 ? 0.6 : 0.24, 0.28, i * 0.22)),
+  lose: cues.lose,
 };
-
-/** A short buzz on phones that have one. */
-export function buzz(ms: number): void {
-  if (!isMuted()) navigator.vibrate?.(ms);
-}
