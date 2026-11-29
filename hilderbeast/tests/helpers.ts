@@ -1,4 +1,7 @@
 import { seeded } from '@tggame/base/testing/seeded';
+import { join, run, runUntil, seat } from '@tggame/base/testing/party';
+
+export { join, run, runUntil };
 import { Game } from '../server/src/game';
 import { World, type Body } from '../server/src/world';
 import { COUNTDOWN_MS, TICK_MS } from '../shared/src/constants';
@@ -6,32 +9,12 @@ import { parseMap, type GameMap } from '../shared/src/map';
 import { MAP } from '../shared/src/maps';
 import type { Mode } from '../shared/src/types';
 
-type Joined = { id: string; token: string; resumed: boolean };
-
-export function join(g: Game, name: string, token?: string): Joined {
-  const j = g.join(name, token);
-  if (typeof j === 'string') throw new Error(`join refused: ${j}`);
-  return j;
-}
-
 /** A lobby with `n` humans named P1..Pn; returns their ids in seat order. */
 export function table(n: number, seed = 1): { g: Game; ids: string[]; tokens: string[] } {
   // the rules are tested on the hand-laid house, where the tests know their way about
   const g = new Game(seeded(seed), [MAP]);
   g.settings.map = 0;
-  const ids: string[] = [];
-  const tokens: string[] = [];
-  for (let i = 1; i <= n; i++) {
-    const j = join(g, `P${i}`);
-    ids.push(j.id);
-    tokens.push(j.token);
-  }
-  return { g, ids, tokens };
-}
-
-/** Run the game for `ms` of simulated time, one tick at a time. */
-export function run(g: Game, ms: number): void {
-  for (let t = 0; t < ms; t += TICK_MS) g.step(TICK_MS);
+  return seat(g, n);
 }
 
 /** A round of `n` humans, just past the countdown. */
@@ -41,16 +24,6 @@ export function started(n: number, mode: Mode = 'last', seed = 1): { g: Game; id
   t.g.start(t.ids[0]);
   run(t.g, COUNTDOWN_MS + TICK_MS);
   return { ...t, w: t.g.world! };
-}
-
-/** Run until `done` says so; fails after `capMs`. Returns the simulated time it took. */
-export function runUntil(g: Game, done: () => boolean, capMs: number): number {
-  let t = 0;
-  for (; !done(); t += TICK_MS) {
-    if (t > capMs) throw new Error(`still not done after ${capMs} ms`);
-    g.step(TICK_MS);
-  }
-  return t;
 }
 
 /** A bare round for rules tests: `ids[0]` is the Beast, already out of its den. */
