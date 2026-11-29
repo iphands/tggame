@@ -1,18 +1,12 @@
 import { isCard, type Card } from './cards.js';
 import type { StateView, Task } from './types.js';
+import { LOBBY_NO_ARGS, isLobbyMessage, type LobbyMessage } from '@tggame/base/party/protocol';
 
 // ---- client → server
 
 export type ClientMessage =
-  | { type: 'join'; name?: string; token?: string; watch?: boolean }
-  /** Only watch from now on (`on`), or ask for a seat again. */
-  | { type: 'watch'; on: boolean }
-  | { type: 'leave' }
-  | { type: 'rename'; name: string }
-  | { type: 'addBot' }
-  | { type: 'removeBot' }
+  | LobbyMessage
   | { type: 'settings'; rounds?: number }
-  | { type: 'start' }
   /** Pass one of your five cards to the left. */
   | { type: 'pass'; card: Card }
   /** Reach for a spoon. */
@@ -20,9 +14,7 @@ export type ClientMessage =
   /** Shout at whoever is slowest right now. */
   | { type: 'heckle' }
   /** Host: cut the result screen short. */
-  | { type: 'skip' }
-  | { type: 'again' }
-  | { type: 'abort' };
+  | { type: 'skip' };
 
 // ---- server → client
 
@@ -33,7 +25,7 @@ export type ServerMessage =
   | { type: 'state'; state: StateView }
   | { type: 'task'; task: Task | null };
 
-const NO_ARGS = new Set(['leave', 'addBot', 'removeBot', 'start', 'grab', 'heckle', 'skip', 'again', 'abort']);
+const NO_ARGS = new Set<string>([...LOBBY_NO_ARGS, 'grab', 'heckle', 'skip']);
 
 /** Shape check for anything a socket sends. Deeper validation (whose card, which phase) is the game's job. */
 export function isClientMessage(x: unknown): x is ClientMessage {
@@ -42,21 +34,11 @@ export function isClientMessage(x: unknown): x is ClientMessage {
   if (typeof m.type !== 'string') return false;
   if (NO_ARGS.has(m.type)) return true;
   switch (m.type) {
-    case 'watch':
-      return typeof m.on === 'boolean';
-    case 'join':
-      return (
-        (m.name === undefined || typeof m.name === 'string') &&
-        (m.token === undefined || (typeof m.token === 'string' && m.token.length <= 64)) &&
-        (m.watch === undefined || typeof m.watch === 'boolean')
-      );
-    case 'rename':
-      return typeof m.name === 'string' && m.name.length <= 64;
     case 'settings':
       return m.rounds === undefined || typeof m.rounds === 'number';
     case 'pass':
       return isCard(m.card);
     default:
-      return false;
+      return isLobbyMessage(m);
   }
 }

@@ -1,17 +1,11 @@
 import type { ChatLine, Drawing, StateView, Task } from './types.js';
+import { LOBBY_NO_ARGS, isLobbyMessage, type LobbyMessage } from '@tggame/base/party/protocol';
 
 // ---- client → server
 
 export type ClientMessage =
-  | { type: 'join'; name?: string; token?: string; watch?: boolean }
-  /** Only watch from now on (`on`), or ask for a seat again. */
-  | { type: 'watch'; on: boolean }
-  | { type: 'leave' }
-  | { type: 'rename'; name: string }
-  | { type: 'addBot' }
-  | { type: 'removeBot' }
+  | LobbyMessage
   | { type: 'settings'; rounds?: number; hints?: boolean }
-  | { type: 'start' }
   /** Drawer: append points to stroke `i` (the last stroke, or a new one right after it). `f: 1` makes a new stroke a bucket fill. */
   | { type: 'ink'; i: number; c: number; w: number; p: unknown[]; f?: 1 }
   | { type: 'undo' }
@@ -19,9 +13,7 @@ export type ClientMessage =
   | { type: 'pass' }
   /** Chat and guesses share one line; `to` makes it a whisper. */
   | { type: 'chat'; text: string; to?: string }
-  | { type: 'boot'; playerId: string }
-  | { type: 'again' }
-  | { type: 'abort' };
+  | { type: 'boot'; playerId: string };
 
 // ---- server → client
 
@@ -43,7 +35,7 @@ export type ServerMessage =
   | InkEvent
   | { type: 'chat'; lines: ChatLine[] };
 
-const NO_ARGS = new Set(['leave', 'addBot', 'removeBot', 'start', 'undo', 'clear', 'pass', 'again', 'abort']);
+const NO_ARGS = new Set<string>([...LOBBY_NO_ARGS, 'undo', 'clear', 'pass']);
 
 const isId = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 16;
 
@@ -54,16 +46,6 @@ export function isClientMessage(x: unknown): x is ClientMessage {
   if (typeof m.type !== 'string') return false;
   if (NO_ARGS.has(m.type)) return true;
   switch (m.type) {
-    case 'watch':
-      return typeof m.on === 'boolean';
-    case 'join':
-      return (
-        (m.name === undefined || typeof m.name === 'string') &&
-        (m.token === undefined || (typeof m.token === 'string' && m.token.length <= 64)) &&
-        (m.watch === undefined || typeof m.watch === 'boolean')
-      );
-    case 'rename':
-      return typeof m.name === 'string' && m.name.length <= 64;
     case 'settings':
       return (m.rounds === undefined || typeof m.rounds === 'number') && (m.hints === undefined || typeof m.hints === 'boolean');
     case 'ink':
@@ -73,6 +55,6 @@ export function isClientMessage(x: unknown): x is ClientMessage {
     case 'boot':
       return isId(m.playerId);
     default:
-      return false;
+      return isLobbyMessage(m);
   }
 }

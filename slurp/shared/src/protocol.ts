@@ -1,24 +1,16 @@
 import { DIFFICULTIES } from './constants.js';
 import type { Difficulty, FoodInit, FoodMove, Fx, HoleSnap, StateView } from './types.js';
+import { LOBBY_NO_ARGS, isLobbyMessage, type LobbyMessage } from '@tggame/base/party/protocol';
 
 // ---- client → server
 
 export type ClientMessage =
-  | { type: 'join'; name?: string; token?: string; watch?: boolean }
-  /** Only watch from now on (`on`), or ask for a seat again. */
-  | { type: 'watch'; on: boolean }
-  | { type: 'leave' }
-  | { type: 'rename'; name: string }
-  | { type: 'addBot' }
-  | { type: 'removeBot' }
+  | LobbyMessage
   | { type: 'settings'; difficulty?: Difficulty; finale?: boolean }
-  | { type: 'start' }
   /** Where this player's hole should head, in table coordinates. */
   | { type: 'aim'; x: number; y: number }
   /** Set off the power this player's hole is carrying. */
-  | { type: 'use' }
-  | { type: 'again' }
-  | { type: 'abort' };
+  | { type: 'use' };
 
 // ---- server → client
 
@@ -57,7 +49,7 @@ export type ServerMessage =
   | CourseMessage
   | SnapMessage;
 
-const NO_ARGS = new Set(['leave', 'addBot', 'removeBot', 'start', 'again', 'abort', 'use']);
+const NO_ARGS = new Set<string>([...LOBBY_NO_ARGS, 'use']);
 
 /** Shape check for anything a socket sends. Deeper validation (who, which phase) is the game's job. */
 export function isClientMessage(x: unknown): x is ClientMessage {
@@ -66,21 +58,11 @@ export function isClientMessage(x: unknown): x is ClientMessage {
   if (typeof m.type !== 'string') return false;
   if (NO_ARGS.has(m.type)) return true;
   switch (m.type) {
-    case 'watch':
-      return typeof m.on === 'boolean';
-    case 'join':
-      return (
-        (m.name === undefined || typeof m.name === 'string') &&
-        (m.token === undefined || (typeof m.token === 'string' && m.token.length <= 64)) &&
-        (m.watch === undefined || typeof m.watch === 'boolean')
-      );
-    case 'rename':
-      return typeof m.name === 'string' && m.name.length <= 64;
     case 'settings':
       return (m.difficulty === undefined || (DIFFICULTIES as readonly unknown[]).includes(m.difficulty)) && (m.finale === undefined || typeof m.finale === 'boolean');
     case 'aim':
       return Number.isFinite(m.x) && Number.isFinite(m.y);
     default:
-      return false;
+      return isLobbyMessage(m);
   }
 }
