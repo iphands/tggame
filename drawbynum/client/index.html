@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+    <meta name="theme-color" content="#2b59c3" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="By Number" />
+    <title>Draw by Number</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="game">
+      <header id="top">
+        <button id="back" class="icon-btn" type="button" aria-label="Back to the pictures" hidden>←</button>
+        <span id="logo" class="logo mini" aria-hidden="true"><span class="logo-a">Draw by Number</span></span>
+        <span id="progress" hidden></span>
+        <span class="spacer"></span>
+        <span id="tools"></span>
+        <button id="mute" class="icon-btn" type="button" aria-label="Sound"></button>
+      </header>
+      <div id="screen"></div>
+    </div>
+
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

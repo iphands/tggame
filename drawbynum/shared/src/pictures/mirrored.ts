@@ -1,0 +1,173 @@
+/** Pictures that are the same on both sides: only the left half is drawn. */
+import type { Art } from '../puzzle.js';
+import { mirror } from './util.js';
+
+const INK = '#1f2440';
+
+export const mushroom: Art = {
+  id: 'mushroom',
+  title: 'Mushroom',
+  palette: { k: INK, r: '#ff5d73', w: '#ffffff', c: '#ffe8c2' },
+  rows: mirror([
+    '....kkkk',
+    '..kkrrrr',
+    '.krrrwwr',
+    'krrrrwwr',
+    'krwwrrrr',
+    'krwwrrrr',
+    'krrrrrrr',
+    'kkkkkkkk',
+    '..kccccc',
+    '..kcckcc',
+    '..kcckcc',
+    '..kccccc',
+    '...kcccc',
+    '....kkkk',
+    '........',
+    '........',
+  ]),
+};
+
+export const cat: Art = {
+  id: 'cat',
+  title: 'Cat',
+  palette: { k: INK, o: '#ff8c42', g: '#3ddc97', w: '#ffffff', p: '#ff9fb2' },
+  rows: mirror([
+    '........',
+    '.kk.....',
+    '.kok....',
+    '.kook...',
+    '.koookkk',
+    '.koooooo',
+    'kooooooo',
+    'koogkooo',
+    'koogkooo',
+    'kooooooo',
+    'kooooowp',
+    'koooowww',
+    '.koooowk',
+    '..kkoooo',
+    '....kkkk',
+    '........',
+  ]),
+};
+
+export const flower: Art = {
+  id: 'flower',
+  title: 'Flower',
+  palette: { p: '#ff5d73', y: '#ffd23f', g: '#2a9d7c', l: '#3ddc97' },
+  rows: mirror([
+    '......pp',
+    '.....ppp',
+    '..pppppp',
+    '.ppppyyy',
+    '.pppyyyy',
+    '.pppyyyy',
+    '.ppppyyy',
+    '..pppppp',
+    '.....ppp',
+    '......pp',
+    '.......g',
+    '..ll...g',
+    '.llll..g',
+    '..llllgg',
+    '....lllg',
+    '.......g',
+  ]),
+};
+
+export const ghost: Art = {
+  id: 'ghost',
+  title: 'Ghost',
+  palette: { k: INK, w: '#f4f5fb', s: '#c9cde6', b: '#ff9fb2' },
+  rows: mirror([
+    '....kkkk',
+    '..kkwwww',
+    '.kwwwwww',
+    '.kwwwwww',
+    'kwwwkkww',
+    'kwwwkkww',
+    'kwwwkkww',
+    'kwwbwwww',
+    'kwwwwwkk',
+    'kwwwwwww',
+    'kwwwwwww',
+    'kswwwwww',
+    'kswwwwww',
+    'kwwkkwwk',
+    '.kk..kk.',
+    '........',
+  ]),
+};
+
+export const tree: Art = {
+  id: 'tree',
+  title: 'Apple tree',
+  palette: { g: '#2a9d7c', l: '#3ddc97', r: '#ff5d73', t: '#8a5a3c' },
+  rows: mirror([
+    '.....ggg',
+    '...ggglg',
+    '..ggllgg',
+    '.gglgggg',
+    '.ggggrgg',
+    'gglggggl',
+    'ggggglgg',
+    'grgggggg',
+    '.ggglggg',
+    '..gggggr',
+    '....gggt',
+    '......tt',
+    '......tt',
+    '......tt',
+    '.....ttt',
+    '........',
+  ]),
+};
+
+export const rocket: Art = {
+  id: 'rocket',
+  title: 'Rocket',
+  palette: { k: INK, r: '#ff5d73', w: '#f4f5fb', b: '#7bdff2', o: '#ff8c42', f: '#ffd23f' },
+  rows: mirror([
+    '.......k',
+    '......kr',
+    '.....krr',
+    '.....krr',
+    '....kwww',
+    '....kwkk',
+    '....kwkb',
+    '....kwkb',
+    '....kwkk',
+    '...kkwww',
+    '..krkwww',
+    '.krrkwww',
+    '.krkkkkk',
+    '.kk..off',
+    '......of',
+    '.......f',
+  ]),
+};
+
+export const butterfly: Art = {
+  id: 'butterfly',
+  title: 'Butterfly',
+  palette: { k: INK, p: '#9b5de5', b: '#7bdff2', y: '#ffd23f', o: '#ff8c42' },
+  rows: mirror([
+    '..kkkkk...k.',
+    '.kpppppkk..k',
+    'kppbbpppkk.k',
+    'kpbbbbppppkk',
+    'kpbyybbpppkk',
+    'kpbyybbpppkk',
+    'kppbbbppppkk',
+    '.kpppppppkkk',
+    '..kkkkkkkkkk',
+    '..koooooookk',
+    '.kooyyooookk',
+    '.kooyyoookkk',
+    '.koooooook.k',
+    '..kooookk...',
+    '...kkkk.....',
+    '............',
+  ]),
+};

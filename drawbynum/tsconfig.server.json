@@ -1,0 +1,11 @@
+{
+  "extends": "../base/config/tsconfig.server.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": "."
+  },
+  "include": [
+    "server/src",
+    "shared/src"
+  ]
+}

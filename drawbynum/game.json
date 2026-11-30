@@ -1,0 +1,9 @@
+{
+  "title": "Draw by Number",
+  "tagline": "Colour a pixel picture one number at a time, or turn a photo into one.",
+  "port": 8098,
+  "players": "1 player",
+  "accent": "#ff8c42",
+  "order": 9,
+  "phases": { "play": "Open" }
+}

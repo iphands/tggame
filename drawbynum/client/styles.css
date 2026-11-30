@@ -1,0 +1,318 @@
+/* Draw by Number: the sketchbook on the cobalt desk, with a board of numbered cells on it. */
+@import '@tggame/base/css/party.css';
+@import '@tggame/base/css/party-sketch.css';
+
+.spacer {
+  flex: 1;
+}
+
+#tools {
+  display: flex;
+  gap: 6px;
+}
+
+.icon-btn:disabled {
+  opacity: 0.35;
+}
+
+.icon-btn.on {
+  color: var(--ink);
+  background: var(--sun);
+}
+
+#top .logo.mini span {
+  white-space: nowrap;
+}
+
+a.btn {
+  text-decoration: none;
+  display: inline-grid;
+  place-items: center;
+}
+
+/* ---- the pictures */
+
+.screen.home {
+  align-items: stretch;
+  gap: 12px;
+  padding-top: 16px;
+}
+
+.screen.home > * {
+  width: min(100%, 760px);
+  margin-inline: auto;
+}
+
+.screen.home .section-title {
+  color: var(--paper);
+  margin-top: 6px;
+}
+
+.shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 12px;
+}
+
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 8px 6px;
+  color: var(--ink);
+  text-decoration: none;
+  text-align: center;
+  background: var(--paper);
+  border: var(--line);
+  border-radius: 12px 14px 11px 15px / 14px 11px 15px 12px;
+  box-shadow: 3px 4px 0 rgba(12, 20, 60, 0.35);
+  transition: translate 0.1s;
+}
+
+.tile:hover {
+  translate: 0 -2px;
+}
+
+.tile-art {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  background: var(--dots) 0 0 / 12px 12px;
+  border-radius: 6px;
+}
+
+.thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.tile-art.plus {
+  font: 56px/1 var(--display);
+  color: var(--muted);
+}
+
+.tile-name {
+  font-size: 0.9em;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tile-badge {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  display: grid;
+  place-items: center;
+  font-size: 0.8em;
+  background: var(--mint);
+  border: 2.5px solid var(--ink);
+  border-radius: 99px;
+}
+
+.tile-badge.going {
+  background: var(--sun);
+}
+
+.tile-remove {
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  font: 14px/1 system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  border: 2.5px solid var(--ink);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.daily {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 14px;
+  padding: 12px 14px;
+  text-align: left;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.daily .tile-art {
+  flex: none;
+  width: 96px;
+}
+
+.daily-words {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.daily-label {
+  font-size: 0.85em;
+  color: var(--muted);
+}
+
+.daily-name {
+  font: 1.7em/1 var(--display);
+}
+
+.daily-goal {
+  font-size: 0.85em;
+  color: var(--muted);
+}
+
+/* ---- colouring */
+
+.screen.play {
+  padding: 0;
+  gap: 0;
+  align-items: stretch;
+  overflow: hidden;
+}
+
+.board-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.board {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+
+.board.bucket {
+  cursor: cell;
+}
+
+.palette {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  background: rgba(15, 28, 84, 0.45);
+  border-top: 2px solid rgba(15, 22, 60, 0.5);
+}
+
+/* the shell already pads for the home bar; the palette sits on it */
+#game:has(.palette) {
+  padding-bottom: 0;
+}
+
+.palette::-webkit-scrollbar {
+  display: none;
+}
+
+.chip {
+  flex: none;
+  width: 52px;
+  height: 58px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font-family: system-ui, sans-serif;
+  color: #fff;
+  background: var(--c);
+  border: 2.5px solid var(--ink);
+  border-radius: 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: translate 0.1s, box-shadow 0.1s;
+}
+
+.chip.light {
+  color: var(--ink);
+}
+
+.chip-n {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.chip-left {
+  font-size: 11px;
+  opacity: 0.85;
+}
+
+.chip.on {
+  translate: 0 -5px;
+  box-shadow: 0 0 0 3px var(--paper), 0 0 0 5.5px var(--ink);
+}
+
+.chip.done {
+  opacity: 0.45;
+}
+
+.end {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: min(100% - 24px, 560px);
+  margin: 0 auto calc(12px + env(safe-area-inset-bottom));
+  padding: 12px;
+}
+
+.end .row {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+/* ---- from a photo */
+
+.screen.create .sheet {
+  width: min(100%, 460px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 16px;
+  text-align: center;
+}
+
+.frame-wrap {
+  width: min(100%, 52dvh);
+  aspect-ratio: 1;
+  border: var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  /* shows through where the photo is see-through */
+  background: repeating-conic-gradient(#e6e8f2 0% 25%, #fff 0% 50%) 0 0 / 20px 20px;
+}
+
+.frame {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+
+.levels {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}

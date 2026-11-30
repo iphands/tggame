@@ -12,7 +12,8 @@
     "spoons",
     "slurp",
     "lightbike",
-    "hilderbeast"
+    "hilderbeast",
+    "drawbynum"
   ],
   "scripts": {
     "build": "npm run build -w @tggame/base && npm run build --workspaces --if-present",
