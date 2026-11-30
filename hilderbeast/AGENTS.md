@@ -20,7 +20,10 @@ loop come from `slurp/`. Shared code is imported from `@tggame/base`. Read `READ
 | `client/src/predict.ts` | our own body carried forward from a snapshot through the sticks sent since |
 | `client/src/screens/play.ts` | canvas, camera, the dark, HUD, minimap, the frame loop |
 | `client/src/input.ts` | keys, thumb stick and the two pads, read as one set of controls |
-| `client/src/art.ts` | house, Cousins, Beasts, pills, doors, chores: all drawn in code |
+| `client/src/art.ts` | house (floors, standing walls, traps), Cousins, Beasts, pills, doors, chores: all drawn in code |
+| `client/src/dressing.ts` | how a map is dressed, worked out once from the map: each room's floor, rugs, windows, which wall faces show. No canvas, so it is tested |
+| `client/src/light.ts` | sight as light: the lamp we see by and the moonlight on the rest, multiplied over the picture |
+| `client/src/juice.ts` | dust, sparks and rings, and each body's hop and after-images |
 
 ## Rules that must hold
 
@@ -56,6 +59,14 @@ loop come from `slurp/`. Shared code is imported from `@tggame/base`. Read `READ
 - **Walls are thinner than their squares.** A `#` square is a bar `WALL_T` thick joined to its
   wall neighbours (a block of four is filled), listed in `GameMap.walls`. Collision (`pushOut`),
   sight (`rayDist`) and drawing all go by those pieces; only the bots' paths go by squares.
+- **The look is drawing only.** The lamp (`light.ts`) is cut to the very outline the dark was
+  (`sightPath` in `play.ts`), dust and sparks are clipped to it, and nothing is drawn for a body
+  the snapshot did not carry: a prettier house must never show more than the server sent. A wall's
+  top is drawn exactly on its bar and its face hangs below (`WALL_H`), bodies in front, so nobody
+  is ever hidden behind one. Floors, rugs and windows (`dressing.ts`) are decoration: nothing
+  bumps into them. The floor is one cached picture (`housePicture`); only traps, walls and bodies
+  are drawn each frame. Everything that only adds motion (hops, dust, after-images, the camera's
+  lean and thump) is off under `reducedMotion()`.
 - **Outside the house is nothing.** A wall square with no floor anywhere round it has no bars, is
   not drawn, and lights nothing on the minimap. `GameMap.zone` says which room each floor square
   is in (-1 for passages); floors are drawn and named by it.
