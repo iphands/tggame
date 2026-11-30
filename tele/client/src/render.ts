@@ -2,6 +2,7 @@
 import { PAGE_H, PAGE_W } from '../../shared/src/constants';
 import type { Drawing, Page } from '../../shared/src/types';
 import { reducedMotion } from '@tggame/base/client/dom';
+import { downloadBlob } from '@tggame/base/client/download';
 import { paint, paintFill, paintStroke } from '@tggame/base/party/draw/paint';
 import { isFill } from '@tggame/base/party/draw/fill';
 
@@ -121,10 +122,6 @@ export function downloadBook(pages: Page[], nameOf: (id: string) => string, owne
   ctx.fillText('Doodle Telephone', W / 2, H - 22);
   canvas.toBlob((blob) => {
     if (!blob) return;
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `doodle-telephone-${owner.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase() || 'book'}.png`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    downloadBlob(blob, `doodle-telephone-${owner.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase() || 'book'}.png`);
   }, 'image/png');
 }

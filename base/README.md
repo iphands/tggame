@@ -6,7 +6,7 @@ a game.
 | Folder | What | Used by |
 |---|---|---|
 | `src/server/` | `http` (static client, `/health`, placeholder page, WebSocket server, ping), `peers` (`pump`: budget, parse, the game's check and handler; `reclaimSeat`, `abandonWatch`, `send`), `loop` (`fixedLoop`) | all games |
-| `src/client/` | `dom`, `fx` (confetti, toast), `textedit`, `storage`, `audio` engine and the common cues, `net` (`SocketClient`, `wsUrl`), `clock`, `lag`, `netMeter`, `interp` (snapshot buffer), `watch`, `rename`, `noZoom` | all games |
+| `src/client/` | `dom`, `fx` (confetti, toast), `textedit`, `storage`, `audio` engine and the common cues, `download` (a file made in the page), `net` (`SocketClient`, `wsUrl`), `clock`, `lag`, `netMeter`, `interp` (snapshot buffer), `watch`, `rename`, `noZoom` | all games |
 | `src/party/` | server: `roster` (host, bots, names, colours, seats, joining), `protocol` (the lobby messages). client: `store`, `shell` (the page around a game), `lobby` (`lobbyKit`), `watchRow`, `draw/` (page, pens, stroke checks, fill, paint). `types` (`SeatView`) | the six party games |
 | `src/platformer/` | `sim` (movement helpers both sides run), `protocol` (stamps, the core messages), `stamps` (the client's lead), `server/` (`Table`: seats, bots, lobby, command lines, the tick clock; `servePlatformer`), `client/` (socket, store, start-up, lobby overlay), art (`color`, `themes`, `sprites`), `controls`, `quality`, `particles`, `audio`, `perfMeter`, `levels` core, constants, wire types | `arena`, `runner` |
 | `src/shared/` | `text` (names, lines, word comparison, `pickLine`), `rng` (`Rng`, `makeRng`, `pick`, `randRange`), `names` (unique names, bot names, free colours), `loop` (the tick constants) | server and browser |
