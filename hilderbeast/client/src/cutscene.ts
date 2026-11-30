@@ -48,6 +48,7 @@ export const SAYINGS = [
   "That's perfik",
   "I'm horrified",
   "That's hideous",
+  "Hell no, you know I don't eat anything like that",
 ];
 
 /** When, in the 4 seconds, she bites and when the Cousin turns. Her say comes first, early, over the top of the bite. */
