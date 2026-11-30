@@ -20,31 +20,36 @@ import {
   F_HURT,
   F_OUT,
   F_PORTAL,
+  F_SCARE_SHIFT,
   F_SLOW,
   F_WORK,
   NOISE_SHOW_MS,
+  PILL_ENERGY,
   PORTALS_ON,
+  SCARE_MAX,
   SIGHT_R,
   SPEEDS,
   TASK_R,
   TILE,
   tasksNeeded,
 } from '../../../shared/src/constants';
-import { T_GOO, kindAt, roomAt } from '../../../shared/src/map';
+import { SPIKES_UP, T_GOO, T_SPIKE, kindAt, roomAt, spikesAt } from '../../../shared/src/map';
 import { MAPS } from '../../../shared/src/maps';
 import { moveBody, rayDist, sees, speedOf } from '../../../shared/src/sim';
 import type { Fx } from '../../../shared/src/types';
-import { INK, NIGHT, PORTAL_COLORS, drawBody, drawExit, drawHouse, drawPill, drawPortal, drawTask, mapPicture } from '../art';
+import { INK, NIGHT, PORTAL_COLORS, drawBody, drawCastShadow, drawExit, drawLantern, drawPill, drawPillGlow, drawPortal, drawTask, drawTraps, drawWalls, housePicture, mapPicture, moonSpots } from '../art';
 import { buzz, sfx } from '../audio';
 import { endCutscene, playCutscene } from '../cutscene';
 import { createInput } from '../input';
+import { createJuice } from '../juice';
+import { BEAST_LAMP, COUSIN_LAMP, createLamp, type Glow } from '../light';
 import { clockLeft, goLeft, live } from '../live';
 import { noteStick, predictBody, type SentStick } from '../predict';
 import { isSeated, nameOf, player, send, store } from '../store';
 import type { Screen } from './index';
 
 type BodyView = { id: string; x: number; y: number; flags: number; facing: number };
-type Float = { x: number; y: number; at: number; text: string };
+type Float = { x: number; y: number; at: number; text: string; color?: string };
 
 /** The drawn body jumps to the forecast when it is this far from it (a Beast door, a new round). */
 const SNAP_UNITS = 120;
@@ -56,7 +61,14 @@ const RESEND_MS = 1000;
 const RAYS = 360;
 /** How far light spills into a wall, so its face is lit. */
 const WALL_GLOW = 9;
-const FOG = 'rgba(8,6,16,0.74)';
+const COS = Float32Array.from({ length: RAYS }, (_, i) => Math.cos((i / RAYS) * Math.PI * 2));
+const SIN = Float32Array.from({ length: RAYS }, (_, i) => Math.sin((i / RAYS) * Math.PI * 2));
+/** How far ahead of us the camera looks, the way we are running, in world units. */
+const LEAN = 46;
+/** The floor of the house is kept as one picture, of no more than this many pixels. */
+const FLOOR_PIXELS = 8_000_000;
+/** How long the ! stays over our head when a Beast comes into sight. */
+const ALERT_MS = 900;
 /** How much larger everybody is drawn for a screen that shows the whole house. */
 const WATCH_SCALE = 2.2;
 /** Minimap pixels per square. */
@@ -91,7 +103,8 @@ export function playScreen(): Screen {
   const el = h('section', { class: 'screen play' }, canvas, hud);
 
   const input = createInput(el, boostPad, actPad);
-  const view = { x: MAP.w / 2, y: MAP.h / 2, scale: 1, cw: 1, ch: 1 };
+  /** `want` is the scale the camera is easing to; `sx`, `sy` are this frame's shake, in CSS pixels. */
+  const view = { x: MAP.w / 2, y: MAP.h / 2, scale: 1, want: 1, cw: 1, ch: 1, sx: 0, sy: 0 };
   /** Our own body, moved here ahead of the server so it answers the thumb at once. */
   const self = { x: 0, y: 0, ready: false };
   /** The stick positions sent lately: the body is carried forward through them from each snapshot. */
@@ -126,9 +139,42 @@ export function playScreen(): Screen {
   /** How far the drawn body was from the forecast, smoothed, for the net graph. */
   let offBy = 0;
   let shake = 0;
+  /** The camera's own scale, before the heart thumps it. */
+  let camScale = 1;
+  /** How far the camera is looking ahead of us, eased. */
+  const lean = { x: 0, y: 0 };
+  /** Where the stick is this frame: the camera leans that way. */
+  const pushed = { x: 0, y: 0 };
+  /** The heart's last thump, 1 fading to 0: the edge of the screen and the camera both go by it. */
+  let beat = 0;
+  /** How far we can see along each ray this frame, when the house is dark to us. */
+  const rays = new Float32Array(RAYS);
+  const lamp = createLamp();
+  const juice = createJuice();
+  /** Was a Beast in sight last frame, and when one last came into sight. */
+  let sawBeast = false;
+  let alertAt = -1e9;
+  /** Which pills were there last frame (-1 before the first), and how far into the round that frame was. */
+  let pillsWas = -1;
+  let timeWas = 0;
 
   // the walls and traps of the minimap never change: draw them once
   const miniWalls = mapPicture(MAP, MINI);
+  // nor does the floor of the house: it is drawn once, at the size the screen needs, and again only if that changes
+  let floorPic: HTMLCanvasElement | null = null;
+  let floorK = 0;
+  /** A font that arrives late would leave the room names in the wrong hand: draw the floor again. */
+  const floorStale = (): void => {
+    floorPic = null;
+  };
+  document.fonts?.addEventListener('loadingdone', floorStale);
+  const moons = moonSpots(MAP);
+  const spikeSquares: [number, number][] = [];
+  const gooSquares: [number, number][] = [];
+  MAP.kind.forEach((kind, i) => {
+    if (kind === T_SPIKE) spikeSquares.push([i % MAP.cols, Math.floor(i / MAP.cols)]);
+    else if (kind === T_GOO) gooSquares.push([i % MAP.cols, Math.floor(i / MAP.cols)]);
+  });
 
   // ---- what we know
 
@@ -198,6 +244,7 @@ export function playScreen(): Screen {
         if (e[2] === me) {
           sfx.pill();
           buzz(10);
+          if (self.ready) floats.push({ x: self.x, y: self.y - 26, at: performance.now(), text: `+${PILL_ENERGY}`, color: '#ffd23f' });
         }
         break;
       case 't':
@@ -266,6 +313,7 @@ export function playScreen(): Screen {
     const id = selfId();
     const shown = bodies.find((o) => o.id === id);
     const latest = live.buffer.latest?.bodies.find((o) => o[0] === id);
+    pushed.x = pushed.y = 0;
     if (!shown || !latest || latest[3] & F_OUT) {
       self.ready = false;
       return;
@@ -313,7 +361,11 @@ export function playScreen(): Screen {
       if (!self.ready) sticks.length = 0;
       self.ready = true;
     }
-    if (steering) moveBody(self, ctl.x * speed * dt, ctl.y * speed * dt, MAP, ghost);
+    if (steering) {
+      moveBody(self, ctl.x * speed * dt, ctl.y * speed * dt, MAP, ghost);
+      pushed.x = ctl.x;
+      pushed.y = ctl.y;
+    }
     // the server has the last word: close on the forecast, which is its word carried forward
     const pull = Math.min(1, dt * (steering ? 8 : 20));
     self.x += (ahead.x - self.x) * pull;
@@ -344,17 +396,24 @@ export function playScreen(): Screen {
     if (self.ready) {
       // enough to see as far as the eye does along the long side of the screen
       scale = Math.max(view.cw, view.ch) / (SIGHT_R * 2.3);
-      x = self.x;
-      y = self.y;
+      // the camera looks a little ahead, the way we are running: only the picture moves, we are where we are
+      const still = reducedMotion();
+      lean.x += ((still ? 0 : pushed.x * LEAN) - lean.x) * Math.min(1, dt * 2.2);
+      lean.y += ((still ? 0 : pushed.y * LEAN) - lean.y) * Math.min(1, dt * 2.2);
+      x = self.x + lean.x;
+      y = self.y + lean.y;
     } else {
       scale = Math.min(view.cw / MAP.w, view.ch / MAP.h);
       x = MAP.w / 2;
       y = MAP.h / 2;
     }
+    view.want = scale;
     if (!camReady) {
-      view.scale = scale;
+      camScale = scale;
       camReady = true;
-    } else view.scale += (scale - view.scale) * Math.min(1, dt * 3);
+    } else camScale += (scale - camScale) * Math.min(1, dt * 3);
+    // and thumps with the heart when a Beast is near
+    view.scale = camScale * (1 + (self.ready ? 0.022 * beat * dread : 0));
     // at the edge of the house the camera stops short, so the screen shows house rather than night
     const halfW = view.cw / 2 / view.scale;
     const halfH = view.ch / 2 / view.scale;
@@ -362,17 +421,35 @@ export function playScreen(): Screen {
     view.y = MAP.h > 2 * halfH ? Math.min(MAP.h - halfH, Math.max(halfH, y)) : MAP.h / 2;
   }
 
-  /** The outline of everything in sight from `(x, y)`. */
-  function sightPath(x: number, y: number): void {
-    ctx.moveTo(x + Math.min(SIGHT_R, rayDist(MAP, x, y, 1, 0, SIGHT_R) + WALL_GLOW), y);
-    for (let i = 1; i < RAYS; i++) {
-      const a = (i / RAYS) * Math.PI * 2;
-      const dx = Math.cos(a);
-      const dy = Math.sin(a);
-      const d = Math.min(SIGHT_R, rayDist(MAP, x, y, dx, dy, SIGHT_R) + WALL_GLOW);
-      ctx.lineTo(x + dx * d, y + dy * d);
+  /** How far we can see each way from where we stand: worked out once a frame, used by everything that goes by sight. */
+  function castRays(): void {
+    for (let i = 0; i < RAYS; i++) rays[i] = rayDist(MAP, self.x, self.y, COS[i], SIN[i], SIGHT_R);
+  }
+
+  /** The outline of everything in sight, as a path on `c`. Light spills a little way into a wall, so its top is lit. */
+  function sightPath(c: CanvasRenderingContext2D): void {
+    for (let i = 0; i < RAYS; i++) {
+      const d = Math.min(SIGHT_R, rays[i] + WALL_GLOW);
+      if (i) c.lineTo(self.x + COS[i] * d, self.y + SIN[i] * d);
+      else c.moveTo(self.x + COS[i] * d, self.y + SIN[i] * d);
     }
-    ctx.closePath();
+    c.closePath();
+  }
+
+  /** Set a canvas to draw in world units through the camera, `px` pixels to the CSS pixel. */
+  function aim(c: CanvasRenderingContext2D, px: number): void {
+    const k = px * view.scale;
+    c.setTransform(k, 0, 0, k, px * (view.cw / 2 + view.sx) - view.x * k, px * (view.ch / 2 + view.sy) - view.y * k);
+  }
+
+  /** The floor of the house as a picture sharp enough for this screen. */
+  function floor(dpr: number): HTMLCanvasElement {
+    const want = Math.min(2, Math.sqrt(FLOOR_PIXELS / (MAP.w * MAP.h)), Math.ceil(view.want * dpr * 4) / 4);
+    if (!floorPic || want > floorK || want < floorK * 0.5) {
+      floorPic = housePicture(MAP, want);
+      floorK = want;
+    }
+    return floorPic;
   }
 
   function label(text: string, x: number, y: number, color: string): void {
@@ -391,30 +468,35 @@ export function playScreen(): Screen {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const { cw, ch, scale } = view;
     const s = store.state!;
+    /** The extra motion, for everyone who has not asked for less. */
+    const lively = !reducedMotion();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = NIGHT;
     ctx.fillRect(0, 0, cw, ch);
-    ctx.translate(cw / 2, ch / 2);
+    view.sx = view.sy = 0;
     if (shake > 0) {
-      ctx.translate((Math.random() - 0.5) * 14 * shake, (Math.random() - 0.5) * 14 * shake);
+      view.sx = (Math.random() - 0.5) * 14 * shake;
+      view.sy = (Math.random() - 0.5) * 14 * shake;
       shake = Math.max(0, shake - dt * 3);
     }
-    ctx.scale(scale, scale);
-    ctx.translate(-view.x, -view.y);
+    aim(ctx, dpr);
     const x0 = view.x - cw / 2 / scale - 20;
     const x1 = view.x + cw / 2 / scale + 20;
     const y0 = view.y - ch / 2 / scale - 20;
     const y1 = view.y + ch / 2 / scale + 20;
+    const inView = (x: number, y: number, pad: number): boolean => x > x0 - pad && x < x1 + pad && y > y0 - pad && y < y1 + pad;
     // how far into the round we are: the spikes go by it, here just as on the server
     const timeMs = (s.round?.clockMs ?? 0) - clockLeft(now, netClock.rtt / 2);
-    drawHouse(ctx, MAP, x0, y0, x1, y1, timeMs, now);
+    ctx.drawImage(floor(dpr), 0, 0, MAP.w, MAP.h);
+    drawTraps(ctx, MAP, x0, y0, x1, y1, timeMs, now);
+    drawWalls(ctx, MAP, x0, y0, x1, y1);
 
     (PORTALS_ON ? MAP.portals : []).forEach((p, i) => {
       if (flares[i] > 0) flares[i] = Math.max(0, flares[i] - dt * 1.6);
       drawPortal(ctx, p.x, p.y, now, flares[i], i >> 1);
     });
+    const open = escape() && s.round ? openCount() : 0;
     if (escape() && s.round) {
-      const open = openCount();
       s.round.tasks.forEach((spot, i) => {
         const t = MAP.tasks[spot];
         const busy = bodies.some((b) => b.flags & F_WORK && Math.hypot(b.x - t.x, b.y - t.y) <= TASK_R + 4);
@@ -422,47 +504,97 @@ export function playScreen(): Screen {
       });
       exitSpots.forEach((e, i) => drawExit(ctx, e.x, e.y, i < open, now));
     }
-    MAP.pills.forEach((p, i) => drawPill(ctx, p.x, p.y, now, ((live.pills >> i) & 1) === 1));
+    MAP.pills.forEach((p, i) => {
+      const there = ((live.pills >> i) & 1) === 1;
+      if (there && lively && inView(p.x, p.y, 40)) drawPillGlow(ctx, p.x, p.y, now, i);
+      drawPill(ctx, p.x, p.y, now, there);
+      // a pill that was there a frame ago and is not now was taken: it bursts
+      if (!there && pillsWas >= 0 && (pillsWas >> i) & 1 && lively) juice.burst(p.x, p.y);
+    });
+    pillsWas = live.pills;
 
     const me = bodies.find((b) => b.id === s.selfId);
     // a ghost sees the whole house: the dark is for the living
     const lit = self.ready && !!me && !(me.flags & F_GHOST);
+    if (lit) castRays();
     const sorted = bodies.filter((b) => !(b.flags & (F_PORTAL | F_OUT))).sort((a, b) => a.y - b.y);
     // our own side is always sent, wall or no wall: those out of sight are drawn over the dark, as markers
     const unseen = lit ? sorted.filter((b) => b.id !== s.selfId && !sees(MAP, self.x, self.y, b.x, b.y, SIGHT_R * 0.9)) : [];
+    const shown = sorted.filter((b) => !unseen.includes(b));
     // with the whole house on screen (a TV, or anyone only watching) everybody is drawn larger, to be seen across a room
     const big = self.ready ? 1 : WATCH_SCALE;
-    for (const b of sorted) {
-      if (unseen.includes(b)) continue;
-      if (big === 1) drawBody(ctx, b.x, b.y, colorOf(b.id), b.facing, b.flags, now);
-      else {
+
+    // the little things: spikes spark as they come up, the goo bubbles
+    if (lively) {
+      if (Math.abs(timeMs - timeWas) < 500) {
+        for (const [c, r] of spikeSquares) {
+          const sx = (c + 0.5) * TILE;
+          const sy = (r + 0.5) * TILE;
+          if (inView(sx, sy, 0) && spikesAt(timeMs, c, r) === SPIKES_UP && spikesAt(timeWas, c, r) !== SPIKES_UP) juice.sparks(sx, sy);
+        }
+      }
+      if (gooSquares.length && Math.random() < dt * 5) {
+        const [c, r] = gooSquares[Math.floor(Math.random() * gooSquares.length)];
+        const gx = (c + 0.2 + Math.random() * 0.6) * TILE;
+        const gy = (r + 0.2 + Math.random() * 0.6) * TILE;
+        if (inView(gx, gy, 0)) juice.bubble(gx, gy);
+      }
+    }
+    timeWas = timeMs;
+    juice.step(dt, now);
+
+    // everybody but us throws a shadow away from our light
+    if (lit) for (const b of shown) if (b.id !== s.selfId && !(b.flags & F_GHOST)) drawCastShadow(ctx, self.x, self.y, b.x, b.y, (b.flags & F_BEAST) !== 0);
+
+    const body = (b: BodyView): void => {
+      const beast = (b.flags & F_BEAST) !== 0;
+      const wades = !beast && !(b.flags & F_GHOST) && kindAt(MAP, b.x, b.y) === T_GOO;
+      const trail = juice.follow(b.id, b.x, b.y, b.facing, b.flags, now, wades, lively && !(b.flags & F_GHOST));
+      const color = colorOf(b.id);
+      if (big !== 1) {
         ctx.save();
         ctx.translate(b.x, b.y);
         ctx.scale(big, big);
-        drawBody(ctx, 0, 0, colorOf(b.id), b.facing, b.flags, now);
-        ctx.restore();
+        ctx.translate(-b.x, -b.y);
       }
-      if (b.id !== s.selfId) label(nameOf(b.id), b.x, b.y - 26 * big - (b.flags & F_BEAST ? 14 * big : 0), '#f4ecd8');
-    }
+      // at a boost or a dash: where they were a moment ago, fading
+      if (lively && b.flags & (F_BOOST | F_DASH)) {
+        for (let k = 4; k >= 1; k--) {
+          const was = trail.was[trail.was.length - 1 - k * 2];
+          if (!was) continue;
+          ctx.globalAlpha = 0.34 - k * 0.07;
+          drawBody(ctx, was.x, was.y, color, was.facing, was.flags & ~(SCARE_MAX << F_SCARE_SHIFT), now);
+        }
+        ctx.globalAlpha = 1;
+      }
+      drawBody(ctx, b.x, b.y, color, b.facing, b.flags, now, lively && juice.moving(trail, now) ? trail.walk : -1);
+      // the lamp we see by: a Cousin carries one, a Beast has her ears
+      if (lit && b.id === s.selfId && !(b.flags & (F_BEAST | F_CONVERT))) drawLantern(ctx, b.x, b.y, b.facing, now);
+      if (big !== 1) ctx.restore();
+      if (b.id !== s.selfId) label(nameOf(b.id), b.x, b.y - 26 * big - (beast ? 14 * big : 0), '#f4ecd8');
+    };
+    shown.forEach(body);
 
-    // the dark: everything our own eyes cannot reach
+    // dust, drops and sparks: only what is in sight, or a Beast round the corner would give herself away
+    ctx.save();
     if (lit) {
-      ctx.fillStyle = FOG;
       ctx.beginPath();
-      ctx.rect(x0, y0, x1 - x0, y1 - y0);
-      sightPath(self.x, self.y);
-      ctx.fill('evenodd');
-      // and a soft edge where sight gives out
-      ctx.save();
-      ctx.beginPath();
-      sightPath(self.x, self.y);
+      sightPath(ctx);
       ctx.clip();
-      const g = ctx.createRadialGradient(self.x, self.y, SIGHT_R * 0.6, self.x, self.y, SIGHT_R);
-      g.addColorStop(0, 'rgba(8,6,16,0)');
-      g.addColorStop(1, FOG);
-      ctx.fillStyle = g;
-      ctx.fillRect(self.x - SIGHT_R, self.y - SIGHT_R, SIGHT_R * 2, SIGHT_R * 2);
-      ctx.restore();
+    }
+    juice.draw(ctx);
+    ctx.restore();
+
+    // the dark: we see by our own light, as far as our eyes reach and no further; the rest is moonlight
+    if (lit) {
+      const glows: Glow[] = [];
+      MAP.pills.forEach((p, i) => (live.pills >> i) & 1 && inView(p.x, p.y, 60) && glows.push({ x: p.x, y: p.y, r: 54, rgb: '120,96,30', a: 0.9 }));
+      exitSpots.forEach((e, i) => i < open && inView(e.x, e.y, 100) && glows.push({ x: e.x, y: e.y, r: 96, rgb: '40,150,100', a: 0.8 }));
+      for (const m of moons) if (inView(m.x, m.y, 80)) glows.push({ x: m.x, y: m.y, r: 78, rgb: '70,95,160', a: 0.85 });
+      // a Beast in sight is given away by her ears
+      for (const b of shown) if (b.flags & F_BEAST && !(b.flags & F_CONVERT) && b.id !== s.selfId) glows.push({ x: b.x, y: b.y - 58, r: 74, rgb: '80,170,110', a: 0.7 });
+      lamp(ctx, { cw, ch, dpr, aim, path: sightPath, x: self.x, y: self.y, r: SIGHT_R, look: me.flags & F_BEAST ? BEAST_LAMP : COUSIN_LAMP, glows, motes: lively, now });
+      aim(ctx, dpr);
       for (const b of unseen) {
         ctx.globalAlpha = 0.8;
         ctx.fillStyle = colorOf(b.id);
@@ -481,6 +613,28 @@ export function playScreen(): Screen {
         label(nameOf(b.id), b.x, b.y - 13, '#f4ecd8');
         ctx.globalAlpha = 1;
       }
+    }
+
+    // a Beast has just come into sight of us, a Cousin: an ! over our head
+    const beastSeen = lit && sideOf(s.selfId) === 'c' && shown.some((b) => b.flags & F_BEAST && !(b.flags & F_CONVERT));
+    if (beastSeen && !sawBeast) alertAt = now;
+    sawBeast = beastSeen;
+    const since = (now - alertAt) / ALERT_MS;
+    if (lively && lit && since < 1) {
+      const pop = 1 + (since < 0.15 ? 1 - since / 0.15 : 0) * 0.8 + Math.sin(since * 30) * 0.04;
+      ctx.save();
+      ctx.translate(self.x, self.y - 44);
+      ctx.scale(pop, pop);
+      ctx.globalAlpha = since > 0.75 ? (1 - since) * 4 : 1;
+      ctx.font = '34px Chewy, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = INK;
+      ctx.strokeText('!', 0, 0);
+      ctx.fillStyle = '#ff5d73';
+      ctx.fillText('!', 0, 0);
+      ctx.restore();
     }
 
     // what a Beast heard: rings that spread and fade
@@ -514,7 +668,7 @@ export function playScreen(): Screen {
       ctx.lineWidth = 4;
       ctx.strokeStyle = INK;
       ctx.strokeText(f.text, f.x, f.y - t * 30);
-      ctx.fillStyle = '#ff5d73';
+      ctx.fillStyle = f.color ?? '#ff5d73';
       ctx.fillText(f.text, f.x, f.y - t * 30);
       ctx.globalAlpha = 1;
     }
@@ -674,8 +828,8 @@ export function playScreen(): Screen {
     const want = cousin ? (live.me?.[4] ?? 0) / DREAD_STEPS : 0;
     dread += (want - dread) * Math.min(1, dt * (want > dread ? 5 : 2));
     // it throbs with the heartbeat, unless the player has asked for less motion
-    const beat = reducedMotion() ? 0 : Math.max(0, 1 - (now - heartAt) / 260) * 0.12 * dread;
-    const shown = Math.round(Math.min(1, dread + beat) * 100);
+    beat = reducedMotion() ? 0 : Math.max(0, 1 - (now - heartAt) / 260);
+    const shown = Math.round(Math.min(1, dread + beat * 0.12 * dread) * 100);
     if (shown !== shownDread) {
       shownDread = shown;
       dreadEl.style.opacity = String(shown / 100);
@@ -710,6 +864,7 @@ export function playScreen(): Screen {
     update() {},
     destroy() {
       cancelAnimationFrame(raf);
+      document.fonts?.removeEventListener('loadingdone', floorStale);
       endCutscene();
       input.destroy();
       if (live.onEvent === onEvent) live.onEvent = null;
