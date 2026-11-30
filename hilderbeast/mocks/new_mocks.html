@@ -1,0 +1,1384 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Hilder Beast: new looks for the house</title>
+<style>
+  body { margin: 0; padding: 24px; font: 18px/1.35 'Patrick Hand', 'Comic Sans MS', sans-serif; color: #f4ecd8; background: radial-gradient(ellipse at 50% 0%, #4a3f6b, #2a2440 50%, #0c0a14); background-attachment: fixed; }
+  h1 { margin: 0 0 4px; font: 400 36px/1.1 Chewy, 'Patrick Hand', 'Comic Sans MS', sans-serif; color: #ffd23f; }
+  .lede { margin: 0 0 14px; max-width: 78ch; color: #cfc6e6; }
+  .bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 0 -24px 18px; padding: 10px 24px; background: rgba(18, 15, 28, 0.9); border-block: 2px solid #1f1a2e; font-size: 16px; color: #cfc6e6; }
+  .bar select, .bar button { font: inherit; color: #1f1a2e; background: #f4ecd8; border: 2px solid #1f1a2e; border-radius: 10px; padding: 3px 10px; cursor: pointer; }
+  .bar button { background: #ffd23f; min-width: 4.5em; }
+  kbd { font: 14px ui-monospace, Menlo, Consolas, monospace; color: #1f1a2e; background: #f4ecd8; border-radius: 5px; padding: 1px 6px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 500px), 1fr)); gap: 18px; }
+  .card { min-width: 0; display: flex; flex-direction: column; background: #f4ecd8; color: #1f1a2e; border: 3px solid #1f1a2e; border-radius: 20px 14px 22px 13px / 13px 22px 14px 20px; box-shadow: 5px 6px 0 rgba(0, 0, 0, 0.45); padding: 12px; }
+  .card.big { grid-column: 1 / -1; }
+  .card h2 { margin: 0 0 2px; font: 400 26px/1.2 Chewy, 'Patrick Hand', 'Comic Sans MS', sans-serif; }
+  .card h2 b { display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; margin-right: 8px; border-radius: 50%; background: #ffd23f; border: 2px solid #1f1a2e; font-size: 0.8em; }
+  .card p { margin: 0; }
+  .blurb { flex: 1; color: #4b4458; }
+  .card canvas { display: block; width: 100%; aspect-ratio: 16 / 10; margin: 8px 0; border: 2px solid #1f1a2e; border-radius: 10px; background: #0c0a14; cursor: zoom-in; }
+  .card.big canvas { cursor: zoom-out; max-height: 82vh; }
+  .cost { font-size: 16px; color: #6b6480; min-height: 3.9em; }
+  .card.big .cost { min-height: 0; }
+  .cost i { font-style: normal; color: #1f1a2e; }
+  #err { white-space: pre-wrap; background: #5a1420; color: #fff; padding: 10px; border-radius: 8px; font: 13px ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<h1>Hilder Beast: new looks for the house</h1>
+<p class="lede">One pretend round, on the game's real maps with its real walls and sight, drawn nine ways at once: first as the game draws it now, then eight ideas. A to D are layers that can be mixed (E is all four); F, G and H are whole styles. Nobody is caught here, so the Beast comes and goes for as long as you like.</p>
+<div class="bar">
+  <label>Map <select id="map"></select></label>
+  <button id="pause" type="button">Pause</button>
+  <span>You are the red Cousin, walking by yourself. <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to steer, <kbd>Shift</kbd> to boost. Click a picture to make it big.</span>
+</div>
+<pre id="err" hidden></pre>
+<div class="grid" id="grid"></div>
+<script>
+/* The game's own code (shared/src maps, map, sim, constants; client/src art, hilder), bundled by esbuild. Not written by hand. */
+var HB=(()=>{var __defProp=Object.defineProperty;var __getOwnPropDesc=Object.getOwnPropertyDescriptor;var __getOwnPropNames=Object.getOwnPropertyNames;var __hasOwnProp=Object.prototype.hasOwnProperty;var __export=(target,all)=>{for(var name in all)__defProp(target,name,{get:all[name],enumerable:true})};var __copyProps=(to,from,except,desc)=>{if(from&&typeof from==="object"||typeof from==="function"){for(let key of __getOwnPropNames(from))if(!__hasOwnProp.call(to,key)&&key!==except)__defProp(to,key,{get:()=>from[key],enumerable:!(desc=__getOwnPropDesc(from,key))||desc.enumerable})}return to};var __toCommonJS=mod=>__copyProps(__defProp({},"__esModule",{value:true}),mod);var lib_exports={};__export(lib_exports,{BASE_SPEED:()=>BASE_SPEED,BEAST_BOOST_COOLDOWN_MS:()=>BEAST_BOOST_COOLDOWN_MS,BEAST_BOOST_MS:()=>BEAST_BOOST_MS,BEAST_START_CLEAR:()=>BEAST_START_CLEAR,BODY_R:()=>BODY_R,BOT_THINK_MS:()=>BOT_THINK_MS,CATCH_COOLDOWN_MS:()=>CATCH_COOLDOWN_MS,CONVERT_MS:()=>CONVERT_MS,COUNTDOWN_MS:()=>COUNTDOWN_MS,CREAK_EVERY_MS:()=>CREAK_EVERY_MS,CUTSCENE_MS:()=>CUTSCENE_MS,DASH_COOLDOWN_MS:()=>DASH_COOLDOWN_MS,DASH_MS:()=>DASH_MS,DASH_SPEED:()=>DASH_SPEED,DEFAULT_MODE:()=>DEFAULT_MODE,DREAD_FULL_R:()=>DREAD_FULL_R,DREAD_R:()=>DREAD_R,DREAD_STEPS:()=>DREAD_STEPS,ENERGY_DRAIN_PER_S:()=>ENERGY_DRAIN_PER_S,ENERGY_MAX:()=>ENERGY_MAX,ENERGY_START:()=>ENERGY_START,ENERGY_TO_START:()=>ENERGY_TO_START,ESCAPE_CLOCK_MS:()=>ESCAPE_CLOCK_MS,EXIT_R:()=>EXIT_R,F_BEAST:()=>F_BEAST,F_BOOST:()=>F_BOOST,F_CONVERT:()=>F_CONVERT,F_DASH:()=>F_DASH,F_FLUNG:()=>F_FLUNG,F_GHOST:()=>F_GHOST,F_HELD:()=>F_HELD,F_HURT:()=>F_HURT,F_OUT:()=>F_OUT,F_PORTAL:()=>F_PORTAL,F_SCARE_SHIFT:()=>F_SCARE_SHIFT,F_SLOW:()=>F_SLOW,F_WORK:()=>F_WORK,GHOST_BUMP_COOLDOWN_MS:()=>GHOST_BUMP_COOLDOWN_MS,GHOST_FLING:()=>GHOST_FLING,GHOST_FLING_MS:()=>GHOST_FLING_MS,GHOST_SHOVE:()=>GHOST_SHOVE,GHOST_SHOVE_MS:()=>GHOST_SHOVE_MS,GHOST_SPEED:()=>GHOST_SPEED,GOO_SPEED:()=>GOO_SPEED,HEAD_START_MS:()=>HEAD_START_MS,HELP_RATE:()=>HELP_RATE,HILDER_BOX:()=>HILDER_BOX,HURT_MS:()=>HURT_MS,HURT_SPEED:()=>HURT_SPEED,INK:()=>INK2,LAST_CLOCK_MS:()=>LAST_CLOCK_MS,MAP:()=>MAP,MAPS:()=>MAPS,MAX_PAYLOAD_BYTES:()=>MAX_PAYLOAD_BYTES,MAX_PLAYERS:()=>MAX_PLAYERS,MIN_PLAYERS:()=>MIN_PLAYERS,MODES:()=>MODES,NIGHT:()=>NIGHT,NOISE_BLUR:()=>NOISE_BLUR,NOISE_EVERY_MS:()=>NOISE_EVERY_MS,NOISE_SHOW_MS:()=>NOISE_SHOW_MS,OLD_HOUSE_LOOK:()=>OLD_HOUSE_LOOK,PILL_BACK_MS:()=>PILL_BACK_MS,PILL_ENERGY:()=>PILL_ENERGY,PILL_R:()=>PILL_R,PLAYER_COLORS:()=>PLAYER_COLORS,PORTALS_ON:()=>PORTALS_ON,PORTAL_COLORS:()=>PORTAL_COLORS,PORTAL_COOLDOWN_MS:()=>PORTAL_COOLDOWN_MS,PORTAL_R:()=>PORTAL_R,PORTAL_TRANSIT_MS:()=>PORTAL_TRANSIT_MS,ROLE:()=>ROLE,SCARE_MAX:()=>SCARE_MAX,SIGHT_R:()=>SIGHT_R,SNAP_EVERY_TICKS:()=>SNAP_EVERY_TICKS,SPEEDS:()=>SPEEDS,SPIKES_DOWN:()=>SPIKES_DOWN,SPIKES_UP:()=>SPIKES_UP,SPIKES_WARN:()=>SPIKES_WARN,SPIKE_CYCLE_MS:()=>SPIKE_CYCLE_MS,SPIKE_ENERGY:()=>SPIKE_ENERGY,SPIKE_UP_AT_MS:()=>SPIKE_UP_AT_MS,SPIKE_WARN_AT_MS:()=>SPIKE_WARN_AT_MS,START_SPOTS:()=>START_SPOTS,TASKS_MAX:()=>TASKS_MAX,TASKS_MIN:()=>TASKS_MIN,TASKS_SPARE:()=>TASKS_SPARE,TASK_R:()=>TASK_R,TASK_WORK_MS:()=>TASK_WORK_MS,TICK_HZ:()=>TICK_HZ,TICK_MS:()=>TICK_MS,TILE:()=>TILE,TOUCH_R:()=>TOUCH_R,T_CREAK:()=>T_CREAK,T_FLOOR:()=>T_FLOOR,T_GOO:()=>T_GOO,T_SPIKE:()=>T_SPIKE,T_WALL:()=>T_WALL,WALL_T:()=>WALL_T,drawBeast:()=>drawBeast,drawBody:()=>drawBody,drawCousin:()=>drawCousin,drawExit:()=>drawExit,drawGhost:()=>drawGhost,drawHouse:()=>drawHouse,drawPill:()=>drawPill,drawPortal:()=>drawPortal,drawTask:()=>drawTask,hilderSprite:()=>hilderSprite,kindAt:()=>kindAt,mapPicture:()=>mapPicture,moveBody:()=>moveBody,oldHouse:()=>oldHouse,onHilderReady:()=>onHilderReady,outsideAt:()=>outsideAt,parseMap:()=>parseMap,rayDist:()=>rayDist,roomAt:()=>roomAt,sees:()=>sees,speedOf:()=>speedOf,spikesAt:()=>spikesAt,tasksFor:()=>tasksFor,tasksNeeded:()=>tasksNeeded,wallAt:()=>wallAt});var TICK_HZ=60;var TICK_MS=1e3/TICK_HZ;var SNAP_EVERY_TICKS=2;var MIN_PLAYERS=2;var MAX_PLAYERS=24;var START_SPOTS=10;var MAX_PAYLOAD_BYTES=2048;var PLAYER_COLORS=["#ff5d73","#ffd23f","#3ddc97","#4cc9f0","#b388ff","#ff9f43","#f78fb3","#9be564","#e0e0e0","#c98b5b","#2ec4b6","#e63946","#f4d35e","#5e60ce","#80ed99","#ff70a6","#48bfe3","#e9c46a","#a44a3f","#bdb2ff","#70e000","#ff7b00","#8ecae6","#d4a373"];var MODES=["last","escape"];var DEFAULT_MODE="last";var TILE=40;var WALL_T=10;var BODY_R=13;var SIGHT_R=400;var DREAD_R=560;var DREAD_FULL_R=110;var DREAD_STEPS=12;var BASE_SPEED=190;var ROLE={cousin:{speed:1,boost:1.35},beast:{speed:1,boost:1.7}};var SPEEDS=[{name:"Default",x:1},{name:"Fast",x:1.25},{name:"Faster",x:1.5}];var ENERGY_MAX=100;var ENERGY_START=80;var ENERGY_DRAIN_PER_S=25;var ENERGY_TO_START=10;var PILL_ENERGY=40;var PILL_R=22;var PILL_BACK_MS=2e4;var BEAST_BOOST_MS=1200;var BEAST_BOOST_COOLDOWN_MS=1e4;var TOUCH_R=BODY_R*2+2;var CATCH_COOLDOWN_MS=800;var DASH_MS=260;var DASH_SPEED=2;var DASH_COOLDOWN_MS=4e3;var CUTSCENE_MS=4e3;var CONVERT_MS=1200;var GOO_SPEED=.5;var SPIKE_CYCLE_MS=3e3;var SPIKE_WARN_AT_MS=1500;var SPIKE_UP_AT_MS=2100;var SPIKE_ENERGY=30;var HURT_MS=1600;var HURT_SPEED=.6;var CREAK_EVERY_MS=2500;var GHOST_SPEED=1.3;var GHOST_SHOVE=360;var GHOST_SHOVE_MS=420;var GHOST_FLING=280;var GHOST_FLING_MS=320;var GHOST_BUMP_COOLDOWN_MS=2500;var PORTALS_ON=false;var PORTAL_R=15;var PORTAL_TRANSIT_MS=400;var PORTAL_COOLDOWN_MS=4e3;var COUNTDOWN_MS=0;var HEAD_START_MS=3e3;var BEAST_START_CLEAR=9;var LAST_CLOCK_MS=24e4;var ESCAPE_CLOCK_MS=36e4;var TASK_WORK_MS=8e3;var TASK_R=46;var HELP_RATE=.6;var NOISE_EVERY_MS=3e3;var NOISE_BLUR=110;var NOISE_SHOW_MS=4e3;var EXIT_R=BODY_R+14;var TASKS_MIN=3;var TASKS_MAX=7;var tasksFor=cousins=>Math.min(TASKS_MAX,Math.max(TASKS_MIN,cousins+1));var TASKS_SPARE=1;var tasksNeeded=laidOut=>Math.max(1,laidOut-TASKS_SPARE);var BOT_THINK_MS=150;var F_BEAST=1;var F_BOOST=2;var F_GHOST=4;var F_DASH=8;var F_SLOW=16;var F_CONVERT=32;var F_PORTAL=64;var F_WORK=128;var F_HELD=256;var F_OUT=512;var F_HURT=1024;var F_SCARE_SHIFT=11;var SCARE_MAX=3;var F_FLUNG=8192;var ROOMS=[[{name:"Kitchen",rows:["......~~....",".1....~~....","....##...T..","....##......","........##..","..o.....##..","............"]},{name:"Library",rows:["......E.....","..####..o...","....^^......","......####..","..........^.","..####...T..","............"]},{name:"Nursery",rows:["............","...T......2.","..##........","..##...##...",".......##...","....o.......",".....!......"]}],[{name:"Workshop",rows:["............","..##....o...","..##........",".......##...",".......##...","..T....~~~..",".........3..","............"]},{name:"Hall",rows:["............","..c..c..c...","............",".c..####..c.",".c..####..c.","......o.....","..c..c..c...",".....!!....."]},{name:"Parlour",rows:["......!.....","...o....##..","........##..","..##........","..##........",".......T....",".1..........","............"]}],[{name:"Cellar",rows:["............","..2.....##..","........##..","...##.......","...##....o..",".B..........","............"]},{name:"Porch",rows:["............","....o.......","..##....##..","..##....##..",".....T......","...^....^...","......E....."]},{name:"Greenhouse",rows:["....~~~.....","..##...o....","..##........",".......##...","..T....##...",".........3..","............"]}]];var ROOM_W=12;var SIDE_DOOR=[[2,3],[3,4],[3,4]];var DOWN_DOOR=[5,6];function build(){const out=[];const solid="#".repeat(ROOM_W*3+4);out.push(solid);ROOMS.forEach((band,r)=>{band[0].rows.forEach((_,i)=>{const gap=SIDE_DOOR[r].includes(i)?".":"#";out.push(`#${band[0].rows[i]}${gap}${band[1].rows[i]}${gap}${band[2].rows[i]}#`)});if(r<ROOMS.length-1){const wall=[..."#".repeat(ROOM_W)].map((c,i)=>DOWN_DOOR.includes(i)?".":c).join("");out.push(`#${wall}#${wall}#${wall}#`)}});out.push(solid);return out}var T_FLOOR=0;var T_WALL=1;var T_GOO=2;var T_SPIKE=3;var T_CREAK=4;var OLD_HOUSE_LOOK={floors:["#5a4a3a","#4b4458","#5b4a55","#4a4f47","#5f5540","#57424a","#3d3f52","#4f5a4c","#46584f"],wall:"#2a2440",wallTop:"#544a78"};var centre=(c,r)=>({x:(c+.5)*TILE,y:(r+.5)*TILE});function parseMap(rows,meta={}){const cols=rows[0].length;const lines=rows.length;const solid=new Uint8Array(cols*lines);const kind=new Uint8Array(cols*lines);const cousinStarts=[];const pills=[];const tasks=[];const exits=[];const ends=new Map;let den=centre(1,1);rows.forEach((row,r)=>{if(row.length!==cols)throw new Error(`map row ${r} is ${row.length} wide, not ${cols}`);[...row].forEach((ch,c)=>{if(ch==="#")solid[r*cols+c]=kind[r*cols+c]=T_WALL;else if(ch==="~")kind[r*cols+c]=T_GOO;else if(ch==="^")kind[r*cols+c]=T_SPIKE;else if(ch==="!")kind[r*cols+c]=T_CREAK;else if(ch==="c")cousinStarts.push(centre(c,r));else if(ch==="B")den=centre(c,r);else if(ch==="o")pills.push(centre(c,r));else if(ch==="T")tasks.push(centre(c,r));else if(ch==="E")exits.push(centre(c,r));else if(ch>="1"&&ch<="9")ends.set(ch,[...ends.get(ch)??[],centre(c,r)])})});const portals=[];for(const key of[...ends.keys()].sort()){const pair=ends.get(key);if(pair.length!==2)throw new Error(`Beast door ${key} has ${pair.length} ends`);portals.push(pair[0],pair[1])}const isWall=(c,r)=>c>=0&&r>=0&&c<cols&&r<lines&&solid[r*cols+c]===1;const outside=(c,r)=>{for(let dr=-1;dr<=1;dr++){for(let dc=-1;dc<=1;dc++){const x=c+dc;const y=r+dr;if(x>=0&&y>=0&&x<cols&&y<lines&&!isWall(x,y))return false}}return true};const edge=(c,r)=>isWall(c,r)&&!outside(c,r);const half=WALL_T/2;const walls=[];for(let r=0;r<lines;r++){for(let c=0;c<cols;c++){const out=[];walls.push(out);if(!edge(c,r))continue;const cx=(c+.5)*TILE;const cy=(r+.5)*TILE;out.push([cx-half,cy-half,cx+half,cy+half]);if(edge(c+1,r))out.push([cx,cy-half,(c+1)*TILE,cy+half]);if(edge(c-1,r))out.push([c*TILE,cy-half,cx,cy+half]);if(edge(c,r+1))out.push([cx-half,cy,cx+half,(r+1)*TILE]);if(edge(c,r-1))out.push([cx-half,r*TILE,cx+half,cy]);for(const dc of[-1,1]){for(const dr of[-1,1]){if(!edge(c+dc,r)||!edge(c,r+dr)||!edge(c+dc,r+dr))continue;out.push([dc<0?c*TILE:cx,dr<0?r*TILE:cy,dc<0?cx:(c+1)*TILE,dr<0?cy:(r+1)*TILE])}}}}return{name:meta.name??"A yard",rows,cols,lines,w:cols*TILE,h:lines*TILE,solid,kind,walls,cousinStarts,den,pills,portals,tasks,exits,rooms:meta.rooms??[],zone:meta.zone??zoneOf(meta.rooms??[],cols,lines,solid),look:meta.look??OLD_HOUSE_LOOK}}function rooms(){const out=[];let y0=1;for(const band of ROOMS){band.forEach((room,i)=>{const x0=1+i*(ROOM_W+1);out.push({name:room.name,x0,y0,x1:x0+ROOM_W-1,y1:y0+room.rows.length-1})});y0+=band[0].rows.length+1}return out}var oldHouse=()=>parseMap(build(),{name:"The Old House",rooms:rooms(),look:OLD_HOUSE_LOOK});function wallAt(map,c,r){return c<0||r<0||c>=map.cols||r>=map.lines||map.solid[r*map.cols+c]===1}function kindAt(map,x,y){const c=Math.floor(x/TILE);const r=Math.floor(y/TILE);return wallAt(map,c,r)?T_WALL:map.kind[r*map.cols+c]}var SPIKES_DOWN=0;var SPIKES_WARN=1;var SPIKES_UP=2;function spikesAt(timeMs,c,r){const t=(timeMs+(c+r)%2*(SPIKE_CYCLE_MS/2))%SPIKE_CYCLE_MS;return t>=SPIKE_UP_AT_MS?SPIKES_UP:t>=SPIKE_WARN_AT_MS?SPIKES_WARN:SPIKES_DOWN}function zoneOf(rooms2,cols,lines,solid){const zone=new Int16Array(cols*lines).fill(-1);rooms2.forEach((room,i)=>{for(let r=room.y0;r<=room.y1;r++)for(let c=room.x0;c<=room.x1;c++)if(!solid[r*cols+c])zone[r*cols+c]=i});return zone}function outsideAt(map,c,r){for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++)if(!wallAt(map,c+dc,r+dr))return false;return true}function roomAt(map,x,y){const c=x/TILE;const r=y/TILE;const ci=Math.floor(c);const ri=Math.floor(r);const z=ci>=0&&ri>=0&&ci<map.cols&&ri<map.lines?map.zone[ri*map.cols+ci]:-1;if(z>=0)return map.rooms[z];let best=map.rooms[0];let bestD=Infinity;for(const room of map.rooms){const dx=Math.max(room.x0-c,0,c-(room.x1+1));const dy=Math.max(room.y0-r,0,r-(room.y1+1));const d=dx+dy;if(d<bestD){bestD=d;best=room}}return best}function speedOf(flags,pace=1){return pace*unpaced(flags)}function unpaced(flags){if(flags&(F_CONVERT|F_PORTAL|F_HELD|F_OUT|F_FLUNG))return 0;if(flags&F_GHOST)return BASE_SPEED*GHOST_SPEED;const role=flags&F_BEAST?ROLE.beast:ROLE.cousin;if(flags&F_DASH)return BASE_SPEED*role.speed*DASH_SPEED;const drag=(flags&F_SLOW?GOO_SPEED:1)*(flags&F_HURT?HURT_SPEED:1);if(flags&F_HURT)return BASE_SPEED*role.speed*drag;return BASE_SPEED*role.speed*(flags&F_BOOST?role.boost:1)*drag}var MAX_STEP=BODY_R*.5;function moveBody(p,dx,dy,map,through=false){const dist=Math.hypot(dx,dy);if(dist<1e-9)return;if(through){p.x=Math.min(map.w-TILE,Math.max(TILE,p.x+dx));p.y=Math.min(map.h-TILE,Math.max(TILE,p.y+dy));return}const n=Math.ceil(dist/MAX_STEP);for(let i=0;i<n;i++){p.x+=dx/n;p.y+=dy/n;pushOut(p,map)}}function wallsAt(map,c,r){return c<0||r<0||c>=map.cols||r>=map.lines?NONE:map.walls[r*map.cols+c]}var NONE=[];function pushOut(p,map){for(let pass=0;pass<2;pass++){const corners=pass===1;const c0=Math.floor((p.x-BODY_R)/TILE);const c1=Math.floor((p.x+BODY_R)/TILE);const r0=Math.floor((p.y-BODY_R)/TILE);const r1=Math.floor((p.y+BODY_R)/TILE);for(let r=r0;r<=r1;r++){for(let c=c0;c<=c1;c++){for(const[x0,y0,x1,y1]of wallsAt(map,c,r)){const nx=Math.min(x1,Math.max(x0,p.x));const ny=Math.min(y1,Math.max(y0,p.y));const ox=p.x-nx;const oy=p.y-ny;if((ox!==0&&oy!==0)!==corners)continue;const d=Math.hypot(ox,oy);if(d>=BODY_R)continue;if(d>1e-6){p.x=nx+ox/d*BODY_R;p.y=ny+oy/d*BODY_R}else if(!corners){const left=p.x-x0;const right=x1-p.x;const up=p.y-y0;const down=y1-p.y;const m=Math.min(left,right,up,down);if(m===left)p.x=x0-BODY_R;else if(m===right)p.x=x1+BODY_R;else if(m===up)p.y=y0-BODY_R;else p.y=y1+BODY_R}}}}}}function rayDist(map,x,y,dx,dy,max){let c=Math.floor(x/TILE);let r=Math.floor(y/TILE);const stepC=dx>0?1:-1;const stepR=dy>0?1:-1;const tDeltaC=dx!==0?Math.abs(TILE/dx):Infinity;const tDeltaR=dy!==0?Math.abs(TILE/dy):Infinity;let tC=dx!==0?(dx>0?(c+1)*TILE-x:x-c*TILE)/Math.abs(dx):Infinity;let tR=dy!==0?(dy>0?(r+1)*TILE-y:y-r*TILE)/Math.abs(dy):Infinity;for(;;){let hit=Infinity;for(const[x0,y0,x1,y1]of wallsAt(map,c,r)){let near=0;let far=Infinity;if(dx!==0){const a=(x0-x)/dx;const b=(x1-x)/dx;near=Math.max(near,Math.min(a,b));far=Math.min(far,Math.max(a,b))}else if(x<x0||x>x1)continue;if(dy!==0){const a=(y0-y)/dy;const b=(y1-y)/dy;near=Math.max(near,Math.min(a,b));far=Math.min(far,Math.max(a,b))}else if(y<y0||y>y1)continue;if(near<=far&&near<hit)hit=near}if(hit<Infinity)return Math.min(hit,max);const t=Math.min(tC,tR);if(t>=max)return max;if(tC<tR){c+=stepC;tC+=tDeltaC}else{r+=stepR;tR+=tDeltaR}if(c<0||r<0||c>=map.cols||r>=map.lines)return max}}function sees(map,ax,ay,bx,by,range=Infinity){const dx=bx-ax;const dy=by-ay;const d=Math.hypot(dx,dy);if(d>range)return false;if(d<1e-6)return true;return rayDist(map,ax,ay,dx/d,dy/d,d)>=d}function rngOf(seed){let a=seed>>>0;return()=>{a=a+1831565813>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}var FURNITURE=[[{x:0,y:0}],[{x:0,y:0},{x:1,y:0}],[{x:0,y:0},{x:0,y:1}],[{x:0,y:0},{x:1,y:0},{x:2,y:0}],[{x:0,y:0},{x:0,y:1},{x:0,y:2}],[{x:0,y:0},{x:1,y:0},{x:0,y:1}],[{x:0,y:0},{x:1,y:0},{x:1,y:1}],[{x:0,y:0},{x:0,y:1},{x:1,y:1}]];var GOO=[[2,2],[3,2],[2,3]];var SPIKES=[[1,2],[2,1],[1,3],[3,1]];function generate(plan){for(let attempt=0;attempt<400;attempt++){const map=layOut(plan,plan.seed+attempt*7919);if(map)return map}throw new Error(`no layout found for ${plan.name}`)}function shapeMask(shape,w,h,rnd){const m=Array.from({length:h},()=>Array(w).fill(true));const cut=(x0,y0,cw,ch)=>{for(let y=y0;y<y0+ch;y++)for(let x=x0;x<x0+cw;x++)if(y>=0&&y<h&&x>=0&&x<w)m[y][x]=false};const corner=(k,cw,ch)=>cut(k&1?w-cw:0,k&2?h-ch:0,cw,ch);const pick=n=>Math.floor(rnd()*n);const small=w<6||h<5;const kind=small&&shape!=="rect"?"notched":shape;if(kind==="notched"){for(let k=0;k<4;k++)if(rnd()<.55)corner(k,1+pick(Math.max(1,Math.floor(w/4))),1+pick(Math.max(1,Math.floor(h/4))))}else if(kind==="ell"){corner(pick(4),Math.floor(w*(.4+rnd()*.15)),Math.floor(h*(.4+rnd()*.15)))}else if(kind==="tee"){const cw=Math.floor(w*.3);const ch=Math.floor(h*.4);const side=pick(4);const pair=side===0?[0,1]:side===1?[2,3]:side===2?[0,2]:[1,3];for(const k of pair)corner(k,side<2?cw:Math.floor(w*.4),side<2?ch:Math.floor(h*.3))}else if(kind==="plus"){const cw=Math.max(1,Math.floor(w/3));const ch=Math.max(1,Math.floor(h/3));for(let k=0;k<4;k++)corner(k,cw,ch)}else if(kind==="round"){const s=Math.max(1,Math.floor(Math.min(w,h)/3));for(let k=0;k<4;k++)for(let i=0;i<s;i++)corner(k,s-i,i+1)}return m}function layOut(plan,seed){const rnd=rngOf(seed);const pick=n2=>Math.floor(rnd()*n2);const shuffled=list=>{const out=[...list];for(let i=out.length-1;i>0;i--){const j=pick(i+1);[out[i],out[j]]=[out[j],out[i]]}return out};const W=plan.cols;const H=plan.lines;const g=Array.from({length:H},()=>Array(W).fill("#"));const zone=new Int16Array(W*H).fill(-1);const key=(x,y)=>y*W+x;const floor=(x,y)=>x>=0&&y>=0&&x<W&&y<H&&g[y][x]!=="#";const[gc,gr]=plan.grid;const cw=Math.floor((W-2)/gc);const ch=Math.floor((H-2)/gr);const places=shuffled(Array.from({length:gc*gr},(_,i)=>i)).slice(0,plan.rooms.length).sort((a,b)=>a-b);if(places.length<plan.rooms.length)return null;const boxes=places.map((p,i)=>{const cx=1+p%gc*cw;const cy=1+Math.floor(p/gc)*ch;const w=Math.max(4,cw-3-pick(Math.max(1,Math.floor((cw-3)*.4))));const h=Math.max(4,ch-3-pick(Math.max(1,Math.floor((ch-3)*.4))));const x0=cx+1+pick(cw-2-w+1);const y0=cy+1+pick(ch-2-h+1);const mask=shapeMask(plan.shapes[pick(plan.shapes.length)],w,h,rnd);const cells=[];for(let y=0;y<h;y++){for(let x=0;x<w;x++){if(!mask[y][x])continue;g[y0+y][x0+x]=".";zone[key(x0+x,y0+y)]=i;cells.push({x:x0+x,y:y0+y})}}const mx=x0+(w-1)/2;const my=y0+(h-1)/2;const mid=cells.reduce((b,c)=>Math.hypot(c.x-mx,c.y-my)<Math.hypot(b.x-mx,b.y-my)?c:b);return{x0,y0,x1:x0+w-1,y1:y0+h-1,lx:mid.x,ly:mid.y,cells}});const n=boxes.length;const gap=(a,b)=>Math.hypot(boxes[a].lx-boxes[b].lx,boxes[a].ly-boxes[b].ly);const linked=new Set;const ways=Array(n).fill(0);const link=(a,b)=>{linked.add(`${Math.min(a,b)},${Math.max(a,b)}`);ways[a]++;ways[b]++};const isLinked=(a,b)=>linked.has(`${Math.min(a,b)},${Math.max(a,b)}`);const inTree=new Set([0]);while(inTree.size<n){let best=null;for(const a of inTree)for(let b=0;b<n;b++)if(!inTree.has(b)&&(!best||gap(a,b)<gap(best[0],best[1])))best=[a,b];link(best[0],best[1]);inTree.add(best[1])}for(let a=0;a<n;a++){while(ways[a]<2){let b=-1;for(let c=0;c<n;c++)if(c!==a&&!isLinked(a,c)&&(b<0||gap(a,c)<gap(a,b)))b=c;if(b<0)break;link(a,b)}}const spare=[];for(let a=0;a<n;a++)for(let b=a+1;b<n;b++)if(!isLinked(a,b))spare.push([a,b]);spare.sort((p,q)=>gap(p[0],p[1])-gap(q[0],q[1]));for(const[a,b]of shuffled(spare.slice(0,plan.loops*2)).slice(0,plan.loops))link(a,b);const carve=(x,y)=>{if(x<1||y<1||x>W-2||y>H-2)return;if(g[y][x]==="#")g[y][x]="."};for(const pair2 of linked){const[a,b]=pair2.split(",").map(Number);const A=boxes[a];const B=boxes[b];const wide=plan.halls[pick(plan.halls.length)];const lo=-Math.floor((wide-1)/2);const across=rnd()<.5;const corner=across?{x:B.lx,y:A.ly}:{x:A.lx,y:B.ly};const leg=(from,to)=>{const flat=from.y===to.y;const s0=flat?Math.min(from.x,to.x):Math.min(from.y,to.y);const s1=flat?Math.max(from.x,to.x):Math.max(from.y,to.y);for(let s=s0+lo;s<=s1+lo+wide-1;s++){for(let k=lo;k<lo+wide;k++)carve(flat?s:from.x+k,flat?from.y+k:s)}};leg({x:A.lx,y:A.ly},corner);leg(corner,{x:B.lx,y:B.ly})}const keep=new Set;for(let y=1;y<H-1;y++){for(let x=1;x<W-1;x++){if(g[y][x]==="#"||zone[key(x,y)]>=0)continue;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)keep.add(key(x+dx,y+dy))}}boxes.forEach((room,i)=>{const want=Math.round(room.cells.length*plan.clutter/40);let placed=0;for(let tries=0;tries<want*15&&placed<want;tries++){const at=room.cells[pick(room.cells.length)];const piece=FURNITURE[pick(FURNITURE.length)].map(c=>({x:at.x+c.x,y:at.y+c.y}));const mine=new Set(piece.map(c=>key(c.x,c.y)));let clear=true;for(const c of piece){for(let dy=-1;dy<=1&&clear;dy++){for(let dx=-1;dx<=1&&clear;dx++){const x=c.x+dx;const y=c.y+dy;if(mine.has(key(x,y)))continue;if(!floor(x,y)||zone[key(x,y)]!==i||keep.has(key(x,y)))clear=false}}if(!floor(c.x,c.y)||keep.has(key(c.x,c.y))||zone[key(c.x,c.y)]!==i)clear=false}if(!clear)continue;for(const c of piece){g[c.y][c.x]="#";zone[key(c.x,c.y)]=-1}placed++}});for(let pass=0,changed=true;changed&&pass<20;pass++){changed=false;for(let y=0;y<H-1;y++){for(let x=0;x<W-1;x++){const a=floor(x,y);const b=floor(x+1,y);const c=floor(x,y+1);const d=floor(x+1,y+1);if(a&&d&&!b&&!c){if(x+1<=W-2&&y>=1)g[y][x+1]=".";else g[y+1][x]=".";changed=true}else if(b&&c&&!a&&!d){if(x>=1&&y>=1)g[y][x]=".";else g[y+1][x+1]=".";changed=true}}}}const stepsFrom=(sx,sy)=>{const dist=new Int32Array(W*H).fill(-1);const todo=[key(sx,sy)];dist[todo[0]]=0;for(let head=0;head<todo.length;head++){const at=todo[head];const x=at%W;const y=(at-x)/W;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const k=key(x+dx,y+dy);if(!floor(x+dx,y+dy)||dist[k]>=0)continue;dist[k]=dist[at]+1;todo.push(k)}}return dist};const taken=[];const apart=(x,y,from,by)=>from.every(t=>Math.max(Math.abs(t.x-x),Math.abs(t.y-y))>=by);const spot=(i,gapBy,score)=>{const found=boxes[i].cells.filter(c=>g[c.y][c.x]==="."&&!keep.has(key(c.x,c.y))&&apart(c.x,c.y,taken,gapBy));if(!found.length)return null;if(!score)return found[pick(found.length)];return found.reduce((best,c)=>score(c)>score(best)?c:best)};const put=(ch2,c)=>{if(!c)return false;g[c.y][c.x]=ch2;taken.push(c);return true};const size=boxes.map(b=>b.cells.length);const hall=size.indexOf(Math.max(...size));const fromHall=stepsFrom(boxes[hall].lx,boxes[hall].ly);const far=boxes.map(b=>fromHall[key(b.lx,b.ly)]);if(far.some(d=>d<0))return null;const den=far.indexOf(Math.max(...far));if(!put("B",spot(den,1,c=>fromHall[key(c.x,c.y)])))return null;const denAt=taken[0];const byNear=boxes.map((_,i)=>i).filter(i=>i!==den).sort((a,b)=>far[a]-far[b]);const starts=[];for(const i of byNear){while(starts.length<START_SPOTS){const c=spot(i,2);if(!c||!put("c",c))break;starts.push(c)}if(starts.length>=START_SPOTS)break}if(starts.length<START_SPOTS-1)return null;const used=boxes.map(()=>0);for(let k=1;k<=3;k++){let best=null;let bestScore=-Infinity;for(let a=0;a<n;a++){for(let b=a+1;b<n;b++){const score=gap(a,b)-100*(used[a]+used[b])+rnd();if(score>bestScore){bestScore=score;best=[a,b]}}}if(!best)return null;for(const i of best){used[i]++;if(!put(String(k),spot(i,3)))return null}}const others=boxes.map((_,i)=>i).filter(i=>i!==den);let pair=[others[0],others[others.length-1]];for(const a of others)for(const b of others)if(a<b&&gap(a,b)>gap(pair[0],pair[1]))pair=[a,b];for(const i of pair){if(!put("E",spot(i,3,c=>Math.hypot(c.x-W/2,c.y-H/2)+rnd()*.5)))return null}const tasks=[];const order=shuffled(others);for(let i=0;tasks.length<TASKS_MAX&&i<order.length*4;i++){const c=spot(order[i%order.length],2);if(c&&apart(c.x,c.y,tasks,5)&&put("T",c))tasks.push(c)}if(tasks.length<TASKS_MAX)return null;const pills=[];const pillRooms=shuffled(others);for(let i=0;pills.length<plan.pills&&i<pillRooms.length*4;i++){const c=spot(pillRooms[i%pillRooms.length],2);if(c&&apart(c.x,c.y,pills,4)&&put("o",c))pills.push(c)}if(pills.length<Math.min(plan.pills,6))return null;const passage=[];for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++)if(g[y][x]==="."&&zone[key(x,y)]<0)passage.push({x,y});const wayRound=()=>{const seen=new Uint8Array(W*H);const todo=[key(denAt.x,denAt.y)];seen[todo[0]]=1;while(todo.length){const at=todo.pop();const x=at%W;const y=(at-x)/W;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const k=key(x+dx,y+dy);const ch2=g[y+dy][x+dx];if(seen[k]||ch2==="#"||ch2==="^")continue;seen[k]=1;todo.push(k)}}for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(g[y][x]!=="#"&&g[y][x]!=="^"&&!seen[key(x,y)])return false;return true};const patch=(ch2,shapes,count,check)=>{let placed=0;for(let tries=0;tries<count*40&&placed<count;tries++){const inPassage=passage.length>0&&rnd()<.3;const room=others[pick(others.length)];const at=inPassage?passage[pick(passage.length)]:boxes[room].cells[pick(boxes[room].cells.length)];const[w,h]=shapes[pick(shapes.length)];const cells=[];for(let y=at.y;y<at.y+h;y++)for(let x=at.x;x<at.x+w;x++)cells.push({x,y});const where=inPassage?-1:room;if(!cells.every(c=>floor(c.x,c.y)&&g[c.y][c.x]==="."&&zone[key(c.x,c.y)]===where&&(inPassage||!keep.has(key(c.x,c.y)))&&apart(c.x,c.y,starts,3)&&apart(c.x,c.y,taken,2)))continue;for(const c of cells)g[c.y][c.x]=ch2;if(check&&!check()){for(const c of cells)g[c.y][c.x]=".";continue}placed++}};patch("~",GOO,plan.goo);patch("^",SPIKES,plan.spikes,wayRound);for(let placed=0,tries=0;placed<plan.creaks&&tries<plan.creaks*40;tries++){const x=1+pick(W-2);const y=1+pick(H-2);if(g[y][x]!=="."||!apart(x,y,starts,2))continue;g[y][x]="!";placed++}const rooms2=boxes.map((b,i)=>({name:plan.rooms[i],x0:b.x0,y0:b.y0,x1:b.x1,y1:b.y1,lx:b.lx,ly:b.ly,ways:ways[i]}));for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(g[y][x]==="#")zone[key(x,y)]=-1;let cx0=W;let cy0=H;let cx1=0;let cy1=0;for(let y=0;y<H;y++){for(let x=0;x<W;x++){if(g[y][x]==="#")continue;cx0=Math.min(cx0,x-1);cy0=Math.min(cy0,y-1);cx1=Math.max(cx1,x+1);cy1=Math.max(cy1,y+1)}}const cut=new Int16Array((cx1-cx0+1)*(cy1-cy0+1));for(let y=cy0;y<=cy1;y++)for(let x=cx0;x<=cx1;x++)cut[(y-cy0)*(cx1-cx0+1)+(x-cx0)]=zone[key(x,y)];for(const r of rooms2){r.x0-=cx0;r.x1-=cx0;r.y0-=cy0;r.y1-=cy0;r.lx-=cx0;r.ly-=cy0}const map=parseMap(g.slice(cy0,cy1+1).map(row=>row.slice(cx0,cx1+1).join("")),{name:plan.name,rooms:rooms2,look:plan.look,zone:cut});for(const s of map.cousinStarts){if(sees(map,map.den.x,map.den.y,s.x,s.y))return null;if(Math.hypot(s.x-map.den.x,s.y-map.den.y)<10*TILE)return null}if(map.portals.length!==6||map.exits.length!==2)return null;return map}var PLANS=[{name:"The Old House",seed:101,cols:52,lines:34,grid:[4,3],rooms:["Kitchen","Library","Nursery","Workshop","Hall","Parlour","Cellar","Porch","Greenhouse"],shapes:["rect","notched","notched","ell","tee","round"],halls:[2,2,3],loops:3,clutter:1.4,goo:4,spikes:4,creaks:8,pills:10,look:{floors:["#5a4a3a","#4b4458","#5b4a55","#4a4f47","#5f5540","#57424a","#3d3f52","#4f5a4c","#46584f"],wall:"#2a2440",wallTop:"#544a78",hall:"#3a3346"}},{name:"The Barn",seed:211,cols:54,lines:34,grid:[3,3],rooms:["Hayloft","Stalls","Tack Room","Threshing Floor","Grain Store","Pig Pen","Cart Shed"],shapes:["rect","rect","ell","notched","tee"],halls:[3,3,2],loops:2,clutter:2.2,goo:5,spikes:5,creaks:6,pills:10,look:{floors:["#6b5433","#73603a","#5f4c2e","#7a6540"],wall:"#3a2a1a",wallTop:"#8a5c32",hall:"#4e3c24"}},{name:"The Wine Cellars",seed:307,cols:54,lines:36,grid:[5,4],rooms:["Reds","Whites","Casks","Cork Room","Press","Tasting Room","Vault","Bottling","Crates","Racks","Coal Hole","Ice Room","Sherry Store"],shapes:["rect","notched","round","round","ell"],halls:[2],loops:4,clutter:1.2,goo:4,spikes:6,creaks:8,pills:12,look:{floors:["#3f3a44","#463f3a","#3a4046","#40384a"],wall:"#1d1a22",wallTop:"#5a5560",hall:"#2c2830"}},{name:"The Hedge Maze",seed:401,cols:56,lines:36,grid:[5,4],rooms:["Fountain","Sundial","Rose Bed","Topiary","Bench","Statue","Gazebo","Pond","Arbour","Birdbath","Herb Patch","Folly","Lily Pool","Yew Walk"],shapes:["round","plus","notched","round"],halls:[2,2,3],loops:6,clutter:.8,goo:5,spikes:7,creaks:6,pills:13,look:{floors:["#4a5a3a","#506040","#445536"],wall:"#16321c",wallTop:"#2f7a3a",hall:"#3a4a2c"}},{name:"The Attic",seed:503,cols:54,lines:32,grid:[3,3],rooms:["Trunk Room","Dormer","Rafters","Dust Sheets","Toy Loft","Water Tank","Chimney Breast"],shapes:["rect","ell","ell","tee","notched"],halls:[2],loops:2,clutter:1.8,goo:2,spikes:4,creaks:18,pills:10,look:{floors:["#5c4a3e","#665244","#54443a"],wall:"#2e2420",wallTop:"#8a6a52",hall:"#4a3a30"}},{name:"The Boathouse",seed:601,cols:54,lines:34,grid:[4,3],rooms:["Slipway","Net Loft","Rope Store","Workbench","Dry Dock","Jetty","Lock Keeper","Bait Shed"],shapes:["rect","ell","notched","tee"],halls:[2,3],loops:3,clutter:1.4,goo:10,spikes:3,creaks:5,pills:10,look:{floors:["#3d5560","#44606a","#375058"],wall:"#162a33",wallTop:"#3f7f95",hall:"#2c4048"}},{name:"The Fairground",seed:701,cols:56,lines:36,grid:[4,3],rooms:["Carousel","Coconut Shy","Helter Skelter","Ghost Train","Big Top","Dodgems","Candy Floss","Hall of Mirrors","Strongman"],shapes:["round","round","plus","notched"],halls:[3],loops:4,clutter:1.2,goo:4,spikes:7,creaks:4,pills:12,look:{floors:["#5a3d55","#604a3a","#3d4f60","#5a5a3a"],wall:"#2a1430",wallTop:"#c0507a",hall:"#3a2a3a"}},{name:"The Old Hotel",seed:809,cols:56,lines:34,grid:[5,3],rooms:["Lobby","Dining Room","Ballroom","Bar","Linen","Lift","Boot Room","Kitchens","Laundry","Coal Store","Suite"],shapes:["rect","rect","tee","notched","ell"],halls:[2],loops:3,clutter:1.4,goo:4,spikes:6,creaks:10,pills:12,look:{floors:["#5a2f3a","#4f3340","#5f3a34"],wall:"#241018",wallTop:"#9a7a3a",hall:"#3a2228"}}];var MAPS=PLANS.map(generate);var MAP=oldHouse();var INK="#1f1a2e";var HAIR="#b9a3c9";var HAIR_LIGHT="#e6d9f2";var HAIR_DARK="#6b4f8f";var SKIN="#f3c4a6";var BLUSH="#f08c8c";var LIP="#d8213c";var EAR="#f6b6cf";var GLOW="#b9ffcf";var HILDER_BOX={x:-10,y:-30,w:220,h:400,cx:100,feet:368};var BUST_BOX={x:-4,y:-30,w:208,h:266};var PAPER="#fbfaf6";var CREASE="#dcd6ca";var PRINT_SKIN="#f2b892";var PRINT_LINE="#5a2e1a";var HEM=318;function cloud(cx,cy,rx,ry,n,amp,a0=0,a1=Math.PI*2,close=true){let d="";for(let i=0;i<=n;i++){const a=a0+(a1-a0)*i/n;const x=cx+Math.cos(a)*rx;const y=cy+Math.sin(a)*ry;if(i===0){d+=`M${x.toFixed(1)} ${y.toFixed(1)}`;continue}const m=a-(a1-a0)/n/2;d+=`Q${(cx+Math.cos(m)*(rx+amp)).toFixed(1)} ${(cy+Math.sin(m)*(ry+amp)).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`}return d+(close?"Z":"")}function hilderParts(look={}){const small=!!look.small;const w=small?5.5:3.2;const suit=look.top??"#ff5db1";const iris=look.angry?"#ff3b4e":"#ffd23f";const white=look.angry?"#ffd0d0":"#fff3b0";const flip=s=>`<g transform="translate(200 0) scale(-1 1)">${s}</g>`;const leg=`<path d="M72 ${HEM-6}L74 350Q83 355 92 350L94 ${HEM-6}Z" fill="${HAIR}" stroke="${INK}" stroke-width="${w}" stroke-linejoin="round"/>
+    <path d="${cloud(83,349,11,5,8,3)}" fill="${HAIR_LIGHT}" stroke="${INK}" stroke-width="${w*.6}"/>
+    <ellipse cx="82" cy="365" rx="17" ry="5" fill="#ff5d8f" stroke="${INK}" stroke-width="${w*.6}"/>
+    <path d="M68 357Q68 351 82 351Q97 351 97 358Q97 364 82 364Q68 364 68 357Z" fill="${HAIR}" stroke="${INK}" stroke-width="${w*.75}"/>
+    <path d="M72 356Q82 350 92 356" fill="none" stroke="#ffd23f" stroke-width="4" stroke-linecap="round"/>
+    ${small?"":`<path d="M70 363l-4 4l6 -1M77 364l-2 5l5 -4M84 364l0 5l3 -5" fill="#fff" stroke="${INK}" stroke-width="1" stroke-linejoin="round"/>`}`;const legs=leg+flip(leg);const armPath="M32 212L28 252L34 286";const arm=`<path d="${armPath}" fill="none" stroke="${INK}" stroke-width="${16+w*2}" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="${armPath}" fill="none" stroke="${HAIR}" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M30 300l-3 7l5 -3M35 301l0 8l3 -7M40 299l3 7l-1 -7" fill="#fff" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/>
+    <circle cx="35" cy="292" r="9" fill="${HAIR}" stroke="${INK}" stroke-width="${w*.75}"/>
+    ${small?"":`<path d="${cloud(35,292,6,6,6,1.5)}" fill="none" stroke="${HAIR_LIGHT}" stroke-width="1.4"/>`}`;const arms=arm+flip(arm);const tee=`<path d="M60 164Q40 168 28 192L18 222L46 231L42 ${HEM}Q100 ${HEM+12} 158 ${HEM}L154 231L182 222L172 192Q160 168 140 164Q100 176 60 164Z" fill="${PAPER}" stroke="${INK}" stroke-width="${w}" stroke-linejoin="round"/>
+    ${small?"":`<path d="M21 213L47 222M179 213L153 222" stroke="${INK}" stroke-width="1.4" opacity=".4"/>
+    <path d="M30 200Q36 206 44 206M170 200Q164 206 156 206" fill="none" stroke="${CREASE}" stroke-width="2.4" stroke-linecap="round"/>`}`;const ln=`stroke="${PRINT_LINE}" stroke-width="${small?2.6:1.8}" stroke-linejoin="round"`;const torso=`M56 170Q100 186 144 170Q151 177 148 191Q142 206 140 222Q136 240 138 252Q146 268 145 290L144 ${HEM-2}Q124 ${HEM+3} 102 ${HEM+3}L100 296L98 ${HEM+3}Q76 ${HEM+3} 56 ${HEM-2}L55 290Q54 268 62 252Q64 240 60 222Q58 206 52 191Q49 177 56 170Z`;const printArm=`<path d="M51 180Q43 190 45 214L48 262Q53 267 58 262L58 214Q58 196 57 186Z" fill="${PRINT_SKIN}" ${ln}/>`;const cup=`<path d="M66 200Q80 192 97 204Q99 214 96 222Q80 228 68 220Q64 210 66 200Z" fill="${suit}" ${ln}/>`;const printed=`<path d="${torso}" fill="${PRINT_SKIN}" ${ln}/>
+    ${small?"":`<path d="M78 186Q86 191 94 189M122 186Q114 191 106 189" fill="none" stroke="${PRINT_LINE}" stroke-width="1.2" opacity=".5"/>`}
+    <path d="M99 244q1 3 2 0" fill="none" stroke="${PRINT_LINE}" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M58 258Q100 266 142 258L138 268Q112 276 103 297L97 297Q88 276 62 268Z" fill="${suit}" ${ln}/>
+    <path d="M72 197L62 172M128 197L138 172M67 212L54 216M133 212L146 216" stroke="${suit}" stroke-width="2.4" stroke-linecap="round"/>
+    ${cup}${flip(cup)}
+    <path d="M100 207l-7 -5l1 9zM100 207l7 -5l-1 9z" fill="${suit}" ${ln}/>
+    ${printArm}${flip(printArm)}`;const collar=`<path d="M74 164Q100 186 126 164" fill="none" stroke="${INK}" stroke-width="10" stroke-linecap="round"/>
+    <path d="M74 164Q100 186 126 164" fill="none" stroke="#eeeae0" stroke-width="6" stroke-linecap="round"/>`;const body=legs+arms+tee+printed+collar;const sequins=[[-4,-22],[4,-30],[-3,-40],[3,-50],[0,-58],[5,-16],[-6,-33]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.3" fill="#fff" opacity=".9"/>`).join("");const ear=(x,rot)=>`<g transform="translate(${x} 60) rotate(${rot})">
+    <path d="M-5 0C-20 -22 -17 -62 0 -78C17 -62 20 -22 5 0Z" fill="${EAR}" stroke="${INK}" stroke-width="${w}" stroke-linejoin="round"/>
+    <path d="M-1 -10C-11 -28 -9 -52 0 -66C9 -52 11 -28 1 -10Z" fill="${GLOW}"/>${small?"":sequins}</g>`;const hair=`<path d="${cloud(100,108,58,58,13,9)}" fill="${HAIR}" stroke="${INK}" stroke-width="${w}" stroke-linejoin="round"/>`;const face=`<path d="M58 108C58 84 76 76 100 76C124 76 142 84 142 108C142 140 126 162 100 162C74 162 58 140 58 108Z" fill="${SKIN}" stroke="${INK}" stroke-width="${w}" stroke-linejoin="round"/>
+    <ellipse cx="72" cy="128" rx="10" ry="7" fill="${BLUSH}" opacity=".55"/><ellipse cx="128" cy="128" rx="10" ry="7" fill="${BLUSH}" opacity=".55"/>
+    ${small?"":`<path d="M57 138l-3 12l6 0z" fill="#e9c46a" stroke="${INK}" stroke-width="1.5"/><path d="M143 138l-3 12l6 0z" fill="#e9c46a" stroke="${INK}" stroke-width="1.5"/>
+    <path d="M96 118Q92 130 98 132Q104 133 106 128" fill="none" stroke="${INK}" stroke-width="${w*.7}" stroke-linecap="round" opacity=".7"/>`}`;const strands=`<g fill="none" stroke-linecap="round" stroke-width="2.2">
+    <path d="M78 70Q72 82 74 92" stroke="${HAIR_LIGHT}"/><path d="M92 66Q88 78 91 90" stroke="${HAIR_LIGHT}"/>
+    <path d="M108 66Q110 78 107 88" stroke="${HAIR_LIGHT}"/><path d="M122 70Q128 80 124 90" stroke="${HAIR_LIGHT}"/>
+    <path d="M100 64Q98 74 100 86" stroke="${HAIR_DARK}" opacity=".6"/><path d="M132 78Q138 88 136 96" stroke="${HAIR_DARK}" opacity=".6"/>
+    <path d="M52 110Q46 124 52 140" stroke="${HAIR_LIGHT}"/><path d="M148 110Q154 124 148 140" stroke="${HAIR_LIGHT}"/>
+    <path d="M48 120Q44 132 50 150" stroke="${HAIR_DARK}" opacity=".6"/><path d="M152 122Q156 134 150 150" stroke="${HAIR_DARK}" opacity=".6"/></g>`;const fringe=`<path d="M58 104C54 78 74 60 100 60C128 60 146 78 142 104C136 92 128 86 122 96C118 84 110 82 106 94C100 82 92 84 90 96C84 84 74 88 72 98C66 92 60 96 58 104Z" fill="${HAIR}" stroke="${INK}" stroke-width="${w}" stroke-linejoin="round"/>${small?"":strands}`;const headband=`<path d="M58 78Q100 38 142 78" fill="none" stroke="${EAR}" stroke-width="9" stroke-linecap="round"/>
+    ${small?"":`<path d="${cloud(100,57,16,6,7,3,Math.PI,Math.PI*2,false)}" fill="none" stroke="#fff" stroke-width="2" opacity=".7"/>`}`;const eye=(cx,px)=>`<ellipse cx="${cx}" cy="107" rx="15" ry="11" fill="#5b3f6b" opacity=".35"/>
+    <ellipse cx="${cx}" cy="108" rx="${small?13:11}" ry="${small?10:8}" fill="${white}" stroke="${INK}" stroke-width="${w*.8}"/>
+    <circle cx="${cx+px}" cy="109" r="${small?6.5:5}" fill="${iris}"/><circle cx="${cx+px}" cy="109" r="${small?3:2.5}" fill="${INK}"/>`;const eyes2=`${eye(80,2)}${eye(120,-2)}
+    ${small?"":`<path d="M67 104Q80 98 93 106L93 100Q80 92 67 98Z" fill="${INK}"/><path d="M133 104Q120 98 107 106L107 100Q120 92 133 98Z" fill="${INK}"/>`}
+    <path d="M64 ${small?90:92}L94 100" stroke="${INK}" stroke-width="${w*1.6}" stroke-linecap="round"/><path d="M136 ${small?90:92}L106 100" stroke="${INK}" stroke-width="${w*1.6}" stroke-linecap="round"/>`;const mouth=`<path d="M78 136Q100 128 122 136Q124 162 100 162Q76 162 78 136Z" fill="#5a0f1e" stroke="${LIP}" stroke-width="${small?6:4.5}" stroke-linejoin="round"/>
+    <path d="M82 137l5 10l5 -9l5 9l4 -10l4 10l5 -9l5 9l4 -10" fill="#fff" stroke="${INK}" stroke-width="1"/>
+    ${small?"":`<path d="M86 156l5 -8l5 7l4 -8l4 8l5 -7l5 8" fill="#fff" stroke="${INK}" stroke-width="1"/><ellipse cx="100" cy="155" rx="9" ry="4" fill="#e05a6f"/>`}`;return body+ear(74,-20)+ear(126,20)+hair+face+fringe+headband+eyes2+mouth}function hilderSvg(look={},px=220,bust=false){const b=bust?BUST_BOX:HILDER_BOX;return`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${b.x} ${b.y} ${b.w} ${b.h}" width="${px}" height="${Math.round(px*b.h/b.w)}">${hilderParts(look)}</svg>`}var sprites=new Map;var waiting=[];function onHilderReady(fn){waiting.push(fn)}function hilderSprite(top,angry){const key=`${top}:${angry?1:0}`;let img=sprites.get(key);if(!img){img=new Image;img.onload=()=>waiting.forEach(fn=>fn());img.src=`data:image/svg+xml;charset=utf-8,${encodeURIComponent(hilderSvg({top,angry,small:true},300))}`;sprites.set(key,img)}return img.complete&&img.naturalWidth>0?img:null}var INK2="#120f1c";var NIGHT="#0c0a14";var PAPER2="#f4ecd8";function drawHouse(c,map,x0,y0,x1,y1,timeMs,now){const look=map.look;c.fillStyle=INK2;c.fillRect(0,0,map.w,map.h);const c0=Math.max(0,Math.floor(x0/TILE));const c1=Math.min(map.cols-1,Math.floor(x1/TILE));const r0=Math.max(0,Math.floor(y0/TILE));const r1=Math.min(map.lines-1,Math.floor(y1/TILE));const hall=look.hall??look.floors[0];const floorOf=(col,r)=>{if(col<0||r<0||col>=map.cols||r>=map.lines||map.kind[r*map.cols+col]===T_WALL)return null;const z=map.zone[r*map.cols+col];return z>=0?look.floors[z%look.floors.length]:hall};const half=TILE/2;for(let r=r0;r<=r1;r++){for(let col=c0;col<=c1;col++){const own=floorOf(col,r);if(own){c.fillStyle=own;c.fillRect(col*TILE,r*TILE,TILE+.5,TILE+.5);continue}for(const qx of[0,1]){for(const qy of[0,1]){const dx=qx?1:-1;const dy=qy?1:-1;const fill=floorOf(col+dx,r)??floorOf(col,r+dy)??floorOf(col+dx,r+dy);if(!fill)continue;c.fillStyle=fill;c.fillRect(col*TILE+qx*half,r*TILE+qy*half,half+.5,half+.5)}}}}c.strokeStyle="rgba(0,0,0,0.16)";c.lineWidth=1.5;c.beginPath();for(let r=r0;r<=r1;r++){for(let col=c0;col<=c1;col++){if(!floorOf(col,r))continue;c.moveTo(col*TILE,r*TILE);c.lineTo((col+1)*TILE,r*TILE)}}c.stroke();c.fillStyle="rgba(255,255,255,0.1)";c.font=`${TILE*1.1}px Chewy, sans-serif`;c.textAlign="center";c.textBaseline="middle";for(const room of map.rooms){if(room.x1-room.x0<6)continue;const lx=((room.lx??(room.x0+room.x1)/2)+.5)*TILE;const ly=((room.ly??(room.y0+room.y1)/2)+.5)*TILE;if(lx<x0-300||lx>x1+300||ly<y0-60||ly>y1+60)continue;c.fillText(room.name,lx,ly)}for(let r=r0;r<=r1;r++){for(let col=c0;col<=c1;col++){const kind=map.kind[r*map.cols+col];const x=col*TILE;const y=r*TILE;if(kind===T_WALL)continue;if(kind===T_GOO)drawGoo(c,x,y,col,r,now);else if(kind===T_SPIKE)drawSpikes(c,x,y,spikesAt(timeMs,col,r));else if(kind===T_CREAK)drawCreak(c,x,y)}}for(const edge of[true,false]){c.fillStyle=edge?look.wall:look.wallTop;const grow=edge?2:.3;for(let r=r0;r<=r1;r++){for(let col=c0;col<=c1;col++){for(const[wx0,wy0,wx1,wy1]of map.walls[r*map.cols+col])c.fillRect(wx0-grow,wy0-grow,wx1-wx0+grow*2,wy1-wy0+grow*2)}}}}function drawGoo(c,x,y,col,r,now){c.fillStyle="#4f8f2f";c.beginPath();c.roundRect(x+1,y+1,TILE-2,TILE-2,9);c.fill();c.fillStyle="#8fd94a";for(let i=0;i<3;i++){const a=now/700+col*2.1+r*1.3+i*2.2;c.beginPath();c.arc(x+TILE/2+Math.cos(a)*9,y+TILE/2+Math.sin(a*1.3)*9,3+(i+col+r)%3,0,Math.PI*2);c.fill()}}function drawSpikes(c,x,y,state){c.fillStyle=state===SPIKES_WARN?"#b9772a":"#3b3a44";c.strokeStyle=INK2;c.lineWidth=2;c.beginPath();c.roundRect(x+3,y+3,TILE-6,TILE-6,4);c.fill();c.stroke();for(let i=0;i<9;i++){const px=x+10+i%3*10;const py=y+12+Math.floor(i/3)*10;if(state===SPIKES_UP){c.fillStyle="#e8ecf4";c.beginPath();c.moveTo(px-4,py+3);c.lineTo(px,py-9);c.lineTo(px+4,py+3);c.closePath();c.fill();c.stroke()}else{c.fillStyle=state===SPIKES_WARN?"#ffd23f":"#15141c";c.beginPath();c.arc(px,py,state===SPIKES_WARN?2.6:2,0,Math.PI*2);c.fill()}}}function drawCreak(c,x,y){c.fillStyle="rgba(244,236,216,0.2)";c.fillRect(x+2,y+6,TILE-4,TILE-12);c.strokeStyle="rgba(18,15,28,0.65)";c.lineWidth=1.5;c.beginPath();c.moveTo(x+6,y+14);c.lineTo(x+15,y+19);c.lineTo(x+22,y+15);c.lineTo(x+33,y+24);c.moveTo(x+15,y+19);c.lineTo(x+13,y+28);c.stroke()}function mapPicture(map,px){const pic=document.createElement("canvas");pic.width=map.cols*px;pic.height=map.lines*px;const m=pic.getContext("2d");for(let r=0;r<map.lines;r++){for(let col=0;col<map.cols;col++){const kind=map.kind[r*map.cols+col];if(kind===T_WALL){if(map.walls[r*map.cols+col].length){m.fillStyle="rgba(244,236,216,0.22)";m.fillRect(col*px,r*px,px,px)}continue}if(kind===T_FLOOR){m.fillStyle="rgba(244,236,216,0.22)";m.fillRect(col*px,r*px,px,px);continue}m.fillStyle=kind===T_GOO?"#6fb93a":kind===T_SPIKE?"#ff5d73":"rgba(244,236,216,0.45)";m.fillRect(col*px,r*px,px,px)}}m.fillStyle="rgba(12,10,20,0.95)";const k=px/TILE;for(const pieces of map.walls)for(const[x0,y0,x1,y1]of pieces)m.fillRect(x0*k,y0*k,Math.max(1.5,(x1-x0)*k),Math.max(1.5,(y1-y0)*k));return pic}function shadow(c,x,y,r){c.fillStyle="rgba(0,0,0,0.3)";c.beginPath();c.ellipse(x,y+r*.85,r*.9,r*.35,0,0,Math.PI*2);c.fill()}function eyes(c,r,lx,ly,white,pupil,slit){for(const side of[-1,1]){const ex=side*r*.38+lx*r*.14;const ey=-r*.12+ly*r*.14;c.fillStyle=white;c.strokeStyle=INK2;c.lineWidth=1.5;c.beginPath();c.arc(ex,ey,r*.27,0,Math.PI*2);c.fill();c.stroke();c.fillStyle=pupil;c.beginPath();if(slit)c.ellipse(ex+lx*r*.1,ey+ly*r*.1,r*.07,r*.19,0,0,Math.PI*2);else c.arc(ex+lx*r*.12,ey+ly*r*.12,r*.12,0,Math.PI*2);c.fill()}}function drawCousin(c,x,y,color,facing,flags,t){const r=BODY_R*1.15;const lx=Math.cos(facing);const ly=Math.sin(facing);const bob=flags&F_WORK?Math.sin(t/60)*1.5:flags&F_HURT?-Math.abs(Math.sin(t/90))*4:0;const scare=flags>>F_SCARE_SHIFT&SCARE_MAX;const shiver=scare?Math.sin(t/(26-scare*4)+x)*(.5+scare*.55):0;shadow(c,x,y,r);if(flags&F_BOOST){c.strokeStyle="rgba(255,255,255,0.5)";c.lineWidth=2;c.beginPath();for(const o of[-.5,0,.5]){c.moveTo(x-lx*r*1.2-ly*r*o,y-ly*r*1.2+lx*r*o);c.lineTo(x-lx*r*2.1-ly*r*o,y-ly*r*2.1+lx*r*o)}c.stroke()}c.save();c.translate(x+shiver,y+bob+(scare?Math.cos(t/19+y)*scare*.25:0));c.fillStyle=color;c.strokeStyle=INK2;c.lineWidth=2.5;c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.fill();c.stroke();c.save();c.clip();c.strokeStyle="rgba(0,0,0,0.22)";c.lineWidth=2.5;c.beginPath();c.moveTo(-r,r*.35);c.lineTo(r,r*.35);c.moveTo(-r,r*.7);c.lineTo(r,r*.7);c.stroke();c.restore();c.fillStyle=PAPER2;c.strokeStyle=INK2;c.lineWidth=2;c.beginPath();c.moveTo(-r*.75,-r*.62);c.quadraticCurveTo(0,-r*1.75,r*.75,-r*.62);c.closePath();c.fill();c.stroke();c.beginPath();c.arc(0,-r*1.3,r*.24,0,Math.PI*2);c.fillStyle=color;c.fill();c.stroke();eyes(c,r,lx,ly,"#fff",INK2,false);if(scare){c.strokeStyle=INK2;c.lineWidth=1.6;c.beginPath();c.moveTo(-r*.28,r*.42);for(let i=1;i<=4;i++)c.lineTo(-r*.28+i*r*.14,r*.42+(i%2?-1:1)*r*.07);c.stroke();if(scare>=2){c.fillStyle="#9fdcff";for(let i=0;i<scare-1;i++){const fall=(t/500+i*.5)%1*r*.7;c.beginPath();c.ellipse((i?-1:1)*r*.95,-r*.5+fall,r*.09,r*.15,0,0,Math.PI*2);c.fill();c.stroke()}}}c.restore()}var HILDER_H=100;var HILDER_W=HILDER_H*HILDER_BOX.w/HILDER_BOX.h;var MID_X=(HILDER_BOX.cx-HILDER_BOX.x)/HILDER_BOX.w;var FEET_Y=(HILDER_BOX.feet-HILDER_BOX.y)/HILDER_BOX.h;var FEET_AT=22;function drawBeast(c,x,y,color,facing,flags,t){const r=BODY_R*1.45;const lx=Math.cos(facing);const ly=Math.sin(facing);shadow(c,x,y+8,r);if(flags&(F_BOOST|F_DASH)){c.strokeStyle=flags&F_DASH?"rgba(255,93,115,0.75)":"rgba(179,136,255,0.6)";c.lineWidth=3;c.beginPath();for(const o of[-.7,-.25,.25,.7]){c.moveTo(x-lx*r*1.1-ly*r*o,y-ly*r*1.1+lx*r*o);c.lineTo(x-lx*r*2.4-ly*r*o,y-ly*r*2.4+lx*r*o)}c.stroke()}c.save();c.translate(x,y+FEET_AT);c.rotate(lx*.1+Math.sin(t/160)*.05);if(flags&F_DASH)c.scale(1.12,1.12);if(flags&(F_HELD|F_CONVERT))c.globalAlpha=.75;const img=hilderSprite(color,(flags&(F_BOOST|F_DASH))!==0);if(img)c.drawImage(img,-HILDER_W*MID_X,-HILDER_H*FEET_Y,HILDER_W,HILDER_H);else{c.fillStyle="#b9a3c9";c.strokeStyle=INK2;c.lineWidth=2.5;c.beginPath();c.arc(0,-FEET_AT,r,0,Math.PI*2);c.fill();c.stroke()}c.restore()}function drawGhost(c,x,y,color,facing,t){const r=BODY_R*1.15;const lx=Math.cos(facing);const ly=Math.sin(facing);c.save();c.translate(x,y+Math.sin(t/420+x)*2.5);c.globalAlpha=.72;c.fillStyle="#eef0ff";c.strokeStyle=INK2;c.lineWidth=2.5;c.beginPath();c.arc(0,-r*.1,r,Math.PI,0);c.lineTo(r,r*.95);for(let i=0;i<4;i++){const x0=r-i*r/2;c.quadraticCurveTo(x0-r/4,r*(.55+.12*Math.sin(t/160+i)),x0-r/2,r*.95)}c.closePath();c.fill();c.stroke();c.fillStyle=color;c.beginPath();c.arc(0,-r*1.2,r*.24,0,Math.PI*2);c.fill();c.stroke();c.fillStyle=INK2;for(const side of[-1,1]){c.beginPath();c.ellipse(side*r*.36+lx*r*.15,-r*.15+ly*r*.15,r*.14,r*.22,0,0,Math.PI*2);c.fill()}c.beginPath();c.ellipse(lx*r*.15,r*.3+ly*r*.1,r*.13,r*.17,0,0,Math.PI*2);c.fill();c.restore()}function drawBody(c,x,y,color,facing,flags,t){if(flags&F_GHOST)return drawGhost(c,x,y,color,facing,t);const turning=flags&F_CONVERT&&Math.floor(t/110)%2===0;if(flags&F_BEAST&&!turning)drawBeast(c,x,y,color,facing,flags,t);else drawCousin(c,x,y,color,facing,flags&~F_BOOST,t)}function drawPill(c,x,y,t,there){c.save();c.translate(x,y+(there?Math.sin(t/300+x)*2:0));c.rotate(-.5);c.globalAlpha=there?1:.18;c.lineWidth=2;c.strokeStyle=INK2;c.fillStyle=PAPER2;c.beginPath();c.roundRect(-11,-5.5,22,11,5.5);c.fill();c.stroke();c.fillStyle="#ffd23f";c.beginPath();c.roundRect(0,-5.5,11,11,[0,5.5,5.5,0]);c.fill();c.stroke();c.restore()}var PORTAL_COLORS=[{deep:"#8f1f2d",bright:"#ff5d73"},{deep:"#1f4f9f",bright:"#5aa9ff"},{deep:"#1f7a3a",bright:"#4fe07f"}];function drawPortal(c,x,y,t,flare,pair){const look=PORTAL_COLORS[pair%PORTAL_COLORS.length];c.save();c.translate(x,y);const g=c.createRadialGradient(0,0,2,0,0,22);g.addColorStop(0,flare>0?"#ffffff":"#0c0a14");g.addColorStop(.6,look.deep);g.addColorStop(1,"rgba(12,10,20,0)");c.fillStyle=g;c.beginPath();c.arc(0,0,22+flare*14,0,Math.PI*2);c.fill();c.strokeStyle=look.bright;c.lineWidth=2.5;for(let i=0;i<3;i++){const a=t/500+i*Math.PI*2/3;c.beginPath();c.arc(0,0,10+i*3.5,a,a+1.8);c.stroke()}c.font="bold 13px sans-serif";c.textAlign="center";c.textBaseline="middle";c.lineWidth=3;c.strokeStyle=INK2;c.strokeText(String(pair+1),0,1);c.fillStyle="#fff";c.fillText(String(pair+1),0,1);c.restore()}function drawTask(c,x,y,progress,t,busy){const done=progress>=100;c.save();c.translate(x,y);c.lineWidth=2.5;c.strokeStyle=INK2;c.fillStyle=done?"#3ddc97":"#c98b5b";c.beginPath();c.roundRect(-14,-14,28,28,5);c.fill();c.stroke();if(done){c.strokeStyle=INK2;c.lineWidth=4;c.beginPath();c.moveTo(-7,0);c.lineTo(-2,6);c.lineTo(8,-6);c.stroke()}else{const a=busy?t/110:.6;c.lineWidth=3.5;c.beginPath();c.moveTo(0,0);c.lineTo(Math.cos(a)*9,Math.sin(a)*9);c.stroke();c.fillStyle=PAPER2;c.beginPath();c.arc(Math.cos(a)*9,Math.sin(a)*9,3.5,0,Math.PI*2);c.fill();c.stroke();c.strokeStyle="rgba(0,0,0,0.45)";c.lineWidth=5;c.beginPath();c.arc(0,0,22,0,Math.PI*2);c.stroke();c.strokeStyle="#ffd23f";c.beginPath();c.arc(0,0,22,-Math.PI/2,-Math.PI/2+progress/100*Math.PI*2);c.stroke()}c.restore()}function drawExit(c,x,y,open,t){c.save();c.translate(x,y);if(open){const g=c.createRadialGradient(0,0,4,0,0,46);g.addColorStop(0,`rgba(61,220,151,${.5+.2*Math.sin(t/200)})`);g.addColorStop(1,"rgba(61,220,151,0)");c.fillStyle=g;c.beginPath();c.arc(0,0,46,0,Math.PI*2);c.fill()}c.lineWidth=2.5;c.strokeStyle=INK2;c.fillStyle=open?"#3ddc97":"#6b5a4a";c.beginPath();c.moveTo(-14,16);c.lineTo(-14,-6);c.quadraticCurveTo(0,-24,14,-6);c.lineTo(14,16);c.closePath();c.fill();c.stroke();if(!open){c.beginPath();for(const bx of[-7,0,7]){c.moveTo(bx,-12);c.lineTo(bx,16)}c.stroke()}else{c.fillStyle=INK2;c.font="bold 11px sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillText("EXIT",0,4)}c.restore()}return __toCommonJS(lib_exports);})();
+</script>
+<script>
+/* The mock-ups. HB (above) is the game's own code: its maps, its walls and sight, its drawings.
+   One pretend round is played here, and every card draws that same round its own way. */
+(() => {
+'use strict';
+const { TILE, SIGHT_R, DREAD_R, DREAD_FULL_R, PILL_R, F_BEAST, F_BOOST, F_DASH, F_SLOW, F_SCARE_SHIFT, T_GOO, T_SPIKE, SPIKES_UP, SPIKES_WARN, PLAYER_COLORS, INK, NIGHT } = HB;
+const T = TILE;
+const ALL_MAPS = [...HB.MAPS, HB.MAP];
+const FOG = 'rgba(8,6,16,0.74)';
+const RAYS = 360;
+const WALL_GLOW = 9;
+/** How tall a wall stands in the tall-wall looks, in world units. */
+const WALL_H = 16;
+const PAPER = '#f4ecd8';
+const COS = new Float32Array(RAYS), SIN = new Float32Array(RAYS);
+for (let i = 0; i < RAYS; i++) { COS[i] = Math.cos((i / RAYS) * Math.PI * 2); SIN[i] = Math.sin((i / RAYS) * Math.PI * 2); }
+
+// ---------------------------------------------------------------- colours and chance
+
+const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+const hash = (a, b) => { let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+const rgb = (hex) => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+const shades = new Map();
+/** `hex` towards white by `k`, or towards black by `-k`. */
+function shade(hex, k) {
+  const q = Math.round(k * 40);
+  const key = hex + q;
+  let s = shades.get(key);
+  if (!s) {
+    const [r, g, b] = rgb(hex), t = Math.abs(q / 40), to = q > 0 ? 255 : 0;
+    s = `rgb(${Math.round(r + (to - r) * t)},${Math.round(g + (to - g) * t)},${Math.round(b + (to - b) * t)})`;
+    shades.set(key, s);
+  }
+  return s;
+}
+function mix(a, b, t) { const A = rgb(a), B = rgb(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',')})`; }
+/** The same hue, as bright and as strong as a tube light. */
+function neonOf(hex) {
+  const [r, g, b] = rgb(hex).map((v) => v / 255);
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  let h = 0;
+  if (d > 0.001) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  h = (h * 60 + 360) % 360;
+  const s = 0.95, l = 0.64, c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = l - c / 2;
+  const [R, G, B] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return [Math.round((R + m) * 255), Math.round((G + m) * 255), Math.round((B + m) * 255)];
+}
+/** A soft round light, added to what is there. `col` is `[r, g, b]`. */
+function glow(ctx, x, y, r, col, a) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, `rgba(${col[0]},${col[1]},${col[2]},${a})`);
+  g.addColorStop(1, `rgba(${col[0]},${col[1]},${col[2]},0)`);
+  ctx.fillStyle = g;
+  ctx.fillRect(x - r, y - r, r * 2, r * 2);
+}
+
+// ---------------------------------------------------------------- what a map is, worked out once
+
+let MAP, M;
+const derived = new Map();
+
+function matOf(map, name, z) {
+  const n = name.toLowerCase();
+  if (/hedge/i.test(map.name)) return /fountain|pond|pool|birdbath|sundial|statue/.test(n) ? 'flags' : 'grass';
+  if (/cellars/i.test(map.name)) return z % 3 === 0 ? 'tiles' : 'flags';
+  if (/kitchen|bar$|laundry|linen|lift|dining|candy|dodgems|pen|stalls|bait|greenhouse/.test(n)) return 'checker';
+  if (/library|parlour|nursery|suite|ballroom|lobby|toy|mirrors|big top|carousel|trunk|tack|keeper/.test(n)) return 'carpet';
+  if (/cellar|coal|porch|dock|slipway|jetty|tank|chimney|ghost|threshing|boot/.test(n)) return 'flags';
+  return z % 2 ? 'parquet' : 'planks';
+}
+
+function derive(map) {
+  const { cols, lines } = map, n = cols * lines;
+  const NONE = [];
+  const empties = new Array(n).fill(NONE);
+  const clear = 'rgba(0,0,0,0)';
+  const solid = (c, r) => c < 0 || r < 0 || c >= cols || r >= lines || map.solid[r * cols + c] === 1;
+  const hall = map.look.hall ?? map.look.floors[0];
+  const fcol = new Array(n).fill(null);
+  const cells = [], goo = [], spikes = [];
+  for (let r = 0; r < lines; r++) for (let c = 0; c < cols; c++) {
+    const i = r * cols + c;
+    if (map.solid[i]) continue;
+    const z = map.zone[i];
+    fcol[i] = z >= 0 ? map.look.floors[z % map.look.floors.length] : hall;
+    cells.push([c, r]);
+    if (map.kind[i] === T_GOO) goo.push([c, r]);
+    if (map.kind[i] === T_SPIKE) spikes.push([c, r]);
+  }
+  const fc = (c, r) => (c < 0 || r < 0 || c >= cols || r >= lines ? null : fcol[r * cols + c]);
+  // a wall square is floor too, all but its bar: each quarter takes the floor beside it (as the game does)
+  const quart = new Array(n).fill(null);
+  for (let r = 0; r < lines; r++) for (let c = 0; c < cols; c++) {
+    const i = r * cols + c;
+    if (!map.solid[i]) continue;
+    const q = [0, 1, 2, 3].map((k) => { const dx = k & 1 ? 1 : -1, dy = k >> 1 ? 1 : -1; return fc(c + dx, r) ?? fc(c, r + dy) ?? fc(c + dx, r + dy); });
+    if (q.some(Boolean)) quart[i] = q;
+  }
+  const mats = map.rooms.map((room, z) => matOf(map, room.name, z));
+  const hallMat = /hedge/i.test(map.name) ? 'gravel' : 'tiles';
+  // a rug lies on the squares of a carpeted room that are a square clear of its walls
+  const rug = new Uint8Array(n), wide = new Uint8Array(n);
+  for (const [c, r] of cells) {
+    const z = map.zone[r * cols + c];
+    if (z < 0 || mats[z] !== 'carpet') continue;
+    let inner = true;
+    for (let dr = -1; dr <= 1 && inner; dr++) for (let dc = -1; dc <= 1; dc++) if (solid(c + dc, r + dr) || map.zone[(r + dr) * cols + c + dc] !== z) { inner = false; break; }
+    if (inner) wide[r * cols + c] = 1;
+  }
+  // and only where it is at least two squares each way: a strip one square wide is not a rug
+  for (let i = 0; i < n; i++) {
+    if (!wide[i]) continue;
+    for (const [dc, dr] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) {
+      const j = i + dr * cols + dc;
+      if (wide[j] && wide[j + 1] && wide[j + cols] && wide[j + cols + 1]) { rug[i] = 1; break; }
+    }
+  }
+  // windows in the outside walls that face north and west: the moon is that way
+  const windows = [];
+  if (!/hedge/i.test(map.name)) {
+    const out = (c, r) => c < 0 || r < 0 || c >= cols || r >= lines || (map.solid[r * cols + c] === 1 && map.walls[r * cols + c].length === 0);
+    for (let r = 0; r < lines; r++) for (let c = 0; c < cols; c++) {
+      const ps = map.walls[r * cols + c];
+      if (!ps.length) continue;
+      if (out(c, r - 1) && !solid(c, r + 1) && hash(c, r) < 0.4 && hash(c - 1, r) >= 0.4) {
+        const p = ps.find((q) => q[2] - q[0] >= T - 1);
+        if (p) windows.push({ dir: 'n', x: c * T + T / 2, y: (p[1] + p[3]) / 2, edge: p[3] });
+      }
+      if (out(c - 1, r) && !solid(c + 1, r) && hash(c + 9, r + 3) < 0.4 && hash(c + 9, r + 2) >= 0.4) {
+        const p = ps.find((q) => q[3] - q[1] >= T - 1);
+        if (p) windows.push({ dir: 'w', x: (p[0] + p[2]) / 2, y: r * T + T / 2, edge: p[2] });
+      }
+    }
+  }
+  // tall walls, a row of squares at a time: the tops, the faces that show, and the lines round them
+  const piecesAt = (c, r) => (c < 0 || r < 0 || c >= cols || r >= lines ? NONE : map.walls[r * cols + c]);
+  const gaps = (a, b, covered) => {
+    covered.sort((p, q) => p[0] - q[0]);
+    const res = [];
+    let at = a;
+    for (const [s, e] of covered) { if (s > at + 0.5) res.push([at, Math.min(s, b)]); at = Math.max(at, e); }
+    if (at < b - 0.5) res.push([at, b]);
+    return res;
+  };
+  const tall = Array.from({ length: lines }, () => ({ caps: [], faces: [], lines: [] }));
+  const E = 0.6;
+  for (let r = 0; r < lines; r++) for (let c = 0; c < cols; c++) {
+    for (const P of piecesAt(c, r)) {
+      const near = [];
+      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) for (const Q of piecesAt(c + dc, r + dr)) if (Q !== P) near.push(Q);
+      const S = [], N = [], Ea = [], W = [];
+      for (const Q of near) {
+        const xs = [Math.max(P[0], Q[0]), Math.min(P[2], Q[2])], ys = [Math.max(P[1], Q[1]), Math.min(P[3], Q[3])];
+        if (xs[1] > xs[0]) { if (Q[1] <= P[3] + E && Q[3] > P[3] + E) S.push(xs); if (Q[3] >= P[1] - E && Q[1] < P[1] - E) N.push(xs); }
+        if (ys[1] > ys[0]) { if (Q[0] <= P[2] + E && Q[2] > P[2] + E) Ea.push(ys); if (Q[2] >= P[0] - E && Q[0] < P[0] - E) W.push(ys); }
+      }
+      const row = tall[r];
+      row.caps.push(P);
+      for (const [a, b] of gaps(P[0], P[2], S)) { row.faces.push([a, b, P[3]]); row.lines.push([a, P[3] - WALL_H, b, P[3] - WALL_H]); }
+      for (const [a, b] of gaps(P[0], P[2], N)) row.lines.push([a, P[1] - WALL_H, b, P[1] - WALL_H]);
+      for (const [a, b] of gaps(P[1], P[3], Ea)) row.lines.push([P[2], a - WALL_H, P[2], b - WALL_H]);
+      for (const [a, b] of gaps(P[1], P[3], W)) row.lines.push([P[0], a - WALL_H, P[0], b - WALL_H]);
+    }
+  }
+  const trapsOnly = { ...map, w: 0, h: 0, walls: empties, look: { ...map.look, floors: [clear], hall: clear } };
+  return {
+    cols, lines, solid, fcol, quart, cells, goo, spikes, mats, hallMat, rug, windows, tall,
+    noWalls: { ...map, walls: empties },
+    trapsOnly,
+    trapsNoNames: { ...trapsOnly, rooms: [] },
+    neon: neonOf(map.look.wallTop),
+  };
+}
+
+// ---------------------------------------------------------------- the pretend round
+
+const NAMES = ['You', 'Wren', 'Otto', 'Ivy', 'Bea'];
+const world = { t: 0, actors: [], me: null, beast: null, rays: new Float32Array(RAYS), parts: [], floats: [], pills: [], tasks: [], taskSpots: [], dread: 0, beat: 0, heartAt: 0, lead: { x: 0, y: 0 }, shake: 0, auto: true, lastKey: -1e9, seen: new Set(), sawBeast: false, alertAt: -1e9 };
+const keys = { x: 0, y: 0, boost: false, down: new Set() };
+
+function pickCell(cx, cy, min, max) {
+  for (let i = 0; i < 60; i++) {
+    const cell = M.cells[(Math.random() * M.cells.length) | 0];
+    const d = Math.hypot(cell[0] - cx, cell[1] - cy);
+    if (d >= min && d <= max) return cell;
+  }
+  return M.cells[(Math.random() * M.cells.length) | 0];
+}
+
+/** The squares to walk through from one square to another, by the shortest way. */
+function bfs(c0, r0, c1, r1) {
+  const { cols, lines } = M, prev = new Int32Array(cols * lines).fill(-1), from = r0 * cols + c0, to = r1 * cols + c1;
+  const queue = [from];
+  prev[from] = from;
+  for (let q = 0; q < queue.length; q++) {
+    const i = queue[q];
+    if (i === to) break;
+    const c = i % cols, r = (i / cols) | 0;
+    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const j = (r + dr) * cols + c + dc;
+      if (M.solid(c + dc, r + dr) || prev[j] !== -1) continue;
+      prev[j] = i;
+      queue.push(j);
+    }
+  }
+  if (prev[to] === -1) return [];
+  const path = [];
+  for (let i = to; i !== from; i = prev[i]) path.push([i % cols, (i / cols) | 0]);
+  return path.reverse();
+}
+
+function newPath(a) {
+  const me = world.me, mc = me.x / T, mr = me.y / T;
+  for (let tries = 0; tries < 6; tries++) {
+    let cell;
+    if (a === me) cell = pickCell(mc, mr, 6, 16);
+    else if (a.beast) cell = a.phase ? pickCell(mc, mr, 9, 15) : pickCell(mc, mr, 2.5, 5);
+    else cell = pickCell(mc, mr, 2, 9);
+    const path = bfs(Math.floor(a.x / T), Math.floor(a.y / T), cell[0], cell[1]);
+    if (path.length && path.length < 46) { a.path = path; break; }
+  }
+  if (a.beast) a.phase ^= 1;
+  a.wait = a === me || a.beast ? 0 : world.t + Math.random() * 1500;
+}
+
+function actor(i, spot, beast) {
+  return { id: i, name: NAMES[i], color: PLAYER_COLORS[i], x: spot.x, y: spot.y, facing: Math.PI / 2, flags: beast ? F_BEAST : 0, beast, path: [], phase: 0, wait: 0, stuck: 0, moving: false, walk: 0, stepAcc: 0, boostUntil: 0, dashUntil: 0, nextBurst: 4000 + Math.random() * 3000, fleeAt: 0, hist: [], histAt: 0, pace: beast ? 0.82 : i ? 0.8 : 1 };
+}
+
+function reset(index) {
+  MAP = ALL_MAPS[index];
+  if (!derived.has(MAP)) derived.set(MAP, derive(MAP));
+  M = derived.get(MAP);
+  const w = world, starts = MAP.cousinStarts;
+  w.t = 0;
+  w.actors = [0, 1, 2, 3].map((i) => actor(i, starts[i % starts.length], false));
+  w.me = w.actors[0];
+  const [bc, br] = pickCell(w.me.x / T, w.me.y / T, 5, 8);
+  w.beast = actor(4, { x: (bc + 0.5) * T, y: (br + 0.5) * T }, true);
+  w.actors.push(w.beast);
+  w.parts.length = 0;
+  w.floats.length = 0;
+  w.pills = MAP.pills.map(() => 0);
+  w.taskSpots = [...MAP.tasks].sort((p, q) => Math.hypot(p.x - w.me.x, p.y - w.me.y) - Math.hypot(q.x - w.me.x, q.y - w.me.y)).slice(0, 3);
+  w.tasks = [100, 0, 0];
+  w.dread = 0;
+  w.sawBeast = false;
+  w.lead.x = w.lead.y = 0;
+}
+
+function puff(kind, x, y, vx, vy, life, size, color) {
+  if (world.parts.length < 400) world.parts.push({ kind, x, y, vx, vy, t: 0, life, size, color });
+}
+
+function stepActor(a, dt) {
+  const w = world;
+  let dx = 0, dy = 0;
+  if (a === w.me && !w.auto) {
+    const d = Math.hypot(keys.x, keys.y);
+    if (d) { dx = keys.x / d; dy = keys.y / d; }
+    a.path.length = 0;
+  } else if (w.t >= a.wait) {
+    if (!a.path.length) newPath(a);
+    if (a.path.length && w.t >= a.wait) {
+      const tx = (a.path[0][0] + 0.5) * T, ty = (a.path[0][1] + 0.5) * T, d = Math.hypot(tx - a.x, ty - a.y);
+      if (d < 9) a.path.shift();
+      else { dx = (tx - a.x) / d; dy = (ty - a.y) / d; }
+    }
+  }
+  let f = a.beast ? F_BEAST : 0;
+  if (w.t < a.boostUntil) f |= F_BOOST;
+  if (a.beast && w.t < a.dashUntil) f |= F_DASH;
+  const inGoo = !a.beast && HB.kindAt(MAP, a.x, a.y) === T_GOO;
+  if (inGoo) f |= F_SLOW;
+  const want = HB.speedOf(f) * a.pace * dt;
+  const px = a.x, py = a.y;
+  if (dx || dy) HB.moveBody(a, dx * want, dy * want, MAP);
+  const moved = Math.hypot(a.x - px, a.y - py);
+  a.moving = moved > want * 0.3 && want > 0;
+  if (dx || dy) {
+    // turn towards where we are going, quickly but not in one frame
+    const aim = Math.atan2(dy, dx);
+    let da = aim - a.facing;
+    while (da > Math.PI) da -= Math.PI * 2;
+    while (da < -Math.PI) da += Math.PI * 2;
+    a.facing += da * Math.min(1, dt * 16);
+    a.stuck = a.moving ? 0 : a.stuck + dt;
+    if (a.stuck > 0.5) { a.path.length = 0; a.stuck = 0; }
+  }
+  a.walk += moved;
+  a.stepAcc += moved;
+  if (a.stepAcc > (f & (F_BOOST | F_DASH) ? 14 : 30)) {
+    a.stepAcc = 0;
+    const bx = a.x - Math.cos(a.facing) * 9, by = a.y + 11 - Math.sin(a.facing) * 6;
+    if (inGoo) puff('goo', bx, by, (Math.random() - 0.5) * 30, -20 - Math.random() * 20, 0.5, 2.5, '#8fd94a');
+    else puff('dust', bx, by, -Math.cos(a.facing) * 14 + (Math.random() - 0.5) * 16, -6 - Math.random() * 8, 0.5, a.beast ? 5 : 3.5, a.id);
+  }
+  a.flags = f;
+  if (w.t - a.histAt >= 40) {
+    a.histAt = w.t;
+    a.hist.push({ x: a.x, y: a.y, facing: a.facing, flags: f, t: w.t });
+    if (a.hist.length > 64) a.hist.shift();
+  }
+}
+
+function step(dt, now) {
+  const w = world, me = w.me, beast = w.beast;
+  w.t += dt * 1000;
+  w.auto = now - w.lastKey > 4000;
+  if (!w.auto) me.boostUntil = keys.boost ? w.t + 60 : 0;
+  else if (w.t > me.nextBurst) { me.boostUntil = w.t + 1300; me.nextBurst = w.t + 6000 + Math.random() * 4000; }
+  const d = Math.hypot(beast.x - me.x, beast.y - me.y);
+  if (w.t > beast.nextBurst && d < 340) {
+    if (Math.random() < 0.5) beast.dashUntil = w.t + 260; else beast.boostUntil = w.t + 1200;
+    beast.nextBurst = w.t + 4500 + Math.random() * 3000;
+  }
+  // nobody is caught here: when she gets close she is sent off again
+  if (d < 85 && w.t > beast.fleeAt) { beast.path.length = 0; beast.phase = 1; beast.fleeAt = w.t + 1500; }
+  for (const a of w.actors) stepActor(a, dt);
+
+  for (let i = 0; i < RAYS; i++) w.rays[i] = HB.rayDist(MAP, me.x, me.y, COS[i], SIN[i], SIGHT_R);
+  w.seen.clear();
+  for (const a of w.actors) if (a === me || HB.sees(MAP, me.x, me.y, a.x, a.y, SIGHT_R)) w.seen.add(a);
+  const sawBeast = w.seen.has(beast);
+  if (sawBeast && !w.sawBeast) w.alertAt = w.t;
+  w.sawBeast = sawBeast;
+  if (sawBeast && beast.flags & F_DASH) w.shake = Math.max(w.shake, 0.5);
+  w.shake = Math.max(0, w.shake - dt * 2.5);
+
+  // the nearer she is the more they shake, and the faster the heart goes
+  for (const a of w.actors) {
+    if (a.beast) continue;
+    const near = clamp01((DREAD_R - Math.hypot(beast.x - a.x, beast.y - a.y)) / (DREAD_R - DREAD_FULL_R));
+    a.flags |= Math.round(near * 3) << F_SCARE_SHIFT;
+    if (a === me) w.dread += (near - w.dread) * Math.min(1, dt * (near > w.dread ? 5 : 2));
+  }
+  const beatMs = 1000 - 750 * Math.pow(w.dread, 0.8);
+  if (w.dread > 0.04 && w.t - w.heartAt > beatMs) w.heartAt = w.t;
+  w.beat = Math.max(0, 1 - (w.t - w.heartAt) / 260);
+
+  const lx = me.moving ? Math.cos(me.facing) * 46 : 0, ly = me.moving ? Math.sin(me.facing) * 46 : 0;
+  w.lead.x += (lx - w.lead.x) * Math.min(1, dt * 2.2);
+  w.lead.y += (ly - w.lead.y) * Math.min(1, dt * 2.2);
+
+  MAP.pills.forEach((p, i) => {
+    if (w.t < w.pills[i] || Math.hypot(p.x - me.x, p.y - me.y) > PILL_R) return;
+    w.pills[i] = w.t + 8000;
+    puff('ring', p.x, p.y, 0, 0, 0.45, 10, '#ffd23f');
+    for (let k = 0; k < 9; k++) { const a = (k / 9) * Math.PI * 2; puff('spark', p.x, p.y, Math.cos(a) * 90, Math.sin(a) * 90, 0.4, 2, '#ffe680'); }
+    w.floats.push({ x: p.x, y: p.y - 18, at: w.t, text: '+40' });
+  });
+  w.tasks[1] = ((w.t / 80) % 130) > 100 ? 100 : (w.t / 80) % 130;
+  for (const [c, r] of M.spikes) {
+    const x = (c + 0.5) * T, y = (r + 0.5) * T;
+    if (Math.abs(x - me.x) > 520 || Math.abs(y - me.y) > 520) continue;
+    if (HB.spikesAt(w.t, c, r) === SPIKES_UP && HB.spikesAt(w.t - dt * 1000, c, r) !== SPIKES_UP) for (let k = 0; k < 5; k++) puff('spark', x + (Math.random() - 0.5) * 24, y, (Math.random() - 0.5) * 60, -70 - Math.random() * 50, 0.3, 1.6, '#ffffff');
+  }
+  if (M.goo.length && Math.random() < dt * 5) {
+    const [c, r] = M.goo[(Math.random() * M.goo.length) | 0];
+    const x = (c + 0.2 + Math.random() * 0.6) * T, y = (r + 0.2 + Math.random() * 0.6) * T;
+    if (Math.abs(x - me.x) < 520 && Math.abs(y - me.y) < 520) puff('ring', x, y, 0, 0, 0.35, 3, '#b8f27a');
+  }
+  for (let i = w.parts.length - 1; i >= 0; i--) {
+    const p = w.parts[i];
+    p.t += dt;
+    if (p.t >= p.life) { w.parts.splice(i, 1); continue; }
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    if (p.kind === 'goo') p.vy += 160 * dt;
+  }
+  while (w.floats.length && w.t - w.floats[0].at > 1100) w.floats.shift();
+}
+
+// ---------------------------------------------------------------- what every look shares
+
+function viewFor(card, st) {
+  const cw = card.cw, ch = card.ch, me = world.me;
+  let scale = Math.max(cw, ch) / (SIGHT_R * 2.3), x = me.x, y = me.y, sx = 0, sy = 0;
+  if (st.fx) {
+    x += world.lead.x;
+    y += world.lead.y;
+    scale *= 1 + 0.022 * world.beat * world.dread;
+    if (world.shake > 0) { sx = (Math.random() - 0.5) * 12 * world.shake; sy = (Math.random() - 0.5) * 12 * world.shake; }
+  }
+  const hw = cw / 2 / scale, hh = ch / 2 / scale;
+  x = MAP.w > 2 * hw ? Math.min(MAP.w - hw, Math.max(hw, x)) : MAP.w / 2;
+  y = MAP.h > 2 * hh ? Math.min(MAP.h - hh, Math.max(hh, y)) : MAP.h / 2;
+  const x0 = x - hw - 20, x1 = x + hw + 20, y0 = y - hh - 20, y1 = y + hh + 40;
+  return {
+    cw, ch, scale, x, y, sx, sy, dpr: card.dpr, x0, x1, y0, y1,
+    c0: Math.max(0, Math.floor(x0 / T)), c1: Math.min(MAP.cols - 1, Math.floor(x1 / T)),
+    r0: Math.max(0, Math.floor(y0 / T)), r1: Math.min(MAP.lines - 1, Math.floor(y1 / T)),
+  };
+}
+/** Draw in world units on a canvas that has `px` pixels to each CSS pixel of the card. */
+function cam(ctx, V, px) {
+  const s = px * V.scale;
+  ctx.setTransform(s, 0, 0, s, px * (V.cw / 2 + V.sx) - V.x * s, px * (V.ch / 2 + V.sy) - V.y * s);
+}
+function screen(ctx, V) { ctx.setTransform(V.dpr, 0, 0, V.dpr, 0, 0); }
+function begin(ctx, V, bg) {
+  screen(ctx, V);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, V.cw, V.ch);
+  cam(ctx, V, V.dpr);
+}
+/** A canvas of the card's own to work on, made once and resized as needed. */
+function aux(card, name, w, h, read) {
+  let a = card.aux[name];
+  if (!a) { const canvas = document.createElement('canvas'); a = card.aux[name] = { canvas, ctx: canvas.getContext('2d', read ? { willReadFrequently: true } : undefined), w: 0, h: 0 }; }
+  if (a.w !== w || a.h !== h) { a.canvas.width = a.w = w; a.canvas.height = a.h = h; }
+  return a;
+}
+
+/** The outline of everything in sight. `up` reaches that much further up a wall that faces us. */
+function sightPath(ctx, up = 0) {
+  const me = world.me;
+  for (let i = 0; i < RAYS; i++) {
+    const d = Math.min(SIGHT_R, world.rays[i] + WALL_GLOW + (SIN[i] < 0 ? -SIN[i] * up : 0));
+    if (i) ctx.lineTo(me.x + COS[i] * d, me.y + SIN[i] * d); else ctx.moveTo(me.x + COS[i] * d, me.y + SIN[i] * d);
+  }
+  ctx.closePath();
+}
+function darkPath(ctx, V, up) {
+  ctx.beginPath();
+  ctx.rect(V.x0 - 40, V.y0 - 40, V.x1 - V.x0 + 80, V.y1 - V.y0 + 80);
+  sightPath(ctx, up);
+}
+/** The dark as the game draws it. */
+function gameFog(ctx, V, up = 0, fog = FOG) {
+  const me = world.me;
+  ctx.fillStyle = fog;
+  darkPath(ctx, V, up);
+  ctx.fill('evenodd');
+  ctx.save();
+  ctx.beginPath();
+  sightPath(ctx, up);
+  ctx.clip();
+  const g = ctx.createRadialGradient(me.x, me.y, SIGHT_R * 0.6, me.x, me.y, SIGHT_R);
+  g.addColorStop(0, 'rgba(8,6,16,0)');
+  g.addColorStop(1, fog);
+  ctx.fillStyle = g;
+  ctx.fillRect(me.x - SIGHT_R - 20, me.y - SIGHT_R - 20, SIGHT_R * 2 + 40, SIGHT_R * 2 + 40);
+  ctx.restore();
+}
+function label(ctx, V, text, x, y, color = PAPER) {
+  ctx.font = `${Math.max(12, 13 / V.scale).toFixed(1)}px "Patrick Hand", "Comic Sans MS", sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = INK;
+  ctx.strokeText(text, x, y);
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y);
+}
+const labelOf = (ctx, V, a) => { if (a !== world.me) label(ctx, V, a.name, a.x, a.y - 26 - (a.beast ? 14 : 0)); };
+/** Our own side out of sight: markers over the dark, as in the game. The other side out of sight is not drawn at all. */
+function markers(ctx, V) {
+  for (const a of world.actors) {
+    if (world.seen.has(a) || a.beast) continue;
+    ctx.globalAlpha = 0.8;
+    ctx.fillStyle = a.color;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(a.x, a.y, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    label(ctx, V, a.name, a.x, a.y - 13);
+    ctx.globalAlpha = 1;
+  }
+}
+function items(ctx, now) {
+  world.taskSpots.forEach((t, i) => HB.drawTask(ctx, t.x, t.y, world.tasks[i], now, i === 1 && world.tasks[1] < 100));
+  MAP.exits.forEach((e, i) => HB.drawExit(ctx, e.x, e.y, i === 0, now));
+  MAP.pills.forEach((p, i) => HB.drawPill(ctx, p.x, p.y, now, world.t >= world.pills[i]));
+}
+const seenSorted = () => world.actors.filter((a) => world.seen.has(a)).sort((a, b) => a.y - b.y);
+/** The walls as the game draws them: every edge first, every face over them. */
+function barWalls(ctx, V, edge, face) {
+  for (const pass of [true, false]) {
+    ctx.fillStyle = pass ? edge : face;
+    const grow = pass ? 2 : 0.3;
+    for (let r = V.r0; r <= V.r1; r++) for (let c = V.c0; c <= V.c1; c++) for (const [x0, y0, x1, y1] of MAP.walls[r * M.cols + c]) ctx.fillRect(x0 - grow, y0 - grow, x1 - x0 + grow * 2, y1 - y0 + grow * 2);
+  }
+}
+function wallsPath(ctx, V, grow, ox = 0, oy = 0) {
+  ctx.beginPath();
+  for (let r = V.r0; r <= V.r1; r++) for (let c = V.c0; c <= V.c1; c++) for (const [x0, y0, x1, y1] of MAP.walls[r * M.cols + c]) ctx.rect(x0 - grow + ox, y0 - grow + oy, x1 - x0 + grow * 2, y1 - y0 + grow * 2);
+}
+/** Floor squares get `cell`; the floor showing either side of a wall's bar gets `quarter`. */
+function floorPass(ctx, V, cell, quarter) {
+  for (let r = V.r0; r <= V.r1; r++) for (let c = V.c0; c <= V.c1; c++) {
+    const i = r * M.cols + c;
+    if (M.fcol[i]) { cell(c * T, r * T, c, r, i); continue; }
+    const q = M.quart[i];
+    if (!q) continue;
+    for (let k = 0; k < 4; k++) if (q[k]) { ctx.fillStyle = quarter(q[k]); ctx.fillRect(c * T + (k & 1) * 20, r * T + (k >> 1) * 20, 20.5, 20.5); }
+  }
+}
+/** The red at the edge of the screen when a Beast is near (the game has this already, as a layer over the canvas). */
+function finish(ctx, V, fx) {
+  screen(ctx, V);
+  const { cw, ch } = V, R = Math.hypot(cw, ch) / 2;
+  if (fx) {
+    const g = ctx.createRadialGradient(cw / 2, ch / 2, R * 0.55, cw / 2, ch / 2, R);
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(1, 'rgba(0,0,0,0.45)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, cw, ch);
+  }
+  const a = Math.min(1, world.dread + world.beat * (fx ? 0.3 : 0.12) * world.dread) * 0.36;
+  if (a > 0.01) {
+    const g = ctx.createRadialGradient(cw / 2, ch / 2, R * (fx ? 0.6 - 0.08 * world.beat * world.dread : 0.62), cw / 2, ch / 2, R);
+    g.addColorStop(0, 'rgba(200,20,45,0)');
+    g.addColorStop(1, `rgba(200,20,45,${a})`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, cw, ch);
+  }
+}
+
+// ---------------------------------------------------------------- floors with something on them
+
+const RUGS = ['#8f2f3f', '#2f5f8f', '#6a4a9a', '#2f7a5a', '#a8672a'];
+const MATS = {
+  planks(ctx, x, y, c, r, base) {
+    for (let k = 0; k < 2; k++) {
+      const br = r * 2 + k, off = (br * 7) % 3, seg = Math.floor((c + off) / 3);
+      ctx.fillStyle = shade(base, (hash(br, seg) - 0.5) * 0.2);
+      ctx.fillRect(x, y + k * 20, T + 0.5, 20.5);
+      ctx.fillStyle = 'rgba(0,0,0,0.2)';
+      ctx.fillRect(x, y + k * 20, T, 1.2);
+      if ((c + off) % 3 === 0) ctx.fillRect(x, y + k * 20, 1.5, 20);
+      if (hash(br * 31 + c, seg + 7) < 0.08) { ctx.beginPath(); ctx.ellipse(x + 8 + hash(c, br) * 24, y + k * 20 + 10, 3.2, 1.6, 0, 0, Math.PI * 2); ctx.fill(); }
+    }
+  },
+  checker(ctx, x, y, c, r, base) {
+    for (let k = 0; k < 4; k++) {
+      ctx.fillStyle = (c * 2 + (k & 1) + r * 2 + (k >> 1)) % 2 ? shade(base, 0.22) : shade(base, -0.16);
+      ctx.fillRect(x + (k & 1) * 20, y + (k >> 1) * 20, 20.5, 20.5);
+    }
+  },
+  parquet(ctx, x, y, c, r, base) {
+    for (let k = 0; k < 4; k++) {
+      const bx = x + (k & 1) * 20, by = y + (k >> 1) * 20, across = (c * 2 + (k & 1) + r * 2 + (k >> 1)) % 2;
+      ctx.fillStyle = shade(base, across ? 0.07 : -0.05);
+      ctx.fillRect(bx, by, 20.5, 20.5);
+      ctx.fillStyle = 'rgba(0,0,0,0.16)';
+      for (let s = 0; s < 3; s++) across ? ctx.fillRect(bx, by + s * 6.67, 20, 1) : ctx.fillRect(bx + s * 6.67, by, 1, 20);
+    }
+  },
+  flags(ctx, x, y, c, r, base) {
+    ctx.fillStyle = shade(base, -0.34);
+    ctx.fillRect(x, y, T + 0.5, T + 0.5);
+    const h = hash(c, r), slabs = h < 0.28 ? [[0, 0, 20, 40], [20, 0, 20, 40]] : h < 0.5 ? [[0, 0, 40, 20], [0, 20, 40, 20]] : [[0, 0, 40, 40]];
+    slabs.forEach(([sx, sy, sw, sh], i) => {
+      ctx.fillStyle = shade(base, (hash(c * 5 + i, r * 3) - 0.5) * 0.22);
+      ctx.beginPath();
+      ctx.roundRect(x + sx + 1.2, y + sy + 1.2, sw - 2.4, sh - 2.4, 2.5);
+      ctx.fill();
+    });
+  },
+  tiles(ctx, x, y, c, r, base) {
+    ctx.fillStyle = shade(base, -0.28);
+    ctx.fillRect(x, y, T + 0.5, T + 0.5);
+    for (let k = 0; k < 4; k++) {
+      ctx.fillStyle = shade(base, (hash(c * 2 + (k & 1), r * 2 + (k >> 1)) - 0.5) * 0.12 + 0.05);
+      ctx.fillRect(x + (k & 1) * 20 + 0.8, y + (k >> 1) * 20 + 0.8, 18.4, 18.4);
+    }
+  },
+  grass(ctx, x, y, c, r, base) {
+    ctx.fillStyle = shade(base, (hash(c, r) - 0.5) * 0.12);
+    ctx.fillRect(x, y, T + 0.5, T + 0.5);
+    ctx.strokeStyle = shade(base, 0.2);
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    for (let k = 0; k < 4; k++) {
+      const gx = x + 4 + hash(c * 4 + k, r) * 32, gy = y + 8 + hash(c, r * 4 + k) * 28;
+      ctx.moveTo(gx - 3, gy); ctx.lineTo(gx - 1, gy - 6); ctx.moveTo(gx, gy); ctx.lineTo(gx + 1, gy - 7); ctx.moveTo(gx + 3, gy); ctx.lineTo(gx + 4, gy - 5);
+    }
+    ctx.stroke();
+    if (hash(c + 3, r + 11) < 0.1) { ctx.fillStyle = hash(c, r + 5) < 0.5 ? '#f4ecd8' : '#ffd23f'; ctx.beginPath(); ctx.arc(x + 10 + hash(r, c) * 20, y + 10 + hash(c, r + 1) * 20, 2, 0, Math.PI * 2); ctx.fill(); }
+  },
+  gravel(ctx, x, y, c, r, base) {
+    ctx.fillStyle = shade(base, 0.05);
+    ctx.fillRect(x, y, T + 0.5, T + 0.5);
+    for (let k = 0; k < 9; k++) {
+      ctx.fillStyle = k % 2 ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.16)';
+      ctx.fillRect(x + hash(c * 9 + k, r) * 37, y + hash(c, r * 9 + k) * 37, 2.6, 2.2);
+    }
+  },
+  carpet(ctx, x, y, c, r, base, i) {
+    ctx.fillStyle = shade(base, 0.05);
+    ctx.fillRect(x, y, T + 0.5, T + 0.5);
+    if (!M.rug[i]) {
+      for (let k = 0; k < 5; k++) { ctx.fillStyle = k % 2 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.09)'; ctx.fillRect(x + hash(c * 7 + k, r) * 38, y + hash(c, r * 7 + k) * 38, 2, 2); }
+      return;
+    }
+    const col = RUGS[MAP.zone[i] % RUGS.length], at = (dc, dr) => M.rug[i + dr * M.cols + dc];
+    const n = !at(0, -1), s = !at(0, 1), w = !at(-1, 0), e = !at(1, 0);
+    ctx.fillStyle = col;
+    ctx.fillRect(x, y, T + 0.5, T + 0.5);
+    ctx.fillStyle = shade(col, (c + r) % 2 ? 0.14 : -0.14);
+    ctx.beginPath();
+    ctx.moveTo(x + 20, y + 8); ctx.lineTo(x + 32, y + 20); ctx.lineTo(x + 20, y + 32); ctx.lineTo(x + 8, y + 20);
+    ctx.fill();
+    // a gold band inside the edge, and a fringe at the two ends
+    ctx.fillStyle = '#e2bd62';
+    if (n) ctx.fillRect(x + (w ? 5 : 0), y + 5, T - (w ? 5 : 0) - (e ? 5 : 0), 3);
+    if (s) ctx.fillRect(x + (w ? 5 : 0), y + T - 8, T - (w ? 5 : 0) - (e ? 5 : 0), 3);
+    if (w) ctx.fillRect(x + 5, y + (n ? 5 : 0), 3, T - (n ? 5 : 0) - (s ? 5 : 0));
+    if (e) ctx.fillRect(x + T - 8, y + (n ? 5 : 0), 3, T - (n ? 5 : 0) - (s ? 5 : 0));
+    ctx.fillStyle = PAPER;
+    if (w) for (let k = 0; k < 7; k++) ctx.fillRect(x - 4, y + 2 + k * 5.6, 4, 1.6);
+    if (e) for (let k = 0; k < 7; k++) ctx.fillRect(x + T, y + 2 + k * 5.6, 4, 1.6);
+  },
+};
+function richFloor(ctx, V) {
+  ctx.fillStyle = INK;
+  ctx.fillRect(0, 0, MAP.w, MAP.h);
+  floorPass(ctx, V, (x, y, c, r, i) => {
+    const z = MAP.zone[i];
+    MATS[z >= 0 ? M.mats[z] : M.hallMat](ctx, x, y, c, r, M.fcol[i], i);
+  }, (col) => shade(col, -0.2));
+}
+/** The moon through each window, lying across the floor. */
+function moonPatches(ctx) {
+  for (const w of M.windows) {
+    const n = w.dir === 'n', L = 84, skew = 26;
+    const g = n ? ctx.createLinearGradient(0, w.edge, 0, w.edge + L) : ctx.createLinearGradient(w.edge, 0, w.edge + L, 0);
+    g.addColorStop(0, 'rgba(165,198,255,0.34)');
+    g.addColorStop(1, 'rgba(165,198,255,0)');
+    ctx.fillStyle = g;
+    for (const [a, b] of [[-13, -1.5], [1.5, 13]]) {
+      ctx.beginPath();
+      if (n) { ctx.moveTo(w.x + a, w.edge); ctx.lineTo(w.x + b, w.edge); ctx.lineTo(w.x + b + skew, w.edge + L); ctx.lineTo(w.x + a + skew, w.edge + L); }
+      else { ctx.moveTo(w.edge, w.y + a); ctx.lineTo(w.edge, w.y + b); ctx.lineTo(w.edge + L, w.y + b + skew); ctx.lineTo(w.edge + L, w.y + a + skew); }
+      ctx.fill();
+    }
+  }
+}
+function windowGlass(ctx, up) {
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = INK;
+  for (const w of M.windows) {
+    const n = w.dir === 'n', x = w.x - (n ? 13 : 3.2), y = w.y - up - (n ? 3.2 : 13), ww = n ? 26 : 6.4, hh = n ? 6.4 : 26;
+    ctx.fillStyle = '#b4d0ff';
+    ctx.fillRect(x, y, ww, hh);
+    ctx.strokeRect(x, y, ww, hh);
+    ctx.beginPath();
+    if (n) { ctx.moveTo(w.x, y); ctx.lineTo(w.x, y + hh); } else { ctx.moveTo(x, w.y - up); ctx.lineTo(x + ww, w.y - up); }
+    ctx.stroke();
+  }
+}
+
+// ---------------------------------------------------------------- walls that stand up
+
+function wallShadows(ctx, V) {
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.beginPath();
+  for (let r = V.r0; r <= V.r1; r++) for (let c = V.c0; c <= V.c1; c++) for (const [x0, y0, x1, y1] of MAP.walls[r * M.cols + c]) ctx.rect(x0 + 2, y0 + 2, x1 - x0 + 9, y1 - y0 + 9);
+  ctx.fill();
+}
+function tallRow(ctx, r, look) {
+  const row = M.tall[r];
+  for (const [a, b, y] of row.faces) {
+    ctx.fillStyle = shade(look.wall, 0.2);
+    ctx.fillRect(a, y - WALL_H, b - a, WALL_H);
+    ctx.fillStyle = 'rgba(0,0,0,0.32)';
+    ctx.fillRect(a, y - 3.5, b - a, 3.5);
+    ctx.fillStyle = 'rgba(255,255,255,0.07)';
+    ctx.fillRect(a, y - WALL_H, b - a, 2.5);
+  }
+  ctx.fillStyle = look.wallTop;
+  for (const [x0, y0, x1, y1] of row.caps) ctx.fillRect(x0 - 0.3, y0 - WALL_H - 0.3, x1 - x0 + 0.6, y1 - y0 + 0.6);
+  ctx.strokeStyle = 'rgba(12,10,20,0.7)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  for (const [x0, y0, x1, y1] of row.lines) { ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); }
+  ctx.stroke();
+}
+
+// ---------------------------------------------------------------- things that move: the juice
+
+function drawActor(ctx, V, a, now, fx) {
+  if (!fx) return HB.drawBody(ctx, a.x, a.y, a.color, a.facing, a.flags, now);
+  if (a.flags & (F_BOOST | F_DASH)) {
+    // where they were a moment ago, fading
+    for (let k = 4; k >= 1; k--) {
+      const h = a.hist[a.hist.length - 1 - k * 2];
+      if (!h) continue;
+      ctx.globalAlpha = 0.34 - k * 0.07;
+      HB.drawBody(ctx, h.x, h.y, a.color, h.facing, h.flags & ~(3 << F_SCARE_SHIFT), now);
+    }
+    ctx.globalAlpha = 1;
+  }
+  if (a.beast || !a.moving) return HB.drawBody(ctx, a.x, a.y, a.color, a.facing, a.flags, now);
+  // a Cousin on the run hops, and squashes as it lands
+  const ph = a.walk * 0.2, hop = Math.abs(Math.sin(ph)) * 3.5, sq = 1 + Math.cos(ph * 2) * 0.07;
+  ctx.fillStyle = 'rgba(0,0,0,0.2)';
+  ctx.beginPath();
+  ctx.ellipse(a.x, a.y + 13, 12 - hop, 4.5 - hop * 0.4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.save();
+  ctx.translate(a.x, a.y + 14 - hop);
+  ctx.scale(sq, 1 / sq);
+  ctx.rotate(Math.cos(a.facing) * 0.09);
+  HB.drawBody(ctx, 0, -14, a.color, a.facing, a.flags, now);
+  ctx.restore();
+}
+function particles(ctx) {
+  ctx.save();
+  ctx.beginPath();
+  sightPath(ctx);
+  ctx.clip();
+  for (const p of world.parts) {
+    const t = p.t / p.life;
+    if (p.kind === 'dust') {
+      ctx.fillStyle = `rgba(232,220,200,${0.4 * (1 - t)})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * (0.7 + t * 1.3), 0, Math.PI * 2);
+      ctx.fill();
+    } else if (p.kind === 'goo') {
+      ctx.globalAlpha = 1 - t;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    } else if (p.kind === 'spark') {
+      ctx.strokeStyle = p.color;
+      ctx.globalAlpha = 1 - t;
+      ctx.lineWidth = p.size;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x - p.vx * 0.06, p.y - p.vy * 0.06);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    } else {
+      ctx.strokeStyle = p.color;
+      ctx.globalAlpha = 1 - t;
+      ctx.lineWidth = 2.5 * (1 - t) + 0.5;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * (0.4 + t * 2.2), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  }
+  ctx.restore();
+}
+function star(ctx, x, y, r) {
+  ctx.beginPath();
+  ctx.moveTo(x, y - r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.quadraticCurveTo(x, y, x, y + r);
+  ctx.quadraticCurveTo(x, y, x - r, y);
+  ctx.quadraticCurveTo(x, y, x, y - r);
+  ctx.fill();
+}
+function pillSparkle(ctx, now) {
+  MAP.pills.forEach((p, i) => {
+    if (world.t < world.pills[i]) return;
+    ctx.globalCompositeOperation = 'lighter';
+    glow(ctx, p.x, p.y, 30, [255, 210, 63], 0.22 + 0.08 * Math.sin(now / 260 + i));
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = '#fff6c9';
+    for (let k = 0; k < 2; k++) {
+      const a = now / 600 + i * 1.7 + k * Math.PI, tw = 0.5 + 0.5 * Math.sin(now / 170 + i + k * 2);
+      star(ctx, p.x + Math.cos(a) * 15, p.y - 3 + Math.sin(a) * 9, 2 + tw * 3.5);
+    }
+  });
+}
+function fxOverlay(ctx, V) {
+  const w = world, me = w.me;
+  for (const f of w.floats) {
+    const t = (w.t - f.at) / 1100;
+    ctx.globalAlpha = 1 - t * t;
+    ctx.font = '20px Chewy, "Patrick Hand", "Comic Sans MS", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = INK;
+    ctx.strokeText(f.text, f.x, f.y - t * 34);
+    ctx.fillStyle = '#ffd23f';
+    ctx.fillText(f.text, f.x, f.y - t * 34);
+    ctx.globalAlpha = 1;
+  }
+  // the moment she comes into sight
+  const since = (w.t - w.alertAt) / 900;
+  if (since >= 0 && since < 1) {
+    const pop = since < 0.15 ? since / 0.15 : 1, k = 1 + (1 - pop) * 0.8 + Math.sin(since * 30) * 0.04;
+    ctx.save();
+    ctx.translate(me.x, me.y - 44);
+    ctx.scale(k, k);
+    ctx.globalAlpha = since > 0.75 ? (1 - since) * 4 : 1;
+    ctx.font = '34px Chewy, "Patrick Hand", "Comic Sans MS", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = INK;
+    ctx.strokeText('!', 0, 0);
+    ctx.fillStyle = '#ff5d73';
+    ctx.fillText('!', 0, 0);
+    ctx.restore();
+  }
+  // going flat out: streaks at the edge of the screen
+  if (me.flags & F_BOOST && me.moving) {
+    screen(ctx, V);
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    const R = Math.hypot(V.cw, V.ch) / 2;
+    for (let k = 0; k < 22; k++) {
+      const a = (k / 22) * Math.PI * 2 + hash(k, 3), r0 = R * (0.62 + 0.2 * hash(k, (w.t / 70) | 0)), r1 = r0 + R * 0.16;
+      ctx.moveTo(V.cw / 2 + Math.cos(a) * r0, V.ch / 2 + Math.sin(a) * r0);
+      ctx.lineTo(V.cw / 2 + Math.cos(a) * r1, V.ch / 2 + Math.sin(a) * r1);
+    }
+    ctx.stroke();
+    cam(ctx, V, V.dpr);
+  }
+}
+
+// ---------------------------------------------------------------- light
+
+const AMBIENT = '#232a52';
+const motes = Array.from({ length: 46 }, (_, i) => ({ a: hash(i, 1) * 6.28, d: 30 + hash(i, 2) * 300, s: 0.2 + hash(i, 3) * 0.5, p: hash(i, 4) * 6.28 }));
+/** Sight as light: a warm lamp with soft edges where the game has a hard dark, and moonlight on the rest. */
+function lampLight(ctx, V, card, now, o, up) {
+  const me = world.me, k = 0.25, L = aux(card, 'light', Math.ceil(V.cw * k), Math.ceil(V.ch * k)), l = L.ctx;
+  l.setTransform(1, 0, 0, 1, 0, 0);
+  l.globalCompositeOperation = 'source-over';
+  l.fillStyle = AMBIENT;
+  l.fillRect(0, 0, L.w, L.h);
+  cam(l, V, k);
+  const R = SIGHT_R * (1 + 0.02 * Math.sin(now / 90) + 0.015 * Math.sin(now / 37));
+  l.save();
+  l.beginPath();
+  sightPath(l, up);
+  l.clip();
+  const g = l.createRadialGradient(me.x, me.y, 8, me.x, me.y, R);
+  g.addColorStop(0, '#fffaf0');
+  g.addColorStop(0.3, '#ffe9c2');
+  g.addColorStop(0.62, '#d9a57c');
+  g.addColorStop(0.86, '#6a5672');
+  g.addColorStop(1, AMBIENT);
+  l.fillStyle = g;
+  l.fillRect(me.x - R, me.y - R, R * 2, R * 2);
+  l.restore();
+  // lesser lights: pills and an open way out glow by themselves; her ears glow when she is in sight
+  l.globalCompositeOperation = 'lighter';
+  MAP.pills.forEach((p, i) => world.t >= world.pills[i] && glow(l, p.x, p.y, 54, [120, 96, 30], 0.9));
+  glow(l, MAP.exits[0].x, MAP.exits[0].y, 96, [40, 150, 100], 0.8);
+  if (world.seen.has(world.beast)) glow(l, world.beast.x, world.beast.y - 58, 74, [80, 170, 110], 0.7);
+  if (o.rich) for (const w of M.windows) glow(l, w.x + (w.dir === 'n' ? 12 : 44), w.y + (w.dir === 'n' ? 44 : 12), 78, [70, 95, 160], 0.85);
+  screen(ctx, V);
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(L.canvas, 0, 0, L.w / k, L.h / k);
+  // the warmth of the lamp itself, and the dust in its light
+  cam(ctx, V, V.dpr);
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.save();
+  ctx.beginPath();
+  sightPath(ctx, up);
+  ctx.clip();
+  glow(ctx, me.x, me.y, R * 0.72, [255, 176, 96], 0.17);
+  ctx.fillStyle = 'rgba(255,236,190,0.5)';
+  for (const m of motes) {
+    const a = m.a + now / 9000 * m.s, d = m.d + Math.sin(now / 2300 + m.p) * 18;
+    ctx.globalAlpha = (0.25 + 0.75 * Math.abs(Math.sin(now / 1300 + m.p))) * clamp01(1.15 - d / (SIGHT_R * 0.8));
+    ctx.fillRect(me.x + Math.cos(a) * d, me.y + Math.sin(a) * d * 0.8 + Math.sin(now / 1700 + m.p) * 6, 1.8, 1.8);
+  }
+  ctx.restore();
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+}
+/** Everybody else throws a shadow away from the lamp. */
+function castShadows(ctx) {
+  const me = world.me;
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  for (const a of world.seen) {
+    if (a === me) continue;
+    const dx = a.x - me.x, dy = a.y - me.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+    const len = (a.beast ? 62 : 36) * clamp01(0.5 + d / 400), wd = a.beast ? 15 : 11, bx = a.x, by = a.y + (a.beast ? 22 : 11);
+    ctx.beginPath();
+    ctx.moveTo(bx - uy * wd, by + ux * wd * 0.6);
+    ctx.lineTo(bx + ux * len - uy * wd * 1.3, by + uy * len + ux * wd * 0.8);
+    ctx.lineTo(bx + ux * len + uy * wd * 1.3, by + uy * len - ux * wd * 0.8);
+    ctx.lineTo(bx + uy * wd, by - ux * wd * 0.6);
+    ctx.fill();
+  }
+}
+function lantern(ctx, now) {
+  const me = world.me, x = me.x + Math.cos(me.facing) * 15, y = me.y + 7 + Math.sin(me.facing) * 8;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.8;
+  ctx.fillStyle = '#ffe9a8';
+  ctx.beginPath();
+  ctx.roundRect(x - 3.6, y - 4.5, 7.2, 9, 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(x, y - 6, 2.6, Math.PI, 0);
+  ctx.stroke();
+  ctx.globalCompositeOperation = 'lighter';
+  glow(ctx, x, y, 20 + Math.sin(now / 80) * 1.5, [255, 200, 110], 0.55);
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+// ---------------------------------------------------------------- the looks
+
+/** The looks that are the game's own drawings with layers swapped in: light, tall walls, floors, juice. */
+function layered(o) {
+  return (ctx, V, now, card) => {
+    const up = o.tall ? WALL_H : 0, look = MAP.look;
+    begin(ctx, V, NIGHT);
+    if (o.rich) {
+      richFloor(ctx, V);
+      HB.drawHouse(ctx, M.trapsOnly, V.x0, V.y0, V.x1, V.y1, world.t, now);
+      moonPatches(ctx);
+    } else HB.drawHouse(ctx, M.noWalls, V.x0, V.y0, V.x1, V.y1, world.t, now);
+    if (o.tall) wallShadows(ctx, V);
+    else barWalls(ctx, V, look.wall, look.wallTop);
+    if (o.fx) pillSparkle(ctx, now);
+    items(ctx, now);
+    if (o.lamp) castShadows(ctx);
+    const bodies = seenSorted();
+    const one = (a) => { drawActor(ctx, V, a, now, o.fx); if (a === world.me && o.lamp) lantern(ctx, now); labelOf(ctx, V, a); };
+    if (o.tall) {
+      // a row of walls at a time, each body going in where it stands: behind the walls in front of it
+      let i = 0;
+      for (let r = V.r0; r <= V.r1; r++) {
+        while (i < bodies.length && bodies[i].y < r * T + T / 2) one(bodies[i++]);
+        tallRow(ctx, r, look);
+      }
+      while (i < bodies.length) one(bodies[i++]);
+    } else bodies.forEach(one);
+    if (o.rich) windowGlass(ctx, up);
+    if (o.fx) particles(ctx);
+    if (o.lamp) lampLight(ctx, V, card, now, o, up);
+    else gameFog(ctx, V, up);
+    markers(ctx, V);
+    if (o.fx) fxOverlay(ctx, V);
+    finish(ctx, V, o.fx);
+  };
+}
+
+/** The game exactly as it draws today. */
+function drawNow(ctx, V, now) {
+  begin(ctx, V, NIGHT);
+  HB.drawHouse(ctx, MAP, V.x0, V.y0, V.x1, V.y1, world.t, now);
+  items(ctx, now);
+  for (const a of seenSorted()) { HB.drawBody(ctx, a.x, a.y, a.color, a.facing, a.flags, now); labelOf(ctx, V, a); }
+  gameFog(ctx, V);
+  markers(ctx, V);
+  finish(ctx, V, false);
+}
+
+let hatch, grain;
+function patterns(ctx) {
+  if (hatch) return;
+  const h = document.createElement('canvas');
+  h.width = h.height = 12;
+  const hc = h.getContext('2d');
+  hc.strokeStyle = 'rgba(20,14,44,0.55)';
+  hc.lineWidth = 1.5;
+  hc.beginPath();
+  for (const o of [-12, 0, 12]) { hc.moveTo(o - 2, 14); hc.lineTo(o + 14, -2); }
+  hc.stroke();
+  hatch = ctx.createPattern(h, 'repeat');
+  const g = document.createElement('canvas');
+  g.width = g.height = 160;
+  const gc = g.getContext('2d'), img = gc.createImageData(160, 160);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = 218 + Math.random() * 37;
+    img.data[i] = v; img.data[i + 1] = v - 3; img.data[i + 2] = v - 12; img.data[i + 3] = 255;
+  }
+  gc.putImageData(img, 0, 0);
+  grain = ctx.createPattern(g, 'repeat');
+}
+
+/** Cut paper and ink: pale floors, walls cut from dark card with a shadow under them, everybody a sticker, the dark shaded in pencil. */
+function storybook(ctx, V, now, card) {
+  patterns(ctx);
+  const s = V.scale * V.dpr, me = world.me;
+  begin(ctx, V, '#241d3a');
+  floorPass(ctx, V, (x, y, c, r, i) => {
+    ctx.fillStyle = mix(M.fcol[i], PAPER, 0.6 + hash(c, r) * 0.05);
+    ctx.fillRect(x, y, T + 0.5, T + 0.5);
+  }, (col) => mix(col, PAPER, 0.5));
+  // pencilled boards: a line to each, not quite the same twice
+  ctx.strokeStyle = 'rgba(60,44,90,0.2)';
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  for (let r = V.r0; r <= V.r1; r++) for (let c = V.c0; c <= V.c1; c++) {
+    if (!M.fcol[r * M.cols + c]) continue;
+    const x = c * T, y = r * T + (hash(c, r) - 0.5) * 1.6;
+    ctx.moveTo(x + hash(r, c) * 5, y);
+    ctx.lineTo(x + T - hash(c + 1, r) * 5, y + (hash(c, r + 2) - 0.5) * 1.6);
+    if (hash(c + 5, r) < 0.3) { const jx = x + 8 + hash(c, r + 9) * 24; ctx.moveTo(jx, y + 2); ctx.lineTo(jx + 1, y + 11); }
+  }
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(40,28,70,0.16)';
+  ctx.font = `${T * 1.1}px Chewy, "Patrick Hand", "Comic Sans MS", sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const room of MAP.rooms) if (room.x1 - room.x0 >= 6) ctx.fillText(room.name, ((room.lx ?? (room.x0 + room.x1) / 2) + 0.5) * T, ((room.ly ?? (room.y0 + room.y1) / 2) + 0.5) * T);
+  HB.drawHouse(ctx, M.trapsNoNames, V.x0, V.y0, V.x1, V.y1, world.t, now);
+  // the walls: one piece of dark card, lifted off the page
+  ctx.shadowColor = 'rgba(31,22,56,0.42)';
+  ctx.shadowOffsetX = 3.5 * s;
+  ctx.shadowOffsetY = 4.5 * s;
+  ctx.fillStyle = INK;
+  wallsPath(ctx, V, 2);
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.shadowOffsetX = ctx.shadowOffsetY = 0;
+  ctx.fillStyle = mix(MAP.look.wallTop, '#3b2f5a', 0.45);
+  wallsPath(ctx, V, 0.3);
+  ctx.fill();
+  items(ctx, now);
+  // everybody is a sticker: a white edge all round, and a shadow on the page
+  const bw = Math.ceil(150 * s), bh = Math.ceil(190 * s);
+  for (const a of seenSorted()) {
+    const A = aux(card, 'body', bw, bh), B = aux(card, 'edge', bw, bh);
+    A.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    A.ctx.clearRect(0, 0, bw, bh);
+    A.ctx.setTransform(s, 0, 0, s, 75 * s, 140 * s);
+    HB.drawBody(A.ctx, 0, 0, a.color, a.facing, a.flags, now);
+    B.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    B.ctx.globalCompositeOperation = 'source-over';
+    B.ctx.clearRect(0, 0, bw, bh);
+    for (let k = 0; k < 8; k++) B.ctx.drawImage(A.canvas, Math.cos(k * 0.785) * 2.6 * s, Math.sin(k * 0.785) * 2.6 * s);
+    B.ctx.globalCompositeOperation = 'source-in';
+    B.ctx.fillStyle = '#fffdf6';
+    B.ctx.fillRect(0, 0, bw, bh);
+    const px = (V.cw / 2 + V.sx + (a.x - V.x) * V.scale) * V.dpr - 75 * s, py = (V.ch / 2 + V.sy + (a.y - V.y) * V.scale) * V.dpr - 140 * s;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.shadowColor = 'rgba(31,22,56,0.4)';
+    ctx.shadowOffsetX = 2.5 * s;
+    ctx.shadowOffsetY = 3.5 * s;
+    ctx.drawImage(B.canvas, px, py);
+    ctx.shadowColor = 'transparent';
+    ctx.shadowOffsetX = ctx.shadowOffsetY = 0;
+    ctx.drawImage(A.canvas, px, py);
+    cam(ctx, V, V.dpr);
+    labelOf(ctx, V, a);
+  }
+  // the dark: a wash, then pencil across it
+  const wash = 'rgba(40,30,78,0.6)';
+  ctx.fillStyle = wash;
+  darkPath(ctx, V, 0);
+  ctx.fill('evenodd');
+  ctx.fillStyle = hatch;
+  ctx.fill('evenodd');
+  ctx.save();
+  ctx.beginPath();
+  sightPath(ctx);
+  ctx.clip();
+  const g = ctx.createRadialGradient(me.x, me.y, SIGHT_R * 0.62, me.x, me.y, SIGHT_R);
+  g.addColorStop(0, 'rgba(40,30,78,0)');
+  g.addColorStop(1, wash);
+  ctx.fillStyle = g;
+  ctx.fillRect(me.x - SIGHT_R - 20, me.y - SIGHT_R - 20, SIGHT_R * 2 + 40, SIGHT_R * 2 + 40);
+  ctx.restore();
+  markers(ctx, V);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.fillStyle = grain;
+  ctx.fillRect(0, 0, V.cw * V.dpr, V.ch * V.dpr);
+  ctx.globalCompositeOperation = 'source-over';
+  finish(ctx, V, false);
+}
+
+/** Lights out: black floors, walls drawn in tube light, everybody lit from underneath and leaving glowing footprints. */
+function blacklight(ctx, V, now) {
+  const s = V.scale * V.dpr, neon = M.neon, neonCss = `rgb(${neon})`;
+  begin(ctx, V, '#05040a');
+  floorPass(ctx, V, (x, y, c, r, i) => {
+    ctx.fillStyle = shade(M.fcol[i], -0.76 + ((c + r) % 2) * 0.03);
+    ctx.fillRect(x, y, T + 0.5, T + 0.5);
+  }, (col) => shade(col, -0.8));
+  ctx.fillStyle = `rgba(${neon},0.13)`;
+  ctx.font = `${T * 1.1}px Chewy, "Patrick Hand", "Comic Sans MS", sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const room of MAP.rooms) if (room.x1 - room.x0 >= 6) ctx.fillText(room.name, ((room.lx ?? (room.x0 + room.x1) / 2) + 0.5) * T, ((room.ly ?? (room.y0 + room.y1) / 2) + 0.5) * T);
+  HB.drawHouse(ctx, M.trapsNoNames, V.x0, V.y0, V.x1, V.y1, world.t, now);
+  ctx.globalCompositeOperation = 'lighter';
+  for (let r = V.r0; r <= V.r1; r++) for (let c = V.c0; c <= V.c1; c++) {
+    const kind = MAP.kind[r * M.cols + c], x = (c + 0.5) * T, y = (r + 0.5) * T;
+    if (kind === T_GOO) glow(ctx, x, y, 34, [120, 255, 80], 0.2);
+    else if (kind === T_SPIKE) {
+      const st = HB.spikesAt(world.t, c, r);
+      if (st === SPIKES_UP) glow(ctx, x, y, 36, [255, 60, 90], 0.42); else if (st === SPIKES_WARN) glow(ctx, x, y, 30, [255, 190, 60], 0.3);
+    }
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  // the walls: a tube of light round each, dark inside
+  ctx.shadowColor = neonCss;
+  ctx.shadowBlur = 13 * s;
+  ctx.fillStyle = neonCss;
+  wallsPath(ctx, V, 1.7);
+  ctx.fill();
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#0c0919';
+  wallsPath(ctx, V, -0.1);
+  ctx.fill();
+  // footprints that glow for a couple of seconds: ours and our own side's, never hers
+  ctx.save();
+  ctx.beginPath();
+  sightPath(ctx);
+  ctx.clip();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const a of world.actors) {
+    if (a.beast) continue;
+    const col = rgb(a.color);
+    a.hist.forEach((h, i) => {
+      if (i % 3) return;
+      const age = (world.t - h.t) / 2600, side = (i / 3) % 2 ? 4 : -4;
+      if (age < 0.05 || age > 1) return;
+      ctx.fillStyle = `rgba(${col},${0.55 * (1 - age)})`;
+      ctx.beginPath();
+      ctx.ellipse(h.x - Math.sin(h.facing) * side, h.y + 11 + Math.cos(h.facing) * side, 4, 2.4, h.facing, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+  ctx.restore();
+  ctx.globalCompositeOperation = 'lighter';
+  MAP.pills.forEach((p, i) => world.t >= world.pills[i] && glow(ctx, p.x, p.y, 34, [255, 210, 63], 0.42));
+  glow(ctx, MAP.exits[0].x, MAP.exits[0].y, 70, [61, 220, 151], 0.35);
+  world.taskSpots.forEach((t, i) => glow(ctx, t.x, t.y, 40, world.tasks[i] >= 100 ? [61, 220, 151] : [255, 170, 90], 0.25));
+  const bodies = seenSorted();
+  for (const a of bodies) {
+    if (a.beast) { glow(ctx, a.x, a.y + 14, 52, [185, 255, 207], 0.3); glow(ctx, a.x, a.y - 60, 46, [150, 255, 190], 0.45); }
+    else glow(ctx, a.x, a.y + 8, 40, rgb(a.color), 0.5);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  items(ctx, now);
+  for (const a of bodies) { HB.drawBody(ctx, a.x, a.y, a.color, a.facing, a.flags, now); labelOf(ctx, V, a); }
+  gameFog(ctx, V, 0, 'rgba(3,2,9,0.84)');
+  markers(ctx, V);
+  finish(ctx, V, false);
+}
+
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
+/** Big square pixels and few colours, the dark stippled in rather than faded. */
+function pixel(ctx, V, now, card) {
+  const f = Math.max(2, Math.round(V.cw / 230)), lw = Math.ceil(V.cw / f), lh = Math.ceil(V.ch / f), k = 1 / f, me = world.me;
+  const P = aux(card, 'px', lw, lh, true), p = P.ctx, L = aux(card, 'pxl', lw, lh, true), l = L.ctx;
+  p.setTransform(1, 0, 0, 1, 0, 0);
+  p.fillStyle = NIGHT;
+  p.fillRect(0, 0, lw, lh);
+  cam(p, V, k);
+  HB.drawHouse(p, MAP, V.x0, V.y0, V.x1, V.y1, world.t, now);
+  items(p, now);
+  for (const a of seenSorted()) HB.drawBody(p, a.x, a.y, a.color, a.facing, a.flags, now);
+  // how lit each pixel is: white in sight, fading at the rim
+  l.setTransform(1, 0, 0, 1, 0, 0);
+  l.fillStyle = '#000';
+  l.fillRect(0, 0, lw, lh);
+  cam(l, V, k);
+  l.save();
+  l.beginPath();
+  sightPath(l);
+  l.clip();
+  const g = l.createRadialGradient(me.x, me.y, SIGHT_R * 0.5, me.x, me.y, SIGHT_R);
+  g.addColorStop(0, '#fff');
+  g.addColorStop(1, '#000');
+  l.fillStyle = g;
+  l.fillRect(me.x - SIGHT_R, me.y - SIGHT_R, SIGHT_R * 2, SIGHT_R * 2);
+  l.restore();
+  try {
+    const img = p.getImageData(0, 0, lw, lh), d = img.data, lit = l.getImageData(0, 0, lw, lh).data, LV = 7;
+    for (let y = 0, i = 0; y < lh; y++) for (let x = 0; x < lw; x++, i += 4) {
+      const b = BAYER[(y & 3) * 4 + (x & 3)];
+      // four steps of light, the steps between them stippled
+      const step = Math.min(3, Math.floor((lit[i] / 255) * 3 + b * 0.999)), fac = 0.24 + step * 0.253;
+      // the colour is cut to a short palette first and dimmed after, so a dim square keeps its hue
+      for (let ch = 0; ch < 3; ch++) d[i + ch] = (Math.round((d[i + ch] / 255) * LV) / LV) * 255 * fac;
+    }
+    p.setTransform(1, 0, 0, 1, 0, 0);
+    p.putImageData(img, 0, 0);
+  } catch { /* a browser that will not hand the pixels back: the picture stays smooth */ }
+  screen(ctx, V);
+  ctx.fillStyle = NIGHT;
+  ctx.fillRect(0, 0, V.cw, V.ch);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(P.canvas, 0, 0, lw * f, lh * f);
+  ctx.imageSmoothingEnabled = true;
+  cam(ctx, V, V.dpr);
+  for (const a of world.seen) if (a !== me) pixLabel(ctx, V, a.name, a.x, a.y - 30 - (a.beast ? 18 : 0));
+  for (const a of world.actors) {
+    if (world.seen.has(a) || a.beast) continue;
+    const u = f / V.scale;
+    ctx.fillStyle = INK;
+    ctx.fillRect(a.x - 3 * u, a.y - 3 * u, 6 * u, 6 * u);
+    ctx.fillStyle = a.color;
+    ctx.fillRect(a.x - 2 * u, a.y - 2 * u, 4 * u, 4 * u);
+    pixLabel(ctx, V, a.name, a.x, a.y - 12);
+  }
+  finish(ctx, V, false);
+}
+function pixLabel(ctx, V, text, x, y) {
+  ctx.font = `bold ${(11 / V.scale).toFixed(1)}px ui-monospace, Menlo, Consolas, monospace`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = INK;
+  const o = 1.2 / V.scale;
+  for (const [dx, dy] of [[o, 0], [-o, 0], [0, o], [0, -o], [o, o]]) ctx.fillText(text.toUpperCase(), x + dx, y + dy);
+  ctx.fillStyle = PAPER;
+  ctx.fillText(text.toUpperCase(), x, y);
+}
+
+// ---------------------------------------------------------------- the page
+
+const STYLES = [
+  { tag: '0', name: 'Now', blurb: 'The game as it draws today, from its own code. Everything below is this same moment drawn another way.', cost: 'Nothing. This is what the others are measured against.', draw: drawNow },
+  { tag: 'A', name: 'Lamplight', blurb: 'Sight becomes light. You carry a lamp: warm in the middle, soft at the edges, and the rest of the house lies in cold moonlight instead of grey. Others throw shadows away from you; pills, the open exit and her ears glow by themselves.', cost: 'Only the dark changes (play.ts), plus one small off-screen canvas. What you can see is exactly what you can see now.', draw: layered({ lamp: true }) },
+  { tag: 'B', name: 'Tall walls', blurb: 'Walls stand up: a top, a face and a shadow on the floor. A Cousin behind a wall peeks over it. Rooms read as rooms at a glance.', cost: 'drawHouse and the order bodies are drawn in. Collision and sight stay on the same thin bars, so a body just north of a wall is part hidden.', draw: layered({ tall: true }) },
+  { tag: 'C', name: 'Lived-in floors', blurb: 'Each room gets a floor that suits its name: boards, parquet, kitchen checks, flagstones, a rug in the parlour, grass in the maze. Windows in the outer walls throw moonlight across the floor.', cost: 'drawHouse only, all in code. Busier floors: pills and traps need to stay easy to spot.', draw: layered({ rich: true }) },
+  { tag: 'D', name: 'Juice', blurb: "Today's drawings, moving more: Cousins hop and squash, dust at the heels, after-images on a boost or a dash, pills twinkle and burst, sparks off the spikes, an ! when she comes into sight, the camera leans the way you run and thumps with your heart.", cost: 'A particle list in play.ts and a few lines in art.ts. Drawing only; it needs a reduced-motion switch.', draw: layered({ fx: true }), fx: true },
+  { tag: 'E', name: 'The works', blurb: 'A, B, C and D together. They are separate layers, so any mix of them is possible; this is all four at once.', cost: 'The sum of the four.', draw: layered({ lamp: true, tall: true, rich: true, fx: true }), fx: true },
+  { tag: 'F', name: 'Storybook', blurb: 'Cut paper and ink, to match the lobby: pale floors, walls cut from dark card with a shadow beneath, everybody a sticker with a white edge, the dark shaded in pencil.', cost: 'A new palette per map (worked out from the old one here), walls and dark redrawn. A much lighter game: the dread may need more help.', draw: storybook },
+  { tag: 'G', name: 'Blacklight', blurb: 'Lights out. Black floors, walls in tube light the colour of the map, everybody lit from below. Cousins leave footprints that glow for a couple of seconds; traps and pills glow.', cost: 'drawHouse and glows (shadowBlur is slow on old phones). Glowing footprints are shown for your own side only: hers would be a new rule, not a new look.', draw: blacklight },
+  { tag: 'H', name: 'Pixel', blurb: 'Big square pixels and a short palette; the dark is stippled in steps rather than faded.', cost: 'A cheap trick here (draw small, cut the colours, scale up). Done properly it means redrawing Hilder and the Cousins as real pixel art.', draw: pixel },
+];
+
+const grid = document.getElementById('grid'), errBox = document.getElementById('err');
+const cards = STYLES.map((st) => {
+  const el = document.createElement('section');
+  el.className = 'card';
+  el.innerHTML = `<h2><b>${st.tag}</b>${st.name}</h2><p class="blurb">${st.blurb}</p><canvas></canvas>${st.cost ? `<p class="cost"><i>What it takes:</i> ${st.cost}</p>` : ''}`;
+  grid.append(el);
+  const canvas = el.querySelector('canvas');
+  const card = { st, el, canvas, ctx: canvas.getContext('2d'), aux: {}, visible: true, cw: 0, ch: 0, dpr: 1, failed: false };
+  canvas.title = 'Click to make this one bigger';
+  canvas.addEventListener('click', () => { el.classList.toggle('big'); el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
+  return card;
+});
+if ('IntersectionObserver' in window) {
+  const io = new IntersectionObserver((entries) => { for (const e of entries) cards.find((c) => c.canvas === e.target).visible = e.isIntersecting; }, { rootMargin: '80px' });
+  cards.forEach((c) => io.observe(c.canvas));
+}
+
+const pick = document.getElementById('map');
+ALL_MAPS.forEach((m, i) => pick.add(new Option(i === ALL_MAPS.length - 1 ? `${m.name} (the tests' house)` : m.name, String(i))));
+pick.addEventListener('change', () => reset(Number(pick.value)));
+let paused = false;
+const pauseBtn = document.getElementById('pause');
+pauseBtn.addEventListener('click', () => { paused = !paused; pauseBtn.textContent = paused ? 'Play' : 'Pause'; });
+
+const KEYS = { w: [0, -1], a: [-1, 0], s: [0, 1], d: [1, 0] };
+function readKeys() {
+  keys.x = keys.y = 0;
+  for (const k of keys.down) if (KEYS[k]) { keys.x += KEYS[k][0]; keys.y += KEYS[k][1]; }
+  keys.boost = keys.down.has('shift');
+}
+addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  if (e.target instanceof HTMLSelectElement || !(k in KEYS || k === 'shift')) return;
+  keys.down.add(k);
+  if (k in KEYS) world.lastKey = performance.now();
+  readKeys();
+});
+addEventListener('keyup', (e) => { keys.down.delete(e.key.toLowerCase()); readKeys(); });
+addEventListener('blur', () => { keys.down.clear(); readKeys(); });
+
+const start = Number(new URLSearchParams(location.search).get('map') ?? 0) || 0;
+pick.value = String(Math.min(ALL_MAPS.length - 1, Math.max(0, start)));
+reset(Number(pick.value));
+
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (keys.x || keys.y) world.lastKey = now;
+  if (!paused && dt > 0) step(dt, now);
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  for (const card of cards) {
+    if (!card.visible || card.failed) continue;
+    const cw = card.canvas.clientWidth, ch = card.canvas.clientHeight;
+    if (!cw || !ch) continue;
+    if (card.canvas.width !== Math.round(cw * dpr) || card.canvas.height !== Math.round(ch * dpr)) { card.canvas.width = Math.round(cw * dpr); card.canvas.height = Math.round(ch * dpr); }
+    card.cw = cw; card.ch = ch; card.dpr = dpr;
+    try {
+      card.ctx.save();
+      card.st.draw(card.ctx, viewFor(card, card.st), now, card);
+      card.ctx.restore();
+    } catch (err) {
+      card.failed = true;
+      errBox.hidden = false;
+      errBox.textContent += `${card.st.name}: ${err && err.stack ? err.stack : err}\n`;
+    }
+  }
+}
+HB.onHilderReady(() => {});
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

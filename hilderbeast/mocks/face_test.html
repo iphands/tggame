@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Hilder: ten faces</title>
+<style>
+  body { margin: 0; padding: 24px; font: 18px/1.3 'Patrick Hand', 'Comic Sans MS', sans-serif; color: #f4ecd8; background: radial-gradient(ellipse at 50% 0%, #4a3f6b, #2a2440 50%, #0c0a14); background-attachment: fixed; }
+  h1 { margin: 0 0 4px; font-size: 34px; color: #ffd23f; }
+  p { margin: 0 0 20px; color: #cfc6e6; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 18px; }
+  .card { background: #f4ecd8; color: #1f1a2e; border: 3px solid #1f1a2e; border-radius: 20px 14px 22px 13px / 13px 22px 14px 20px; box-shadow: 5px 6px 0 rgba(0,0,0,.45); padding: 12px; }
+  .card h2 { margin: 0; font-size: 22px; }
+  .card h2 b { display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; margin-right: 6px; border-radius: 50%; background: #ffd23f; border: 2px solid #1f1a2e; }
+  .card small { display: block; min-height: 2.6em; color: #6b6480; }
+  .big { display: block; width: 100%; height: auto; aspect-ratio: 212 / 236; border-radius: 12px; background: #5a4a3a; }
+  .big.night { background: #14111f; }
+  .row { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 6px 10px; border-radius: 10px; background: #4b4458; color: #f4ecd8; font-size: 15px; }
+  .row svg { flex: none; }
+</style>
+</head>
+<body>
+<h1>Hilder: ten faces</h1>
+<p>Pick a number. Under each one is the same drawing at the size it would be in the game (40 and 28 pixels), on the house floor.</p>
+<div class="grid" id="grid"></div>
+
+<script>
+const INK = '#1f1a2e';
+const HAIR = '#cdb98f', HAIR_LIGHT = '#efe3c2', HAIR_DARK = '#9c8a68';
+const SKIN = '#f3c4a6', BLUSH = '#f08c8c', LIP = '#d8213c';
+const EAR = '#f6b6cf', GLOW = '#b9ffcf', ORANGE = '#ff7a1a';
+
+/** A fluffy outline: bumps round an ellipse, from angle a0 to a1 (radians). */
+function cloud(cx, cy, rx, ry, n, amp, a0 = 0, a1 = Math.PI * 2, close = true) {
+  let d = '';
+  for (let i = 0; i <= n; i++) {
+    const a = a0 + ((a1 - a0) * i) / n;
+    const x = cx + Math.cos(a) * rx, y = cy + Math.sin(a) * ry;
+    if (i === 0) { d += `M${x.toFixed(1)} ${y.toFixed(1)}`; continue; }
+    const m = a - (a1 - a0) / n / 2;
+    const bx = cx + Math.cos(m) * (rx + amp), by = cy + Math.sin(m) * (ry + amp);
+    d += `Q${bx.toFixed(1)} ${by.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`;
+  }
+  return d + (close ? 'Z' : '');
+}
+
+function ears(o) {
+  if (!o.ears) return '';
+  const glow = o.earGlow ?? GLOW, outer = o.earColor ?? EAR, w = o.sw;
+  const one = (x, rot) => `
+    <g transform="translate(${x} 60) rotate(${rot})">
+      ${o.night ? `<ellipse cx="0" cy="-34" rx="20" ry="46" fill="${glow}" opacity=".25"/>` : ''}
+      <path d="M-5 0C-20 -22 -17 -62 0 -78C17 -62 20 -22 5 0Z" fill="${outer}" stroke="${o.ink}" stroke-width="${w}" stroke-linejoin="round"/>
+      <path d="M-1 -10C-11 -28 -9 -52 0 -66C9 -52 11 -28 1 -10Z" fill="${glow}"/>
+      ${o.plain ? '' : [[-4,-22],[4,-30],[-3,-40],[3,-50],[0,-58],[5,-16],[-6,-33]].map(([sx,sy]) => `<circle cx="${sx}" cy="${sy}" r="1.3" fill="#fff" opacity=".9"/>`).join('')}
+    </g>`;
+  return one(74, -20 + (o.earTilt ?? 0)) + one(126, 20 - (o.earTilt ?? 0));
+}
+
+function headband(o) {
+  if (!o.ears) return '';
+  return `<path d="M58 78Q100 38 142 78" fill="none" stroke="${o.earColor ?? EAR}" stroke-width="9" stroke-linecap="round"/>
+    <path d="${cloud(100, 57, 16, 6, 7, 3, Math.PI, Math.PI * 2, false)}" fill="none" stroke="#fff" stroke-width="2" opacity=".7"/>`;
+}
+
+function wings(o) {
+  if (!o.wings) return '';
+  const one = (s) => `<g transform="translate(100 0) scale(${s} 1)">
+    <ellipse cx="62" cy="120" rx="30" ry="22" fill="#ffd9ea" opacity=".75" stroke="${o.ink}" stroke-width="${o.sw * .7}" transform="rotate(-25 62 120)"/>
+    <ellipse cx="58" cy="158" rx="22" ry="16" fill="#ffd9ea" opacity=".75" stroke="${o.ink}" stroke-width="${o.sw * .7}" transform="rotate(20 58 158)"/>
+    <path d="M56 122a8 8 0 1 1 8 -8a5 5 0 1 1 -5 5" fill="none" stroke="#f08cb4" stroke-width="1.6"/></g>`;
+  return one(1) + one(-1);
+}
+
+function body(o) {
+  if (o.body === false) return '';
+  const top = o.top ?? ORANGE;
+  return `<path d="M34 204C36 170 62 156 100 156C138 156 164 170 166 204Z" fill="${top}" stroke="${o.ink}" stroke-width="${o.sw}" stroke-linejoin="round"/>
+    <path d="M78 158Q100 176 122 158" fill="none" stroke="${o.ink}" stroke-width="${o.sw * .7}" opacity=".5"/>`;
+}
+
+function hands(o) {
+  if (!o.hands) return '';
+  const one = (s) => `<g transform="translate(100 0) scale(${s} 1)">
+    <path d="M70 150c-2 -14 2 -22 6 -22c3 0 3 8 3 12c0 -10 2 -20 7 -20c4 0 3 10 2 18c2 -10 5 -16 9 -15c4 1 1 12 -1 20c3 -6 6 -9 9 -7c3 2 -2 12 -6 20c-4 8 -12 12 -20 10c-6 -2 -9 -8 -9 -16Z" fill="${SKIN}" stroke="${o.ink}" stroke-width="${o.sw * .8}" stroke-linejoin="round"/></g>`;
+  return one(1) + one(-1);
+}
+
+function hair(o) {
+  const c = o.hair ?? HAIR, w = o.sw;
+  const back = `<path d="${cloud(100, 108, 58, 58, 13, 9)}" fill="${c}" stroke="${o.ink}" stroke-width="${w}" stroke-linejoin="round"/>`;
+  return back;
+}
+
+function fringe(o) {
+  const c = o.hair ?? HAIR, light = o.hairLight ?? HAIR_LIGHT, dark = o.hairDark ?? HAIR_DARK, w = o.sw;
+  let s = `<path d="M58 104C54 78 74 60 100 60C128 60 146 78 142 104C136 92 128 86 122 96C118 84 110 82 106 94C100 82 92 84 90 96C84 84 74 88 72 98C66 92 60 96 58 104Z" fill="${c}" stroke="${o.ink}" stroke-width="${w}" stroke-linejoin="round"/>`;
+  if (!o.plain) {
+    s += `<g fill="none" stroke-linecap="round" stroke-width="2.2">
+      <path d="M78 70Q72 82 74 92" stroke="${light}"/><path d="M92 66Q88 78 91 90" stroke="${light}"/>
+      <path d="M108 66Q110 78 107 88" stroke="${light}"/><path d="M122 70Q128 80 124 90" stroke="${light}"/>
+      <path d="M100 64Q98 74 100 86" stroke="${dark}" opacity=".6"/><path d="M132 78Q138 88 136 96" stroke="${dark}" opacity=".6"/>
+      <path d="M52 110Q46 124 52 140" stroke="${light}"/><path d="M148 110Q154 124 148 140" stroke="${light}"/>
+      <path d="M48 120Q44 132 50 150" stroke="${dark}" opacity=".6"/><path d="M152 122Q156 134 150 150" stroke="${dark}" opacity=".6"/>
+    </g>`;
+  }
+  if (o.clip) s += `<g transform="translate(70 68) rotate(-30)"><rect x="-8" y="-4" width="16" height="8" rx="3" fill="#7a4a22" stroke="${o.ink}" stroke-width="2"/><circle r="2" fill="#e9c46a"/></g>`;
+  return s;
+}
+
+function face(o) {
+  const skin = o.skin ?? SKIN;
+  return `<path d="M58 108C58 84 76 76 100 76C124 76 142 84 142 108C142 140 126 162 100 162C74 162 58 140 58 108Z" fill="${skin}" stroke="${o.ink}" stroke-width="${o.sw}" stroke-linejoin="round"/>
+    ${o.blush === false ? '' : `<ellipse cx="72" cy="128" rx="10" ry="7" fill="${BLUSH}" opacity=".55"/><ellipse cx="128" cy="128" rx="10" ry="7" fill="${BLUSH}" opacity=".55"/>`}
+    ${o.earrings === false ? '' : `<path d="M57 138l-3 12l6 0z" fill="#e9c46a" stroke="${o.ink}" stroke-width="1.5"/><path d="M143 138l-3 12l6 0z" fill="#e9c46a" stroke="${o.ink}" stroke-width="1.5"/>`}
+    <path d="M96 118Q92 130 98 132Q104 133 106 128" fill="none" stroke="${o.ink}" stroke-width="${o.sw * .7}" stroke-linecap="round" opacity=".7"/>`;
+}
+
+function eyes(o) {
+  const w = o.sw, ink = o.ink, iris = o.iris ?? '#6f8f8a';
+  const white = o.eyeWhite ?? '#fff';
+  const ball = (cx, cy, rx, ry, px, py, pr) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${white}" stroke="${ink}" stroke-width="${w * .8}"/>
+    <circle cx="${cx + px}" cy="${cy + py}" r="${pr}" fill="${iris}"/><circle cx="${cx + px}" cy="${cy + py}" r="${pr * .5}" fill="${ink}"/><circle cx="${cx + px - pr * .3}" cy="${cy + py - pr * .35}" r="${pr * .22}" fill="#fff"/>`;
+  const shadow = (cx, cy) => `<ellipse cx="${cx}" cy="${cy}" rx="15" ry="11" fill="#5b3f6b" opacity=".35"/>`;
+  switch (o.eyes) {
+    case 'glare':
+      return shadow(80, 107) + shadow(120, 107) + ball(80, 108, 11, 8, 2, 1, 5) + ball(120, 108, 11, 8, -2, 1, 5) +
+        // heavy lids and brows that mean business
+        `<path d="M67 104Q80 98 93 106L93 100Q80 92 67 98Z" fill="${ink}"/><path d="M133 104Q120 98 107 106L107 100Q120 92 133 98Z" fill="${ink}"/>
+         <path d="M64 92L94 100" stroke="${ink}" stroke-width="${w * 1.6}" stroke-linecap="round"/><path d="M136 92L106 100" stroke="${ink}" stroke-width="${w * 1.6}" stroke-linecap="round"/>
+         <path d="M97 98v6M103 98v6" stroke="${ink}" stroke-width="1.5" opacity=".5"/>`;
+    case 'side':
+      return ball(80, 108, 11, 7, 5, 0, 5) + ball(120, 108, 11, 7, 5, 0, 5) +
+        `<path d="M68 104Q80 96 92 104" fill="none" stroke="${ink}" stroke-width="${w * 1.2}" stroke-linecap="round"/><path d="M108 104Q120 96 132 104" fill="none" stroke="${ink}" stroke-width="${w * 1.2}" stroke-linecap="round"/>
+         <path d="M66 94Q78 86 92 92" fill="none" stroke="${ink}" stroke-width="${w}" stroke-linecap="round"/><path d="M108 90Q122 84 134 94" fill="none" stroke="${ink}" stroke-width="${w}" stroke-linecap="round"/>
+         <path d="M134 110l7 -2M134 113l7 2M66 110l-7 -2M66 113l-7 2" stroke="${ink}" stroke-width="1.5" stroke-linecap="round" opacity=".6"/>`;
+    case 'skeptic':
+      return ball(80, 110, 11, 6, 4, 0, 4.5) + ball(120, 106, 11, 8, 4, -1, 5) +
+        `<path d="M68 107Q80 102 92 107L92 104Q80 98 68 104Z" fill="${ink}"/>
+         <path d="M66 98Q80 94 94 100" fill="none" stroke="${ink}" stroke-width="${w * 1.3}" stroke-linecap="round"/><path d="M106 90Q122 78 136 90" fill="none" stroke="${ink}" stroke-width="${w * 1.3}" stroke-linecap="round"/>`;
+    case 'big':
+      return ball(78, 110, 14, 15, 2, 2, 8) + ball(122, 110, 14, 15, -2, 2, 8) +
+        `<path d="M62 90L92 98" stroke="${ink}" stroke-width="${w * 1.5}" stroke-linecap="round"/><path d="M138 90L108 98" stroke="${ink}" stroke-width="${w * 1.5}" stroke-linecap="round"/>`;
+    case 'glow':
+      return `<path d="M66 102L94 110Q82 120 68 112Z" fill="${o.eyeGlow ?? GLOW}"/><path d="M134 102L106 110Q118 120 132 112Z" fill="${o.eyeGlow ?? GLOW}"/>
+        <circle cx="82" cy="110" r="3" fill="${ink}"/><circle cx="118" cy="110" r="3" fill="${ink}"/>`;
+    case 'wink':
+      return ball(80, 108, 11, 8, 2, 1, 5) + `<path d="M108 110Q120 102 132 110" fill="none" stroke="${ink}" stroke-width="${w * 1.3}" stroke-linecap="round"/>
+        <path d="M64 92L94 100" stroke="${ink}" stroke-width="${w * 1.5}" stroke-linecap="round"/><path d="M108 96Q122 90 136 98" fill="none" stroke="${ink}" stroke-width="${w * 1.3}" stroke-linecap="round"/>`;
+    case 'dots':
+      return `<circle cx="82" cy="110" r="6" fill="${ink}"/><circle cx="118" cy="110" r="6" fill="${ink}"/><circle cx="80" cy="108" r="2" fill="#fff"/><circle cx="116" cy="108" r="2" fill="#fff"/>
+        <path d="M66 94L92 102" stroke="${ink}" stroke-width="${w * 1.6}" stroke-linecap="round"/><path d="M134 94L108 102" stroke="${ink}" stroke-width="${w * 1.6}" stroke-linecap="round"/>`;
+  }
+  return '';
+}
+
+function mouth(o) {
+  const w = o.sw, ink = o.ink, lip = o.lip ?? LIP;
+  switch (o.mouth) {
+    case 'grit':
+      return `<path d="M82 142Q100 134 118 142Q116 152 100 152Q84 152 82 142Z" fill="#fff" stroke="${lip}" stroke-width="5" stroke-linejoin="round"/>
+        <path d="M84 146H116M92 139v12M100 138v14M108 139v12" stroke="${ink}" stroke-width="1.4" opacity=".7"/>
+        <path d="M82 142Q100 134 118 142Q116 152 100 152Q84 152 82 142Z" fill="none" stroke="${ink}" stroke-width="1.2" opacity=".5"/>`;
+    case 'grin':
+      return `<path d="M76 136Q100 142 124 134Q122 158 100 158Q80 158 76 136Z" fill="${ink}" stroke="${lip}" stroke-width="4.5" stroke-linejoin="round"/>
+        <path d="M80 139Q100 144 120 138L119 145Q100 150 81 146Z" fill="#fff"/><path d="M90 141v6M100 142v6M110 141v6" stroke="${ink}" stroke-width="1.2" opacity=".5"/>`;
+    case 'smirk':
+      return `<path d="M82 144Q100 148 120 138" fill="none" stroke="${lip}" stroke-width="6" stroke-linecap="round"/><path d="M82 144Q100 148 120 138" fill="none" stroke="${ink}" stroke-width="1.2" opacity=".5"/>
+        <path d="M121 134q4 3 2 8" fill="none" stroke="${ink}" stroke-width="1.6" stroke-linecap="round" opacity=".6"/>`;
+    case 'roar':
+      return `<path d="M78 136Q100 128 122 136Q124 162 100 162Q76 162 78 136Z" fill="#5a0f1e" stroke="${lip}" stroke-width="4.5" stroke-linejoin="round"/>
+        <path d="M82 137l5 10l5 -9l5 9l4 -10l4 10l5 -9l5 9l4 -10" fill="#fff" stroke="${ink}" stroke-width="1"/>
+        <path d="M86 156l5 -8l5 7l4 -8l4 8l5 -7l5 8" fill="#fff" stroke="${ink}" stroke-width="1"/>
+        <ellipse cx="100" cy="155" rx="9" ry="4" fill="#e05a6f"/>`;
+    case 'fangs':
+      return `<path d="M80 140Q100 152 120 140" fill="none" stroke="${lip}" stroke-width="6" stroke-linecap="round"/>
+        <path d="M88 144l3 9l4 -8zM112 144l-3 9l-4 -8z" fill="#fff" stroke="${ink}" stroke-width="1.4" stroke-linejoin="round"/>`;
+    case 'line':
+      return `<path d="M86 144Q100 138 114 144" fill="none" stroke="${lip}" stroke-width="6" stroke-linecap="round"/>`;
+  }
+  return '';
+}
+
+/** One Hilder, as SVG markup in a 200 by 200 box. */
+function hilder(opts) {
+  const o = { ink: INK, sw: 3.2, ears: true, eyes: 'glare', mouth: 'grit', ...opts };
+  let inner = wings(o) + body(o) + ears(o) + hair(o) + face(o) + fringe(o) + headband(o) + eyes(o) + mouth(o) + hands(o);
+  if (o.token) inner = `<circle cx="100" cy="112" r="84" fill="${o.token}" stroke="${o.ink}" stroke-width="${o.sw}"/>` + inner;
+  if (o.sticker) inner = `<g stroke="#fff" stroke-width="14" stroke-linejoin="round" opacity="1">${inner.replaceAll(/stroke="[^"]*"/g, 'stroke="#fff"').replaceAll(/stroke-width="[^"]*"/g, 'stroke-width="14"').replaceAll(/fill="[^"]*"/g, 'fill="#fff"').replaceAll(/opacity="[^"]*"/g, '')}</g>` + inner;
+  if (o.tilt) inner = `<g transform="rotate(${o.tilt} 100 120)">${inner}</g>`;
+  if (o.zoom) inner = `<g transform="translate(100 112) scale(${o.zoom}) translate(-100 -112)">${inner}</g>`;
+  return inner;
+}
+
+const FACES = [
+  { name: 'The Glare', note: 'The bunny-ears photo: heavy brows, gritted teeth, glowing ears, fairy wings.', o: { eyes: 'glare', mouth: 'grit', wings: true } },
+  { name: 'Caught You', note: 'Sideways eyes and a huge grin, hands up and coming for you.', o: { eyes: 'side', mouth: 'grin', hands: true, clip: true, ears: false, top: '#7d7f8c', tilt: 6 } },
+  { name: 'The Eyebrow', note: 'One brow up, a knowing smirk. She saw what you did.', o: { eyes: 'skeptic', mouth: 'smirk', ears: false, top: '#e0527a', tilt: -7, zoom: 1.12 } },
+  { name: 'Full Beast', note: 'Ears, fangs and a roar. Purple fur creeping in round the edges.', o: { eyes: 'glare', mouth: 'roar', wings: true, hair: '#b9a3c9', hairLight: '#e6d9f2', hairDark: '#6b4f8f', iris: '#ffd23f', eyeWhite: '#fff3b0', top: '#5b3f8f' } },
+  { name: 'Game Token', note: 'Head only, big simple shapes: made to read at 28 pixels.', o: { eyes: 'dots', mouth: 'fangs', body: false, earrings: false, plain: true, sw: 5, zoom: 1.08 } },
+  { name: 'Little Hilder', note: 'Big eyes, small menace. Wings and all.', o: { eyes: 'big', mouth: 'line', wings: true, zoom: 0.94 } },
+  { name: 'Night Hilder', note: 'What a Cousin sees in the dark: glowing ears, glowing eyes, a grin.', night: true, o: { eyes: 'glow', mouth: 'fangs', night: true, hair: '#2f2a45', hairLight: '#4a4368', hairDark: '#1a1628', skin: '#3d3558', blush: false, lip: '#ff5d73', top: '#241f38', earColor: '#7a4f72', earrings: false } },
+  { name: 'The Wink', note: 'A sticker: thick white edge, one eye shut. She is letting you run.', o: { eyes: 'wink', mouth: 'smirk', sticker: true, wings: true } },
+  { name: 'Roar', note: 'Mid-lunge: claws up, mouth open, ears flat back.', o: { eyes: 'glare', mouth: 'roar', hands: true, earTilt: -22, tilt: -5 } },
+  { name: 'Badge', note: 'The Glare inside a round badge in the Beast purple, for the lobby and icons.', o: { eyes: 'glare', mouth: 'fangs', token: '#5b3f8f', body: false, zoom: 0.8 } },
+];
+
+const svg = (o, size, cls = '') => `<svg class="${cls}" viewBox="-6 -30 212 236" ${size ? `width="${size}" height="${size}"` : ''} xmlns="http://www.w3.org/2000/svg">${hilder(o)}</svg>`;
+
+document.getElementById('grid').innerHTML = FACES.map((f, i) => `
+  <div class="card">
+    <h2><b>${i + 1}</b>${f.name}</h2>
+    <small>${f.note}</small>
+    ${svg(f.o, 0, 'big' + (f.night ? ' night' : ''))}
+    <div class="row">${svg(f.o, 40)}${svg(f.o, 28)}<span>in the game</span></div>
+  </div>`).join('');
+</script>
+</body>
+</html>

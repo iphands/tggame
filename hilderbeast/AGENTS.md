@@ -24,6 +24,7 @@ loop come from `slurp/`. Shared code is imported from `@tggame/base`. Read `READ
 | `client/src/dressing.ts` | how a map is dressed, worked out once from the map: each room's floor, rugs, windows, which wall faces show. No canvas, so it is tested |
 | `client/src/light.ts` | sight as light: the lamp we see by and the moonlight on the rest, multiplied over the picture |
 | `client/src/juice.ts` | dust, sparks and rings, and each body's hop and after-images |
+| `mocks/` | pages for trying a look before it is built: open one straight from disk. Not built, served or tested |
 
 ## Rules that must hold
 
