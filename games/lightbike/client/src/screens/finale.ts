@@ -1,6 +1,7 @@
 import { h } from '@tggame/base/client/dom';
 import { confetti } from '@tggame/base/client/fx';
 import { sfx } from '../audio';
+import { finaleBar } from '@tggame/base/party/finale';
 import { isHost, nameOf, send, store } from '../store';
 import type { PlayerStats } from '../../../shared/src/types';
 import type { Screen } from './index';
@@ -30,8 +31,7 @@ export function finaleScreen(): Screen {
 
   const nameIn = (id: string): string => s0.players.find((p) => p.id === id)?.name ?? 'somebody';
   const won = r.winner === s0.selfId;
-  const again = h('button', { class: 'btn primary big', type: 'button', onclick: () => send({ type: 'again' }) }, 'Ride again');
-  const waiting = h('p', { class: 'sub' });
+  const bar = finaleBar({ send, label: 'Ride again', waitingText: (name) => `Waiting for ${name} to wheel the bikes back out…` });
   const rounds = `${r.rounds} ${r.rounds === 1 ? 'round' : 'rounds'}`;
 
   const el = h(
@@ -59,8 +59,8 @@ export function finaleScreen(): Screen {
         }),
       ),
     ),
-    again,
-    waiting,
+    bar.again,
+    bar.waiting,
   );
 
   if (won) {
@@ -73,10 +73,7 @@ export function finaleScreen(): Screen {
     el,
     update() {
       const s = store.state!;
-      again.hidden = !isHost();
-      again.disabled = store.status !== 'connected';
-      waiting.hidden = isHost();
-      waiting.textContent = `Waiting for ${nameOf(s.hostId)} to wheel the bikes back out…`;
+      bar.update(isHost(), store.status === 'connected', nameOf(s.hostId));
     },
   };
 }

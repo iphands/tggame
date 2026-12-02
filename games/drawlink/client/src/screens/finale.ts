@@ -2,6 +2,7 @@ import { sfx } from '../audio';
 import { chatPanel } from '../chat';
 import { h, tilt } from '@tggame/base/client/dom';
 import { confetti } from '@tggame/base/client/fx';
+import { finaleBar } from '@tggame/base/party/finale';
 import { isHost, nameOf, send, store } from '../store';
 import type { Screen } from './index';
 
@@ -11,8 +12,7 @@ export function finaleScreen(): Screen {
   const ranked = s0.players.filter((p) => !p.spectator).sort((a, b) => b.score - a.score);
   const place = (score: number) => ranked.findIndex((p) => p.score === score) + 1;
   const top = ranked[0];
-  const again = h('button', { class: 'btn primary big', type: 'button', onclick: () => send({ type: 'again' }) }, 'Play again');
-  const waiting = h('p', { class: 'sub' });
+  const bar = finaleBar({ send, label: 'Play again', waitingText: (name) => `Waiting for ${name} to deal the next game…` });
   const chat = chatPanel();
 
   const el = h(
@@ -33,8 +33,8 @@ export function finaleScreen(): Screen {
         ),
       ),
     ),
-    again,
-    waiting,
+    bar.again,
+    bar.waiting,
     h('div', { class: 'lobby-chat' }, chat.el),
   );
 
@@ -47,10 +47,7 @@ export function finaleScreen(): Screen {
     el,
     update() {
       const s = store.state!;
-      again.hidden = !isHost();
-      again.disabled = store.status !== 'connected';
-      waiting.hidden = isHost();
-      waiting.textContent = `Waiting for ${nameOf(s.hostId)} to deal the next game…`;
+      bar.update(isHost(), store.status === 'connected', nameOf(s.hostId));
       chat.update();
     },
   };

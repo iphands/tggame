@@ -2,6 +2,7 @@ import { h } from '@tggame/base/client/dom';
 import { confetti } from '@tggame/base/client/fx';
 import { TIER_NAMES } from '../art';
 import { sfx } from '../audio';
+import { finaleBar } from '@tggame/base/party/finale';
 import { isHost, nameOf, send, store } from '../store';
 import type { PlayerStats } from '../../../shared/src/types';
 import { starText, type Screen } from './index';
@@ -66,8 +67,7 @@ export function finaleScreen(): Screen {
       ),
     );
 
-  const again = h('button', { class: 'btn primary big', type: 'button', onclick: () => send({ type: 'again' }) }, 'Play again');
-  const waiting = h('p', { class: 'sub' });
+  const bar = finaleBar({ send, label: 'Play again', waitingText: (name) => `Waiting for ${name} to set up the next picnic…` });
   // a run of the last course alone is a win too, just not the whole banquet
   const headline = r.won ? (r.courses.length === 1 ? 'The big table, gone!' : 'The whole banquet, gone!') : r.cleared === 0 ? 'Out of time!' : `Out of time on course ${r.failedOn}`;
   const sub = r.won
@@ -112,8 +112,8 @@ export function finaleScreen(): Screen {
       ),
     ),
     champions,
-    again,
-    waiting,
+    bar.again,
+    bar.waiting,
   );
 
   if (r.won) {
@@ -125,10 +125,7 @@ export function finaleScreen(): Screen {
     el,
     update() {
       const s = store.state!;
-      again.hidden = !isHost();
-      again.disabled = store.status !== 'connected';
-      waiting.hidden = isHost();
-      waiting.textContent = `Waiting for ${nameOf(s.hostId)} to set up the next picnic…`;
+      bar.update(isHost(), store.status === 'connected', nameOf(s.hostId));
     },
   };
 }

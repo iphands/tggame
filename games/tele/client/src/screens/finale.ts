@@ -5,6 +5,7 @@ import { sfx } from '../audio';
 import { h, tilt } from '@tggame/base/client/dom';
 import { confetti } from '@tggame/base/client/fx';
 import { downloadBook, drawingCanvas } from '../render';
+import { finaleBar } from '@tggame/base/party/finale';
 import { isHost, nameOf, player, send, store } from '../store';
 import type { Screen } from './index';
 import { pageCard, syncHearts, verdictCard } from './thread';
@@ -13,8 +14,7 @@ export function finaleScreen(): Screen {
   const awardsEl = h('div', { class: 'awards' });
   const covers = h('div', { class: 'books' });
   const tally = h('p', { class: 'sub' });
-  const again = h('button', { class: 'btn primary big', type: 'button', onclick: () => (sfx.pop(), send({ type: 'again' })) }, 'Play again');
-  const waiting = h('p', { class: 'reveal-wait' });
+  const bar = finaleBar({ send, label: 'Play again', waitingClass: 'reveal-wait', pop: sfx.pop, waitingText: (name) => `Waiting for ${name} to start another round…` });
   let modal: HTMLElement | null = null;
   let coversFor = -1;
 
@@ -26,7 +26,7 @@ export function finaleScreen(): Screen {
     awardsEl,
     h('h3', { class: 'section-title' }, 'The sketchbooks'),
     covers,
-    h('div', { class: 'row' }, again, waiting),
+    h('div', { class: 'row' }, bar.again, bar.waiting),
   );
 
   sfx.tada();
@@ -137,11 +137,7 @@ export function finaleScreen(): Screen {
       }
       if (modal) syncHearts(modal);
 
-      const host = isHost();
-      again.hidden = !host;
-      again.disabled = store.status !== 'connected';
-      waiting.hidden = host;
-      waiting.textContent = `Waiting for ${nameOf(s.hostId)} to start another round…`;
+      bar.update(isHost(), store.status === 'connected', nameOf(s.hostId));
     },
   };
 }

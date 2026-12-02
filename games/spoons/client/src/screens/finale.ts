@@ -1,6 +1,7 @@
 import { sfx } from '../audio';
 import { h, tilt } from '@tggame/base/client/dom';
 import { confetti } from '@tggame/base/client/fx';
+import { finaleBar } from '@tggame/base/party/finale';
 import { isHost, nameOf, send, store } from '../store';
 import type { Screen } from './index';
 
@@ -14,8 +15,7 @@ export function finaleScreen(): Screen {
   const winners = ranked.filter((p) => p.losses === ranked[0].losses);
   const iWon = winners.some((p) => p.id === s0.selfId);
   const slowpoke = [...ranked].sort((a, b) => b.slowMs - a.slowMs)[0];
-  const again = h('button', { class: 'btn primary big', type: 'button', onclick: () => send({ type: 'again' }) }, 'Play again');
-  const waiting = h('p', { class: 'sub' });
+  const bar = finaleBar({ send, label: 'Play again', waitingText: (name) => `Waiting for ${name} to set up the next game…` });
 
   const headline = !ranked.length
     ? 'Game over!'
@@ -46,8 +46,8 @@ export function finaleScreen(): Screen {
       ),
     ),
     slowpoke && slowpoke.slowMs > 0 && h('p', { class: 'award' }, `🐌 Slowpoke of the game: ${slowpoke.name}, who held the table up for ${seconds(slowpoke.slowMs)}.`),
-    again,
-    waiting,
+    bar.again,
+    bar.waiting,
   );
 
   if (ranked.length) {
@@ -61,10 +61,7 @@ export function finaleScreen(): Screen {
     el,
     update() {
       const s = store.state!;
-      again.hidden = !isHost();
-      again.disabled = store.status !== 'connected';
-      waiting.hidden = isHost();
-      waiting.textContent = `Waiting for ${nameOf(s.hostId)} to set up the next game…`;
+      bar.update(isHost(), store.status === 'connected', nameOf(s.hostId));
     },
   };
 }
