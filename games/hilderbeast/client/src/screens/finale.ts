@@ -1,6 +1,7 @@
 import { h } from '@tggame/base/client/dom';
 import { confetti } from '@tggame/base/client/fx';
 import { sfx } from '../audio';
+import { finaleBar } from '@tggame/base/party/finale';
 import { isHost, nameOf, send, store } from '../store';
 import { MODE_NAMES, type Screen } from './index';
 
@@ -33,8 +34,7 @@ export function finaleScreen(): Screen {
           : ['Not one Cousin was left.'];
   const secs = Math.round(r.tookMs / 1000);
 
-  const again = h('button', { class: 'btn primary big', type: 'button', onclick: () => (sfx.pop(), send({ type: 'again' })) }, 'Another round');
-  const waiting = h('p', { class: 'share' });
+  const bar = finaleBar({ send, label: 'Another round', waitingClass: 'share', pop: sfx.pop, waitingText: (name) => `Waiting for ${name}…` });
   const el = h(
     'section',
     { class: `screen finale ${r.winner}` },
@@ -59,8 +59,8 @@ export function finaleScreen(): Screen {
           ),
         ),
       ),
-      again,
-      waiting,
+      bar.again,
+      bar.waiting,
     ),
   );
 
@@ -73,9 +73,7 @@ export function finaleScreen(): Screen {
     el,
     update() {
       const s = store.state!;
-      again.hidden = !isHost();
-      waiting.hidden = isHost();
-      waiting.textContent = `Waiting for ${nameOf(s.hostId)}…`;
+      bar.update(isHost(), store.status === 'connected', nameOf(s.hostId));
     },
   };
 }
