@@ -11,5 +11,6 @@ Read `README.md` first: it has the ports, the `game.json` format and the `/healt
 - `client/` has no build step. `app.js` is type-checked through JSDoc (`npm run typecheck`).
 - Everything from a `game.json` or a `/health` reply reaches the page as text (`textContent`),
   never as HTML.
-- A new game needs a `game.json`, a cover and the next free port. `tests/games.test.ts` fails if
-  a manifest's port differs from the default in that game's `server/src/index.ts`.
+- A new game lives in `games/` (the workspace glob picks it up), with a `game.json`, a cover
+  and the next free port. `tests/games.test.ts` fails if a manifest's port differs from the
+  default in that game's `server/src/index.ts`.

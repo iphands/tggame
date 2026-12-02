@@ -2,7 +2,7 @@
 
 - Never create a git branch. All work is committed straight to `main`, in small commits. This
   overrides any general rule about branching before committing.
-- Each game and `main/` has its own `AGENTS.md`; read the one for the directory you are working in.
+- Each game under `games/` and `main/` has its own `AGENTS.md`; read the one for the directory you are working in.
 
 ## Netcode: standards, rules and tips
 
@@ -97,9 +97,9 @@ change that touches input, movement, timing or messages is judged at that distan
 ### Tips
 
 - Unknown message types are ignored by every game server, and cost one message of the socket's
-  budget. That is what lets `base` add plumbing without touching seven protocols.
+  budget. That is what lets `base` add plumbing without touching nine protocols.
 - Make the decision a pure function (`leadFor`, `predictHole`) and test it against a pretend
-  server that is a trip away (`slurp/tests/predict.test.ts` is the pattern).
+  server that is a trip away (`games/slurp/tests/predict.test.ts` is the pattern).
 - When predicting, effects you cause (a jump, a turn, a gulp) play from the prediction; the
   server's copy of the same effect for your own id is dropped. Results (damage, a kill, a score)
   always wait for the server.

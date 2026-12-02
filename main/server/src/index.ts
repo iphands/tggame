@@ -12,7 +12,7 @@ import { discover, probe, type Manifest, type Status } from './games.js';
 
 const PORT = Number(process.env.PORT ?? 8081);
 /** The directory whose sub-directories are the games. */
-const GAMES_DIR = path.resolve(process.cwd(), process.env.GAMES_DIR ?? '..');
+const GAMES_DIR = path.resolve(process.cwd(), process.env.GAMES_DIR ?? '../games');
 const STATIC_DIR = path.resolve(process.cwd(), process.env.STATIC_DIR ?? 'client');
 /** Wherever npm put the font packages (next to this project, or hoisted to the workspace root). */
 const FONT_DIR = path.dirname(path.dirname(createRequire(import.meta.url).resolve('@fontsource/chewy/package.json')));

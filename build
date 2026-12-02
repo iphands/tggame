@@ -5,21 +5,24 @@
 #   ./build --print    show the Dockerfile this script generates, without building
 #
 # The Dockerfile is generated. Dependencies are installed once for the whole workspace, base/ is
-# built once, and each other directory with a package.json gets its own build stage. So changing
-# one game rebuilds only that game, changing base/ rebuilds the games but not the install, and a
-# new game is picked up without editing this (add it to "workspaces" in package.json).
+# built once, and each game under games/ plus the landing page in main/ get their own build
+# stage. So changing one game rebuilds only that game, changing base/ rebuilds the games but
+# not the install, and a new game is picked up without editing this (drop it under games/).
 set -euo pipefail
 cd "$(dirname "$0")"
 
 NODE=docker.io/library/node:22-alpine
 
 dockerfile() {
-  local dir projects=()
-  for dir in */; do
+  local dir name projects=()
+  # the games live in games/; main/ (the landing page) stays top level
+  projects+=("main")
+  for dir in games/*/; do
+    [ -f "$dir/package.json" ] || continue
     dir=${dir%/}
-    [ -f "$dir/package.json" ] && [ "$dir" != base ] || continue
-    if [[ ! $dir =~ ^[a-z0-9_-]+$ ]]; then
-      echo "Skipping $dir: its name must be lowercase letters, digits, _ or -." >&2
+    name=${dir#games/}
+    if [[ ! $name =~ ^[a-z0-9_-]+$ ]]; then
+      echo "Skipping games/$name: its name must be lowercase letters, digits, _ or -." >&2
       continue
     fi
     projects+=("$dir")
@@ -44,8 +47,9 @@ RUN npm run build --prefix base
 
 STAGES
   for dir in "${projects[@]}"; do
+    name=${dir##*/}
     cat <<STAGE
-FROM deps AS build-$dir
+FROM deps AS build-$name
 COPY --from=build-base /app/base/ base/
 COPY $dir/ $dir/
 # base is already built, so skip the pre-scripts that would build it again
@@ -68,7 +72,8 @@ COPY --from=prod --chown=node:node /app /app
 COPY --from=build-base --chown=node:node /app/base/dist /app/base/dist
 STAGES
   for dir in "${projects[@]}"; do
-    echo "COPY --from=build-$dir --chown=node:node /app/$dir /app/$dir"
+    name=${dir##*/}
+    echo "COPY --from=build-$name --chown=node:node /app/$dir /app/$dir"
   done
   cat <<'FINAL'
 WORKDIR /app/main

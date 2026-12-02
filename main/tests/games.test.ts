@@ -103,7 +103,7 @@ describe('probe', () => {
 });
 
 describe('the games in this repo', () => {
-  const games = discover(path.resolve(__dirname, '..', '..'));
+  const games = discover(path.resolve(__dirname, '..', '..', 'games'));
 
   it('are all found, each with a cover', () => {
     expect(games.length).toBeGreaterThanOrEqual(4);
@@ -119,7 +119,7 @@ describe('the games in this repo', () => {
 
   it('listen on the port their manifest states', () => {
     for (const g of games) {
-      const src = fs.readFileSync(path.resolve(__dirname, '..', '..', g.id, 'server', 'src', 'index.ts'), 'utf8');
+      const src = fs.readFileSync(path.resolve(__dirname, '..', '..', 'games', g.id, 'server', 'src', 'index.ts'), 'utf8');
       expect(src, g.id).toContain(`process.env.PORT ?? ${g.port})`);
     }
   });

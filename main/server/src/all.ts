@@ -5,7 +5,7 @@ import path from 'node:path';
 import { discover } from './games.js';
 
 const HUB_DIR = process.cwd();
-const GAMES_DIR = path.resolve(HUB_DIR, process.env.GAMES_DIR ?? '..');
+const GAMES_DIR = path.resolve(HUB_DIR, process.env.GAMES_DIR ?? '../games');
 const ENTRY = path.join('dist', 'server', 'src', 'index.js');
 
 const children: ChildProcess[] = [];

@@ -5,15 +5,7 @@
   "workspaces": [
     "base",
     "main",
-    "arena",
-    "runner",
-    "tele",
-    "drawlink",
-    "spoons",
-    "slurp",
-    "lightbike",
-    "hilderbeast",
-    "drawbynum"
+    "games/*"
   ],
   "scripts": {
     "build": "npm run build -w @tggame/base && npm run build --workspaces --if-present",

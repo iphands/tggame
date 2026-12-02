@@ -20,7 +20,7 @@ Phones on the same Wi-Fi open `http://<your-LAN-ip>:8081`.
 | `npm test` | unit tests, plus a check that every game's manifest matches its server |
 | `npm run typecheck` | server and page type checks |
 
-Environment: `PORT` (8081), `GAMES_DIR` (`..`, the directory that holds the games), `PROBE_HOST`
+Environment: `PORT` (8081), `GAMES_DIR` (`../games`, the directory that holds the games), `PROBE_HOST`
 (`127.0.0.1`, where the game servers are reached from this process).
 
 ## Ports
@@ -28,15 +28,15 @@ Environment: `PORT` (8081), `GAMES_DIR` (`..`, the directory that holds the game
 | Port | What |
 |---|---|
 | 8081 | this landing page |
-| 8090 | `arena`: Last Survivor Arena |
-| 8091 | `runner`: Last Survivor Run |
-| 8092 | `tele`: Doodle Telephone |
-| 8093 | `drawlink`: Drawlink |
-| 8094 | `spoons`: Spoons |
-| 8095 | `slurp`: Slurp |
-| 8096 | `lightbike`: Lightbikes |
-| 8097 | `hilderbeast`: Hilder Beast |
-| 8098 | `drawbynum`: Draw by Number |
+| 8090 | `games/arena`: Last Survivor Arena |
+| 8091 | `games/runner`: Last Survivor Run |
+| 8092 | `games/tele`: Doodle Telephone |
+| 8093 | `games/drawlink`: Drawlink |
+| 8094 | `games/spoons`: Spoons |
+| 8095 | `games/slurp`: Slurp |
+| 8096 | `games/lightbike`: Lightbikes |
+| 8097 | `games/hilderbeast`: Hilder Beast |
+| 8098 | `games/drawbynum`: Draw by Number |
 
 A card links to `/play/<game>/` on the landing page's own port, and the landing page passes
 that address (pages and WebSockets alike) on to the game's server. So visitors only ever need
@@ -59,9 +59,9 @@ The container image does the same with only port 8081 published: see `../README.
 
 ## Adding a game
 
-Nothing here needs editing. Give the new game the next free port, add its directory to
-`workspaces` in the root `package.json`, and put two files in its directory; it appears on the
-page within a few seconds.
+Nothing here needs editing. Give the new game the next free port, put it in `games/` (any new
+directory with a `game.json`), and put two files in its directory; it appears on the page within
+a few seconds.
 
 `game.json`:
 
