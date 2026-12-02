@@ -15,10 +15,10 @@
     "start": "node dist/server/src/index.js",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.server.json --noEmit",
-    "base": "npm run -s build --prefix ../base",
+    "base": "npm run -s build --prefix ../../base",
     "pretest": "npm run base",
     "pretypecheck": "npm run base",
-    "dev:base": "npm run dev --prefix ../base"
+    "dev:base": "npm run dev --prefix ../../base"
   },
   "engines": {
     "node": ">=20"

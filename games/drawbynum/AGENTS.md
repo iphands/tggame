@@ -71,7 +71,7 @@ small logical units, tree green at every commit.
 ## Shared code
 
 This game is one project in an npm workspace. Code it shares with the other games lives in
-`../base` and is imported as `@tggame/base/...`; read `../base/README.md` before copying code
+`../../base` and is imported as `@tggame/base/...`; read `../../base/README.md` before copying code
 from another game. The board's pointer handling stays here (base's rule: per-pointer-event code
 is shared only when it is the same code). The page does not use `partyShell`, which needs a
 socket; it borrows only the `Screen` type from it.
