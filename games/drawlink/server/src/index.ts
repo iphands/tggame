@@ -1,7 +1,7 @@
 /** WebSocket entrypoint (the HTTP side is shared). Sends each player only what they may see. */
 import { WebSocket } from 'ws';
 import { createGameServer, pingOf } from '@tggame/base/server/http';
-import { abandonWatch, pump, reclaimSeat, send as sendJson, type Peer as BasePeer } from '@tggame/base/server/peers';
+import { abandonWatch, pump, reclaimSeat, send as sendJson, sendEnvelope, type Peer as BasePeer } from '@tggame/base/server/peers';
 import { Game } from './game.js';
 import { isClientMessage, type ClientMessage, type ServerMessage } from '../../shared/src/protocol.js';
 import { MAX_PLAYERS, MAX_PAYLOAD_BYTES, TICK_MS } from '../../shared/src/constants.js';
@@ -139,12 +139,12 @@ function sync(): void {
     const task = JSON.stringify(game.taskFor(peer.id));
     if (task !== peer.lastTask) {
       peer.lastTask = task;
-      ws.send(`{"type":"task","task":${task}}`);
+      sendEnvelope(ws, 'task', task);
     }
     const state = JSON.stringify(game.viewFor(peer.id));
     if (state !== peer.lastState) {
       peer.lastState = state;
-      ws.send(`{"type":"state","state":${state}}`);
+      sendEnvelope(ws, 'state', state);
     }
     // the drawer made the ink, so they are only ever sent whole canvases
     const isDrawer = drawing && peer.id === game.drawerId;

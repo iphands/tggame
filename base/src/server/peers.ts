@@ -16,6 +16,17 @@ export function send(ws: WebSocket, msg: unknown): void {
   if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
 }
 
+/**
+ * Send an envelope `{"type":<type>,"<type>":<payload>}` where `payload` is the already-serialized
+ * JSON of the payload. The games compare that string against the last one they sent, so the
+ * payload is never re-serialized here. Callers must pass `JSON.stringify(...)` output —
+ * anything else is dropped rather than sent.
+ */
+export function sendEnvelope(ws: WebSocket, type: string, payload: string): void {
+  if (ws.readyState !== WebSocket.OPEN || typeof payload !== 'string' || payload.length === 0) return;
+  ws.send(`{"type":"${type}","${type}":${payload}}`);
+}
+
 /** A seat reclaimed from another socket (a second tab, or a reconnect racing the old one's close): that one lets go. */
 export function reclaimSeat<P extends { id: string | null }>(peers: Map<WebSocket, P>, peer: P, id: string): void {
   for (const [otherWs, other] of peers) {

@@ -2,7 +2,7 @@
 import { WebSocket } from 'ws';
 import { createGameServer } from '@tggame/base/server/http';
 import { fixedLoop } from '@tggame/base/server/loop';
-import { abandonWatch, pump, reclaimSeat, send as sendJson, type Peer as BasePeer } from '@tggame/base/server/peers';
+import { abandonWatch, pump, reclaimSeat, send as sendJson, sendEnvelope, type Peer as BasePeer } from '@tggame/base/server/peers';
 import { Game } from './game.js';
 import { isClientMessage, type ClientMessage, type ServerMessage } from '../../shared/src/protocol.js';
 import { MAX_PLAYERS, MAX_PAYLOAD_BYTES, SNAP_EVERY_TICKS } from '../../shared/src/constants.js';
@@ -97,7 +97,7 @@ function sync(): void {
     const state = JSON.stringify(game.viewFor(peer.id));
     if (state !== peer.lastState) {
       peer.lastState = state;
-      ws.send(`{"type":"state","state":${state}}`);
+      sendEnvelope(ws, 'state', state);
     }
   }
   watchAbandoned();
