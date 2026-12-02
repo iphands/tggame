@@ -4,8 +4,8 @@ Guidance for AI coding agents working in this repo. **Last Survivor Arena** is a
 multiplayer 2D arena platformer: Phaser 3 client, Node + `ws` server, TypeScript
 everywhere. The server is authoritative. Clients send input and render snapshots.
 
-> The git root is the parent directory (`../`). This project lives in `arena/`,
-> and every command below runs from here. `../demo/` is unrelated.
+> The git root is the grandparent directory (`../../`). This project lives in `games/arena/`,
+> and every command below runs from here. `../../demo/` is unrelated.
 
 ## Commands
 
@@ -199,5 +199,5 @@ Keep each commit small and about one thing.
 ## Shared code
 
 This game is one project in an npm workspace. Code it shares with the other games lives in
-`../base` and is imported as `@tggame/base/...`; read `../base/README.md` before copying code
+`../../base` and is imported as `@tggame/base/...`; read `../../base/README.md` before copying code
 from another game or adding hooks to anything that runs per tick, frame or message.
