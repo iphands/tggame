@@ -1,5 +1,5 @@
 {
-  "extends": "../base/config/tsconfig.client.json",
+  "extends": "../../base/config/tsconfig.client.json",
   "include": [
     "client/src",
     "shared/src",

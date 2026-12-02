@@ -84,5 +84,5 @@ TypeScript strict, 2-space indent, single quotes, semicolons, JSDoc on non-obvio
 ## Shared code
 
 This game is one project in an npm workspace. Code it shares with the other games lives in
-`../base` and is imported as `@tggame/base/...`; read `../base/README.md` before copying code
+`../../base` and is imported as `@tggame/base/...`; read `../../base/README.md` before copying code
 from another game or adding hooks to anything that runs per tick, frame or message.
