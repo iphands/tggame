@@ -1,5 +1,5 @@
 {
-  "extends": "../base/config/tsconfig.server.json",
+  "extends": "../../base/config/tsconfig.server.json",
   "compilerOptions": {
     "outDir": "dist",
     "rootDir": "."
