@@ -39,7 +39,7 @@ export function taskArrived(task: Task | null): void {
   else handedIn = null;
 }
 
-export const isSeated = (): boolean => !!store.state && store.state.seats.includes(store.state.selfId);
+export const isSeated = (): boolean => !!me() && !me()!.spectator;
 
 /** Small persisted bits. */
 export const saved = { ...savedBits('dt'), draft: () => getItem('dt-draft'), setDraft: (v: string | null) => setItem('dt-draft', v) };
