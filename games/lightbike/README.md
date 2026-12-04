@@ -22,10 +22,13 @@ Phones on the same Wi-Fi join at `http://<your-ip>:5179`.
 
 - **Ride.** Your bike goes by itself. All you do is turn, a quarter turn at a time. It cannot
   reverse, though two quick turns make a U-turn one cell wide.
-- **Steer.** Tap the left or right half of the screen to turn that way. Or swipe the way you
-  want to go, or use the arrow keys / WASD; Q and E turn left and right.
-- **Crash.** Any line (your own included), any block and the rim take you out. Two bikes into
-  the same square at the same moment both go.
+- **Steer.** Tap the left or right half of the screen to turn that way, or use the arrow keys /
+  WASD; Q and E turn left and right. To swipe instead, press the steering button that shows on a
+  touch screen while the round counts down; the device remembers.
+- **Crash.** Any line (your own included), any block and the rim take you out. You
+  get a moment first: the bike skids to a stop in front of it, and a turn saves you. The farther
+  you are from the server, the longer the moment. Two bikes into the same square both go, unless
+  one turns away.
 - **Score.** One point for every rider who crashes while you are still going, and one more when
   somebody crashes into your line. The match ends after the round in which somebody reaches the
   target (10, 20 or 35) and leads alone.
@@ -62,8 +65,9 @@ is a grid. A bike sits in a cell and is some way toward the next; it can only tu
 in a cell, and a crash is simply a cell that is already taken.
 
 A client draws its own bike a little ahead of the server so that turning answers at once. Each
-turn it sends names the cell it is for, so both sides turn in the same place. Everybody else is
-drawn where the last snapshot put them, ridden on by the time since. See `AGENTS.md`.
+turn it sends names the cell it is for, so both sides turn in the same place, even when the turn
+comes late. Everybody else is drawn where they are known to be, with a faint line to where they are
+headed. See `AGENTS.md`.
 
 On a tall screen the floor is shown turned a quarter, so an upright phone sees more of it; taps
 still mean "my left" and "my right", and swipes point the way they look.
@@ -72,5 +76,6 @@ Everything on screen is drawn in code (`client/src/art.ts`); sounds are synthesi
 assets.
 
 `scripts/smoke.mjs` plays socket clients through a short match against a running server and
-reports how big the snapshots were. Add `?debug` to the page's address to get the floor as the
+reports how big the snapshots were. `scripts/lagcheck.mjs` plays the real page on a pretend slow
+line and reports how often the bike had to be put back. Add `?debug` to the page's address to get the floor as the
 page sees it on `window.lightbikes`.

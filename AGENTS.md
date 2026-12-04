@@ -108,4 +108,5 @@ change that touches input, movement, timing or messages is judged at that distan
 - WebSocket is TCP: nothing is lost, things are late and then arrive in a bunch. Size buffers and
   patience from the jitter you measure, and clamp everything that is a time.
 - Not worth doing yet: WebTransport or WebRTC (nginx cannot proxy the first, and at low loss TCP
-  costs little), rollback (needs a small deterministic sim), predicting other players.
+  costs little), rollback (needs a small deterministic sim), predicting other players (lightbike replays its
+  whole floor, which is a grid, but even there a rival's predicted path stops nobody).

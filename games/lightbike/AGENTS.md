@@ -9,15 +9,19 @@ rules.
 | Path | What |
 |---|---|
 | `shared/src/constants.ts` | every tunable number: pace, toys, the closing rim, match length, bots |
-| `shared/src/sim.ts` | rules both sides run: directions, `queueTurn`, `arriveAndTurn` |
+| `shared/src/sim.ts` | directions, turns and their queue: `queueTurn`, `arriveAndTurn` |
+| `shared/src/ride.ts` | one tick of riding, run by the server and replayed by the client: speed, arrivals, late turns, the skid, the buster |
 | `shared/src/arenas.ts` | the floors, their blocks, and `spawns()` |
 | `shared/src/protocol.ts`, `types.ts` | messages and views |
-| `server/src/world.ts` | one round: the cell grid, riding, crashes, boost, buster, slipstream, the rim |
+| `server/src/world.ts` | one round: what riding means (points, events), who is out and when, the rim |
 | `server/src/bots.ts` | `pilot()` and the flood fill `room()`; also rides a dropped human's bike |
 | `server/src/game.ts` | `Game extends Roster`: phases, rounds, scoring, views, snapshots |
 | `server/src/index.ts` | sockets, `sync()` for state, the tick loop and `broadcast()` for snapshots |
-| `client/src/live.ts` | the floor as the client knows it, fed by `arena` and `snap`; not in the store |
-| `client/src/screens/play.ts` | canvas, camera, own-bike prediction, HUD, the frame loop |
+| `client/src/predict.ts` | `Predictor`: where everything is drawn, replayed from the newest snapshot every frame; pure |
+| `client/src/grid.ts` | the floor's cells, worked out from the lines; the same as the server's own |
+| `client/src/lead.ts` | how far ahead our own bike rides, and the clock it rides by |
+| `client/src/live.ts` | the page's one `Predictor`, fed by `arena` and `snap`; not in the store |
+| `client/src/screens/play.ts` | canvas, camera, HUD, the frame loop |
 | `client/src/input.ts` | taps, swipes and keys |
 | `client/src/art.ts` | floor, lines and bikes: all drawn in code |
 
@@ -27,22 +31,38 @@ rules.
   comes from `step(dtMs)`, chance from the injected RNG. Tests drive them directly.
 - **The server owns the simulation.** A client sends `turn`, `boost` and `bust` and nothing else
   during play. Never trust a position from a client.
+- **One replay, no state.** Every frame, every bike is ridden again from the newest snapshot by
+  `stepBikes`, the code the server runs. Nothing is nudged toward a snapshot. A change to riding
+  goes in `ride.ts`, never in one side only. Anything a replay needs must be in the snapshot
+  (`BikeSnap`, or `You` for what is the rider's own).
 - **A turn names its cell.** `turn` carries `at`, the count of the cell (the bike's `odo`) it is
-  for. The client rides a round trip and a tick ahead of the last snapshot (`client/src/lead.ts`,
-  from the socket's measured ping), so the cell is still ahead of the server's bike when the
-  message lands, and both turn in the same place. `queueTurn` keeps `at` to the next few cells.
-  Without this roughly every other turn lands a cell off and has to be corrected.
+  for, and `seq`, so that a snapshot (`you[0]`) can say which turns the server has had. The client
+  rides a round trip and a little ahead of the snapshots, so the cell is normally still ahead of
+  the server's bike when the turn lands.
+- **A late turn is taken where it was made** (`takeBack`): only that bike moves back, only along
+  its own straight, and only if it is no later than 50 ms plus the rider's round trip, 300 ms at
+  most. Nobody who hit the line it takes back is brought back.
+- **A crash is provisional: the skid.** A bike that meets something is held at its face for one
+  cell of riding plus the rider's round trip (300 ms of it at most), and a turn gets it out. It
+  refills with riding. The round trip is `pingOf`, never what the page claims; bots have none.
+  A crash counts from when the bike met the thing (`World.met`), so being far away outlives nobody,
+  and a round is not decided while the last bike is held (`World.settled`).
+- **What is done at a wall, or with the buster, names its time** (`t`), because there is no cell to
+  name. It is never done before that time, wherever the bike is by then.
 - **Collisions are cells.** `World.occ` holds 0, `WALL`, or 1 + the bike's index. A bike claims a
-  cell on arriving in it. Keep it that way: no line segments, no widths.
+  cell on arriving in it. Keep it that way: no line segments, no widths. A cell holds exactly the
+  lines drawn through it (`tests/grid.test.ts` compares both sides): whatever frees a cell hands it
+  to a line that was busted through there.
 - **Two channels.** `state` is per player and sent only when its JSON changes: keep anything that
   changes every tick out of `StateView`. `Game.rev` tells `index.ts` when a score or phase moved
   on its own. `arena` carries a whole floor once (and again to anyone who joins or reconnects),
-  lines included; `snap` carries the bikes and events. A line is corner events only: a bike
+  lines included; `snap` carries the bikes still riding and events, and in front of them `you`, spliced
+  in for each rider alone. A line is corner events only: a bike
   riding straight costs nothing beyond its own entry.
 - **`snapshot()` drains** the events. Call it once per broadcast.
-- **Others are drawn at the server's "now"**, not interpolated behind it: in a game about near
-  misses, a rival drawn 75 ms late is a rival you crash into. `live.ts` puts them where the
-  snapshot says and `play.ts` rides them on.
+- **Others are drawn where they are known to be**, with a dim stretch ahead to where they will be
+  by our own bike's time. The stretch is a warning and must never stop our bike: it was tried, and
+  rivals swerve so often that it caused ten corrections for every one it saved.
 - **Every floor works for 2 to 16.** `tests/arenas.test.ts` checks every floor and rider count:
   blocks on the floor, spawns clear for ten cells, nobody walled off. New floors go in `PLANS`.
 - **Bots play by the rules.** They only queue turns and press the same two buttons. They treat
@@ -72,8 +92,18 @@ node scripts/smoke.mjs ws://localhost:8196 3             # 3 socket players and 
 # or with hot reload: npx vite --port 5199, then open http://localhost:5199/?ws=ws://localhost:8196
 ```
 
-`http://localhost:8196/?debug` puts the client's floor on `window.lightbikes`; `adopted` counts
-how often the predicted bike had to be put back where the server had it (once per round is the
-first snapshot; more means the lead is too short for the connection).
+Netcode changes are judged on a pretend slow line, in a real browser, twice:
+
+```sh
+npx vite build --outDir <scratch> --emptyOutDir
+PORT=18096 STATIC_DIR=<scratch> TRUST_CLIENT_PING=1 npx tsx server/src/index.ts
+node scripts/lagcheck.mjs 'http://localhost:18096/?lag=125&jitter=20' 120
+node scripts/lagcheck.mjs 'http://localhost:18096/?lag=125&jitter=20&stall=300' 120
+```
+
+It steers a bike among bots and fails when the bike was put back more than six times a minute.
+Restart the server between runs. `tests/predict.test.ts` plays the client against a real `Game` a
+trip away. `?debug` puts the `Predictor` on `window.lightbikes.pred`; `pred.net` counts the
+corrections and how long they were.
 
 Commit in small conventional commits: `feat(lightbike): …`, `fix(lightbike): …`.
