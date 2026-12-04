@@ -6,6 +6,7 @@
   "private": true,
   "exports": {
     "./icons": "./scripts/icons.mjs",
+    "./lagcheck": "./scripts/lagcheck.mjs",
     "./vite": {
       "types": "./config/vite.d.mts",
       "default": "./config/vite.mjs"
