@@ -67,6 +67,9 @@ export class Predictor extends StampLead<Ctl> {
   /** How often the body had to be put right, and by how much (in world units): for the net graph and the lag run. */
   readonly net = { corrections: 0, big: 0, last: 0, worst: 0, cuts: 0 };
 
+  /** A stick held still is one message a second. */
+  protected override easeMs = 6;
+
   private base: SnapMessage | null = null;
   private rebase = false;
   private ground: Ground | null = null;

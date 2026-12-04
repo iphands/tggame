@@ -247,6 +247,17 @@ describe('when the line misbehaves', () => {
   });
 });
 
+describe('the lead', () => {
+  it('that started too long (a stall among the first pings) is given back within seconds', () => {
+    const r = rig({ lagMs: 125, jitterMs: 20 });
+    r.pred.leadMs = 500;
+    // a player walking about: three turns a second or so
+    for (let k = 0; k < 60; k++) r.run(330, { ...NONE, x: k % 2 ? 1 : -1 });
+    expect(r.pred.leadMs).toBeLessThan(350);
+    expect(r.pred.late).toBe(0);
+  });
+});
+
 describe('what our own body cannot know ahead', () => {
   it('a catch elsewhere: it stands where the server stopped it, and sets off again without a jump', () => {
     const r = rig({ lagMs: 125, jitterMs: 20, n: 4 });

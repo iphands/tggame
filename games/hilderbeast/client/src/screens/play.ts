@@ -308,7 +308,8 @@ export function playScreen(): Screen {
   };
   live.onDid = onDid;
   pred.setRound(MAP, PACE, exitSpots);
-  pred.seedLead(netClock.rtt, netClock.jitter);
+  // (the quickest of the last pings: a stall among them says nothing of the line)
+  pred.seedLead(netClock.minRtt || netClock.rtt, live.buffer.jitterMs);
 
   // ---- one frame
 
@@ -872,7 +873,7 @@ export function playScreen(): Screen {
     visible(on) {
       if (!on) return input.reset();
       pred.reset();
-      pred.seedLead(netClock.rtt, netClock.jitter);
+      pred.seedLead(netClock.minRtt || netClock.rtt, live.buffer.jitterMs);
       live.resend = true;
       last = performance.now();
     },
