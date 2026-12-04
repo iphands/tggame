@@ -73,6 +73,8 @@ export async function lagcheck({ name, defaultAddress, look, tapGapMs = 180, pol
     return new Promise(() => {});
   };
   process.on('SIGINT', () => quit(130));
+  // whatever ends this script (an error in a driver, say) ends its browser too
+  process.on('exit', () => chrome.kill());
 
   // ---- the page's debugging socket
   let socketUrl = '';
