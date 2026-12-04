@@ -62,6 +62,14 @@ export class SocketClient<C extends { type: string }, S extends { type: string }
   private readonly inLine: LagLine<{ ws: WebSocket; data: string }> | null = null;
   private readonly outLine: LagLine<{ ws: WebSocket; data: string }> | null = null;
   private counts = { bytesIn: 0, bytesOut: 0, msgsIn: 0, msgsOut: 0, since: 0 };
+  /** What this client has running on the page besides its socket, to be taken away with it. */
+  private stallTimer: ReturnType<typeof setInterval> | null = null;
+  /** A hidden tab's timers crawl and its clock estimate goes stale: start over when it returns. */
+  private readonly onVisibility = (): void => {
+    if (document.visibilityState !== 'visible' || !this.connected) return;
+    clock.reset();
+    this.startPings();
+  };
 
   constructor(private readonly opts: SocketClientOptions<S>) {
     this.name = opts.name;
@@ -78,7 +86,7 @@ export class SocketClient<C extends { type: string }, S extends { type: string }
         },
       });
       if (stall) {
-        setInterval(() => {
+        this.stallTimer = setInterval(() => {
           this.inLine?.stall(stall);
           this.outLine?.stall(stall);
         }, STALL_EVERY_MS);
@@ -88,14 +96,7 @@ export class SocketClient<C extends { type: string }, S extends { type: string }
       const l = this.lag;
       startNetMeter(() => this.stats(), l ? `pretend line: ${l.lag}±${l.jitter} ms${l.stall ? `, stalls ${l.stall}` : ''}` : '');
     }
-    if (typeof document !== 'undefined') {
-      // a hidden tab's timers crawl and its clock estimate goes stale: start over when it returns
-      document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState !== 'visible' || !this.connected) return;
-        clock.reset();
-        this.startPings();
-      });
-    }
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.onVisibility);
   }
 
   /** Round trip to the server in ms, smoothed; 0 until the first pong. */
@@ -182,6 +183,12 @@ export class SocketClient<C extends { type: string }, S extends { type: string }
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     this.ws?.close();
     this.ws = null;
+    // a page makes a new client every time it joins: this one must leave nothing behind
+    if (this.stallTimer) clearInterval(this.stallTimer);
+    this.stallTimer = null;
+    this.inLine?.clear();
+    this.outLine?.clear();
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.onVisibility);
   }
 
   send(msg: C): void {
