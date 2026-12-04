@@ -102,8 +102,6 @@ export type SelfSnap = {
   t: [number, number, number, number, number, number, number];
   /** Thrown by a bump: ms left in the air, and units a second each way. */
   fl?: [number, number, number];
-  /** Ms until the next trip through a Beast door. */
-  door: number;
   /** How near the nearest Beast is to a Cousin, 0 to `DREAD_STEPS`: a distance only, never a direction. */
   dread: number;
 };

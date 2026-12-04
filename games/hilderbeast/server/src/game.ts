@@ -428,7 +428,6 @@ export class Game extends Roster<Player> {
       on: b.boosting ? 1 : 0,
       t: [b.boostMs, b.boostWaitMs, b.dashMs, b.dashWaitMs, b.hurtMs, b.heldMs, b.convertMs].map((ms) => Math.max(0, ms)) as SelfSnap['t'],
       ...(b.flingMs > 0 ? { fl: [b.flingMs, b.flingX, b.flingY] as [number, number, number] } : {}),
-      door: Math.max(0, Math.round(b.portalWaitMs)),
       dread: world.dread(b),
     };
   }
