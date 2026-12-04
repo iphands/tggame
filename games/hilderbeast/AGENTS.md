@@ -11,13 +11,14 @@ loop come from `slurp/`. Shared code is imported from `@tggame/base`. Read `READ
 | `shared/src/map.ts` | what a map is; the hand-laid test house; `wallAt`, `kindAt`, `roomAt`, `spikesAt`, `outsideAt` |
 | `shared/src/mapgen.ts`, `maps.ts` | the eight maps, laid out from plans by a seeded generator: odd-shaped rooms joined by passages; `MAPS` |
 | `shared/src/sim.ts` | rules both sides run: `moveBody`, `speedOf`, `rayDist`, `sees` |
+| `shared/src/body.ts` | one body's tick, run by the server for everybody and by a client for its own: speed, boosts, timers, the floor |
 | `shared/src/protocol.ts`, `types.ts` | messages and views |
 | `server/src/world.ts` | one round: bodies, boosts, pills, catches by touch, Beast doors, chores, exits |
 | `server/src/game.ts` | `Game extends Roster`: lobby, modes, who wins, views, per-player snapshots |
 | `server/src/bots.ts`, `path.ts` | bots for both sides; also drive a human's body while they are disconnected |
 | `server/src/index.ts` | sockets, `sync()` for state, the tick loop and `broadcast()` for snapshots |
 | `client/src/live.ts` | the round as the client knows it, fed by `snap`; not in the store |
-| `client/src/predict.ts` | our own body carried forward from a snapshot through the sticks sent since |
+| `client/src/predict.ts` | our own body replayed from the newest snapshot through the controls sent since; pure |
 | `client/src/screens/play.ts` | canvas, camera, the dark, HUD, minimap, the frame loop |
 | `client/src/input.ts` | keys, thumb stick and the two pads, read as one set of controls |
 | `client/src/art.ts` | house (floors, standing walls, traps), Cousins, Beasts, pills, doors, chores: all drawn in code |
@@ -41,22 +42,31 @@ loop come from `slurp/`. Shared code is imported from `@tggame/base`. Read `READ
 - **A ghost is a Cousin with `ghost` set** (Escape only). It is skipped by everything that acts on
   Cousins (`World.cousins()` leaves it out), is sent the whole house, and is never sent to the living.
 - **A ghost's one power is the bump** (`World.bumpBeasts`): a throw for the Beast (`GHOST_SHOVE`,
-  walls stop her, no catching on the way), a longer throw back for the ghost (both `F_FLUNG`: the
-  client stops predicting), then a wait. Keep the throw far and the
+  walls stop her, no catching on the way), a longer throw back for the ghost (both `F_FLUNG`), then a wait. Keep the throw far and the
   wait real, or ghosts can pin her.
 - **A watcher has no body.** `Roster.watch` (in `base`, the same in every game) marks a player
   who only watches: never seated, sent the whole house. `Game.unseat` takes their body out of a
   round that is on. Keep watchers out of anything that counts or seats players.
 - **A catch holds the round.** `Game` stops stepping the world for `CUTSCENE_MS` after a catch by
-  a Beast and says so in every snapshot (`hold`); the client shows the cutscene and stops
-  predicting. The round is judged when the hold ends, so the last catch is seen before the result.
+  a Beast and says so in every snapshot (`hold`, and to each player `me.still`, in whole
+  ticks). Controls are still taken meanwhile, but a press made then is not kept. The round is judged when the hold ends, so the last catch is seen before the result.
 - **Two channels.** `state` is per player and sent only when its JSON changes: keep anything that
   changes every tick (clock, positions, energy, chore progress) out of `StateView`. Sides are in
   `StateView` because they change only on a catch; bump `World.sidesRev` when they do.
 - **`frame()` drains** the events. Call it once per broadcast, then `snapFor` per player.
-- **`moveBody` and `speedOf` are shared** by the server and the client's prediction. Change them
-  in one place only. Anything that changes how fast a body goes, or holds it still (the dash, a Beast door), must show
-  in the flags, so the client knows to stop predicting.
+- **One step, both sides.** `shared/src/body.ts` moves a body for one tick; the server wraps it with
+  events, the client replays it from `me` (`SelfSnap`). Anything the step reads must be in `me`,
+  unrounded. Nothing is nudged toward a snapshot; a correction is eased in the drawing only.
+- **An input names its tick** (`seq`, `tick`) and is done on it, during a hold too. A late one is done
+  on the next tick and reported in `me.slack`, which steers the client's lead. A press is latched
+  when the controls arrive (`applyControls`), so a tap inside one tick still counts.
+- **A catch is judged by what the Beast saw.** Every body's last places are kept (`World.seen`). A
+  Beast, where she is now, is tested against where her own screen shows each Cousin: her round trip
+  (`pingOf`, never what the page claims) plus the 75 ms others are drawn behind, 300 ms at most. The
+  line of sight goes to that same place. A Cousin who is out or a ghost by now is not caught. Bots
+  and dropped players see the present. A ghost's bump is judged the same way.
+- **Bodies never block each other.** Keep it so: a predicted body stopped by a guess at where somebody
+  else is heading is wrong far more often than right (measured in lightbike).
 - **Walls are thinner than their squares.** A `#` square is a bar `WALL_T` thick joined to its
   wall neighbours (a block of four is filled), listed in `GameMap.walls`. Collision (`pushOut`),
   sight (`rayDist`) and drawing all go by those pieces; only the bots' paths go by squares.
@@ -82,7 +92,7 @@ loop come from `slurp/`. Shared code is imported from `@tggame/base`. Read `READ
   out of every room.
 - **Traps are a function of place and round time.** Goo and creaks come from the square a Cousin
   stands on, spikes from `spikesAt(timeMs, c, r)`. Nothing about a trap is sent; the client works
-  out goo for its own prediction and draws spikes from the round clock.
+  them out for its own body, on the same tick. Round time is whole ticks (`rt`), never a sum.
 - **Every round ends.** Both modes have a clock; `tests/bots.test.ts` plays whole bot rounds.
 - **Tuning lives in `constants.ts`.** The bot test prints how each bot round went.
 - **No binary assets.** Art is canvas code, sound is WebAudio, icons are generated.
@@ -111,7 +121,17 @@ node scripts/smoke.mjs ws://localhost:8197 3 escape      # 3 socket players and 
 To look at a catch without waiting for one, start the private server with `DEBUG_CATCH=1` and
 send it `kill -USR2 <pid of the node process on the port>`: a Cousin is stood beside a loose Beast.
 
-`?lag=125&jitter=20` pretends the line is slow and `?net=1` shows the net graph, which includes
-how far the drawn body is from where the server will have it.
+Netcode changes are judged on a pretend slow line, in a real browser, twice:
+
+```sh
+npx vite build --outDir <scratch> --emptyOutDir
+PORT=18097 STATIC_DIR=<scratch> TRUST_CLIENT_PING=1 npx tsx server/src/index.ts
+node scripts/lagcheck.mjs 'http://localhost:18097/?lag=125&jitter=20' 120
+node scripts/lagcheck.mjs 'http://localhost:18097/?lag=125&jitter=20&stall=300' 120
+```
+
+Restart the server between runs. On the steady line the body should never be put right; with stalls
+only corrections larger than a body count. `tests/predict.test.ts` plays the predictor against a real
+`Game` a trip away. `?net=1` shows the net graph, `?debug` puts the round on `window.hilderbeast`.
 
 Commit in small conventional commits: `feat(hilderbeast): …`, `fix(hilderbeast): …`.

@@ -27,9 +27,10 @@ Phones on the same Wi-Fi join at `http://<your-ip>:5180`.
   it changes nothing about how they move.
 - **Cousins** hold **Boost** (Space) to run faster. It burns energy: a full bar is four seconds.
   **Pills** on the floor give back 40 %, and come back 20 seconds after they are taken.
-- **The Beast** catches a Cousin by **touching** them. On foot it is no faster than a Cousin, so
-  it has two boosts: **Boost** (Space), a big burst on a 9-second cooldown, and **Dash** (E), a
-  quick small one every 3.5 seconds. After a catch its touch is harmless for a moment, so a
+- **The Beast** catches a Cousin by **touching** them. What counts is what the
+  Beast's own screen shows, so on a slow connection a Cousin can be caught a step past her reach. On foot it is no faster than a Cousin, so
+  it has two boosts: **Boost** (Space), a big burst on a 10-second cooldown, and **Dash** (E), a
+  quick small one every 4 seconds. After a catch its touch is harmless for a moment, so a
   huddle is not swept in one step.
 - **Beast doors** (paired swirls in the floor that carried a Beast across the map) are switched
   off for now: they took away from the chase. `PORTALS_ON` in `shared/src/constants.ts` brings
