@@ -48,34 +48,5 @@ export class LeadSteer {
   }
 }
 
-/** A clock may run this much faster or slower than real time to close on where it should be. */
-const CLOCK_SLEW = 0.1;
-/** Further off than this, it is not drift: start again from the right time. */
-const CLOCK_SNAP_MS = 250;
-
-/**
- * A sim-time clock that follows a target (the newest snapshot's time, plus the lead) without ever
- * jumping or running backwards: everything on the floor is drawn where it is at this clock's
- * time, so a step in the clock would be a step in every bike. It runs with real time and leans a
- * tenth faster or slower toward the target.
- */
-export class RideClock {
-  private t = 0;
-  private at = 0;
-  private running = false;
-
-  /** The time now, given the local clock and where the target says we should be. */
-  read(localNow: number, target: number): number {
-    const dt = Math.max(0, localNow - this.at);
-    const off = target - (this.t + dt);
-    if (!this.running || Math.abs(off) > CLOCK_SNAP_MS) this.t = target;
-    else this.t += dt + Math.max(-dt * CLOCK_SLEW, Math.min(dt * CLOCK_SLEW, off));
-    this.at = localNow;
-    this.running = true;
-    return this.t;
-  }
-
-  reset(): void {
-    this.running = false;
-  }
-}
+/** The clock everything on the floor is drawn by: base's, which follows a target without jumping. */
+export { SlewClock as RideClock } from '@tggame/base/client/simClock';
