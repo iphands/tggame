@@ -6,6 +6,7 @@ import { lerp } from '@tggame/base/client/interp';
 import {
   BEAST_BOOST_COOLDOWN_MS,
   BEAST_BOOST_MS,
+  BODY_R,
   DASH_COOLDOWN_MS,
   DASH_MS,
   DREAD_STEPS,
@@ -315,7 +316,7 @@ export function playScreen(): Screen {
     const latest = live.buffer.latest?.bodies.find((o) => o[0] === id);
     pushed.x = pushed.y = 0;
     if (!shown || !latest || latest[3] & F_OUT) {
-      self.ready = false;
+      self.ready = live.own.ready = false;
       return;
     }
     const ctl = input.read();
@@ -375,6 +376,11 @@ export function playScreen(): Screen {
     shown.flags = flags;
     if (moving && steering) shown.facing = Math.atan2(ctl.y, ctl.x);
     offBy += (off - offBy) * 0.05;
+    // for the lag run: how often the body drawn was more than a body from where it belongs
+    const own = live.own;
+    if (off > 2 * BODY_R && own.off <= 2 * BODY_R) own.put++;
+    own.worst = Math.max(own.worst, off);
+    Object.assign(own, { x: self.x, y: self.y, ready: true, off });
     if (netMeterShown()) {
       setNetExtra('body', `off by ${offBy.toFixed(1)}`);
       setNetExtra('others', `${live.buffer.delayMs.toFixed(0)} ms behind`);

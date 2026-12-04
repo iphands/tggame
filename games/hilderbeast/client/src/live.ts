@@ -29,6 +29,11 @@ export const live = {
   tasks: [] as number[],
   noises: [] as Noise[],
   onEvent: null as ((e: Fx) => void) | null,
+  /**
+   * Our own body as the play screen draws it, and how well that agrees with the server: for the
+   * net graph and for `scripts/lagcheck.mjs`. `put` counts the times it was more than a body off.
+   */
+  own: { x: 0, y: 0, ready: false, off: 0, worst: 0, put: 0 },
 };
 
 export function clearLive(): void {
@@ -42,6 +47,7 @@ export function clearLive(): void {
   live.pills = 0;
   live.tasks = [];
   live.noises = [];
+  live.own.ready = false;
 }
 
 export function onSnap(msg: SnapMessage): void {
