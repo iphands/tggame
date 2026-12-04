@@ -18,9 +18,11 @@ const LOOK = `(() => {
     net: { leadMs: Math.round(H.pred.leadMs), late: H.pred.late, ...H.pred.net }, hold: [], tap: [] };
   if (!out.riding) return out;
   const map = H.MAPS[s.round.map], T = 40;
-  const k = (H.tour = H.tour || { pill: 0, at: 0, field: null });
+  // a new round may be in another house: start the tour over
+  if (!H.tour || H.tour.round !== out.round) H.tour = { round: out.round, pill: 0, at: 0, field: null };
+  const k = H.tour;
   const c = Math.floor(own.x / T), r = Math.floor(own.y / T);
-  const goal = map.pills[k.pill % map.pills.length];
+  const goal = map.pills[k.pill];
   if (!k.field || Math.hypot(goal.x - own.x, goal.y - own.y) < 30 || performance.now() - k.at > 9000) {
     // on to another pill: the next but one, so the way there crosses the house
     k.pill = (k.pill + 1 + Math.floor(Math.random() * 3)) % map.pills.length;
