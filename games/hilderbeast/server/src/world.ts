@@ -82,7 +82,7 @@ export class World {
   readonly escaped: string[] = [];
   /** Time played, countdown not included: so many steps of a tick each, exactly. */
   timeMs = 0;
-  private steps = 0;
+  steps = 0;
   /** Bumped whenever somebody changes side, so the game knows to tell everyone. */
   sidesRev = 0;
 
@@ -216,6 +216,11 @@ export class World {
       this.stepTasks(rng);
       this.stepExits();
     }
+    for (const b of this.bodies) endTick(b);
+  }
+
+  /** A tick in which the round stands still (a catch is being shown, the count before the start): nothing moves, and a press made now is not kept. */
+  rest(): void {
     for (const b of this.bodies) endTick(b);
   }
 

@@ -328,15 +328,15 @@ export function playScreen(): Screen {
       // a ghost has no boosts: it only drifts
     } else if (flags & F_BEAST) {
       const free = !(flags & (F_HELD | F_CONVERT | F_PORTAL));
-      if (ctl.act && !actWas && free && (live.me?.[2] ?? 1) <= 0) dashUntil = now + Math.min(DASH_MS, netClock.rtt + 200);
+      if (ctl.act && !actWas && free && (live.me?.t[3] ?? 1) <= 0) dashUntil = now + Math.min(DASH_MS, netClock.rtt + 200);
       if (now < dashUntil && free) flags |= F_DASH;
-      if (ctl.boost && !boostWas && free && (live.me?.[1] ?? 1) <= 0) {
+      if (ctl.boost && !boostWas && free && (live.me?.t[1] ?? 1) <= 0) {
         burstUntil = now + Math.min(BEAST_BOOST_MS, netClock.rtt + 200);
         sfx.burst();
       }
       if (now < burstUntil && free) flags |= F_BOOST;
     } else {
-      const energy = live.me?.[0] ?? 0;
+      const energy = live.me?.e ?? 0;
       const was = cousinBoost;
       cousinBoost = ctl.boost && !(flags & F_HURT) && (cousinBoost ? energy > 0 : energy >= ENERGY_TO_START);
       if (cousinBoost && !was && moving) sfx.dash();
@@ -807,7 +807,9 @@ export function playScreen(): Screen {
     const playing = !!mine && !out && !ghost && s.phase === 'play';
     boostPad.hidden = !playing;
     if (playing && live.me) {
-      const [energy, boostWait, dashWait] = live.me;
+      const { e: energy, t } = live.me;
+      const boostWait = t[1];
+      const dashWait = t[3];
       boostFill.style.height = `${Math.round(100 * (beast ? 1 - boostWait / BEAST_BOOST_COOLDOWN_MS : energy / ENERGY_MAX))}%`;
       boostPad.classList.toggle('off', beast ? boostWait > 0 : energy < ENERGY_TO_START && !cousinBoost);
       let act = '';
@@ -831,7 +833,7 @@ export function playScreen(): Screen {
   function feel(now: number, dt: number): void {
     const s = store.state!;
     const cousin = s.phase === 'play' && sideOf(s.selfId) === 'c';
-    const want = cousin ? (live.me?.[4] ?? 0) / DREAD_STEPS : 0;
+    const want = cousin ? (live.me?.dread ?? 0) / DREAD_STEPS : 0;
     dread += (want - dread) * Math.min(1, dt * (want > dread ? 5 : 2));
     // it throbs with the heartbeat, unless the player has asked for less motion
     beat = reducedMotion() ? 0 : Math.max(0, 1 - (now - heartAt) / 260);

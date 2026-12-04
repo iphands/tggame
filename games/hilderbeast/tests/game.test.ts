@@ -188,14 +188,16 @@ describe('what a player is told', () => {
     const { g, w } = started(2);
     const c = w.cousins()[0];
     c.energy = 37.4;
-    expect(snap(g, c.id).me![0]).toBe(37);
+    // unrounded, as everything its own tick reads: the player's screen carries it on from here
+    expect(snap(g, c.id).me).toMatchObject({ e: 37.4, x: c.x, y: c.y, k: g.tick, still: 0, ack: 0, slack: null, on: 0 });
     expect(snap(g, c.id).pl).toBe((1 << MAP.pills.length) - 1);
+    expect(snap(g, c.id).rt).toBe(w.steps);
   });
   it('lets a Cousin feel a Beast coming, through walls, without saying where', () => {
     const { g, w } = started(3);
     const beast = w.beasts()[0];
     const [a, c] = w.cousins();
-    const dread = (id: string) => snap(g, id).me![4];
+    const dread = (id: string) => snap(g, id).me!.dread;
     // the Beast in the Cellar, one Cousin beside it, the other at the far end of the house
     place(w, beast.id, MAP.den.x, MAP.den.y);
     place(w, c.id, 37.5 * 40, 1.5 * 40);
@@ -355,6 +357,108 @@ describe('Escape', () => {
   });
 });
 
+/** Exactly so many ticks, one at a time. */
+const ticks = (g: { step(ms: number): void }, n: number): void => {
+  for (let i = 0; i < n; i++) g.step(TICK_MS);
+};
+
+describe('controls that name their tick', () => {
+  const stamped = (g: ReturnType<typeof started>['g'], id: string, seq: number, tick: number, x = 1, y = 0, b = false, a = false) => g.input(id, x, y, b, a, { seq, tick });
+
+  it('wait for it, and are done on it', () => {
+    const { g, w } = started(2);
+    const c = w.cousins()[0];
+    const x0 = c.x;
+    stamped(g, c.id, 1, g.tick + 4);
+    run(g, TICK_MS * 3);
+    expect(c.x).toBe(x0);
+    expect(snap(g, c.id).me).toMatchObject({ ack: 0, slack: 3 });
+    run(g, TICK_MS);
+    expect(c.x).toBeGreaterThan(x0);
+    expect(snap(g, c.id).me).toMatchObject({ ack: 1, slack: null });
+  });
+
+  it('are done on the very next tick when they come late, and say how late', () => {
+    const { g, w } = started(2);
+    const c = w.cousins()[0];
+    const x0 = c.x;
+    stamped(g, c.id, 1, g.tick - 5);
+    run(g, TICK_MS);
+    expect(c.x).toBeGreaterThan(x0);
+    expect(snap(g, c.id).me).toMatchObject({ ack: 1, slack: -6 });
+  });
+
+  it('without a stamp are done as they arrive, as a bot or a script sends them', () => {
+    const { g, w } = started(2);
+    const c = w.cousins()[0];
+    const x0 = c.x;
+    g.input(c.id, 1, 0, false, false);
+    run(g, TICK_MS);
+    expect(c.x).toBeGreaterThan(x0);
+    expect(snap(g, c.id).me!.ack).toBe(0);
+  });
+
+  it('are taken while a catch is shown too, so nothing piles up, and the round stands still for whole ticks', () => {
+    const { g, w } = started(4);
+    const beast = w.beasts()[0];
+    const [a, b] = w.cousins();
+    run(g, HEAD_START_MS);
+    place(w, a.id, beast.x + 10, beast.y);
+    run(g, TICK_MS);
+    const still = snap(g, b.id).me!.still;
+    expect(still).toBe(Math.round(CUTSCENE_MS / TICK_MS));
+    const at = b.x;
+    stamped(g, b.id, 1, g.tick + 2);
+    ticks(g, 3);
+    expect(snap(g, b.id).me).toMatchObject({ ack: 1, still: still - 3, ix: 1 });
+    expect(b.x).toBe(at);
+    // and it moves on the very tick the count runs out
+    const steps = w.steps;
+    ticks(g, still - 3);
+    expect([snap(g, b.id).me!.still, w.steps, b.x]).toEqual([0, steps, at]);
+    ticks(g, 1);
+    expect(w.steps).toBe(steps + 1);
+    expect(b.x).toBeGreaterThan(at);
+  });
+
+  it('a press made while a catch is shown is not kept for when the round goes on', () => {
+    const { g, w } = started(4);
+    const beast = w.beasts()[0];
+    const [a] = w.cousins();
+    run(g, HEAD_START_MS);
+    place(w, a.id, beast.x + 10, beast.y);
+    run(g, TICK_MS);
+    g.input(beast.id, 0, 0, false, true);
+    run(g, CUTSCENE_MS + 200);
+    expect(beast.dashMs).toBeLessThanOrEqual(0);
+  });
+
+  it('are forgotten when the player goes, drops off or comes back on a new page', () => {
+    const { g, w, tokens, ids } = started(4);
+    const c = w.cousins()[0];
+    const token = tokens[ids.indexOf(c.id)];
+    stamped(g, c.id, 7, g.tick + 1);
+    run(g, TICK_MS);
+    expect(snap(g, c.id).me!.ack).toBe(7);
+    // dropped: what was waiting is not done, and the bot takes over
+    stamped(g, c.id, 8, g.tick + 10);
+    g.drop(c.id);
+    run(g, TICK_MS * 12);
+    expect(snap(g, c.id).me!.ack).toBe(7);
+    // back on a fresh page, which counts from one again and has let go of everything
+    join(g, 'whoever', token);
+    expect(snap(g, c.id).me).toMatchObject({ ack: 0, ix: 0, iy: 0, held: 0 });
+    stamped(g, c.id, 1, g.tick + 1);
+    run(g, TICK_MS);
+    expect(snap(g, c.id).me!.ack).toBe(1);
+    // somebody only watching has nothing to steer
+    const tv = g.join('TV', undefined, true) as { id: string };
+    stamped(g, tv.id, 1, g.tick + 1);
+    run(g, TICK_MS);
+    expect(snap(g, tv.id).me).toBeNull();
+  });
+});
+
 describe('a catch', () => {
   it('stops the whole round for the cutscene, then lets it go on', () => {
     const { g, ids, w } = started(4);
@@ -430,7 +534,7 @@ describe('ghosts', () => {
     expect(seen(b.id)).not.toContain(a.id);
     place(w, a.id, beast.x + 40, beast.y);
     expect(seen(beast.id)).not.toContain(a.id);
-    expect(snap(g, a.id).me![4]).toBe(0);
+    expect(snap(g, a.id).me!.dread).toBe(0);
     // another ghost does see them
     turn(g, b.id);
     expect(seen(b.id)).toContain(a.id);

@@ -74,10 +74,39 @@ export type StateView = {
 export type BodySnap = [string, number, number, number, number];
 
 /**
- * What only the player themselves is told: `[energy, boost wait ms, dash wait ms, door wait ms, dread]`.
- * `dread` is how near the nearest Beast is to a Cousin, 0 to `DREAD_STEPS`: a distance only, never a direction.
+ * What only the player themselves is told of their own body: everything its tick reads
+ * (`shared/src/body.ts`), unrounded, so that the client can carry it forward from this snapshot
+ * through the controls it has sent since; and what the server has had of those controls.
  */
-export type SelfSnap = [number, number, number, number, number];
+export type SelfSnap = {
+  /** The `seq` of the last stamped `in` the server has done (0: none yet). */
+  ack: number;
+  /** Ticks the stamped controls since the last snapshot had to spare (the least; negative: late, done at once). null: none came. */
+  slack: number | null;
+  /** The game tick this snapshot is of: the one a stamp's `tick` counts in. */
+  k: number;
+  /** For how many ticks from here the round stands still (the count before it starts, a catch being shown). */
+  still: number;
+  /** The body's `F_…` bits. */
+  f: number;
+  x: number;
+  y: number;
+  /** The controls in force: the stick, and the buttons held (1 boost, 2 action). */
+  ix: number;
+  iy: number;
+  held: number;
+  /** Energy, and whether a boost is on. */
+  e: number;
+  on: 0 | 1;
+  /** Ms left of: a Beast's burst, the wait for the next, its dash, the wait for the next, the limp, the den, turning into a Beast. */
+  t: [number, number, number, number, number, number, number];
+  /** Thrown by a bump: ms left in the air, and units a second each way. */
+  fl?: [number, number, number];
+  /** Ms until the next trip through a Beast door. */
+  door: number;
+  /** How near the nearest Beast is to a Cousin, 0 to `DREAD_STEPS`: a distance only, never a direction. */
+  dread: number;
+};
 
 /**
  * Things that happened since the last snapshot:

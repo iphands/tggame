@@ -24,17 +24,23 @@ import type { GameMap, Spot } from '../../shared/src/map.js';
 import { MAPS } from '../../shared/src/maps.js';
 import type { SnapMessage } from '../../shared/src/protocol.js';
 import { sees } from '../../shared/src/sim.js';
-import type { BodySnap, Fx, Mode, Phase, PlayerView, ResultView, Settings, Side, StateView } from '../../shared/src/types.js';
+import type { BodySnap, Fx, Mode, Phase, PlayerView, ResultView, SelfSnap, Settings, Side, StateView } from '../../shared/src/types.js';
 import { Roster, shuffle, type Joined, type Seated } from '@tggame/base/party/roster';
 import { BOT_NAMES, Bots } from './bots.js';
 import { World, type Body, type Rng } from './world.js';
 import { pick } from '@tggame/base/shared/rng';
 import { MAX_CATCH_UP_MS } from '@tggame/base/shared/loop';
+import { due, enqueue, newLine, told, type Line } from '@tggame/base/server/stamped';
+import type { Stamp } from '@tggame/base/shared/stamp';
 
 /** Players plus spectators a server will hold on to. */
 const MAX_PEOPLE = 48;
 
 type Player = Seated;
+/** A player's controls: stick and the two buttons. */
+type Ctl = { x: number; y: number; boost: boolean; act: boolean };
+/** A catch is shown for this many ticks, exactly: every screen counts the same ones. */
+const HOLD_TICKS = Math.round(CUTSCENE_MS / TICK_MS);
 
 export type JoinResult = Joined | 'full';
 
@@ -61,12 +67,14 @@ export class Game extends Roster<Player> {
   /** Clock left on the round, and what it started with. */
   private clockMs = 0;
   private roundClockMs = 0;
-  /** Left of the countdown. */
-  private phaseLeftMs = 0;
+  /** Ticks left of the count before the round starts. */
+  private countLeft = 0;
   private botThinkMs = 0;
-  /** Left of the pause while a catch is shown, and how many catches have been shown. */
-  private holdMs = 0;
+  /** Ticks left of the pause while a catch is shown, and how many catches have been shown. */
+  private holdTicks = 0;
   private shown = 0;
+  /** Each human's stamped controls, waiting for the ticks they name. */
+  private lines = new Map<string, Line<Ctl>>();
   private bots = new Bots();
   /** Cousins the round started with. */
   private cousinsAtStart = 0;
@@ -91,7 +99,12 @@ export class Game extends Roster<Player> {
 
   join(rawName: unknown, token: string | undefined, watch = false): JoinResult {
     const back = this.resume(token, watch);
-    if (back) return back;
+    if (back) {
+      // a new page counts its commands from one again, and has its thumbs off whatever the bot was doing
+      this.lines.delete(back.id);
+      this.world?.setInput(back.id, 0, 0, false, false);
+      return back;
+    }
     if (this.players.size >= MAX_PEOPLE) return 'full';
     // arrivals during a round watch it, and are in the next one
     const player: Player = this.newSeat(rawName, 'Cousin', this.phase === 'lobby', watch);
@@ -104,7 +117,12 @@ export class Game extends Roster<Player> {
     const p = this.players.get(id);
     if (!p) return;
     if (this.phase === 'lobby' || this.phase === 'finale' || p.spectator) this.remove(id);
-    else p.connected = false;
+    else {
+      p.connected = false;
+      // what it had waiting was for hands that are gone: the bot takes over from here
+      const line = this.lines.get(id);
+      if (line) line.queue.length = 0;
+    }
   }
 
   /** The player chose to go: the seat is given up for good. */
@@ -173,8 +191,10 @@ export class Game extends Roster<Player> {
     this.bots = new Bots();
     this.roundClockMs = this.clockMs = mode === 'escape' ? ESCAPE_CLOCK_MS : LAST_CLOCK_MS;
     this.phase = 'countdown';
-    this.phaseLeftMs = COUNTDOWN_MS;
-    this.holdMs = 0;
+    // at least the one tick, in which nothing moves
+    this.countLeft = Math.max(1, Math.round(COUNTDOWN_MS / TICK_MS));
+    this.holdTicks = 0;
+    this.lines.clear();
     this.shown = 0;
     this.botThinkMs = 0;
   }
@@ -205,10 +225,26 @@ export class Game extends Roster<Player> {
     return true;
   }
 
-  /** A player's controls. Whatever they claim, the stick is cut to length 1 and the server does the moving. */
-  input(id: string, x: number, y: number, boost: boolean, act: boolean): void {
-    if (this.phase !== 'countdown' && this.phase !== 'play') return;
-    this.world?.setInput(id, x, y, boost, act);
+  /**
+   * A player's controls. Whatever they claim, the stick is cut to length 1 and the server does the
+   * moving. With a `stamp` they wait for the tick it names, where the player's own screen has
+   * already done them; without one (a bot, a script) they are done as they arrive.
+   */
+  input(id: string, x: number, y: number, boost: boolean, act: boolean, stamp?: Stamp): void {
+    const world = this.world;
+    if (!world || (this.phase !== 'countdown' && this.phase !== 'play')) return;
+    if (!stamp) return world.setInput(id, x, y, boost, act);
+    if (!world.body(id)) return; // somebody watching has nothing to steer
+    let line = this.lines.get(id);
+    if (!line) this.lines.set(id, (line = newLine()));
+    enqueue(line, this.tick, stamp, { x, y, boost, act });
+  }
+
+  /** Do the stamped controls that are due. Every tick, also while the round stands still, so nothing piles up. */
+  private applyDue(world: World): void {
+    for (const [id, line] of this.lines) {
+      for (const q of due(line, this.tick)) world.setInput(id, q.act.x, q.act.y, q.act.boost, q.act.act);
+    }
   }
 
   /** Advance by real elapsed time, in fixed ticks. */
@@ -226,13 +262,15 @@ export class Game extends Roster<Player> {
     const world = this.world;
     if (!world) return;
     if (this.phase === 'countdown') {
-      this.phaseLeftMs -= TICK_MS;
-      if (this.phaseLeftMs <= 0) this.phase = 'play';
+      this.applyDue(world);
+      world.rest();
+      if (--this.countLeft <= 0) this.phase = 'play';
     } else if (this.phase === 'play') {
+      this.applyDue(world);
       // a catch is being shown: the whole round stands still, clock and all, and is judged after
-      if (this.holdMs > 0) {
-        this.holdMs -= TICK_MS;
-        if (this.holdMs <= 0) this.judge(world);
+      if (this.holdTicks > 0) {
+        world.rest();
+        if (--this.holdTicks === 0) this.judge(world);
         return;
       }
       this.autopilot(world);
@@ -241,7 +279,7 @@ export class Game extends Roster<Player> {
       // a catch by a Beast (not a Cousin turned because the Beast walked out) stops everything
       const caught = world.catches.slice(this.shown).some((c) => c.by !== '');
       this.shown = world.catches.length;
-      if (caught) this.holdMs = CUTSCENE_MS;
+      if (caught) this.holdTicks = HOLD_TICKS;
       else this.judge(world);
     }
   }
@@ -300,6 +338,7 @@ export class Game extends Roster<Player> {
 
   /** Take a body out of the round that is on, and see whether the round can go on without it. */
   private leaveRound(id: string): void {
+    this.lines.delete(id);
     const world = this.world;
     if (!world) return;
     world.remove(id, this.rng);
@@ -312,6 +351,7 @@ export class Game extends Roster<Player> {
     this.phase = 'lobby';
     this.world = null;
     this.result = null;
+    this.lines.clear();
     this.settleLobby();
   }
 
@@ -356,6 +396,27 @@ export class Game extends Roster<Player> {
     return b.portalMs <= 0 && sees(world.map, viewer.x, viewer.y, b.x, b.y, SIGHT_R);
   }
 
+  /** Everything a player's own screen needs to carry their body forward from here. Forgets the slack: once per snapshot. */
+  private selfFor(world: World, b: Body): SelfSnap {
+    return {
+      ...told(this.lines.get(b.id)),
+      k: this.tick,
+      still: this.phase === 'countdown' ? this.countLeft : this.holdTicks,
+      f: world.flags(b),
+      x: b.x,
+      y: b.y,
+      ix: b.ix,
+      iy: b.iy,
+      held: (b.boostHeld ? 1 : 0) | (b.actHeld ? 2 : 0),
+      e: b.energy,
+      on: b.boosting ? 1 : 0,
+      t: [b.boostMs, b.boostWaitMs, b.dashMs, b.dashWaitMs, b.hurtMs, b.heldMs, b.convertMs].map((ms) => Math.max(0, ms)) as SelfSnap['t'],
+      ...(b.flingMs > 0 ? { fl: [b.flingMs, b.flingX, b.flingY] as [number, number, number] } : {}),
+      door: Math.max(0, Math.round(b.portalWaitMs)),
+      dread: world.dread(b),
+    };
+  }
+
   /** What one player is told: the bodies they can see and the events they would know of. */
   snapFor(id: string, frame: Frame): SnapMessage | null {
     const world = this.world;
@@ -386,12 +447,13 @@ export class Game extends Roster<Player> {
     return {
       type: 'snap',
       simTimeMs: Math.round(this.simTimeMs),
-      cd: this.phase === 'countdown' ? Math.max(0, Math.round(this.phaseLeftMs)) : 0,
+      cd: this.phase === 'countdown' ? Math.round(this.countLeft * TICK_MS) : 0,
       go: this.phase === 'finale' ? 0 : Math.max(0, Math.round(world.heldLeft())),
       left: Math.max(0, Math.round(this.clockMs)),
-      hold: Math.max(0, Math.round(this.holdMs)),
+      hold: Math.round(this.holdTicks * TICK_MS),
+      rt: world.steps,
       bodies,
-      me: me ? [Math.round(me.energy), Math.max(0, Math.round(me.boostWaitMs)), Math.max(0, Math.round(me.dashWaitMs)), Math.max(0, Math.round(me.portalWaitMs)), world.dread(me)] : null,
+      me: me ? this.selfFor(world, me) : null,
       pl: world.pillBits(),
       tk: world.tasks.map((t) => (t.progress >= 1 ? 100 : Math.floor(t.progress * 100))),
       fx,

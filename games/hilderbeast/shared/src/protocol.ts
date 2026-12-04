@@ -1,6 +1,7 @@
 import { MODES, SPEEDS } from './constants.js';
 import type { BodySnap, Fx, Mode, SelfSnap, StateView } from './types.js';
 import { LOBBY_NO_ARGS, isLobbyMessage, type LobbyMessage } from '@tggame/base/party/protocol';
+import { isCount } from '@tggame/base/shared/stamp';
 
 // ---- client → server
 
@@ -10,10 +11,11 @@ export type ClientMessage =
   | { type: 'settings'; mode?: Mode; map?: number; /** An index into `SPEEDS`. */ speed?: number }
   /**
    * Everything a player is doing with their controls right now: the stick (`x`, `y`, each within
-   * -1..1), the boost button and the action button. Sent whenever it changes, so a lost message
-   * is put right by the next one.
+   * -1..1), the boost button and the action button. Sent whenever it changes. With `seq` and
+   * `tick` the server does it on that very tick (the client has already done it there in its
+   * prediction); without them it is done as it arrives.
    */
-  | { type: 'in'; x: number; y: number; b: 0 | 1; a: 0 | 1 };
+  | { type: 'in'; x: number; y: number; b: 0 | 1; a: 0 | 1; seq?: number; tick?: number };
 
 // ---- server → client
 
@@ -28,6 +30,8 @@ export type SnapMessage = {
   go: number;
   /** Clock left on the round. */
   left: number;
+  /** Ticks of the round played so far: the round's own time is this many ticks, exactly. */
+  rt: number;
   /** Left of the pause for a catch being shown (0 when the round is running): nothing moves meanwhile. */
   hold: number;
   bodies: BodySnap[];
@@ -57,7 +61,7 @@ export function isClientMessage(x: unknown): x is ClientMessage {
     case 'settings':
       return (m.mode === undefined || (MODES as readonly unknown[]).includes(m.mode)) && (m.map === undefined || (Number.isInteger(m.map) && (m.map as number) >= -1 && (m.map as number) < 64)) && (m.speed === undefined || (Number.isInteger(m.speed) && (m.speed as number) >= 0 && (m.speed as number) < SPEEDS.length));
     case 'in':
-      return axis(m.x) && axis(m.y) && bit(m.b) && bit(m.a);
+      return axis(m.x) && axis(m.y) && bit(m.b) && bit(m.a) && isCount(m.seq) && isCount(m.tick);
     default:
       return isLobbyMessage(m);
   }

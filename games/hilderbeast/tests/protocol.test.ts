@@ -8,7 +8,7 @@ describe('isClientMessage', () => {
       { type: 'join' }, { type: 'join', name: 'TV', watch: true }, { type: 'join', name: 'Ann', token: 'abc' },
       { type: 'leave' }, { type: 'rename', name: 'Mo' }, { type: 'addBot' }, { type: 'removeBot' },
       { type: 'settings' }, { type: 'settings', mode: 'escape' }, { type: 'settings', mode: 'last' }, { type: 'settings', map: -1 }, { type: 'settings', map: 3 }, { type: 'settings', speed: 0 }, { type: 'settings', speed: 2 },
-      { type: 'start' }, { type: 'watch', on: true }, { type: 'watch', on: false }, { type: 'in', x: 0.5, y: -1, b: 0, a: 1 }, { type: 'again' }, { type: 'abort' },
+      { type: 'start' }, { type: 'watch', on: true }, { type: 'watch', on: false }, { type: 'in', x: 0.5, y: -1, b: 0, a: 1 }, { type: 'in', x: 0.5, y: -1, b: 0, a: 1, seq: 3, tick: 9000 }, { type: 'again' }, { type: 'abort' },
     ];
     for (const m of good) expect(isClientMessage(m)).toBe(true);
   });
@@ -19,7 +19,7 @@ describe('isClientMessage', () => {
       { type: 'settings', mode: 'tag' }, { type: 'settings', mode: 3 }, { type: 'settings', map: 1.5 }, { type: 'settings', map: -2 }, { type: 'settings', map: 'barn' }, { type: 'settings', speed: 3 }, { type: 'settings', speed: -1 }, { type: 'settings', speed: 'fast' },
       { type: 'watch' }, { type: 'watch', on: 1 },
       { type: 'in' }, { type: 'in', x: 1, y: 0 }, { type: 'in', x: '1', y: 0, b: 0, a: 0 }, { type: 'in', x: NaN, y: 0, b: 0, a: 0 },
-      { type: 'in', x: 5, y: 0, b: 0, a: 0 }, { type: 'in', x: 0, y: 0, b: true, a: 0 }, { type: 'in', x: 0, y: 0, b: 0, a: 2 },
+      { type: 'in', x: 5, y: 0, b: 0, a: 0 }, { type: 'in', x: 0, y: 0, b: true, a: 0 }, { type: 'in', x: 0, y: 0, b: 0, a: 2 }, { type: 'in', x: 0, y: 0, b: 0, a: 0, seq: -1, tick: 5 }, { type: 'in', x: 0, y: 0, b: 0, a: 0, seq: 1, tick: 1.5 },
     ];
     for (const m of bad) expect(isClientMessage(m)).toBe(false);
   });

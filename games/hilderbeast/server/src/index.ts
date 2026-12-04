@@ -4,6 +4,7 @@ import { createGameServer } from '@tggame/base/server/http';
 import { fixedLoop } from '@tggame/base/server/loop';
 import { abandonWatch, pump, reclaimSeat, send as sendJson, sendEnvelope, type Peer as BasePeer } from '@tggame/base/server/peers';
 import { Game } from './game.js';
+import { stampOf } from '@tggame/base/shared/stamp';
 import { isClientMessage, type ClientMessage, type ServerMessage } from '../../shared/src/protocol.js';
 import { MAX_PLAYERS, MAX_PAYLOAD_BYTES, SNAP_EVERY_TICKS } from '../../shared/src/constants.js';
 
@@ -51,7 +52,7 @@ function handle(ws: WebSocket, peer: Peer, msg: ClientMessage): void {
   if (!id) return; // must join first
   switch (msg.type) {
     case 'in':
-      game.input(id, msg.x, msg.y, msg.b === 1, msg.a === 1);
+      game.input(id, msg.x, msg.y, msg.b === 1, msg.a === 1, stampOf(msg));
       break;
     case 'watch':
       game.watch(id, msg.on);
