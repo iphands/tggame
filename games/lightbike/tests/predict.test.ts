@@ -4,7 +4,8 @@ import { Game } from '../server/src/game';
 import { COUNTDOWN_MS, PACE_SPEED, TICK_MS } from '../shared/src/constants';
 import type { ServerMessage } from '../shared/src/protocol';
 import { seat } from '@tggame/base/testing/party';
-import { place, seeded } from './helpers';
+import { line, place, seeded } from './helpers';
+import { FLAG_BUST } from '../shared/src/constants';
 
 const V = PACE_SPEED.normal;
 
@@ -127,11 +128,15 @@ function rig(o: Opts) {
     const t = pred.turn(d, now, rtt);
     if (t) up.push({ at: (lastUp = arrives(lastUp)), go: () => g.turn(a, t.d, t.at, t.seq, t.t) });
   };
+  const bustNow = (): void => {
+    const m = pred.bust(now, rtt);
+    if (m) up.push({ at: (lastUp = arrives(lastUp)), go: () => g.bust(a, m.t) });
+  };
   const run = (ms: number, steer = true): void => {
     for (let t = 0; t < ms; t += TICK_MS) frame(steer);
   };
   /** The server's sim clock is at this many ticks when the truth is compared. */
-  return { g, w, a, b, pred, frame, run, turnNow, frames, worstMiss: () => worstMiss, now: () => now };
+  return { g, w, a, b, pred, frame, run, turnNow, bustNow, frames, worstMiss: () => worstMiss, now: () => now };
 }
 
 describe('our own bike, ridden ahead of a server a trip away', () => {
@@ -221,6 +226,26 @@ describe('our own bike, ridden ahead of a server a trip away', () => {
     expect(bike.alive).toBe(true);
     expect(bike.dir).toBe(1);
     expect(f!.me!.held).toBe(false);
+    expect(r.pred.net.corrections).toBe(0);
+  });
+
+  it('busts through a line in one go, glowing exactly as long as it works', () => {
+    const r = rig({ lagMs: 125, jitterMs: 20, rival: false });
+    place(r.w, r.b, 20, 12, 1);
+    r.w.bike(r.b)!.pts = [20, 0];
+    line(r.w, r.b, 20, 0, 20, 12);
+    r.run(COUNTDOWN_MS, false);
+    while ((r.pred.own?.odo ?? 0) < 12) r.frame(false);
+    r.bustNow();
+    let glow = 0;
+    for (let i = 0; i < 80; i++) {
+      const f = r.frame(false)!;
+      expect(f.me!.held).toBe(false);
+      if (f.me!.flags & FLAG_BUST) glow++;
+    }
+    expect(r.w.bike(r.a)!.x).toBeGreaterThan(21);
+    expect(glow * TICK_MS).toBeGreaterThan(660);
+    expect(glow * TICK_MS).toBeLessThan(740);
     expect(r.pred.net.corrections).toBe(0);
   });
 

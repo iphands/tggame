@@ -99,8 +99,9 @@ export function playScreen(): Screen {
     },
     bust(): void {
       if (!store.state?.settings.bust || !mine() || store.state.phase !== 'play') return;
-      if (live.energy < BUST_COST || (live.lines.get(selfId())?.flags ?? 0) & FLAG_BUST) return sfx.nope();
-      send({ type: 'bust' });
+      const bust = live.bust(performance.now(), clock.rtt);
+      if (!bust) return sfx.nope();
+      send(bust);
     },
   };
   const input = createInput(el, controls, swipes.get);

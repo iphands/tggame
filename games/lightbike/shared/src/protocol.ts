@@ -17,8 +17,8 @@ export type ClientMessage =
   | { type: 'turn'; d: number; at?: number; seq?: number; t?: number }
   /** The boost is being held, or was let go. */
   | { type: 'boost'; on: boolean }
-  /** Set off the buster. */
-  | { type: 'bust' };
+  /** Set off the buster, at this sim time (the one the rider's own bike was drawn at). */
+  | { type: 'bust'; t?: number };
 
 // ---- server → client
 
@@ -59,7 +59,7 @@ export type SnapMessage = {
 
 export type ServerMessage = { type: 'welcome'; selfId: string; token: string } | { type: 'full' } | { type: 'state'; state: StateView } | ArenaMessage | SnapMessage;
 
-const NO_ARGS = new Set<string>([...LOBBY_NO_ARGS, 'bust']);
+const NO_ARGS = new Set<string>(LOBBY_NO_ARGS);
 const optional = (v: unknown, type: string): boolean => v === undefined || typeof v === type;
 /** Left out, or a whole number that is not negative. */
 const count = (v: unknown): boolean => v === undefined || (Number.isInteger(v) && (v as number) >= 0);
@@ -82,6 +82,8 @@ export function isClientMessage(x: unknown): x is ClientMessage {
       );
     case 'turn':
       return isDir(m.d) && count(m.at) && count(m.seq) && count(m.t);
+    case 'bust':
+      return count(m.t);
     case 'boost':
       return typeof m.on === 'boolean';
     default:

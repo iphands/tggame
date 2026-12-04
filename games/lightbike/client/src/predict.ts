@@ -17,7 +17,7 @@
  * Pure: no DOM, and every clock is passed in.
  */
 import { SnapshotBuffer } from '@tggame/base/client/interp';
-import { FLAG_BOOST, FLAG_BUST_SHIFT, LATE_MAX_MS, SHRINK_AFTER_MS, SHRINK_EVERY_MS, TICK_MS } from '../../shared/src/constants';
+import { BUST_COST, FLAG_BOOST, FLAG_BUST, FLAG_BUST_SHIFT, LATE_MAX_MS, SHRINK_AFTER_MS, SHRINK_EVERY_MS, TICK_MS } from '../../shared/src/constants';
 import type { Rect } from '../../shared/src/arenas';
 import { solidGrid } from '../../shared/src/arenas';
 import type { ArenaMessage, SnapMessage } from '../../shared/src/protocol';
@@ -180,6 +180,8 @@ export class Predictor {
   private lastAt = 0;
   private sent: Sent[] = [];
   private turnSeq = 0;
+  /** The sim time we last set off the buster at: ours to show until the snapshots have got that far. */
+  private bustAt = 0;
   /** Our last turn made at a wall: snapshots list it among the booked ones without its time. */
   private timed: Turn | null = null;
   /** Our own bike at the clock's time, for booking turns on. */
@@ -199,6 +201,7 @@ export class Predictor {
     this.rider = null;
     this.sent = [];
     this.timed = null;
+    this.bustAt = 0;
     this.eased.clear();
     this.ended = false;
   }
@@ -264,7 +267,7 @@ export class Predictor {
         this.eased.delete(l.id);
         this.onEvent?.({ kind: 'crash', id: l.id, x: fx[3], y: fx[4], dir: l.dir, by: fx[2], how: fx[5] });
       } else if (fx[0] === 'e') l.goneAt = localNow;
-      else if (fx[0] === 'b') this.onEvent?.({ kind: 'bust', id: fx[1] });
+      else if (fx[0] === 'b' && fx[1] !== this.selfId) this.onEvent?.({ kind: 'bust', id: fx[1] });
     }
     let ack = this.scene?.ack ?? 0;
     if (msg.you) {
@@ -327,6 +330,15 @@ export class Predictor {
     this.sent.push({ d, at, seq, t });
     if (t !== undefined) this.timed = { d, at, t };
     return t === undefined ? { type: 'turn', d, at, seq } : { type: 'turn', d, at, seq, t };
+  }
+
+  /** Set off the buster. Returns what to send, or null when there is too little in the bar or it is on. */
+  bust(localNow: number, rttMs: number): { type: 'bust'; t: number } | null {
+    const f = this.frame(localNow, rttMs);
+    if (!f?.me || this.ended || this.energy < BUST_COST || f.me.flags & FLAG_BUST || this.bustAt > f.edgeMs) return null;
+    this.bustAt = Math.round(Math.ceil(f.tipMs / TICK_MS) * TICK_MS);
+    this.onEvent?.({ kind: 'bust', id: this.selfId });
+    return { type: 'bust', t: this.bustAt };
   }
 
   /** Our own bike as it is ridden right now (as of the last frame), or null. */
@@ -461,6 +473,7 @@ export class Predictor {
         speed: l.speed,
         boosting: !!(l.flags & FLAG_BOOST),
         bustMs: (l.flags >> FLAG_BUST_SHIFT) * TICK_MS,
+        bustAt: own && this.bustAt > s.simMs ? this.bustAt : 0,
         slipping: false,
         arrivedAt: -1,
         flags: l.flags,
@@ -532,7 +545,8 @@ export class Predictor {
       edge: edges[i],
       tip: spot(b),
       made: b.made,
-      flags: b.flags,
+      // (a glow that outlasts the buster, or comes a round trip late, gets people killed)
+      flags: b.id === this.selfId ? (b.flags & ~FLAG_BUST) | (b.bustMs > 0 ? FLAG_BUST : 0) : b.flags,
       cornerOdo: b.cornerOdo,
       rider: { x: b.x, y: b.y, dir: b.dir, p: b.p, odo: b.odo, queue: b.queue },
     }));
@@ -542,5 +556,5 @@ export class Predictor {
 /** A place in the floor's list of bikes for somebody who is not riding. */
 const GONE: Riding = {
   id: '', idx: 0, x: -1, y: -1, dir: 0, p: 0, odo: 0, queue: [], alive: false, energy: 0, extra: 0, speed: 0,
-  boosting: false, bustMs: 0, slipping: false, arrivedAt: -1, flags: 0, made: [], cornerOdo: 0, fresh: 0, lateMs: 0, heldMs: 0, skid: 1, skidMs: 1,
+  boosting: false, bustMs: 0, bustAt: 0, slipping: false, arrivedAt: -1, flags: 0, made: [], cornerOdo: 0, fresh: 0, lateMs: 0, heldMs: 0, skid: 1, skidMs: 1,
 };

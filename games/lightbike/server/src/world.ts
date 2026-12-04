@@ -3,8 +3,6 @@
  * comes from `step()` being called once per tick, chance from the injected RNG.
  */
 import {
-  BUST_COST,
-  BUST_MS,
   FLAG_BOOST,
   FLAG_BUST,
   FLAG_BUST_SHIFT,
@@ -17,9 +15,10 @@ import {
   SHRINK_AFTER_MS,
   SHRINK_EVERY_MS,
   TICK_MS,
+  TURN_LEAD_MS,
 } from '../../shared/src/constants.js';
 import { solidGrid, spawns, type Arena } from '../../shared/src/arenas.js';
-import { WALL, bookTurn, cellAt, skidFor, stepBikes, type Bike as Riding, type Floor, type Hooks } from '../../shared/src/ride.js';
+import { WALL, bookTurn, cellAt, setOff, skidFor, stepBikes, type Bike as Riding, type Floor, type Hooks } from '../../shared/src/ride.js';
 import type { BikeSnap, Fx, How, PlayerStats, Settings, TrailInit, You } from '../../shared/src/types.js';
 import { shuffle, type Rng } from '@tggame/base/party/roster';
 
@@ -84,6 +83,7 @@ export class World implements Floor<Bike> {
       this.fx.push(['c', b.id, b.x, b.y]);
     },
     claimed: (b) => this.stats.get(b.id)!.cells++,
+    busted: (b) => this.fx.push(['b', b.id]),
     // somebody who went out meanwhile has been outlived after all
     released: (b) => this.owe(b, (held) => held),
     freed: (b, cell) => {
@@ -112,7 +112,7 @@ export class World implements Floor<Bike> {
       const [x, y, dir] = places[idx];
       const bike: Bike = {
         id, idx, x, y, dir, p: 0, odo: 0, queue: [], alive: true, turns: 0, energy: 1, extra: 0, speed: 0,
-        boosting: false, bustMs: 0, slipping: false, pts: [x, y], gone: false, arrivedAt: 0, thought: -1, ack: 0, slack: null, ping: 0, cornerOdo: 0, fresh: 0, lateMs: LATE_BASE_MS, heldMs: 0, skid: 1, skidMs: skidFor(this.base, 0),
+        boosting: false, bustMs: 0, bustAt: 0, slipping: false, pts: [x, y], gone: false, arrivedAt: 0, thought: -1, ack: 0, slack: null, ping: 0, cornerOdo: 0, fresh: 0, lateMs: LATE_BASE_MS, heldMs: 0, skid: 1, skidMs: skidFor(this.base, 0),
       };
       this.bikes.push(bike);
       this.byId.set(id, bike);
@@ -171,12 +171,12 @@ export class World implements Floor<Bike> {
     if (b) b.boosting = on && this.settings.boost;
   }
 
-  bust(id: string): void {
+  /** `t`: the sim time to do it at, when that is still to come. */
+  bust(id: string, t = 0): void {
     const b = this.byId.get(id);
-    if (!b?.alive || !this.settings.bust || b.bustMs > 0 || b.energy < BUST_COST) return;
-    b.energy -= BUST_COST;
-    b.bustMs = BUST_MS;
-    this.fx.push(['b', id]);
+    if (!b?.alive || !this.settings.bust) return;
+    if (t > this.now) b.bustAt = Math.min(t, this.now + TURN_LEAD_MS);
+    else if (setOff(b)) this.fx.push(['b', id]);
   }
 
   /** A rider left the game mid-round: bike and line vanish, and nobody scores for it. */

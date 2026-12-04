@@ -151,8 +151,8 @@ export class Game extends Roster<Player> {
     if (this.phase === 'countdown' || this.phase === 'play') this.world?.boost(id, on);
   }
 
-  bust(id: string): void {
-    if (this.phase === 'play' && !this.decided) this.world?.bust(id);
+  bust(id: string, t?: number): void {
+    if (this.phase === 'play' && !this.decided) this.world?.bust(id, t);
   }
 
   /** Advance by real elapsed time, in fixed ticks. */

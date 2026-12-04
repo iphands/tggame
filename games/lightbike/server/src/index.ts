@@ -60,7 +60,7 @@ function handle(ws: WebSocket, peer: Peer, msg: ClientMessage): void {
       game.boost(id, msg.on);
       break;
     case 'bust':
-      game.bust(id);
+      game.bust(id, msg.t);
       break;
     case 'rename':
       game.rename(id, msg.name);

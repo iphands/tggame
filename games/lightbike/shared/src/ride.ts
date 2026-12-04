@@ -6,6 +6,8 @@
 import {
   BOOST_GAIN,
   BOOST_SECONDS,
+  BUST_COST,
+  BUST_MS,
   ENERGY_REFILL_SECONDS,
   EXTRA_DECAY,
   EXTRA_MAX,
@@ -38,6 +40,8 @@ export type Bike = Rider & {
   boosting: boolean;
   /** Left of the buster. */
   bustMs: number;
+  /** The sim time the buster is to go off at, or 0. */
+  bustAt: number;
   slipping: boolean;
   /** The tick it last arrived in a cell. */
   arrivedAt: number;
@@ -81,6 +85,8 @@ export type Hooks<B extends Bike = Bike> = {
   freed?(b: B, cell: number): void;
   /** Busting, it rode into a cell of somebody else's line, which stays theirs. */
   crossed?(b: B, cell: number): void;
+  /** Its buster went off. */
+  busted?(b: B): void;
   /** It was held, and got away. */
   released?(b: B): void;
   /** It spent this tick beside somebody else's line. */
@@ -106,9 +112,21 @@ export function besideALine(f: Floor, b: Bike): boolean {
   return false;
 }
 
+/** Spend half a bar on passing through lines for a moment. False when it cannot. */
+export function setOff(b: Bike): boolean {
+  if (b.bustMs > 0 || b.energy < BUST_COST) return false;
+  b.energy -= BUST_COST;
+  b.bustMs = BUST_MS;
+  return true;
+}
+
 /** The bar, the extra speed it buys, and the buster running down. */
 function power<B extends Bike>(f: Floor<B>, b: B, dt: number, hooks: Hooks<B>): void {
   if (b.bustMs > 0) b.bustMs -= dt * 1000;
+  if (b.bustAt && f.now >= b.bustAt - 2) {
+    b.bustAt = 0;
+    if (setOff(b)) hooks.busted?.(b);
+  }
   // standing at a wall earns nothing and costs nothing
   if (b.heldMs > 0) return;
   b.skid = Math.min(1, b.skid + (dt * 1000) / SKID_REFILL_MS);
