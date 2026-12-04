@@ -43,10 +43,11 @@ function keyOf(code) {
  *   round, `net` whatever else belongs in the report, `tap` key codes to press and let go now,
  *   `hold` every key code that should be down right now (the rest are let go).
  * @param {number} [o.tapGapMs] the least time between two taps
+ * @param {RegExp} [o.again] what the button that starts the next match says, on the screen after one
  * @param {(page: object) => Promise<void>} [o.setup] after the join, before the bots
  * @param {(seen: object, totals: object) => { ok: boolean, why?: string }} [o.verdict] instead of "put right at most MAX_PER_MIN times a minute"
  */
-export async function lagcheck({ name, defaultAddress, look, tapGapMs = 180, pollMs = 40, minRidingMs = 5000, setup, verdict }) {
+export async function lagcheck({ name, defaultAddress, look, tapGapMs = 180, pollMs = 40, minRidingMs = 5000, again = /again|another/i, setup, verdict }) {
   const address = process.argv[2] ?? defaultAddress;
   const seconds = Number(process.argv[3] ?? 60);
   const bots = Number(process.argv[4] ?? 3);
@@ -202,7 +203,7 @@ export async function lagcheck({ name, defaultAddress, look, tapGapMs = 180, pol
       // the match is over, or we are back in the lobby: go again
       if (now - lastNudge > 700 && (s.phase === 'finale' || s.phase === 'lobby')) {
         lastNudge = now;
-        if (s.phase === 'finale') await page.click(`(b) => /again/i.test(b.textContent)`);
+        if (s.phase === 'finale') await page.click(`(b) => ${again}.test(b.textContent)`);
         else await start();
       }
     }
