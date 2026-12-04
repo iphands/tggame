@@ -59,6 +59,8 @@ export type Hooks<B extends Bike = Bike> = {
   turned(b: B): void;
   /** It laid a cell of line. */
   claimed?(b: B): void;
+  /** Busting, it rode into a cell of somebody else's line, which stays theirs. */
+  crossed?(b: B, cell: number): void;
   /** It spent this tick beside somebody else's line. */
   slipped?(b: B): void;
 };
@@ -121,7 +123,7 @@ function arrive<B extends Bike>(f: Floor<B>, b: B, hooks: Hooks<B>): void {
   if (!what) {
     f.occ[ny * f.w + nx] = b.idx + 1;
     hooks.claimed?.(b);
-  }
+  } else if (what !== b.idx + 1) hooks.crossed?.(b, ny * f.w + nx);
   if (arriveAndTurn(b)) hooks.turned(b);
 }
 

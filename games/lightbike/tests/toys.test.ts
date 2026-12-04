@@ -58,6 +58,24 @@ describe('buster', () => {
     expect(w.at(10, 5)).toBe(a.idx + 1);
   });
 
+  it('keeps its own line whole when the line it went through is erased', () => {
+    const { w } = floor(['a', 'b', 'c'], ALL_ON);
+    const a = place(w, 'a', 5, 5, 0);
+    const b = place(w, 'b', 2, 20, 0);
+    place(w, 'c', 2, 28, 0);
+    line(w, 'b', 8, 0, 8, 12);
+    ride(w, 'a', 1);
+    w.bust('a');
+    ride(w, 'a', 4);
+    expect(w.at(8, 5)).toBe(b.idx + 1);
+    w.retire('b');
+    expect(w.at(8, 4)).toBe(0);
+    expect(w.at(8, 5)).toBe(a.idx + 1);
+    // and when the buster's own line goes, nothing of it is left behind
+    w.retire('a');
+    expect(w.at(8, 5)).toBe(0);
+  });
+
   it('does not last, cannot be stacked, and needs half a bar', () => {
     const { w } = floor(['a', 'b'], ALL_ON, 200, 30);
     const a = place(w, 'a', 5, 5, 0);

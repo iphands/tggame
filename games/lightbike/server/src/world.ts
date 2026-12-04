@@ -41,6 +41,12 @@ export class World implements Floor<Bike> {
 
   readonly base: number;
   readonly slip: boolean;
+  /**
+   * Cells where a busting bike rode through somebody else's line: `[cell, 1 + its index]`. The
+   * cell stays the other rider's, and becomes the buster's if their line goes, so that what a
+   * cell holds is always exactly the lines drawn through it.
+   */
+  private crossings: [number, number][] = [];
 
   private readonly byId = new Map<string, Bike>();
   /** What riding means here: points, statistics, and the events that go out with the next snapshot. */
@@ -52,6 +58,7 @@ export class World implements Floor<Bike> {
       this.fx.push(['c', b.id, b.x, b.y]);
     },
     claimed: (b) => this.stats.get(b.id)!.cells++,
+    crossed: (b, cell) => this.crossings.push([cell, b.idx + 1]),
     slipped: (b) => this.stats.get(b.id)!.shaves++,
   };
 
@@ -172,6 +179,12 @@ export class World implements Floor<Bike> {
     b.gone = true;
     const mine = b.idx + 1;
     for (let i = 0; i < this.occ.length; i++) if (this.occ[i] === mine) this.occ[i] = 0;
+    // a line that was busted through this one must not be left with a hole in it
+    this.crossings = this.crossings.filter(([cell, who]) => {
+      if (who === mine) return false;
+      if (this.occ[cell] === 0) this.occ[cell] = who;
+      return this.occ[cell] !== who;
+    });
     this.fx.push(['e', b.id]);
   }
 
