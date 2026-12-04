@@ -45,7 +45,7 @@ import { createInput } from '../input';
 import { createJuice } from '../juice';
 import { BEAST_LAMP, COUSIN_LAMP, createLamp, type Glow } from '../light';
 import { clockLeft, goLeft, live } from '../live';
-import { noteStick, predictBody, type SentStick } from '../predict';
+import { noteStick, predictBody, type SentStick } from '../forecast';
 import { isSeated, nameOf, player, send, store } from '../store';
 import type { Screen } from './index';
 
