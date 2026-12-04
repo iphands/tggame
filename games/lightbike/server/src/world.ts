@@ -2,62 +2,28 @@
  * One round on one floor: where the lines are, who is still riding, who hit what. Pure: time
  * comes from `step()` being called once per tick, chance from the injected RNG.
  */
-import {
-  BOOST_GAIN,
-  BOOST_SECONDS,
-  BUST_COST,
-  BUST_MS,
-  ENERGY_REFILL_SECONDS,
-  EXTRA_DECAY,
-  EXTRA_MAX,
-  FLAG_BOOST,
-  FLAG_BUST,
-  FLAG_DEAD,
-  FLAG_SLIP,
-  PACE_SPEED,
-  POINTS_CUT_OFF,
-  POINTS_OUTLIVE,
-  SHRINK_AFTER_MS,
-  SHRINK_EVERY_MS,
-  SLIP_GAIN,
-  SLIP_REACH,
-  TICK_HZ,
-  TICK_MS,
-} from '../../shared/src/constants.js';
+import { BUST_COST, BUST_MS, FLAG_BOOST, FLAG_BUST, FLAG_DEAD, FLAG_SLIP, PACE_SPEED, POINTS_CUT_OFF, POINTS_OUTLIVE, SHRINK_AFTER_MS, SHRINK_EVERY_MS, TICK_MS } from '../../shared/src/constants.js';
 import { solidGrid, spawns, type Arena } from '../../shared/src/arenas.js';
-import { DX, DY, arriveAndTurn, queueTurn, type Rider } from '../../shared/src/sim.js';
+import { WALL, cellAt, stepBikes, type Bike as Riding, type Floor, type Hooks } from '../../shared/src/ride.js';
+import { queueTurn } from '../../shared/src/sim.js';
 import type { BikeSnap, Fx, How, PlayerStats, Settings, TrailInit } from '../../shared/src/types.js';
 import { shuffle, type Rng } from '@tggame/base/party/roster';
 
-/** What a cell holds: 0 for nothing, `WALL`, or 1 + the index of the bike whose line runs through it. */
-export const WALL = 255;
+export { WALL };
 
-export type Bike = Rider & {
+export type Bike = Riding & {
   id: string;
-  idx: number;
-  alive: boolean;
   /** Turns made this round. */
   turns: number;
-  energy: number;
-  /** Speed above the pace, as a share of it. */
-  extra: number;
-  /** Cells per second right now; 0 while standing. */
-  speed: number;
-  boosting: boolean;
-  /** Left of the buster. */
-  bustMs: number;
-  slipping: boolean;
   /** The line: x, y pairs from the start through every corner. */
   pts: number[];
   /** Line erased (or the rider left). */
   gone: boolean;
-  /** The tick it last arrived in a cell. */
-  arrivedAt: number;
   /** The cell a bot last made its mind up in. */
   thought: number;
 };
 
-export class World {
+export class World implements Floor<Bike> {
   readonly w: number;
   readonly h: number;
   /** What every cell holds. */
@@ -73,8 +39,21 @@ export class World {
   readonly gained = new Map<string, number>();
   fx: Fx[] = [];
 
+  readonly base: number;
+  readonly slip: boolean;
+
   private readonly byId = new Map<string, Bike>();
-  private readonly base: number;
+  /** What riding means here: points, statistics, and the events that go out with the next snapshot. */
+  private readonly hooks: Hooks<Bike> = {
+    crash: (b, by, how) => this.crash(b, by?.id ?? '', how),
+    turned: (b) => {
+      b.turns++;
+      b.pts.push(b.x, b.y);
+      this.fx.push(['c', b.id, b.x, b.y]);
+    },
+    claimed: (b) => this.stats.get(b.id)!.cells++,
+    slipped: (b) => this.stats.get(b.id)!.shaves++,
+  };
 
   constructor(
     readonly arena: Arena,
@@ -88,6 +67,7 @@ export class World {
     this.occ = solidGrid(arena);
     for (let i = 0; i < this.occ.length; i++) if (this.occ[i]) this.occ[i] = WALL;
     this.base = PACE_SPEED[settings.pace];
+    this.slip = settings.slip;
     const places = shuffle(spawns(arena, ids.length), rng);
     ids.forEach((id, idx) => {
       const [x, y, dir] = places[idx];
@@ -114,7 +94,7 @@ export class World {
 
   /** What is in a cell; everything beyond the floor is wall. */
   at(x: number, y: number): number {
-    return x < 0 || y < 0 || x >= this.w || y >= this.h ? WALL : this.occ[y * this.w + x];
+    return cellAt(this, x, y);
   }
 
   // ---- what riders ask for
@@ -160,58 +140,7 @@ export class World {
     this.tick++;
     this.ageMs += TICK_MS;
     this.shrink();
-    const dt = 1 / TICK_HZ;
-    for (const b of this.bikes) {
-      if (!b.alive) continue;
-      let gain = 0;
-      if (b.boosting && b.energy > 0) {
-        b.energy = Math.max(0, b.energy - dt / BOOST_SECONDS);
-        gain += BOOST_GAIN;
-      } else if (!b.boosting) b.energy = Math.min(1, b.energy + dt / ENERGY_REFILL_SECONDS);
-      b.slipping = this.settings.slip && this.besideALine(b);
-      if (b.slipping) {
-        gain += SLIP_GAIN;
-        this.stats.get(b.id)!.shaves++;
-      }
-      b.extra = gain > 0 ? Math.min(EXTRA_MAX, b.extra + gain * dt) : Math.max(0, b.extra - EXTRA_DECAY * dt);
-      b.speed = this.base * (1 + b.extra);
-      if (b.bustMs > 0) b.bustMs -= TICK_MS;
-      b.p += b.speed * dt;
-      while (b.alive && b.p >= 1) {
-        b.p -= 1;
-        this.arrive(b);
-      }
-    }
-  }
-
-  /** The bike reaches the next cell: crash, or claim it and take any waiting turn. */
-  private arrive(b: Bike): void {
-    const nx = b.x + DX[b.dir];
-    const ny = b.y + DY[b.dir];
-    const what = this.at(nx, ny);
-    if (what === WALL) return this.crash(b, '', 'wall');
-    if (what && b.bustMs <= 0) {
-      const other = this.bikes[what - 1];
-      // two bikes into one cell, nose to nose or in the same instant: both go, and nobody gets the credit
-      const headOn = other !== b && other.alive && other.x === nx && other.y === ny && (other.arrivedAt === this.tick || (other.dir + 2) % 4 === b.dir);
-      if (headOn) {
-        this.crash(other, b.id, 'headon');
-        return this.crash(b, other.id, 'headon');
-      }
-      return this.crash(b, other.id, other === b ? 'own' : 'line');
-    }
-    b.x = nx;
-    b.y = ny;
-    b.arrivedAt = this.tick;
-    if (!what) {
-      this.occ[ny * this.w + nx] = b.idx + 1;
-      this.stats.get(b.id)!.cells++;
-    }
-    if (arriveAndTurn(b)) {
-      b.turns++;
-      b.pts.push(nx, ny);
-      this.fx.push(['c', b.id, nx, ny]);
-    }
+    stepBikes(this, this.hooks);
   }
 
   private crash(b: Bike, by: string, how: How): void {
@@ -244,20 +173,6 @@ export class World {
     const mine = b.idx + 1;
     for (let i = 0; i < this.occ.length; i++) if (this.occ[i] === mine) this.occ[i] = 0;
     this.fx.push(['e', b.id]);
-  }
-
-  /** Somebody else's line within reach on either side. A wall, or the rider's own line, blocks the view. */
-  private besideALine(b: Bike): boolean {
-    for (const side of [1, 3]) {
-      const d = (b.dir + side) % 4;
-      for (let k = 1; k <= SLIP_REACH; k++) {
-        const what = this.at(b.x + DX[d] * k, b.y + DY[d] * k);
-        if (!what) continue;
-        if (what !== WALL && what !== b.idx + 1) return true;
-        break;
-      }
-    }
-    return false;
   }
 
   /** Late in a round the rim moves in, so no round lasts for ever. */
