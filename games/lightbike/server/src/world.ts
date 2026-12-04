@@ -2,11 +2,27 @@
  * One round on one floor: where the lines are, who is still riding, who hit what. Pure: time
  * comes from `step()` being called once per tick, chance from the injected RNG.
  */
-import { BUST_COST, BUST_MS, FLAG_BOOST, FLAG_BUST, FLAG_DEAD, FLAG_SLIP, PACE_SPEED, POINTS_CUT_OFF, POINTS_OUTLIVE, SHRINK_AFTER_MS, SHRINK_EVERY_MS, TICK_MS } from '../../shared/src/constants.js';
+import {
+  BUST_COST,
+  BUST_MS,
+  FLAG_BOOST,
+  FLAG_BUST,
+  FLAG_DEAD,
+  FLAG_SLIP,
+  PACE_SPEED,
+  POINTS_CUT_OFF,
+  POINTS_OUTLIVE,
+  SHRINK_AFTER_MS,
+  SHRINK_EVERY_MS,
+  TICK_MS,
+  TURN_LEAD_MIN_CELLS,
+  TURN_LEAD_MS,
+  TURN_QUEUE_SERVER,
+} from '../../shared/src/constants.js';
 import { solidGrid, spawns, type Arena } from '../../shared/src/arenas.js';
 import { WALL, cellAt, stepBikes, type Bike as Riding, type Floor, type Hooks } from '../../shared/src/ride.js';
 import { queueTurn } from '../../shared/src/sim.js';
-import type { BikeSnap, Fx, How, PlayerStats, Settings, TrailInit } from '../../shared/src/types.js';
+import type { BikeSnap, Fx, How, PlayerStats, Settings, TrailInit, You } from '../../shared/src/types.js';
 import { shuffle, type Rng } from '@tggame/base/party/roster';
 
 export { WALL };
@@ -21,6 +37,12 @@ export type Bike = Riding & {
   gone: boolean;
   /** The cell a bot last made its mind up in. */
   thought: number;
+  /** The `seq` of the last turn had from its rider. */
+  ack: number;
+  /** The least any turn since the last snapshot had to spare, in ms; null when none came. */
+  slack: number | null;
+  /** Its rider's round trip as the server measured it, in ms; 0 for a bot. */
+  ping: number;
 };
 
 export class World implements Floor<Bike> {
@@ -80,7 +102,7 @@ export class World implements Floor<Bike> {
       const [x, y, dir] = places[idx];
       const bike: Bike = {
         id, idx, x, y, dir, p: 0, odo: 0, queue: [], alive: true, turns: 0, energy: 1, extra: 0, speed: 0,
-        boosting: false, bustMs: 0, slipping: false, pts: [x, y], gone: false, arrivedAt: 0, thought: -1,
+        boosting: false, bustMs: 0, slipping: false, pts: [x, y], gone: false, arrivedAt: 0, thought: -1, ack: 0, slack: null, ping: 0,
       };
       this.bikes.push(bike);
       this.byId.set(id, bike);
@@ -106,9 +128,30 @@ export class World implements Floor<Bike> {
 
   // ---- what riders ask for
 
-  turn(id: string, d: number, at = 0): void {
+  /** `at` is the cell the rider wants it in (0: the next one), `seq` their own count of their turns. */
+  turn(id: string, d: number, at = 0, seq = 0): void {
     const b = this.byId.get(id);
-    if (b?.alive) queueTurn(b, d, at);
+    if (!b) return;
+    // had, whatever becomes of it: the rider's own guess must not go on counting on it
+    if (seq > b.ack) b.ack = seq;
+    if (!b.alive) return;
+    if (at > 0 && b.speed > 0) {
+      const spare = ((at - b.odo - b.p) / b.speed) * 1000;
+      b.slack = b.slack === null ? spare : Math.min(b.slack, spare);
+    }
+    const reach = Math.max(TURN_LEAD_MIN_CELLS, Math.ceil(((b.speed || this.base) * TURN_LEAD_MS) / 1000));
+    queueTurn(b, d, at, reach, TURN_QUEUE_SERVER);
+  }
+
+  /** A rider is back on a new page, which counts its turns from one again. */
+  forget(id: string): void {
+    const b = this.byId.get(id);
+    if (b) b.ack = 0;
+  }
+
+  setPing(id: string, ms: number): void {
+    const b = this.byId.get(id);
+    if (b) b.ping = ms;
   }
 
   boost(id: string, on: boolean): void {
@@ -221,7 +264,17 @@ export class World implements Floor<Bike> {
         Math.round(b.energy * 100),
         b.turns,
         b.odo,
+        ...b.queue.flatMap((t) => [t.d, t.at]),
       ]);
+  }
+
+  /** What only this bike's rider is told. Drains the slack: call once per snapshot. */
+  you(id: string): You | null {
+    const b = this.byId.get(id);
+    if (!b?.alive) return null;
+    const slack = b.slack === null ? null : Math.round(b.slack);
+    b.slack = null;
+    return [b.ack, slack, Math.round(b.energy * 100), 0, 0];
   }
 
   trails(): TrailInit[] {

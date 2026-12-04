@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLEARED_MS, COUNTDOWN_MS, MAX_PLAYERS, ROUND_END_MS, TARGETS, TICK_MS } from '../shared/src/constants';
+import { CLEARED_MS, COUNTDOWN_MS, FAST_FINISH, MAX_PLAYERS, PACE_SPEED, ROUND_END_MS, TARGETS, TICK_MS } from '../shared/src/constants';
 import { ARENA_NAMES } from '../shared/src/arenas';
 import { join, run, runUntil, started, table } from './helpers';
 
@@ -62,9 +62,18 @@ describe('a round', () => {
     expect(g.world!.bikes.map((b) => [b.x, b.y])).toEqual(before);
     expect(g.snapshot()!.cd).toBeGreaterThan(0);
     expect(g.snapshot()!.bikes.every((b) => b[5] === 0)).toBe(true);
+    // the moment they set off is said ahead of time, on the sim's own clock
+    const go = g.snapshot()!.go!;
+    expect(go - g.simTimeMs).toBeGreaterThan(50);
+    expect(go - g.simTimeMs).toBeLessThan(120);
+    expect(g.arenaMessage()).toMatchObject({ speed: PACE_SPEED.normal, slip: true });
+    runUntil(g, () => g.phase === 'play', 1000);
+    expect(Math.abs(g.simTimeMs - go)).toBeLessThan(1);
+    expect(g.snapshot()!.go).toBeUndefined();
     run(g, 200);
     expect(g.phase).toBe('play');
     expect(g.snapshot()!.cd).toBe(0);
+    expect(g.snapshot()!.age).toBeGreaterThan(100);
     expect(g.viewFor(ids[0]).round).toEqual({ no: 1, arena: 'Open Floor', target: TARGETS.normal });
   });
 
@@ -77,6 +86,11 @@ describe('a round', () => {
     expect(g.phase).toBe('play');
     expect(g.rev).toBeGreaterThan(revBefore);
     expect(g.snapshot()!.bikes.every((bk) => bk[5] === 0)).toBe(true);
+    // and when it stood still is said too, so a client riding ahead knows where to stop
+    const end = g.snapshot()!.end!;
+    expect(end).toBe(Math.round(g.simTimeMs));
+    run(g, 100);
+    expect(g.snapshot()!.end).toBe(end);
     run(g, ROUND_END_MS + TICK_MS * 2);
     expect(g.phase).toBe('cleared');
     const c = g.viewFor(ids[0]).cleared!;
@@ -120,8 +134,10 @@ describe('a round', () => {
     expect(world.tick - t0).toBe(g.tick - g0);
     world.retire(ids[0]); // the human is out
     const t1 = world.tick;
+    expect(g.snapshot()!.rate).toBeUndefined();
     g.step(TICK_MS);
     expect(world.tick - t1).toBe(4);
+    expect(g.snapshot()!.rate).toBe(FAST_FINISH);
   });
 });
 
@@ -167,9 +183,12 @@ describe('coming and going', () => {
     expect(g.players.get(ids[1])!.connected).toBe(false);
     expect(g.world!.bike(ids[1])!.alive).toBe(true);
     g.world!.bike(ids[1])!.boosting = true; // the autopilot likes its boost
+    g.world!.bike(ids[1])!.ack = 9; // and the page that went away had sent nine turns
     const back = join(g, 'whoever', tokens[1]);
     expect(back).toMatchObject({ id: ids[1], resumed: true });
     expect(g.world!.bike(ids[1])!.boosting).toBe(false);
+    // the page that came back counts its turns from one again
+    expect(g.youFor(ids[1])![0]).toBe(0);
     expect(g.players.get(ids[1])!.connected).toBe(true);
   });
 

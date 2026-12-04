@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PACE_SPEED, SHRINK_AFTER_MS, SHRINK_EVERY_MS, TICK_HZ, TICK_MS } from '../shared/src/constants';
+import { PACE_SPEED, SHRINK_AFTER_MS, SHRINK_EVERY_MS, TICK_HZ, TICK_MS, TURN_LEAD_MS, TURN_QUEUE_SERVER } from '../shared/src/constants';
 import { WALL } from '../server/src/world';
 import { ALL_ON, PLAIN, floor, line, place, ride, steps } from './helpers';
 
@@ -48,11 +48,20 @@ describe('riding', () => {
     park(w, 'b');
     w.turn('a', 1);
     w.turn('a', 2);
-    w.turn('a', 3); // a third is one too many
     expect(a.queue.map((t) => t.d)).toEqual([1, 2]);
     ride(w, 'a', 3);
     expect(a.alive).toBe(true);
     expect([a.x, a.y, a.dir]).toEqual([5, 6, 2]);
+  });
+
+  it('holds a few turns more than a client may have waiting, and no more', () => {
+    const { w } = floor();
+    const a = place(w, 'a', 5, 5, 0);
+    park(w, 'b');
+    // a client is ahead of the server: turns its own bike has taken are still waiting here
+    for (const d of [1, 2, 3, 0, 1, 2]) w.turn('a', d);
+    expect(a.queue.map((t) => t.d)).toEqual([1, 2, 3, 0]);
+    expect(a.queue.length).toBe(TURN_QUEUE_SERVER);
   });
 });
 
@@ -84,7 +93,40 @@ describe('a turn booked for a cell', () => {
     park(w, 'b');
     w.turn('a', 1, 500);
     w.turn('a', 2, 0);
-    expect(a.queue).toEqual([{ d: 1, at: 4 }, { d: 2, at: 5 }]);
+    // half a second of riding ahead of the next cell, at the pace
+    const far = 1 + Math.ceil((PACE_SPEED.normal * TURN_LEAD_MS) / 1000);
+    expect(a.queue).toEqual([{ d: 1, at: far }, { d: 2, at: far + 1 }]);
+  });
+
+  it('counts the turns the server has had, and how much time each had to spare', () => {
+    const { w } = floor();
+    const a = place(w, 'a', 5, 5, 0);
+    park(w, 'b');
+    steps(w, 2); // half a cell in
+    expect(w.you('a')).toEqual([0, null, 100, 0, 0]);
+    w.turn('a', 1, 3, 1);
+    w.turn('a', 2, 4, 2);
+    const [ack, slack] = w.you('a')!;
+    expect(ack).toBe(2);
+    // two and a half cells to go to the first of them
+    expect(slack).toBe(Math.round((2.5 / PACE_SPEED.normal) * 1000));
+    expect(w.you('a')![1]).toBeNull();
+    ride(w, 'a', 5);
+    w.turn('a', 3, 2, 3);
+    expect(w.you('a')![1]).toBeLessThan(0);
+    // a rider back on a fresh page counts from one again
+    w.forget('a');
+    expect(w.you('a')![0]).toBe(0);
+  });
+
+  it('goes out with the snapshot until it is taken, so everybody knows it is coming', () => {
+    const { w } = floor();
+    place(w, 'a', 5, 5, 0);
+    park(w, 'b');
+    w.turn('a', 1, 2);
+    expect(w.bikeList()[0].slice(10)).toEqual([1, 2]);
+    ride(w, 'a', 2);
+    expect(w.bikeList()[0].slice(10)).toEqual([]);
   });
 });
 

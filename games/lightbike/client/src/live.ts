@@ -72,6 +72,8 @@ export const live = {
   selfId: '',
   /** How often our own bike has had to be put where the server says it is: once a round is normal, more means lag. */
   adopted: 0,
+  /** Our own count of the turns we have sent, so the server can say which it has had. */
+  turnSeq: 0,
   onEvent: null as ((e: LiveEvent) => void) | null,
 };
 

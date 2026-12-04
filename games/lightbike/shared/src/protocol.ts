@@ -1,7 +1,7 @@
 import { LENGTHS, PACES } from './constants.js';
 import { isDir } from './sim.js';
 import type { Rect } from './arenas.js';
-import type { BikeSnap, Fx, Length, Pace, StateView, TrailInit } from './types.js';
+import type { BikeSnap, Fx, Length, Pace, StateView, TrailInit, You } from './types.js';
 import { LOBBY_NO_ARGS, isLobbyMessage, type LobbyMessage } from '@tggame/base/party/protocol';
 
 // ---- client → server
@@ -9,8 +9,11 @@ import { LOBBY_NO_ARGS, isLobbyMessage, type LobbyMessage } from '@tggame/base/p
 export type ClientMessage =
   | LobbyMessage
   | { type: 'settings'; pace?: Pace; length?: Length; boost?: boolean; bust?: boolean; slip?: boolean; erase?: boolean }
-  /** Turn to face this way (0 right, 1 down, 2 left, 3 up) in the `at`-th cell of the round (0: the next one). */
-  | { type: 'turn'; d: number; at?: number }
+  /**
+   * Turn to face this way (0 right, 1 down, 2 left, 3 up) in the `at`-th cell of the round (0: the
+   * next one). `seq` counts this rider's turns, so a snapshot can say which ones the server has had.
+   */
+  | { type: 'turn'; d: number; at?: number; seq?: number }
   /** The boost is being held, or was let go. */
   | { type: 'boost'; on: boolean }
   /** Set off the buster. */
@@ -30,12 +33,25 @@ export type ArenaMessage = {
   /** How far the rim has moved in. */
   ring: number;
   trails: TrailInit[];
+  /** The pace, in cells per second, and whether riding beside a line speeds a bike up. */
+  speed: number;
+  slip: boolean;
 };
 
 /** 30 times a second while a round is on. */
 export type SnapMessage = {
   type: 'snap';
+  /** Only to a rider whose bike is still going, and only theirs. */
+  you?: You;
   simTimeMs: number;
+  /** During the countdown: the sim time the bikes set off at. */
+  go?: number;
+  /** Once the round is decided: the sim time everything stood still at. */
+  end?: number;
+  /** How many steps the floor takes per tick, when that is not one (only bots are left). */
+  rate?: number;
+  /** How long this round has been ridden, in ms: the rim moves by it. */
+  age: number;
   /** Countdown left before the round starts (0 once it has). */
   cd: number;
   /** Time until the rim starts closing in (0 once it has). */
@@ -48,6 +64,8 @@ export type ServerMessage = { type: 'welcome'; selfId: string; token: string } |
 
 const NO_ARGS = new Set<string>([...LOBBY_NO_ARGS, 'bust']);
 const optional = (v: unknown, type: string): boolean => v === undefined || typeof v === type;
+/** Left out, or a whole number that is not negative. */
+const count = (v: unknown): boolean => v === undefined || (Number.isInteger(v) && (v as number) >= 0);
 
 /** Shape check for anything a socket sends. Deeper validation (who, which phase) is the game's job. */
 export function isClientMessage(x: unknown): x is ClientMessage {
@@ -66,7 +84,7 @@ export function isClientMessage(x: unknown): x is ClientMessage {
         optional(m.erase, 'boolean')
       );
     case 'turn':
-      return isDir(m.d) && (m.at === undefined || (Number.isInteger(m.at) && (m.at as number) >= 0));
+      return isDir(m.d) && count(m.at) && count(m.seq);
     case 'boost':
       return typeof m.on === 'boolean';
     default:

@@ -84,7 +84,7 @@ export function playScreen(): Screen {
   function turnTo(d: number): void {
     const me = mine();
     const at = me ? queueTurn(me, d) : 0;
-    if (at) send({ type: 'turn', d, at });
+    if (at) send({ type: 'turn', d, at, seq: ++live.turnSeq });
   }
   const controls = {
     // a swipe or an arrow key points across the screen, which may not be how the floor lies

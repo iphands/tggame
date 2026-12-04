@@ -20,7 +20,7 @@ import {
 } from '../../shared/src/constants.js';
 import { makeArena } from '../../shared/src/arenas.js';
 import type { ArenaMessage, SnapMessage } from '../../shared/src/protocol.js';
-import type { ClearedView, Exit, Phase, PlayerStats, PlayerView, ResultView, Settings, StateView } from '../../shared/src/types.js';
+import type { ClearedView, Exit, Phase, PlayerStats, PlayerView, ResultView, Settings, StateView, You } from '../../shared/src/types.js';
 import { Roster, type Joined, type Seated } from '@tggame/base/party/roster';
 import { pilot, type Rng } from './bots.js';
 import { World } from './world.js';
@@ -53,8 +53,15 @@ export class Game extends Roster<Player> {
   rev = 0;
 
   private acc = 0;
-  /** Left of the countdown, of the pause after the last crash, or of the result screen. */
+  /** Left of the pause after the last crash, or of the result screen. */
   private phaseLeftMs = 0;
+  /** The sim time the bikes set off at, and (once it is decided) the one the round stood still at. */
+  private goAtMs = 0;
+  private endAtMs = 0;
+  /** Steps the floor took in the last tick of riding. */
+  private rate = 1;
+  /** Each seat's round trip as the server measured it, in ms. */
+  private pings = new Map<string, number>();
   /** The round is decided and the last crash is playing out. */
   private decided = false;
   private cleared: ClearedView | null = null;
@@ -72,6 +79,7 @@ export class Game extends Roster<Player> {
     if (back) {
       // whatever the autopilot was doing with their bike, they take over with hands off the boost
       this.world?.boost(back.id, false);
+      this.world?.forget(back.id);
       return back;
     }
     if (this.players.size >= MAX_PEOPLE) return 'full';
@@ -128,8 +136,14 @@ export class Game extends Roster<Player> {
     this.layRound();
   }
 
-  turn(id: string, d: number, at?: number): void {
-    if (this.phase === 'countdown' || this.phase === 'play') this.world?.turn(id, d, at);
+  turn(id: string, d: number, at?: number, seq?: number): void {
+    if (this.phase === 'countdown' || this.phase === 'play') this.world?.turn(id, d, at, seq);
+  }
+
+  /** The seat's round trip, as the server measured it: what a rider could have seen rests on it. */
+  notePing(id: string, rttMs: number): void {
+    this.pings.set(id, rttMs);
+    this.world?.setPing(id, rttMs);
   }
 
   boost(id: string, on: boolean): void {
@@ -155,8 +169,7 @@ export class Game extends Roster<Player> {
     const world = this.world;
     const before = this.phase;
     if (this.phase === 'countdown') {
-      this.phaseLeftMs -= TICK_MS;
-      if (this.phaseLeftMs <= 0) this.phase = 'play';
+      if (this.simTimeMs >= this.goAtMs - 1e-6) this.phase = 'play';
     } else if (this.phase === 'play' && world) {
       if (!this.decided) this.ride(world);
       else if ((this.phaseLeftMs -= TICK_MS) <= 0) this.closeRound(world);
@@ -173,6 +186,7 @@ export class Game extends Roster<Player> {
   /** One tick of riding; several when only bots are left to watch. */
   private ride(world: World): void {
     const steps = this.humansRiding(world) ? 1 : FAST_FINISH;
+    this.rate = steps;
     for (let i = 0; i < steps && !this.decided; i++) {
       this.autopilot(world);
       const out = world.out.length;
@@ -181,6 +195,7 @@ export class Game extends Roster<Player> {
       if (world.alive <= 1) {
         this.decided = true;
         this.phaseLeftMs = ROUND_END_MS;
+        this.endAtMs = this.simTimeMs;
         world.stop();
       }
     }
@@ -214,10 +229,12 @@ export class Game extends Roster<Player> {
     this.roundSeq++;
     // the first round is always on the open floor; after that the floors take turns
     this.world = new World(makeArena(this.round - 1, ids.length), ids, this.settings, this.stats, this.rng);
+    for (const id of ids) this.world.setPing(id, this.pings.get(id) ?? 0);
     this.cleared = null;
     this.decided = false;
+    this.rate = 1;
     this.phase = 'countdown';
-    this.phaseLeftMs = COUNTDOWN_MS;
+    this.goAtMs = this.simTimeMs + COUNTDOWN_MS;
   }
 
   private closeRound(world: World): void {
@@ -296,7 +313,7 @@ export class Game extends Roster<Player> {
     const world = this.world;
     if (!world) return null;
     const { name, w, h, blocks } = world.arena;
-    return { type: 'arena', seq: this.roundSeq, name, w, h, blocks, ring: world.ring, trails: world.trails() };
+    return { type: 'arena', seq: this.roundSeq, name, w, h, blocks, ring: world.ring, trails: world.trails(), speed: world.base, slip: world.slip };
   }
 
   /** True while there is something to send snapshots about. */
@@ -308,13 +325,23 @@ export class Game extends Roster<Player> {
   snapshot(): SnapMessage | null {
     const world = this.world;
     if (!world) return null;
+    const counting = this.phase === 'countdown';
     return {
       type: 'snap',
       simTimeMs: Math.round(this.simTimeMs),
-      cd: this.phase === 'countdown' ? Math.max(0, Math.round(this.phaseLeftMs)) : 0,
+      ...(counting ? { go: Math.round(this.goAtMs) } : {}),
+      ...(this.decided ? { end: Math.round(this.endAtMs) } : {}),
+      ...(this.rate !== 1 && !counting ? { rate: this.rate } : {}),
+      age: Math.round(world.ageMs),
+      cd: counting ? Math.max(0, Math.round(this.goAtMs - this.simTimeMs)) : 0,
       calm: Math.max(0, Math.round(SHRINK_AFTER_MS - world.ageMs)),
       bikes: world.bikeList(),
       fx: world.drainFx(),
     };
+  }
+
+  /** What a snapshot says to this rider alone, or null with no bike going. Drains: call once per broadcast. */
+  youFor(id: string): You | null {
+    return this.world?.you(id) ?? null;
   }
 }

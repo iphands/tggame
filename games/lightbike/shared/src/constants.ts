@@ -54,8 +54,18 @@ export const BUST_MS = 700;
 export const ERASE_FADE_MS = 1000;
 /** Turns a rider may have waiting. Two quick taps make a U-turn. */
 export const TURN_QUEUE = 2;
-/** A turn may be booked for a cell at most this far ahead of where the server has the bike. */
-export const TURN_LEAD_CELLS = 3;
+/**
+ * The server holds more: a client rides ahead of it, so turns the client's bike has already
+ * taken are still waiting here, and a third quick tap must not be refused for that.
+ */
+export const TURN_QUEUE_SERVER = 4;
+/**
+ * A turn may be booked for a cell at most this far ahead of where the server has the bike: as a
+ * time, because how many cells a client is ahead depends on its line and on the bike's speed…
+ */
+export const TURN_LEAD_MS = 500;
+/** …and never fewer cells than this. */
+export const TURN_LEAD_MIN_CELLS = 3;
 
 // ---- the walls close in
 

@@ -1,6 +1,6 @@
 /** WebSocket entrypoint (the HTTP side is shared), plus the fixed-rate game loop. */
 import { WebSocket } from 'ws';
-import { createGameServer } from '@tggame/base/server/http';
+import { createGameServer, pingOf } from '@tggame/base/server/http';
 import { fixedLoop } from '@tggame/base/server/loop';
 import { abandonWatch, pump, reclaimSeat, send as sendJson, sendEnvelope, type Peer as BasePeer } from '@tggame/base/server/peers';
 import { Game } from './game.js';
@@ -54,7 +54,7 @@ function handle(ws: WebSocket, peer: Peer, msg: ClientMessage): void {
   if (!id) return; // must join first
   switch (msg.type) {
     case 'turn':
-      game.turn(id, msg.d, msg.at);
+      game.turn(id, msg.d, msg.at, msg.seq);
       break;
     case 'boost':
       game.boost(id, msg.on);
@@ -131,17 +131,24 @@ listen();
 let lastSnapTick = 0;
 let lastRev = game.rev;
 
-/** The floor (to sockets that do not have it yet), then one snapshot, serialised once for everybody. */
+/**
+ * The floor (to sockets that do not have it yet), then one snapshot, serialised once for
+ * everybody; what is a rider's own (`you`) is spliced in front for that rider alone.
+ */
 function broadcast(): void {
   let arena = '';
   const snap = JSON.stringify(game.snapshot());
+  const tail = snap.slice(1);
   for (const [ws, peer] of peers) {
     if (!peer.id || ws.readyState !== WebSocket.OPEN) continue;
+    // what a rider could have seen, and how late a turn of theirs may be, rest on this
+    game.notePing(peer.id, pingOf(ws));
     if (peer.roundSeq !== game.roundSeq) {
       peer.roundSeq = game.roundSeq;
       ws.send((arena ||= JSON.stringify(game.arenaMessage())));
     }
-    ws.send(snap);
+    const you = game.youFor(peer.id);
+    ws.send(you ? `{"you":${JSON.stringify(you)},${tail}` : snap);
   }
 }
 

@@ -2,7 +2,7 @@
  * The rules of riding that the server and the client's prediction both run. A bike sits in a cell
  * and is `p` (0 to 1) of the way to the next one; it can only change direction on arriving in a cell.
  */
-import { TURN_LEAD_CELLS, TURN_QUEUE } from './constants.js';
+import { TURN_LEAD_MIN_CELLS, TURN_QUEUE } from './constants.js';
 
 /** Directions: 0 right, 1 down, 2 left, 3 up. Adding 1 turns right, subtracting 1 turns left. */
 export const DX = [1, 0, -1, 0] as const;
@@ -34,13 +34,14 @@ export const relative = (r: Rider, side: -1 | 1): number => (heading(r) + side +
  * Ask for a turn. Only a quarter turn from the current heading is taken; anything else is ignored.
  * `at` is the cell (by count) the rider wants it in: a client rides a little ahead of the server,
  * and naming the cell makes both turn in the same place. It is kept to the next cell or a few
- * beyond. Returns the cell it was booked for, or 0 when it was refused.
+ * beyond (`reach`), and refused when `room` turns are already waiting. Returns the cell it was
+ * booked for, or 0 when it was refused.
  */
-export function queueTurn(r: Rider, d: number, at = 0): number {
-  if (r.queue.length >= TURN_QUEUE) return 0;
+export function queueTurn(r: Rider, d: number, at = 0, reach = TURN_LEAD_MIN_CELLS, room = TURN_QUEUE): number {
+  if (r.queue.length >= room) return 0;
   if ((heading(r) + d) % 2 === 0) return 0; // straight on, or straight back
   const soonest = r.queue.length ? r.queue[r.queue.length - 1].at + 1 : r.odo + 1;
-  const booked = Math.min(Math.max(at, soonest), soonest + TURN_LEAD_CELLS);
+  const booked = Math.min(Math.max(at, soonest), soonest + reach);
   r.queue.push({ d, at: booked });
   return booked;
 }
