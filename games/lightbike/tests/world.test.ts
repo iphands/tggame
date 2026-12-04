@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PACE_SPEED, SHRINK_AFTER_MS, SHRINK_EVERY_MS, TICK_HZ, TICK_MS, TURN_LEAD_MS, TURN_QUEUE_SERVER } from '../shared/src/constants';
 import { WALL } from '../server/src/world';
+import { skidFor } from '../shared/src/ride';
 import { ALL_ON, PLAIN, floor, line, place, ride, steps } from './helpers';
 
 /** Far from everything, so a bike that is not part of a test rides on undisturbed. */
@@ -151,7 +152,7 @@ describe('a turn booked for a cell', () => {
     const a = place(w, 'a', 5, 5, 0);
     park(w, 'b');
     steps(w, 2); // half a cell in
-    expect(w.you('a')).toEqual([0, null, 100, 0, 0]);
+    expect(w.you('a')).toEqual([0, null, 100, 100, Math.round(skidFor(PACE_SPEED.normal, 0)), 0]);
     w.turn('a', 1, 3, 1);
     w.turn('a', 2, 4, 2);
     const [ack, slack] = w.you('a')!;
@@ -265,6 +266,94 @@ describe('crashing', () => {
     expect(stats.get('b')!.score).toBe(0);
     expect(w.out).toEqual([]);
     expect(w.bikeList().map((b) => b[0])).toEqual(['b']);
+  });
+});
+
+describe('the skid: a moment at the face of something before a bike is out', () => {
+  /** Ride a into b's line three cells on, and stop when it is first held there. */
+  const meet = (ping: number) => {
+    const f = floor(['a', 'b', 'c']);
+    const a = place(f.w, 'a', 5, 5, 0);
+    place(f.w, 'b', 2, 28, 0);
+    place(f.w, 'c', 2, 20, 0);
+    line(f.w, 'b', 8, 0, 8, 10);
+    f.w.setPing('a', ping);
+    for (let i = 0; i < 60 && !a.heldMs; i++) f.w.step();
+    return { ...f, a };
+  };
+  const ticksHeld = (ping: number): number => {
+    const { w, a } = meet(ping);
+    let n = 1;
+    for (; a.alive && n < 200; n++) w.step();
+    return n;
+  };
+
+  it('lasts a cell of riding, and as much longer as the rider is far away, up to a limit', () => {
+    expect(ticksHeld(0) * TICK_MS).toBeLessThan(100);
+    expect(ticksHeld(250) * TICK_MS).toBeGreaterThan(300);
+    expect(ticksHeld(250) * TICK_MS).toBeLessThan(350);
+    expect(ticksHeld(5000)).toBe(ticksHeld(300));
+  });
+
+  it('is got out of by a turn, in the cell the bike stands in', () => {
+    const { w, a, stats } = meet(250);
+    steps(w, 10);
+    expect([a.x, a.alive]).toEqual([7, true]);
+    w.turn('a', 1, a.odo + 1);
+    steps(w, 12);
+    expect([a.alive, a.x, a.dir, a.heldMs]).toEqual([true, 7, 1, 0]);
+    expect(a.y).toBeGreaterThan(5);
+    expect(a.pts).toEqual([5, 5, 7, 5]);
+    expect(stats.get('b')!.score).toBe(0);
+    // what was used of it comes back with riding
+    const left = a.skid;
+    steps(w, 30);
+    expect(a.skid).toBeGreaterThan(left);
+  });
+
+  it('holds a turn made at the wall until the time it was made', () => {
+    const { w, a } = meet(250);
+    w.now = 1000;
+    w.turn('a', 1, a.odo + 1, 1, 1050);
+    steps(w, 2);
+    expect(a.dir).toBe(0);
+    w.now = 1050;
+    steps(w, 1);
+    expect(a.dir).toBe(1);
+  });
+
+  it('ends well when what was in the way goes', () => {
+    const { w, a } = meet(250);
+    w.retire('b');
+    steps(w, 8);
+    expect(a.alive).toBe(true);
+    expect(a.x).toBeGreaterThan(7);
+  });
+
+  it('cannot be spun out for ever by turning from one wall to the next', () => {
+    const { w, a } = meet(250);
+    line(w, 'b', 7, 4, 7, 4);
+    line(w, 'b', 7, 6, 7, 6);
+    for (let i = 0; i < 60 && a.alive; i++) {
+      w.turn('a', (a.dir + 1) % 4, a.odo + 1);
+      w.step();
+    }
+    expect(a.alive).toBe(false);
+  });
+
+  it('does not let a rider far away outlive one who crashed after them', () => {
+    const { w, a, stats } = meet(300);
+    const c = w.bike('c')!;
+    // c meets a wall a moment later, and is out long before a
+    place(w, 'c', 38, 20, 0);
+    while (c.alive) w.step();
+    expect(a.alive).toBe(true);
+    expect(w.settled).toBe(false);
+    while (a.alive) w.step();
+    expect(w.out.map((o) => o.id)).toEqual(['a', 'c']);
+    expect([stats.get('a')!.score, stats.get('c')!.score]).toEqual([0, 1]);
+    expect(stats.get('b')!.score).toBe(3); // outlived both, and it was b's line
+    expect(w.settled).toBe(true);
   });
 });
 

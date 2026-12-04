@@ -96,6 +96,8 @@ export class Game extends Roster<Player> {
     else {
       p.connected = false;
       this.world?.boost(id, false);
+      // nobody far away is steering it now
+      this.notePing(id, 0);
     }
   }
 
@@ -135,8 +137,8 @@ export class Game extends Roster<Player> {
     this.layRound();
   }
 
-  turn(id: string, d: number, at?: number, seq?: number): void {
-    if (this.phase === 'countdown' || this.phase === 'play') this.world?.turn(id, d, at, seq);
+  turn(id: string, d: number, at?: number, seq?: number, t?: number): void {
+    if (this.phase === 'countdown' || this.phase === 'play') this.world?.turn(id, d, at, seq, t);
   }
 
   /** The seat's round trip, as the server measured it: what a rider could have seen rests on it. */
@@ -189,9 +191,10 @@ export class Game extends Roster<Player> {
     for (let i = 0; i < steps && !this.decided; i++) {
       this.autopilot(world);
       const out = world.out.length;
+      world.now = this.simTimeMs;
       world.step();
       if (world.out.length !== out) this.rev++;
-      if (world.alive <= 1) {
+      if (world.settled) {
         this.decided = true;
         this.phaseLeftMs = ROUND_END_MS;
         this.endAtMs = this.simTimeMs;
@@ -240,8 +243,9 @@ export class Game extends Roster<Player> {
     const survivor = world.bikes.find((b) => b.alive);
     const order = [...(survivor ? [{ id: survivor.id, by: '', how: '' as const }] : []), ...[...world.out].reverse()];
     const exits: Exit[] = order.map((o, i) => ({ id: o.id, by: o.by, how: o.how, place: i + 1, gained: world.gained.get(o.id) ?? 0 }));
-    if (survivor) this.stats.get(survivor.id)!.wins++;
-    this.cleared = { no: this.round, winner: survivor?.id ?? '', exits, last: this.leader() !== '' };
+    const winner = world.winner();
+    if (winner) this.stats.get(winner)!.wins++;
+    this.cleared = { no: this.round, winner, exits, last: this.leader() !== '' };
     this.phase = 'cleared';
     this.phaseLeftMs = CLEARED_MS;
   }

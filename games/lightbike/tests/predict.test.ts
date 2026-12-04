@@ -82,7 +82,7 @@ function rig(o: Opts) {
     if (steer && own && nextA < SPIRAL.length && own.odo >= turnAtA - 1) {
       const t = pred.turn(SPIRAL[nextA].d, now, rtt);
       if (t) {
-        up.push({ at: (lastUp = arrives(lastUp)), go: () => g.turn(a, t.d, t.at, t.seq) });
+        up.push({ at: (lastUp = arrives(lastUp)), go: () => g.turn(a, t.d, t.at, t.seq, t.t) });
         nextA++;
         turnAtA += SPIRAL[nextA]?.cells ?? 0;
         f = pred.frame(now, rtt);
@@ -122,11 +122,16 @@ function rig(o: Opts) {
     now += TICK_MS;
     return f;
   };
+  /** Press a turn right now, whatever the plan says. */
+  const turnNow = (d: number): void => {
+    const t = pred.turn(d, now, rtt);
+    if (t) up.push({ at: (lastUp = arrives(lastUp)), go: () => g.turn(a, t.d, t.at, t.seq, t.t) });
+  };
   const run = (ms: number, steer = true): void => {
     for (let t = 0; t < ms; t += TICK_MS) frame(steer);
   };
   /** The server's sim clock is at this many ticks when the truth is compared. */
-  return { g, w, a, b, pred, frame, run, frames, worstMiss: () => worstMiss, now: () => now };
+  return { g, w, a, b, pred, frame, run, turnNow, frames, worstMiss: () => worstMiss, now: () => now };
 }
 
 describe('our own bike, ridden ahead of a server a trip away', () => {
@@ -200,6 +205,23 @@ describe('our own bike, ridden ahead of a server a trip away', () => {
     expect(bike.pts.slice(0, 8)).toEqual([6, 6, 36, 6, 36, 26, 12, 26]);
     expect(r.pred.net.corrections).toBe(0);
     expect(r.pred.net.late).toBeGreaterThan(0);
+  });
+
+  it('stands at a wall it meets, and a turn made there saves it without a correction', () => {
+    const r = rig({ lagMs: 125, jitterMs: 20 });
+    const bike = r.w.bike(r.a)!;
+    r.run(COUNTDOWN_MS, false);
+    let f: Frame | null = null;
+    for (let i = 0; i < 600 && !f?.me?.held; i++) f = r.frame(false);
+    expect(f!.me!.held).toBe(true);
+    for (let i = 0; i < 6; i++) f = r.frame(false); // a tenth of a second to notice
+    expect(f!.me!.held).toBe(true);
+    r.turnNow(1);
+    for (let i = 0; i < 60; i++) f = r.frame(false);
+    expect(bike.alive).toBe(true);
+    expect(bike.dir).toBe(1);
+    expect(f!.me!.held).toBe(false);
+    expect(r.pred.net.corrections).toBe(0);
   });
 
   it('stays where it was drawn when the round is decided', () => {

@@ -54,7 +54,7 @@ function handle(ws: WebSocket, peer: Peer, msg: ClientMessage): void {
   if (!id) return; // must join first
   switch (msg.type) {
     case 'turn':
-      game.turn(id, msg.d, msg.at, msg.seq);
+      game.turn(id, msg.d, msg.at, msg.seq, msg.t);
       break;
     case 'boost':
       game.boost(id, msg.on);

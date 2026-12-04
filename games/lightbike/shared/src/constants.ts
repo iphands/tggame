@@ -74,6 +74,15 @@ export const LATE_MAX_MS = 300;
 /** A turn is never kept to fewer cells ahead than this. */
 export const TURN_LEAD_MIN_CELLS = 3;
 
+// ---- the skid: a bike that meets something is held at its face for a moment before it is out
+
+/** That moment is this many cells' worth of riding… */
+export const SKID_CELLS = 1;
+/** …plus the rider's round trip, up to this much: what they could not have seen in time. */
+export const SKID_PING_MAX_MS = 300;
+/** A skid used up is whole again after this much riding. */
+export const SKID_REFILL_MS = 3000;
+
 // ---- the walls close in
 
 /** The rim starts moving inward this long into a round… */

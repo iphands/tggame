@@ -9,7 +9,12 @@ export const DX = [1, 0, -1, 0] as const;
 export const DY = [0, 1, 0, -1] as const;
 
 /** A turn waiting to be taken: face `d` on arriving in the `at`-th cell of the round. */
-export type Turn = { d: number; at: number };
+export type Turn = {
+  d: number;
+  at: number;
+  /** Made while standing at the face of something: not to be taken there before this sim time. */
+  t?: number;
+};
 
 export type Rider = {
   x: number;
@@ -37,12 +42,12 @@ export const relative = (r: Rider, side: -1 | 1): number => (heading(r) + side +
  * beyond (`reach`), and refused when `room` turns are already waiting. Returns the cell it was
  * booked for, or 0 when it was refused.
  */
-export function queueTurn(r: Rider, d: number, at = 0, reach = TURN_LEAD_MIN_CELLS, room = TURN_QUEUE): number {
+export function queueTurn(r: Rider, d: number, at = 0, reach = TURN_LEAD_MIN_CELLS, room = TURN_QUEUE, t?: number): number {
   if (r.queue.length >= room) return 0;
   if ((heading(r) + d) % 2 === 0) return 0; // straight on, or straight back
   const soonest = r.queue.length ? r.queue[r.queue.length - 1].at + 1 : r.odo + 1;
   const booked = Math.min(Math.max(at, soonest), soonest + reach);
-  r.queue.push({ d, at: booked });
+  r.queue.push(t === undefined ? { d, at: booked } : { d, at: booked, t });
   return booked;
 }
 

@@ -19,7 +19,7 @@ import {
   TICK_MS,
 } from '../../shared/src/constants.js';
 import { solidGrid, spawns, type Arena } from '../../shared/src/arenas.js';
-import { WALL, bookTurn, cellAt, stepBikes, type Bike as Riding, type Floor, type Hooks } from '../../shared/src/ride.js';
+import { WALL, bookTurn, cellAt, skidFor, stepBikes, type Bike as Riding, type Floor, type Hooks } from '../../shared/src/ride.js';
 import type { BikeSnap, Fx, How, PlayerStats, Settings, TrailInit, You } from '../../shared/src/types.js';
 import { shuffle, type Rng } from '@tggame/base/party/roster';
 
@@ -53,6 +53,8 @@ export class World implements Floor<Bike> {
   ring = 0;
   ageMs = 0;
   tick = 0;
+  /** The sim time of the tick being stepped: turns made at a wall name theirs. */
+  now = 0;
   /** Who is out, in the order they went, how, and whose line (or nose) it was. */
   readonly out: { id: string; by: string; how: How }[] = [];
   /** Points earned this round. */
@@ -67,6 +69,10 @@ export class World implements Floor<Bike> {
    * cell holds is always exactly the lines drawn through it.
    */
   private crossings: [number, number][] = [];
+  /** When each rider who is out met what put them out (they were held there a while first), in round time. */
+  private readonly met = new Map<string, number>();
+  /** Riders who went out while another was already held: `[held, out]`. Who outlived whom is open until that one gets away or goes. */
+  private open: [Bike, Bike][] = [];
 
   private readonly byId = new Map<string, Bike>();
   /** What riding means here: points, statistics, and the events that go out with the next snapshot. */
@@ -78,6 +84,8 @@ export class World implements Floor<Bike> {
       this.fx.push(['c', b.id, b.x, b.y]);
     },
     claimed: (b) => this.stats.get(b.id)!.cells++,
+    // somebody who went out meanwhile has been outlived after all
+    released: (b) => this.owe(b, (held) => held),
     freed: (b, cell) => {
       this.stats.get(b.id)!.cells--;
       this.handOver(cell);
@@ -104,7 +112,7 @@ export class World implements Floor<Bike> {
       const [x, y, dir] = places[idx];
       const bike: Bike = {
         id, idx, x, y, dir, p: 0, odo: 0, queue: [], alive: true, turns: 0, energy: 1, extra: 0, speed: 0,
-        boosting: false, bustMs: 0, slipping: false, pts: [x, y], gone: false, arrivedAt: 0, thought: -1, ack: 0, slack: null, ping: 0, cornerOdo: 0, fresh: 0, lateMs: LATE_BASE_MS,
+        boosting: false, bustMs: 0, slipping: false, pts: [x, y], gone: false, arrivedAt: 0, thought: -1, ack: 0, slack: null, ping: 0, cornerOdo: 0, fresh: 0, lateMs: LATE_BASE_MS, heldMs: 0, skid: 1, skidMs: skidFor(this.base, 0),
       };
       this.bikes.push(bike);
       this.byId.set(id, bike);
@@ -131,17 +139,17 @@ export class World implements Floor<Bike> {
   // ---- what riders ask for
 
   /** `at` is the cell the rider wants it in (0: the next one), `seq` their own count of their turns. */
-  turn(id: string, d: number, at = 0, seq = 0): void {
+  turn(id: string, d: number, at = 0, seq = 0, t?: number): void {
     const b = this.byId.get(id);
     if (!b) return;
     // had, whatever becomes of it: the rider's own guess must not go on counting on it
     if (seq > b.ack) b.ack = seq;
     if (!b.alive) return;
-    if (at > 0 && b.speed > 0) {
+    if (at > 0 && t === undefined && b.speed > 0) {
       const spare = ((at - b.odo - b.p) / b.speed) * 1000;
       b.slack = b.slack === null ? spare : Math.min(b.slack, spare);
     }
-    bookTurn(this, b, d, at, this.hooks);
+    bookTurn(this, b, d, at, this.hooks, t);
   }
 
   /** A rider is back on a new page, which counts its turns from one again. */
@@ -155,6 +163,7 @@ export class World implements Floor<Bike> {
     if (!b) return;
     b.ping = ms;
     b.lateMs = Math.min(LATE_MAX_MS, LATE_BASE_MS + ms);
+    b.skidMs = skidFor(this.base, ms);
   }
 
   boost(id: string, on: boolean): void {
@@ -179,6 +188,7 @@ export class World implements Floor<Bike> {
       b.speed = 0;
       this.fx.push(['x', id, '', b.x, b.y, 'left']);
     }
+    this.open = this.open.filter(([held]) => held !== b);
     this.erase(b);
   }
 
@@ -208,9 +218,45 @@ export class World implements Floor<Bike> {
     else if (how === 'wall') st.walls++;
     else if (how === 'line') this.score(by, POINTS_CUT_OFF, (s) => s.cuts++);
     if (this.out.length === 0) st.firsts++;
-    this.out.push({ id: b.id, by, how });
-    for (const o of this.bikes) if (o.alive) this.score(o.id, POINTS_OUTLIVE);
+    // a crash counts from when the bike met the thing, not from when its skid ran out: a rider
+    // far away is held for longer, and must not outlive anybody by it
+    const met = this.ageMs - b.heldMs;
+    this.met.set(b.id, met);
+    let place = this.out.length;
+    while (place > 0 && this.met.get(this.out[place - 1].id)! > met) place--;
+    this.out.splice(place, 0, { id: b.id, by, how });
+    for (const o of this.bikes) {
+      if (!o.alive || (how === 'headon' && o.id === by)) continue;
+      if (o.heldMs > 0 && this.ageMs - o.heldMs <= met) this.open.push([o, b]);
+      else this.score(o.id, POINTS_OUTLIVE);
+    }
+    this.owe(b, (held, out) => (met < this.met.get(out.id)! && !(how === 'headon' && out.id === by) ? out : null));
     if (this.settings.erase) this.erase(b);
+  }
+
+  /** A held rider's fate is known: give out the points that waited for it. */
+  private owe(b: Bike, to: (held: Bike, out: Bike) => Bike | null): void {
+    if (!this.open.length) return;
+    const due = this.open.filter(([held]) => held === b);
+    this.open = this.open.filter(([held]) => held !== b);
+    for (const [held, out] of due) {
+      const who = to(held, out);
+      if (who) this.score(who.id, POINTS_OUTLIVE);
+    }
+  }
+
+  /** At most one rider is left, and is not just about to go. */
+  get settled(): boolean {
+    const left = this.bikes.filter((b) => b.alive);
+    return left.length === 0 || (left.length === 1 && left[0].heldMs <= 0);
+  }
+
+  /** Who won: the rider left, or whoever met their end last (and alone). */
+  winner(): string {
+    const left = this.bikes.find((b) => b.alive);
+    if (left) return left.id;
+    const [a, b] = [this.out[this.out.length - 1], this.out[this.out.length - 2]];
+    return a && b && a.how !== 'headon' && this.met.get(a.id)! > this.met.get(b.id)! ? a.id : '';
   }
 
   private score(id: string, points: number, also?: (s: PlayerStats) => void): void {
@@ -282,7 +328,7 @@ export class World implements Floor<Bike> {
     if (!b?.alive) return null;
     const slack = b.slack === null ? null : Math.round(b.slack);
     b.slack = null;
-    return [b.ack, slack, Math.round(b.energy * 100), 0, 0];
+    return [b.ack, slack, Math.round(b.energy * 100), Math.round(b.skid * 100), Math.round(b.skidMs), Math.round(b.heldMs)];
   }
 
   trails(): TrailInit[] {

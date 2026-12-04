@@ -107,12 +107,13 @@ export type StateView = {
 export type BikeSnap = [string, number, number, number, number, number, number, number, ...number[]];
 
 /**
- * What a snapshot says to one rider about their own bike: `[ack, slack, energy, hold, holdMax]`.
+ * What a snapshot says to one rider about their own bike: `[ack, slack, energy, skid, skidMs, heldMs]`.
  * `ack` is the `seq` of the last turn the server has had from them. `slack` is how many ms the
  * turns since the last snapshot had to spare when they arrived (the least of them; negative: too
- * late for their cell; null: none came). `energy` is the bar, in hundredths.
+ * late for their cell; null: none came). `energy` is the bar and `skid` what is left of the skid,
+ * in hundredths; `skidMs` how long a whole one is; `heldMs` how long the bike has been held.
  */
-export type You = [number, number | null, number, number, number];
+export type You = [number, number | null, number, number, number, number];
 
 /** A rider's line so far: `[id, gone, points]`, the points being x, y pairs from the start through every corner. */
 export type TrailInit = [string, 0 | 1, number[]];

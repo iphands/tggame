@@ -79,6 +79,10 @@ type Scene = {
   /** The last of our turns the server has had, and our bar. */
   ack: number;
   energy: number;
+  /** And our skid: what is left of it, how long a whole one is, and how long we have been held. */
+  skid: number;
+  skidMs: number;
+  heldMs: number;
 };
 
 /** A turn of ours the server may not have had yet. */
@@ -88,14 +92,12 @@ type Sent = Turn & { seq: number };
 type Riding = Bike & {
   id: string;
   flags: number;
-  /** Stopped at something it would have hit. */
-  stuck: boolean;
   /** Corners it made since the snapshot: x, y pairs. */
   made: number[];
 };
 
 /** Where a bike is at one moment of a replay, in cells (the middle of cell 0 is 0.5). */
-type Spot = { x: number; y: number; dir: number; /** How many numbers of `made` lie behind it. */ made: number; held: boolean };
+type Spot = { x: number; y: number; dir: number; /** How many numbers of `made` lie behind it. */ made: number; held: boolean; skid: number };
 
 type Ridden = { id: string; edge: Spot; tip: Spot; made: number[]; flags: number; cornerOdo: number; rider: Rider };
 
@@ -109,6 +111,8 @@ export type Drawn = {
   flags: number;
   /** Stopped at the face of something. */
   held: boolean;
+  /** What is left of its skid, 0 to 1 (our own bike's only). */
+  skid: number;
   /** The line: the corners known for sure, then the ones made since, up to the bike. */
   pts: readonly number[];
   more: readonly number[];
@@ -176,6 +180,8 @@ export class Predictor {
   private lastAt = 0;
   private sent: Sent[] = [];
   private turnSeq = 0;
+  /** Our last turn made at a wall: snapshots list it among the booked ones without its time. */
+  private timed: Turn | null = null;
   /** Our own bike at the clock's time, for booking turns on. */
   private rider: Rider | null = null;
   private soundedOdo = 0;
@@ -192,6 +198,7 @@ export class Predictor {
     this.last = null;
     this.rider = null;
     this.sent = [];
+    this.timed = null;
     this.eased.clear();
     this.ended = false;
   }
@@ -274,7 +281,7 @@ export class Predictor {
     buildGrid(this.solid, this.w, this.h, this.ring, this.laid(), grid);
     const bikes: Line[] = [];
     for (const l of this.lines.values()) if (l.seen === this.snapNo && !l.dead) bikes.push({ ...l, pts: l.pts.slice(-2), queue: l.queue.map((t) => ({ ...t })) });
-    this.scene = { simMs: msg.simTimeMs, go: msg.go ?? -Infinity, age: msg.age, rate: msg.rate ?? 1, ring: this.ring, grid, bikes, ack, energy: this.energy };
+    this.scene = { simMs: msg.simTimeMs, go: msg.go ?? -Infinity, age: msg.age, rate: msg.rate ?? 1, ring: this.ring, grid, bikes, ack, energy: this.energy, skid: (msg.you?.[3] ?? 100) / 100, skidMs: msg.you?.[4] || Infinity, heldMs: msg.you?.[5] ?? 0 };
   }
 
   private *laid(): Generator<{ idx: number; pts: number[]; alive: boolean; x: number; y: number; gone: boolean }> {
@@ -308,15 +315,18 @@ export class Predictor {
   // ---- steering
 
   /** Turn our bike to face `d`. Returns what to send, or null when the turn cannot be taken. */
-  turn(d: number, localNow: number, rttMs: number): { type: 'turn'; d: number; at: number; seq: number } | null {
+  turn(d: number, localNow: number, rttMs: number): { type: 'turn'; d: number; at: number; seq: number; t?: number } | null {
     // book it on the bike as it is at this very moment, not as the last frame had it
-    this.frame(localNow, rttMs);
-    if (!this.rider || this.ended) return null;
+    const f = this.frame(localNow, rttMs);
+    if (!this.rider || !f?.me || this.ended) return null;
+    // made standing at a wall: it has no cell to wait for, so it names the tick
+    const t = f.me.held && !this.rider.queue.length ? Math.round(Math.ceil(f.tipMs / TICK_MS) * TICK_MS) : undefined;
     const at = queueTurn(this.rider, d);
     if (!at) return null;
     const seq = ++this.turnSeq;
-    this.sent.push({ d, at, seq });
-    return { type: 'turn', d, at, seq };
+    this.sent.push({ d, at, seq, t });
+    if (t !== undefined) this.timed = { d, at, t };
+    return t === undefined ? { type: 'turn', d, at, seq } : { type: 'turn', d, at, seq, t };
   }
 
   /** Our own bike as it is ridden right now (as of the last frame), or null. */
@@ -397,6 +407,7 @@ export class Predictor {
         dir: at.dir,
         flags: r.flags,
         held: at.held,
+        skid: at.skid,
         pts: l.pts,
         more: r.made.slice(0, at.made),
         ahead: at === r.tip ? null : r.made.slice(at.made),
@@ -431,7 +442,8 @@ export class Predictor {
     const riding: Riding[] = [];
     for (const l of s.bikes) {
       const own = l.id === this.selfId;
-      const queue = l.queue.map((t) => ({ ...t }));
+      const timed = own ? this.timed : null;
+      const queue = l.queue.map((t) => (timed && t.d === timed.d && t.at === timed.at ? { ...timed } : { ...t }));
       const n = l.pts.length;
       const straight = Math.abs(l.x - l.pts[n - 2]) + Math.abs(l.y - l.pts[n - 1]);
       const b: Riding = {
@@ -452,8 +464,10 @@ export class Predictor {
         slipping: false,
         arrivedAt: -1,
         flags: l.flags,
-        stuck: false,
         made: [],
+        heldMs: own ? s.heldMs : 0,
+        skid: own ? s.skid : 1,
+        skidMs: own ? s.skidMs : Infinity,
         cornerOdo: l.odo - straight,
         fresh: straight,
         lateMs: LATE_MAX_MS,
@@ -463,20 +477,16 @@ export class Predictor {
     }
     // a cell may hold the line of somebody no longer riding: the floor must know them all by place
     for (let i = 0; i < this.lines.size; i++) bikes[i] ??= { ...GONE, idx: i };
-    const f: Floor<Riding> = { w, h, occ: this.scratch, bikes, base: this.base, slip: this.slip, tick: 0 };
+    const f: Floor<Riding> = { w, h, occ: this.scratch, bikes, base: this.base, slip: this.slip, tick: 0, now: s.simMs };
     const hooks: Hooks<Riding> = {
-      // nobody is out until the server says so: the bike stops at what it met
-      crash: (b) => {
-        b.alive = false;
-        b.stuck = true;
-        b.p = 1;
-      },
+      // nobody is out until the server says so: the bike stands at what it met
+      crash: () => {},
       turned: (b) => b.made.push(b.x, b.y),
     };
     // our own turns the server had not had when it said this: one it will get late is taken back
     // to its cell here too, as it will be there
     const me = riding.find((b) => b.id === this.selfId);
-    if (me) for (const t of this.sent) if (t.seq > s.ack) bookTurn(f, me, t.d, t.at, hooks);
+    if (me) for (const t of this.sent) if (t.seq > s.ack) bookTurn(f, me, t.d, t.at, hooks, t.t);
     let ring = s.ring;
     let age = s.age;
     let cursor = Math.max(s.simMs, s.go);
@@ -487,12 +497,13 @@ export class Predictor {
         const ms = Math.min(TICK_MS, to - cursor);
         for (let i = 0; i < s.rate; i++) {
           f.tick++;
+          f.now = cursor + ms;
           age += ms;
           // the rim moves by the round's own clock, so it can be seen coming
           const due = Math.min(Math.floor(Math.min(w, h) / 2), Math.floor((age - SHRINK_AFTER_MS) / SHRINK_EVERY_MS) + 1);
           if (due > ring) {
             wallRim(this.scratch, w, h, (ring = due));
-            for (const b of riding) if (b.alive && this.scratch[b.y * w + b.x] === WALL) hooks.crash(b, null, 'wall');
+            for (const b of riding) if (this.scratch[b.y * w + b.x] === WALL) b.alive = false;
           }
           stepBikes(f, hooks, ms / 1000);
         }
@@ -500,15 +511,15 @@ export class Predictor {
       }
     };
     const spot = (b: Riding): Spot => {
-      let p = b.stuck ? 0.5 : Math.min(1, b.p);
-      let held = b.stuck;
+      let held = b.heldMs > 0;
+      let p = held ? 0.5 : Math.min(1, b.p);
       // it stops at the face of what is in its way, not in the middle of it
       if (p > 0.5) {
         const what = cellAt(f, b.x + DX[b.dir], b.y + DY[b.dir]);
         if (what === WALL || (what && b.bustMs <= 0)) [p, held] = [0.5, true];
       }
       const [x, y] = centre(b, p);
-      return { x, y, dir: b.dir, made: b.made.length, held };
+      return { x, y, dir: b.dir, made: b.made.length, held, skid: b.skid };
     };
     ride(edgeMs);
     const edges = riding.map(spot);
@@ -528,5 +539,5 @@ export class Predictor {
 /** A place in the floor's list of bikes for somebody who is not riding. */
 const GONE: Riding = {
   id: '', idx: 0, x: -1, y: -1, dir: 0, p: 0, odo: 0, queue: [], alive: false, energy: 0, extra: 0, speed: 0,
-  boosting: false, bustMs: 0, slipping: false, arrivedAt: -1, flags: 0, stuck: false, made: [], cornerOdo: 0, fresh: 0, lateMs: 0,
+  boosting: false, bustMs: 0, slipping: false, arrivedAt: -1, flags: 0, made: [], cornerOdo: 0, fresh: 0, lateMs: 0, heldMs: 0, skid: 1, skidMs: 1,
 };

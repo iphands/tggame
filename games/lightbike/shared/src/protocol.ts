@@ -12,8 +12,9 @@ export type ClientMessage =
   /**
    * Turn to face this way (0 right, 1 down, 2 left, 3 up) in the `at`-th cell of the round (0: the
    * next one). `seq` counts this rider's turns, so a snapshot can say which ones the server has had.
+   * `t` is the sim time of a turn made while held at the face of something.
    */
-  | { type: 'turn'; d: number; at?: number; seq?: number }
+  | { type: 'turn'; d: number; at?: number; seq?: number; t?: number }
   /** The boost is being held, or was let go. */
   | { type: 'boost'; on: boolean }
   /** Set off the buster. */
@@ -80,7 +81,7 @@ export function isClientMessage(x: unknown): x is ClientMessage {
         optional(m.erase, 'boolean')
       );
     case 'turn':
-      return isDir(m.d) && count(m.at) && count(m.seq);
+      return isDir(m.d) && count(m.at) && count(m.seq) && count(m.t);
     case 'boost':
       return typeof m.on === 'boolean';
     default:

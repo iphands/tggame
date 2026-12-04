@@ -9,6 +9,9 @@ import {
   ENERGY_REFILL_SECONDS,
   EXTRA_DECAY,
   EXTRA_MAX,
+  SKID_CELLS,
+  SKID_PING_MAX_MS,
+  SKID_REFILL_MS,
   SLIP_GAIN,
   SLIP_REACH,
   TICK_HZ,
@@ -43,6 +46,11 @@ export type Bike = Rider & {
   fresh: number;
   /** A turn this late (in ms) is still taken where it was made. */
   lateMs: number;
+  /** How long it has been held at the face of something, in ms; 0 while it rides. */
+  heldMs: number;
+  /** What is left of its skid, 0 to 1, and how long a whole one is. */
+  skid: number;
+  skidMs: number;
 };
 
 export type Floor<B extends Bike = Bike> = {
@@ -55,12 +63,13 @@ export type Floor<B extends Bike = Bike> = {
   readonly base: number;
   /** Riding beside somebody else's line speeds a bike up. */
   readonly slip: boolean;
-  /** Ticks stepped so far. */
+  /** Ticks stepped so far, and the sim time at the end of the one being stepped. */
   tick: number;
+  now: number;
 };
 
 export type Hooks<B extends Bike = Bike> = {
-  /** The bike went into something: `by` is whose line (or nose) it was, if anybody's. */
+  /** The bike's skid ran out: it is out. `by` is whose line (or nose) it was, if anybody's. */
   crash(b: B, by: B | null, how: How): void;
   /** It took a turn on arriving in the cell it is now in. */
   turned(b: B): void;
@@ -70,6 +79,8 @@ export type Hooks<B extends Bike = Bike> = {
   freed?(b: B, cell: number): void;
   /** Busting, it rode into a cell of somebody else's line, which stays theirs. */
   crossed?(b: B, cell: number): void;
+  /** It was held, and got away. */
+  released?(b: B): void;
   /** It spent this tick beside somebody else's line. */
   slipped?(b: B): void;
 };
@@ -95,6 +106,10 @@ export function besideALine(f: Floor, b: Bike): boolean {
 
 /** The bar, the extra speed it buys, and the buster running down. */
 function power<B extends Bike>(f: Floor<B>, b: B, dt: number, hooks: Hooks<B>): void {
+  if (b.bustMs > 0) b.bustMs -= dt * 1000;
+  // standing at a wall earns nothing and costs nothing
+  if (b.heldMs > 0) return;
+  b.skid = Math.min(1, b.skid + (dt * 1000) / SKID_REFILL_MS);
   let gain = 0;
   if (b.boosting && b.energy > 0) {
     b.energy = Math.max(0, b.energy - dt / BOOST_SECONDS);
@@ -107,25 +122,51 @@ function power<B extends Bike>(f: Floor<B>, b: B, dt: number, hooks: Hooks<B>): 
   }
   b.extra = gain > 0 ? Math.min(EXTRA_MAX, b.extra + gain * dt) : Math.max(0, b.extra - EXTRA_DECAY * dt);
   b.speed = f.base * (1 + b.extra);
-  if (b.bustMs > 0) b.bustMs -= dt * 1000;
 }
 
-/** The bike reaches the next cell: crash, or claim it and take any waiting turn. */
-function arrive<B extends Bike>(f: Floor<B>, b: B, hooks: Hooks<B>): void {
+/** How long a whole skid is for a bike at this pace whose rider is this far away. */
+export const skidFor = (base: number, pingMs: number): number => (SKID_CELLS * 1000) / base + Math.min(SKID_PING_MAX_MS, Math.max(0, pingMs));
+
+function release<B extends Bike>(b: B, hooks: Hooks<B>): void {
+  if (b.heldMs <= 0) return;
+  b.heldMs = 0;
+  hooks.released?.(b);
+}
+
+/** Another bike that wants the very cell this one does, or has its nose in it: neither may have it. */
+function rivalFor<B extends Bike>(f: Floor<B>, b: B, what: number, nx: number, ny: number): B | null {
+  if (what === WALL) return null;
+  if (what) {
+    const o = f.bikes[what - 1];
+    return o !== b && o.alive && o.x === nx && o.y === ny && (o.dir + 2) % 4 === b.dir ? o : null;
+  }
+  for (const o of f.bikes) if (o !== b && o.alive && o.p >= 1 && o.bustMs <= 0 && o.x + DX[o.dir] === nx && o.y + DY[o.dir] === ny) return o;
+  return null;
+}
+
+/** Ride into the next cell, unless something is there. True when the bike moved or turned. */
+function arrive<B extends Bike>(f: Floor<B>, b: B, hooks: Hooks<B>): boolean {
   const nx = b.x + DX[b.dir];
   const ny = b.y + DY[b.dir];
   const what = cellAt(f, nx, ny);
-  if (what === WALL) return hooks.crash(b, null, 'wall');
-  if (what && b.bustMs <= 0) {
-    const other = f.bikes[what - 1];
-    // two bikes into one cell, nose to nose or in the same instant: both go, and nobody gets the credit
-    const headOn = other !== b && other.alive && other.x === nx && other.y === ny && (other.arrivedAt === f.tick || (other.dir + 2) % 4 === b.dir);
-    if (headOn) {
-      hooks.crash(other, b, 'headon');
-      return hooks.crash(b, other, 'headon');
+  if (what === WALL || (b.bustMs <= 0 && (what || rivalFor(f, b, what, nx, ny)))) {
+    // a turn that is waiting is taken here, in front of it
+    const t = b.queue[0];
+    if (!t || t.at > b.odo + 1 || (t.t !== undefined && f.now < t.t - 2 && b.skid > 0)) return false;
+    b.queue.shift();
+    b.dir = t.d;
+    b.cornerOdo = b.odo;
+    if (b.bustMs <= 0 && cellAt(f, b.x + DX[b.dir], b.y + DY[b.dir])) b.p = 1; // no better that way: still held
+    else {
+      // from the middle of the cell, and as far on as it would be had the turn not come late
+      b.p = t.t === undefined ? 0 : (Math.min(b.lateMs, Math.max(0, f.now - t.t)) / 1000) * b.speed;
+      release(b, hooks);
     }
-    return hooks.crash(b, other, other === b ? 'own' : 'line');
+    hooks.turned(b);
+    return true;
   }
+  release(b, hooks);
+  b.p -= 1;
   b.x = nx;
   b.y = ny;
   b.arrivedAt = f.tick;
@@ -141,6 +182,24 @@ function arrive<B extends Bike>(f: Floor<B>, b: B, hooks: Hooks<B>): void {
     b.cornerOdo = b.odo;
     hooks.turned(b);
   }
+  return true;
+}
+
+/** A held bike with nothing left of its skid is out; two held by each other go together, when both are done. */
+function settle<B extends Bike>(f: Floor<B>, b: B, hooks: Hooks<B>): void {
+  const nx = b.x + DX[b.dir];
+  const ny = b.y + DY[b.dir];
+  const what = cellAt(f, nx, ny);
+  const o = rivalFor(f, b, what, nx, ny);
+  if (o) {
+    if (o.heldMs > 0 && o.skid > 0) return;
+    hooks.crash(o, b, 'headon');
+    return hooks.crash(b, o, 'headon');
+  }
+  if (what === WALL) return hooks.crash(b, null, 'wall');
+  if (!what) return; // it has just come free
+  const by = f.bikes[what - 1];
+  hooks.crash(b, by, by === b ? 'own' : 'line');
 }
 
 /**
@@ -152,7 +211,7 @@ function arrive<B extends Bike>(f: Floor<B>, b: B, hooks: Hooks<B>): void {
 function takeBack<B extends Bike>(f: Floor<B>, b: B, d: number, at: number, hooks: Hooks<B>): boolean {
   const k = b.odo - at;
   if ((b.dir + d) % 2 === 0 || at <= b.cornerOdo || k > b.fresh || b.speed <= 0) return false;
-  if (((k + b.p) / b.speed) * 1000 > b.lateMs) return false;
+  if (((k + b.p) / b.speed) * 1000 + b.heldMs > b.lateMs) return false;
   for (let i = 0; i < k; i++) {
     const cell = b.y * f.w + b.x;
     if (f.occ[cell] === b.idx + 1) {
@@ -164,17 +223,19 @@ function takeBack<B extends Bike>(f: Floor<B>, b: B, d: number, at: number, hook
   }
   b.odo = b.cornerOdo = at;
   b.fresh -= k;
-  b.p += k;
+  // the time it was held is riding it would have done
+  b.p += k + (b.heldMs / 1000) * b.speed;
   b.dir = d;
   hooks.turned(b);
+  release(b, hooks);
   return true;
 }
 
 /** Ask for a turn in the `at`-th cell (0: the next one), be it ahead of the bike or just behind it. False when refused. */
-export function bookTurn<B extends Bike>(f: Floor<B>, b: B, d: number, at: number, hooks: Hooks<B>): boolean {
-  if (at > 0 && at <= b.odo && !b.queue.length && takeBack(f, b, d, at, hooks)) return true;
+export function bookTurn<B extends Bike>(f: Floor<B>, b: B, d: number, at: number, hooks: Hooks<B>, t?: number): boolean {
+  if (t === undefined && at > 0 && at <= b.odo && !b.queue.length && takeBack(f, b, d, at, hooks)) return true;
   const reach = Math.max(TURN_LEAD_MIN_CELLS, Math.ceil(((b.speed || f.base) * TURN_LEAD_MS) / 1000));
-  return queueTurn(b, d, at, reach, TURN_QUEUE_SERVER) > 0;
+  return queueTurn(b, d, at, reach, TURN_QUEUE_SERVER, t) > 0;
 }
 
 /**
@@ -182,13 +243,19 @@ export function bookTurn<B extends Bike>(f: Floor<B>, b: B, d: number, at: numbe
  * replaying up to a moment between two ticks ends on a shorter step (`dt`, in seconds).
  */
 export function stepBikes<B extends Bike>(f: Floor<B>, hooks: Hooks<B>, dt = 1 / TICK_HZ): void {
+  // everybody moves before anybody arrives, so that two bikes into one cell are seen to be two
   for (const b of f.bikes) {
     if (!b.alive) continue;
     power(f, b, dt, hooks);
     b.p += b.speed * dt;
-    while (b.alive && b.p >= 1) {
-      b.p -= 1;
-      arrive(f, b, hooks);
-    }
   }
+  for (const b of f.bikes) {
+    if (!b.alive) continue;
+    while (b.p >= 1 && arrive(f, b, hooks));
+    if (b.p < 1) continue;
+    b.p = 1;
+    b.heldMs += dt * 1000;
+    b.skid = Math.max(0, b.skid - (dt * 1000) / b.skidMs);
+  }
+  for (const b of f.bikes) if (b.alive && b.heldMs > 0 && b.p >= 1 && b.skid <= 0) settle(f, b, hooks);
 }
