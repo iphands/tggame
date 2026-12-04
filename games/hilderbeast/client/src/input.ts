@@ -16,7 +16,8 @@ const MOVE: Record<string, [number, number]> = {
 const BOOST = new Set(['Space', 'ShiftLeft', 'ShiftRight']);
 const ACT = new Set(['KeyE', 'Enter', 'KeyJ', 'KeyF']);
 
-export function createInput(el: HTMLElement, boostPad: HTMLElement, actPad: HTMLElement) {
+/** `onChange` is called from the very handler of every key, finger and pad: a press need not wait for the next frame to be sent. */
+export function createInput(el: HTMLElement, boostPad: HTMLElement, actPad: HTMLElement, onChange: () => void = () => {}) {
   const keys = new Set<string>();
   const knob = h('i');
   const base = h('div', { class: 'stick', hidden: true }, knob);
@@ -34,15 +35,19 @@ export function createInput(el: HTMLElement, boostPad: HTMLElement, actPad: HTML
     if (MOVE[ev.code] || BOOST.has(ev.code) || ACT.has(ev.code)) {
       ev.preventDefault();
       keys.add(ev.code);
+      onChange();
     }
   };
-  const onKeyUp = (ev: KeyboardEvent): void => void keys.delete(ev.code);
+  const onKeyUp = (ev: KeyboardEvent): void => {
+    if (keys.delete(ev.code)) onChange();
+  };
   const letGo = (): void => {
     keys.clear();
     stickId = -1;
     sx = sy = 0;
     padBoost = padAct = false;
     base.hidden = true;
+    onChange();
   };
 
   const onDown = (ev: PointerEvent): void => {
@@ -65,12 +70,14 @@ export function createInput(el: HTMLElement, boostPad: HTMLElement, actPad: HTML
     sx = u.x;
     sy = u.y;
     knob.style.translate = `${sx * STICK_R}px ${sy * STICK_R}px`;
+    onChange();
   };
   const onUp = (ev: PointerEvent): void => {
     if (ev.pointerId !== stickId) return;
     stickId = -1;
     sx = sy = 0;
     base.hidden = true;
+    onChange();
   };
 
   /** A pad is held while a finger (or the mouse button) is down on it; the press never starts the stick. */
@@ -83,8 +90,8 @@ export function createInput(el: HTMLElement, boostPad: HTMLElement, actPad: HTML
     });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) target.addEventListener(type, () => set(false));
   }
-  pad(boostPad, (on) => (padBoost = on));
-  pad(actPad, (on) => (padAct = on));
+  pad(boostPad, (on) => ((padBoost = on), onChange()));
+  pad(actPad, (on) => ((padAct = on), onChange()));
 
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);

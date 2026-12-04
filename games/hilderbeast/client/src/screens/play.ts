@@ -47,8 +47,12 @@ import type { Screen } from './index';
 type BodyView = { id: string; x: number; y: number; flags: number; facing: number };
 type Float = { x: number; y: number; at: number; text: string; color?: string };
 
-/** The stick is sent at most this often; buttons go at once. */
+/** Fine movements of the stick are sent at most this often; a press, a stop, a start or a sharp turn goes at once. */
 const SEND_EVERY_MS = 33;
+/** A turn of the stick sharper than this (the cosine of 30 degrees) does not wait. */
+const SHARP_TURN_DOT = 0.87;
+/** Never more sends than this in a second, whatever the thumb does: the server drops what is over its own limit, silently. */
+const SEND_MAX_PER_S = 90;
 /** And at least this often, so a reconnected socket soon knows where the stick is. */
 const RESEND_MS = 1000;
 /** Rays cast for the edge of what we can see. */
@@ -96,7 +100,7 @@ export function playScreen(): Screen {
   const hud = h('div', { class: 'hud' }, dreadEl, sides, clock, role, chores, count, watching, mini, boostPad, actPad);
   const el = h('section', { class: 'screen play' }, canvas, hud);
 
-  const input = createInput(el, boostPad, actPad);
+  const input = createInput(el, boostPad, actPad, () => pushControls(performance.now()));
   /** `want` is the scale the camera is easing to; `sx`, `sy` are this frame's shake, in CSS pixels. */
   const view = { x: MAP.w / 2, y: MAP.h / 2, scale: 1, want: 1, cw: 1, ch: 1, sx: 0, sy: 0 };
   /** Where our own body is drawn: carried ahead of the server (`predict.ts`), so it answers the thumb at once. */
@@ -104,6 +108,8 @@ export function playScreen(): Screen {
   /** Our own body as the predictor has it this frame, or null with none of ours to steer. */
   let own: Drawn | null = null;
   const sent = { x: 0, y: 0, boost: false, act: false, at: 0 };
+  /** When the last sends went, for the limit on them. */
+  const sentAt: number[] = [];
   const floats: Float[] = [];
   /** How brightly each Beast door is flaring, 0 to 1. */
   const flares = MAP.portals.map(() => 0);
@@ -307,7 +313,29 @@ export function playScreen(): Screen {
     });
   }
 
-  /** Send the controls when they have changed, stamped for the tick our own body takes them on; and draw that body. */
+  /**
+   * Send the controls if they have changed, stamped for the tick our own body takes them on.
+   * Called from the handler of every key and finger, so a press goes the moment it is made, and
+   * once a frame for what was held back (a stick still moving) and the occasional resend.
+   */
+  function pushControls(now: number): void {
+    const edge = edgeNow(now);
+    if (edge === null || !live.me || store.status !== 'connected') return;
+    const ctl = input.read();
+    const buttons = ctl.boost !== sent.boost || ctl.act !== sent.act;
+    const stick = ctl.x !== sent.x || ctl.y !== sent.y;
+    // starting, stopping and turning sharply are what a body is seen to do late; the rest is fine aim
+    const rest = (ctl.x === 0 && ctl.y === 0) !== (sent.x === 0 && sent.y === 0);
+    const sharp = stick && ctl.x * sent.x + ctl.y * sent.y < SHARP_TURN_DOT * Math.hypot(ctl.x, ctl.y) * Math.hypot(sent.x, sent.y);
+    if (!(buttons || rest || sharp || (stick && now - sent.at >= SEND_EVERY_MS) || now - sent.at >= RESEND_MS)) return;
+    while (sentAt.length && sentAt[0] <= now - 1000) sentAt.shift();
+    if (sentAt.length >= SEND_MAX_PER_S) return;
+    sentAt.push(now);
+    Object.assign(sent, ctl, { at: now });
+    send({ type: 'in', x: ctl.x, y: ctl.y, b: ctl.boost ? 1 : 0, a: ctl.act ? 1 : 0, ...pred.press(ctl, edge) });
+  }
+
+  /** Draw our own body where the predictor has it. */
   function steer(now: number): void {
     const id = selfId();
     pushed.x = pushed.y = 0;
@@ -317,13 +345,8 @@ export function playScreen(): Screen {
       self.ready = live.own.ready = false;
       return;
     }
+    pushControls(now);
     const ctl = input.read();
-    const buttons = ctl.boost !== sent.boost || ctl.act !== sent.act;
-    const stick = ctl.x !== sent.x || ctl.y !== sent.y;
-    if (store.status === 'connected' && (buttons || (stick && now - sent.at >= SEND_EVERY_MS) || now - sent.at >= RESEND_MS)) {
-      Object.assign(sent, ctl, { at: now });
-      send({ type: 'in', x: ctl.x, y: ctl.y, b: ctl.boost ? 1 : 0, a: ctl.act ? 1 : 0, ...pred.press(ctl, edge) });
-    }
     own = pred.advance(edge, now);
     if (!own) {
       self.ready = live.own.ready = false;
