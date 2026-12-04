@@ -1,6 +1,6 @@
 /** WebSocket entrypoint (the HTTP side is shared), plus the fixed-rate game loop. */
 import { WebSocket } from 'ws';
-import { createGameServer } from '@tggame/base/server/http';
+import { createGameServer, pingOf } from '@tggame/base/server/http';
 import { fixedLoop } from '@tggame/base/server/loop';
 import { abandonWatch, pump, reclaimSeat, send as sendJson, sendEnvelope, type Peer as BasePeer } from '@tggame/base/server/peers';
 import { Game } from './game.js';
@@ -133,6 +133,8 @@ function broadcast(): void {
   if (!frame) return;
   for (const [ws, peer] of peers) {
     if (!peer.id || ws.readyState !== WebSocket.OPEN) continue;
+    // how late this player sees everybody else: what a catch of theirs is judged by
+    game.notePing(peer.id, pingOf(ws));
     const snap = game.snapFor(peer.id, frame);
     if (snap) ws.send(JSON.stringify(snap));
   }

@@ -32,6 +32,7 @@ import {
   TASK_R,
   TASK_WORK_MS,
   TICK_MS,
+  TRAIL_TICKS,
   tasksNeeded,
   TOUCH_R,
 } from '../../shared/src/constants.js';
@@ -55,6 +56,11 @@ export type Body = Mover & {
   creakMs: number;
   /** Time until this ghost can bump the Beast again. */
   bumpWaitMs: number;
+  /** Where it was at each of the last `TRAIL_TICKS` ticks (a ring: see `World.seen`). */
+  trailX: Float64Array;
+  trailY: Float64Array;
+  /** How many ticks ago its player saw what is on their screen now; 0 for a bot. */
+  view: number;
 };
 
 export type Pill = Spot & { on: boolean; backMs: number };
@@ -83,6 +89,8 @@ export class World {
   /** Time played, countdown not included: so many steps of a tick each, exactly. */
   timeMs = 0;
   steps = 0;
+  /** Where in each body's ring of past places the present is written. */
+  private ring = 0;
   /** Bumped whenever somebody changes side, so the game knows to tell everyone. */
   sidesRev = 0;
 
@@ -146,6 +154,9 @@ export class World {
         flingX: 0,
         flingY: 0,
         bumpWaitMs: 0,
+        trailX: new Float64Array(TRAIL_TICKS).fill(at.x),
+        trailY: new Float64Array(TRAIL_TICKS).fill(at.y),
+        view: 0,
         out: false,
         ghost: false,
       });
@@ -208,6 +219,7 @@ export class World {
   step(rng: Rng): void {
     this.timeMs = ++this.steps * TICK_MS;
     for (const b of this.bodies) this.stepBody(b);
+    this.remember();
     this.stepTraps();
     this.bumpBeasts();
     this.catchCousins();
@@ -222,6 +234,39 @@ export class World {
   /** A tick in which the round stands still (a catch is being shown, the count before the start): nothing moves, and a press made now is not kept. */
   rest(): void {
     for (const b of this.bodies) endTick(b);
+    // the past fills up with where everybody stands: that is what every screen shows meanwhile
+    this.remember();
+  }
+
+  /** Note where everybody is this tick. */
+  private remember(): void {
+    this.ring = (this.ring + 1) % TRAIL_TICKS;
+    for (const b of this.bodies) {
+      b.trailX[this.ring] = b.x;
+      b.trailY[this.ring] = b.y;
+    }
+  }
+
+  /**
+   * Where `viewer`'s own screen shows `b` right now: where `b` was as long ago as that player
+   * sees everybody else late (their round trip, and the moment others are drawn behind). A catch
+   * or a bump is judged against this, so that touching what you see counts. A bot sees the present.
+   */
+  seen(b: Body, viewer: Body): Spot {
+    const i = (this.ring - Math.min(viewer.view, TRAIL_TICKS - 1) + TRAIL_TICKS) % TRAIL_TICKS;
+    return { x: b.trailX[i], y: b.trailY[i] };
+  }
+
+  /** How late a player sees everybody else, in ticks (`viewTicks`); 0 for a body nobody far away is steering. */
+  setView(id: string, ticks: number): void {
+    const b = this.body(id);
+    if (b) b.view = Math.max(0, ticks);
+  }
+
+  /** A body was put somewhere by hand (a test server's forced catch): it has always been there. */
+  settle(b: Body): void {
+    b.trailX.fill(b.x);
+    b.trailY.fill(b.y);
   }
 
   /** May this body act on its own right now? */
@@ -242,7 +287,10 @@ export class World {
     if (did & DID_STEER && b.role === 'beast') this.enterPortal(b);
   }
 
-  /** A Beast that touches a Cousin, with no wall between, has caught them. One each per tick. */
+  /**
+   * A Beast that touches a Cousin, with no wall between, has caught them. One each per tick. It is
+   * judged by what the Beast saw (`seen`): she is far from the server too, and sees them late.
+   */
   private catchCousins(): void {
     for (const beast of this.bodies) {
       if (beast.role !== 'beast' || beast.catchWaitMs > 0 || !this.free(beast)) continue;
@@ -251,8 +299,10 @@ export class World {
       // `<` keeps the earlier seat on a tie, so the outcome never depends on chance
       for (const c of this.bodies) {
         if (c.role !== 'cousin' || c.out || c.ghost) continue;
-        const d = Math.hypot(c.x - beast.x, c.y - beast.y);
-        if (d < bestD && sees(this.map, beast.x, beast.y, c.x, c.y)) {
+        // where she is now, against where her own screen shows them: touching what you see counts
+        const at = this.seen(c, beast);
+        const d = Math.hypot(at.x - beast.x, at.y - beast.y);
+        if (d < bestD && sees(this.map, beast.x, beast.y, at.x, at.y)) {
           best = c;
           bestD = d;
         }
@@ -336,7 +386,8 @@ export class World {
   private bumpBeasts(): void {
     for (const g of this.bodies) {
       if (!g.ghost || g.out || g.flingMs > 0 || g.bumpWaitMs > 0) continue;
-      const beast = this.bodies.find((b) => b.role === 'beast' && this.free(b) && Math.hypot(b.x - g.x, b.y - g.y) <= TOUCH_R);
+      // (the ghost's own screen decides, as a Beast's does for a catch)
+      const beast = this.bodies.find((b) => b.role === 'beast' && this.free(b) && Math.hypot(this.seen(b, g).x - g.x, this.seen(b, g).y - g.y) <= TOUCH_R);
       if (!beast) continue;
       // from the ghost to the Beast; a ghost right on top of her shoves the way it faces
       let dx = beast.x - g.x;

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BASE_SPEED, BEAST_BOOST_COOLDOWN_MS, BEAST_BOOST_MS, CATCH_COOLDOWN_MS, CONVERT_MS, ENERGY_MAX, ENERGY_START,
   DASH_COOLDOWN_MS, DASH_MS, PORTALS_ON, DASH_SPEED, F_BOOST, F_CONVERT, F_DASH, F_HURT, F_SLOW, GOO_SPEED, HURT_SPEED, SPIKE_CYCLE_MS, SPIKE_ENERGY, SPIKE_UP_AT_MS, SPIKE_WARN_AT_MS, NOISE_EVERY_MS, PILL_BACK_MS, PILL_ENERGY, PORTAL_COOLDOWN_MS, PORTAL_TRANSIT_MS, ROLE,
-  MAX_PLAYERS, TASK_WORK_MS, TICK_MS, TILE, tasksNeeded,
+  MAX_PLAYERS, TASK_WORK_MS, TICK_MS, TILE, TOUCH_R, TRAIL_TICKS, VIEW_INTERP_MS, VIEW_LAG_MAX_MS, tasksNeeded, viewTicks,
 } from '../shared/src/constants';
 import { T_WALL, kindAt, parseMap, spikesAt } from '../shared/src/map';
 import { MAP } from '../shared/src/maps';
@@ -168,6 +168,67 @@ describe('catching', () => {
     expect(c.role).toBe('cousin');
     steps(w, 800);
     expect(c.role).toBe('beast');
+  });
+});
+
+describe('a catch is judged by what the Beast saw', () => {
+  /** A Cousin running along the bottom of the yard, and a Beast whose player is `ping` ms away stood where they were `ago` ticks back. */
+  const chase = (ping: number, ago: number, more: (w: World) => void = () => {}) => {
+    const w = world(['beast', 'a', 'c'], 'last', YARD);
+    const beast = place(w, 'beast', ...at(8, 1));
+    const a = place(w, 'a', ...at(1, 4));
+    place(w, 'c', ...at(9, 1));
+    for (const b of w.bodies) w.settle(b);
+    beast.catchWaitMs = 1e9; // not yet
+    w.setView('beast', ping < 0 ? 0 : viewTicks(ping));
+    w.setInput('a', 1, 0, false, false);
+    const was: number[] = [];
+    for (let i = 0; i < 45; i++) {
+      w.step(seeded(9));
+      was.push(a.x);
+    }
+    place(w, 'beast', was[was.length - ago], a.y);
+    beast.catchWaitMs = 0;
+    more(w);
+    w.step(seeded(9));
+    return { w, a, beast };
+  };
+
+  it('a player far away catches a running Cousin by touching where their screen shows them', () => {
+    expect(chase(250, 18).a.role).toBe('beast');
+    // a bot, who sees the present, is a body and a half short there
+    expect(chase(-1, 18).a.role).toBe('cousin');
+    expect(chase(-1, 1).a.role).toBe('beast');
+  });
+  it('and not by touching where they really are, which that player cannot see', () => {
+    expect(chase(250, 1).a.role).toBe('cousin');
+  });
+  it('is the same at any distance for a Cousin standing still', () => {
+    for (const ping of [0, 100, 250, 900]) {
+      const w = world(['beast', 'a', 'c'], 'last', YARD);
+      const beast = place(w, 'beast', ...at(3, 4));
+      const a = place(w, 'a', beast.x + TOUCH_R - 2, beast.y);
+      for (const b of w.bodies) w.settle(b);
+      w.setView('beast', viewTicks(ping));
+      steps(w, TICK_MS);
+      expect(a.role, `${ping} ms`).toBe('beast');
+    }
+  });
+  it('looks back no further than 300 ms, however far away the player is', () => {
+    expect(viewTicks(0)).toBe(Math.round(VIEW_INTERP_MS / TICK_MS));
+    expect(viewTicks(5000)).toBe(Math.round(VIEW_LAG_MAX_MS / TICK_MS));
+    expect(viewTicks(5000)).toBeLessThan(TRAIL_TICKS);
+    expect(chase(5000, 18).a.role).toBe('beast');
+    expect(chase(5000, 30).a.role).toBe('cousin');
+  });
+  it('does not catch somebody who has got out since', () => {
+    expect(chase(250, 18, (w) => void (w.body('a')!.out = true)).a.role).toBe('cousin');
+  });
+  it('after a pause everybody has long been where they stand: nothing from before it counts', () => {
+    const { a } = chase(250, 18, (w) => {
+      for (let i = 0; i < 40; i++) w.rest();
+    });
+    expect(a.role).toBe('cousin');
   });
 });
 

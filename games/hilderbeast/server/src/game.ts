@@ -19,6 +19,7 @@ import {
   TICK_MS,
   TILE,
   tasksFor,
+  viewTicks,
 } from '../../shared/src/constants.js';
 import type { GameMap, Spot } from '../../shared/src/map.js';
 import { MAPS } from '../../shared/src/maps.js';
@@ -73,6 +74,8 @@ export class Game extends Roster<Player> {
   /** Ticks left of the pause while a catch is shown, and how many catches have been shown. */
   private holdTicks = 0;
   private shown = 0;
+  /** Each seat's round trip as the server measured it, in ms. */
+  private pings = new Map<string, number>();
   /** Each human's stamped controls, waiting for the ticks they name. */
   private lines = new Map<string, Line<Ctl>>();
   private bots = new Bots();
@@ -119,6 +122,7 @@ export class Game extends Roster<Player> {
     if (this.phase === 'lobby' || this.phase === 'finale' || p.spectator) this.remove(id);
     else {
       p.connected = false;
+      this.world?.setView(id, 0);
       // what it had waiting was for hands that are gone: the bot takes over from here
       const line = this.lines.get(id);
       if (line) line.queue.length = 0;
@@ -221,8 +225,20 @@ export class Game extends Roster<Player> {
     if (this.phase !== 'play' || !world || !beast || !cousin) return false;
     cousin.x = beast.x + 10;
     cousin.y = beast.y;
+    world.settle(cousin);
     beast.catchWaitMs = 0;
     return true;
+  }
+
+  /**
+   * The seat's round trip, as the server measured it (never what the page claims): how late that
+   * player sees everybody else, which is what a catch of theirs is judged by.
+   */
+  notePing(id: string, rttMs: number): void {
+    this.pings.set(id, rttMs);
+    const p = this.players.get(id);
+    // a body the bot is driving for somebody who dropped off sees the present, as any bot does
+    this.world?.setView(id, p && !p.bot && p.connected ? viewTicks(rttMs) : 0);
   }
 
   /**

@@ -433,6 +433,18 @@ describe('controls that name their tick', () => {
     expect(beast.dashMs).toBeLessThanOrEqual(0);
   });
 
+  it("a player's round trip decides how late they see the others, until a bot takes over", () => {
+    const { g, w } = started(3);
+    const c = w.cousins()[0];
+    expect(c.view).toBe(0);
+    g.notePing(c.id, 250);
+    expect(c.view).toBe(18);
+    g.drop(c.id);
+    expect(c.view).toBe(0);
+    g.notePing(c.id, 250); // (a last word from the socket on its way out)
+    expect(c.view).toBe(0);
+  });
+
   it('are forgotten when the player goes, drops off or comes back on a new page', () => {
     const { g, w, tokens, ids } = started(4);
     const c = w.cousins()[0];

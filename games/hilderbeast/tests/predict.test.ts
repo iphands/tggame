@@ -6,7 +6,7 @@ import { seat } from '@tggame/base/testing/party';
 import { Predictor, type Ctl, type Drawn } from '../client/src/predict';
 import { Game } from '../server/src/game';
 import { DID_BURST, DID_DASH } from '../shared/src/body';
-import { BEAST_BOOST_MS, CUTSCENE_MS, ENERGY_MAX, F_BEAST, F_BOOST, F_CONVERT, F_DASH, F_HURT, TICK_MS, TILE } from '../shared/src/constants';
+import { BEAST_BOOST_MS, CUTSCENE_MS, ENERGY_MAX, F_BEAST, F_BOOST, F_CONVERT, F_DASH, F_HURT, TICK_MS, TILE, TOUCH_R } from '../shared/src/constants';
 import { MAP } from '../shared/src/maps';
 import type { ClientMessage, SnapMessage } from '../shared/src/protocol';
 import type { Fx } from '../shared/src/types';
@@ -48,7 +48,7 @@ function rig(o: Opts) {
   const pred = new Predictor((did) => dids.push(did));
   pred.setRound(MAP, 1, w.exits);
   pred.seedLead(line.rttMs, 0);
-  const buffer = new SnapshotBuffer<{ simTimeMs: number }>();
+  const buffer = new SnapshotBuffer<SnapMessage>();
   const truth = new Map<number, { x: number; y: number }>();
   const frames: Drawn[] = [];
   const fx: Fx[] = [];
@@ -103,7 +103,7 @@ function rig(o: Opts) {
     }
     return worst;
   };
-  return { g, w, me, others, body, line, pred, dids, frames, fx, frame, run, worstMiss };
+  return { buffer, g, w, me, others, body, line, pred, dids, frames, fx, frame, run, worstMiss };
 }
 
 /** Run about the Hall and out of it: every way, stops, both buttons. */
@@ -284,4 +284,32 @@ describe('what our own body cannot know ahead', () => {
     dance(r, 1);
     expect(r.pred.net.corrections).toBe(before);
   });
+});
+
+describe("a catch, on the Beast's own screen", () => {
+  for (const lagMs of [2, 60, 125]) {
+    it(`comes as the two touch there (${2 * lagMs} ms away)`, () => {
+      const r = rig({ lagMs, jitterMs: lagMs > 2 ? 20 : 0, as: 'beast', n: 3 });
+      r.g.notePing(r.me, r.line.rttMs);
+      const cousin = place(r.w, r.others[0], r.body.x - 190, r.body.y);
+      r.w.settle(cousin);
+      r.run(700, NONE);
+      // she stands, and a Cousin runs past her
+      r.g.input(cousin.id, 1, 0, false, false);
+      const gaps: { tick: number; gap: number }[] = [];
+      let caught = -1;
+      for (let i = 0; i < 160; i++) {
+        const now = r.line.now;
+        const own = r.frame(NONE);
+        const br = r.buffer.bracket(now);
+        const a = br?.a.bodies.find((o) => o[0] === cousin.id);
+        const b = br?.b.bodies.find((o) => o[0] === cousin.id);
+        if (own && br && a && b) gaps.push({ tick: own.tick, gap: Math.hypot(a[1] + (b[1] - a[1]) * br.alpha - own.x, b[2] - own.y) });
+        if (caught < 0 && cousin.role === 'beast') caught = r.g.tick;
+      }
+      expect(caught).toBeGreaterThan(0);
+      const then = gaps.reduce((p, q) => (Math.abs(q.tick - caught) < Math.abs(p.tick - caught) ? q : p));
+      expect(Math.abs(then.gap - TOUCH_R)).toBeLessThan(10);
+    });
+  }
 });

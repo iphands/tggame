@@ -3,6 +3,8 @@
 // ---- the loop
 
 /** 60 ticks a second, a snapshot every other tick. */
+import { TICK_HZ } from '@tggame/base/shared/loop';
+
 export { SNAP_EVERY_TICKS, TICK_HZ, TICK_MS } from '@tggame/base/shared/loop';
 
 // ---- the table
@@ -110,6 +112,17 @@ export const DASH_SPEED = 2;
 export const DASH_COOLDOWN_MS = 4000;
 /** Every catch stops the round, for everyone, while it is shown. */
 export const CUTSCENE_MS = 4000;
+
+// ---- a catch is judged by what the Beast saw
+
+/** Everybody else is drawn this far behind the newest word of them, to move smoothly: even next to the server, that is what a player sees. */
+export const VIEW_INTERP_MS = 75;
+/** And a round trip older than that, for a player far away; but never more than this in all. */
+export const VIEW_LAG_MAX_MS = 300;
+/** How many ticks of where each body was are kept: more than the most anyone is looked back by. */
+export const TRAIL_TICKS = 32;
+/** How many ticks ago a player with this round trip saw what is on their screen now. */
+export const viewTicks = (pingMs: number): number => Math.round((Math.min(VIEW_LAG_MAX_MS, Math.max(0, pingMs) + VIEW_INTERP_MS) * TICK_HZ) / 1000);
 /** Once the round goes on, the Cousin just caught stands frozen and harmless for this long, then is a Beast. */
 export const CONVERT_MS = 1200;
 
