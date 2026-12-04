@@ -51,6 +51,9 @@ function text(scene: Phaser.Scene, x: number, y: number, s: string, size: number
     .setResolution(TEXT_RES);
 }
 
+/** What the menu button takes of the top right corner on a touch screen (`.game-buttons` in `platformer.css`), in HUD units. */
+const MENU_CORNER = 96;
+
 export class Hud {
   private timer: Phaser.GameObjects.Text;
   private center: Phaser.GameObjects.Text;
@@ -236,14 +239,16 @@ export class Hud {
     const k = this.k;
     const ch = compact ? 44 : 58; // card-local units (the card is scaled by k)
     const gap = 8;
-    const cw = Math.min((compact ? 138 : 168) * k, (ARENA.width - 24 - gap * (perRow - 1)) / perRow); // screen px
+    // on touch screens the cards are at the top, where the menu button has the right-hand corner
+    const room = ARENA.width - (this.cardsTop ? MENU_CORNER : 12);
+    const cw = Math.min((compact ? 138 : 168) * k, (room - 12 - gap * (perRow - 1)) / perRow); // screen px
     const chS = ch * k;
     active.forEach((p, i) => {
       const row = Math.floor(i / perRow);
       const col = i % perRow;
       const inRow = Math.min(perRow, n - row * perRow);
       const total = inRow * cw + (inRow - 1) * gap;
-      const x = (ARENA.width - total) / 2 + col * (cw + gap);
+      const x = Math.min((ARENA.width - total) / 2, room - total) + col * (cw + gap);
       const y = this.cardsTop ? 6 + row * (chS + 4) : ARENA.height - (rows - row) * (chS + 6) - 2;
       const card = this.makeCard(p, x, y, cw / k, ch, p.id === selfId, compact);
       card.root.setScale(k);
@@ -277,9 +282,10 @@ export class Hud {
     const dmg = text(s, dmgX, compact ? 17 : 22, '0%', compact ? 20 : 26, '#ffffff', 5).setData('x', dmgX);
     root.add(dmg);
     const pips: Phaser.GameObjects.Image[] = [];
+    const tight = w < 115; // a full row of cards on a phone: the lives must not run into the number
     for (let i = 0; i < MATCH.stocks; i++) {
       // compact pips so 5 lives fit beside the damage number (tinted images, not shapes)
-      const pip = s.add.image(w - 10 - i * 8.5, h - 8, 'pip').setTint(hexNum(p.color));
+      const pip = s.add.image(w - (tight ? 7 : 10) - i * (tight ? 5.5 : 8.5), h - 8, 'pip').setScale(tight ? 0.7 : 1).setTint(hexNum(p.color));
       pips.push(pip);
       root.add(pip);
     }
