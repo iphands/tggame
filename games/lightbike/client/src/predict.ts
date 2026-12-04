@@ -17,15 +17,15 @@
  * Pure: no DOM, and every clock is passed in.
  */
 import { SnapshotBuffer } from '@tggame/base/client/interp';
-import { FLAG_BOOST, FLAG_BUST_SHIFT, SHRINK_AFTER_MS, SHRINK_EVERY_MS, TICK_MS } from '../../shared/src/constants';
+import { FLAG_BOOST, FLAG_BUST_SHIFT, LATE_MAX_MS, SHRINK_AFTER_MS, SHRINK_EVERY_MS, TICK_MS } from '../../shared/src/constants';
 import type { Rect } from '../../shared/src/arenas';
 import { solidGrid } from '../../shared/src/arenas';
 import type { ArenaMessage, SnapMessage } from '../../shared/src/protocol';
-import { WALL, cellAt, stepBikes, type Bike, type Floor, type Hooks } from '../../shared/src/ride';
+import { WALL, bookTurn, cellAt, stepBikes, type Bike, type Floor, type Hooks } from '../../shared/src/ride';
 import { DX, DY, queueTurn, relative, type Rider, type Turn } from '../../shared/src/sim';
 import type { How } from '../../shared/src/types';
 import { buildGrid, wallRim } from './grid';
-import { RideClock, leadFor } from './lead';
+import { LeadSteer, RideClock, leadFor } from './lead';
 
 /** Never ride a snapshot on by more than this: beyond it the line has stalled, and everything stands. */
 export const REPLAY_MAX_MS = 700;
@@ -92,8 +92,6 @@ type Riding = Bike & {
   stuck: boolean;
   /** Corners it made since the snapshot: x, y pairs. */
   made: number[];
-  /** The cell count at its newest corner. */
-  cornerOdo: number;
 };
 
 /** Where a bike is at one moment of a replay, in cells (the middle of cell 0 is 0.5). */
@@ -159,7 +157,8 @@ export class Predictor {
   leadMs = 0;
   onEvent: ((e: FloorEvent) => void) | null = null;
   /** For the net graph and for tests. */
-  readonly net = { leadMs: 0, corrections: 0, lastCells: 0, worstCells: 0, cuts: 0 };
+  readonly net = { leadMs: 0, corrections: 0, lastCells: 0, worstCells: 0, cuts: 0, late: 0 };
+  private readonly steer = new LeadSteer();
 
   private solid: Uint8Array = new Uint8Array(0);
   private grids: Uint8Array[] = [new Uint8Array(0), new Uint8Array(0)];
@@ -264,6 +263,8 @@ export class Predictor {
     if (msg.you) {
       ack = msg.you[0];
       this.energy = msg.you[2] / 100;
+      if (msg.you[1] !== null) this.steer.told(msg.you[1]);
+      this.net.late = this.steer.late;
     }
     if (msg.go !== undefined) this.goMs = msg.go;
     this.ended = msg.end !== undefined;
@@ -272,7 +273,7 @@ export class Predictor {
     const grid = this.grids[this.drawnFrom?.grid === this.grids[0] ? 1 : 0];
     buildGrid(this.solid, this.w, this.h, this.ring, this.laid(), grid);
     const bikes: Line[] = [];
-    for (const l of this.lines.values()) if (l.seen === this.snapNo && !l.dead) bikes.push({ ...l, queue: l.queue.map((t) => ({ ...t })) });
+    for (const l of this.lines.values()) if (l.seen === this.snapNo && !l.dead) bikes.push({ ...l, pts: l.pts.slice(-2), queue: l.queue.map((t) => ({ ...t })) });
     this.scene = { simMs: msg.simTimeMs, go: msg.go ?? -Infinity, age: msg.age, rate: msg.rate ?? 1, ring: this.ring, grid, bikes, ack, energy: this.energy };
   }
 
@@ -339,7 +340,7 @@ export class Predictor {
     this.lastAt = localNow;
     const mine = scene.bikes.some((b) => b.id === this.selfId);
     // with no bike of our own there is nothing to be ahead for
-    this.leadMs = mine ? leadFor(rttMs, this.buffer.jitterMs) * 1000 : 0;
+    this.leadMs = mine ? leadFor(rttMs, this.buffer.jitterMs) * 1000 + this.steer.extraMs : 0;
     this.net.leadMs = this.leadMs;
     const edgeMs = this.edgeClock.read(localNow, edgeRaw);
     const tipMs = Math.max(edgeMs, this.tipClock.read(localNow, edgeRaw + this.leadMs));
@@ -431,8 +432,8 @@ export class Predictor {
     for (const l of s.bikes) {
       const own = l.id === this.selfId;
       const queue = l.queue.map((t) => ({ ...t }));
-      // our own turns the server had not had when it said this
-      if (own) for (const t of this.sent) if (t.seq > s.ack) queue.push({ d: t.d, at: t.at });
+      const n = l.pts.length;
+      const straight = Math.abs(l.x - l.pts[n - 2]) + Math.abs(l.y - l.pts[n - 1]);
       const b: Riding = {
         id: l.id,
         idx: l.idx,
@@ -453,7 +454,9 @@ export class Predictor {
         flags: l.flags,
         stuck: false,
         made: [],
-        cornerOdo: 0,
+        cornerOdo: l.odo - straight,
+        fresh: straight,
+        lateMs: LATE_MAX_MS,
       };
       riding.push(b);
       bikes[l.idx] = b;
@@ -468,11 +471,12 @@ export class Predictor {
         b.stuck = true;
         b.p = 1;
       },
-      turned: (b) => {
-        b.made.push(b.x, b.y);
-        b.cornerOdo = b.odo;
-      },
+      turned: (b) => b.made.push(b.x, b.y),
     };
+    // our own turns the server had not had when it said this: one it will get late is taken back
+    // to its cell here too, as it will be there
+    const me = riding.find((b) => b.id === this.selfId);
+    if (me) for (const t of this.sent) if (t.seq > s.ack) bookTurn(f, me, t.d, t.at, hooks);
     let ring = s.ring;
     let age = s.age;
     let cursor = Math.max(s.simMs, s.go);
@@ -524,5 +528,5 @@ export class Predictor {
 /** A place in the floor's list of bikes for somebody who is not riding. */
 const GONE: Riding = {
   id: '', idx: 0, x: -1, y: -1, dir: 0, p: 0, odo: 0, queue: [], alive: false, energy: 0, extra: 0, speed: 0,
-  boosting: false, bustMs: 0, slipping: false, arrivedAt: -1, flags: 0, stuck: false, made: [], cornerOdo: 0,
+  boosting: false, bustMs: 0, slipping: false, arrivedAt: -1, flags: 0, stuck: false, made: [], cornerOdo: 0, fresh: 0, lateMs: 0,
 };

@@ -46,6 +46,7 @@ function rig(o: Opts) {
   const rand = seeded((o.seed ?? 3) + 100);
   const jitter = o.jitterMs ?? 0;
   const rtt = 2 * o.lagMs + jitter;
+  g.notePing(a, rtt);
 
   let now = 0;
   let rideFrom = -1;
@@ -188,6 +189,17 @@ describe('our own bike, ridden ahead of a server a trip away', () => {
     for (let i = 1; i < r.frames.length; i++) expect(r.frames[i].path - r.frames[i - 1].path).toBeLessThan(0.4);
     expect(r.pred.net.corrections).toBe(0);
     expect(r.worstMiss()).toBeLessThan(0.3);
+  });
+
+  it('turns where it was turned even when the turn sat in a stall', () => {
+    // the first turn is made about 1.9 s in, and gets stuck on its way
+    const r = rig({ lagMs: 125, jitterMs: 20, stall: [1900, 2200] });
+    r.run(COUNTDOWN_MS + 9000);
+    const bike = r.w.bike(r.a)!;
+    expect(bike.alive).toBe(true);
+    expect(bike.pts.slice(0, 8)).toEqual([6, 6, 36, 6, 36, 26, 12, 26]);
+    expect(r.pred.net.corrections).toBe(0);
+    expect(r.pred.net.late).toBeGreaterThan(0);
   });
 
   it('stays where it was drawn when the round is decided', () => {

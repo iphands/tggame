@@ -12,8 +12,11 @@ import {
   SLIP_GAIN,
   SLIP_REACH,
   TICK_HZ,
+  TURN_LEAD_MIN_CELLS,
+  TURN_LEAD_MS,
+  TURN_QUEUE_SERVER,
 } from './constants.js';
-import { DX, DY, arriveAndTurn, type Rider } from './sim.js';
+import { DX, DY, arriveAndTurn, queueTurn, type Rider } from './sim.js';
 import type { How } from './types.js';
 
 /** What a cell holds: 0 for nothing, `WALL`, or 1 + the index of the bike whose line runs through it. */
@@ -35,6 +38,11 @@ export type Bike = Rider & {
   slipping: boolean;
   /** The tick it last arrived in a cell. */
   arrivedAt: number;
+  /** The cell count at its newest corner, and how many cells in a row it has laid line in since it last crossed one. */
+  cornerOdo: number;
+  fresh: number;
+  /** A turn this late (in ms) is still taken where it was made. */
+  lateMs: number;
 };
 
 export type Floor<B extends Bike = Bike> = {
@@ -58,6 +66,8 @@ export type Hooks<B extends Bike = Bike> = {
   turned(b: B): void;
   /** It laid a cell of line. */
   claimed?(b: B): void;
+  /** A turn that came late took it off this cell again, which is now empty. */
+  freed?(b: B, cell: number): void;
   /** Busting, it rode into a cell of somebody else's line, which stays theirs. */
   crossed?(b: B, cell: number): void;
   /** It spent this tick beside somebody else's line. */
@@ -121,9 +131,50 @@ function arrive<B extends Bike>(f: Floor<B>, b: B, hooks: Hooks<B>): void {
   b.arrivedAt = f.tick;
   if (!what) {
     f.occ[ny * f.w + nx] = b.idx + 1;
+    b.fresh++;
     hooks.claimed?.(b);
-  } else if (what !== b.idx + 1) hooks.crossed?.(b, ny * f.w + nx);
-  if (arriveAndTurn(b)) hooks.turned(b);
+  } else {
+    b.fresh = 0;
+    if (what !== b.idx + 1) hooks.crossed?.(b, ny * f.w + nx);
+  }
+  if (arriveAndTurn(b)) {
+    b.cornerOdo = b.odo;
+    hooks.turned(b);
+  }
+}
+
+/**
+ * A turn for a cell the bike has already left: take the bike back there, turn it, and let it ride
+ * the same distance the new way (on the next step, so a second turn right behind this one is in
+ * time). Only this bike moves, only along the straight it is on, and only over cells it laid
+ * itself. Nobody who hit the line it takes back is brought back. False when it is too late.
+ */
+function takeBack<B extends Bike>(f: Floor<B>, b: B, d: number, at: number, hooks: Hooks<B>): boolean {
+  const k = b.odo - at;
+  if ((b.dir + d) % 2 === 0 || at <= b.cornerOdo || k > b.fresh || b.speed <= 0) return false;
+  if (((k + b.p) / b.speed) * 1000 > b.lateMs) return false;
+  for (let i = 0; i < k; i++) {
+    const cell = b.y * f.w + b.x;
+    if (f.occ[cell] === b.idx + 1) {
+      f.occ[cell] = 0;
+      hooks.freed?.(b, cell);
+    }
+    b.x -= DX[b.dir];
+    b.y -= DY[b.dir];
+  }
+  b.odo = b.cornerOdo = at;
+  b.fresh -= k;
+  b.p += k;
+  b.dir = d;
+  hooks.turned(b);
+  return true;
+}
+
+/** Ask for a turn in the `at`-th cell (0: the next one), be it ahead of the bike or just behind it. False when refused. */
+export function bookTurn<B extends Bike>(f: Floor<B>, b: B, d: number, at: number, hooks: Hooks<B>): boolean {
+  if (at > 0 && at <= b.odo && !b.queue.length && takeBack(f, b, d, at, hooks)) return true;
+  const reach = Math.max(TURN_LEAD_MIN_CELLS, Math.ceil(((b.speed || f.base) * TURN_LEAD_MS) / 1000));
+  return queueTurn(b, d, at, reach, TURN_QUEUE_SERVER) > 0;
 }
 
 /**

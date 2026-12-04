@@ -77,7 +77,55 @@ describe('a turn booked for a cell', () => {
     expect([a.x, a.y, a.dir, a.odo]).toEqual([8, 5, 1, 3]);
   });
 
-  it('is taken in the next cell when that cell is already behind the bike', () => {
+  it('is taken back to its cell when it comes late, as late as the line explains', () => {
+    const { w, stats } = floor();
+    const a = place(w, 'a', 5, 5, 0);
+    park(w, 'b');
+    w.setPing('a', 250);
+    ride(w, 'a', 4);
+    const path = a.odo + a.p;
+    w.turn('a', 1, 2);
+    steps(w, 1);
+    // as if it had turned at 7,5 all along: same distance ridden, the cells beyond free again
+    expect([a.x, a.y, a.dir]).toEqual([7, 7, 1]);
+    expect(a.odo + a.p).toBeCloseTo(path + PACE_SPEED.normal / TICK_HZ);
+    expect([w.at(7, 5), w.at(8, 5), w.at(9, 5)]).toEqual([a.idx + 1, 0, 0]);
+    expect(a.pts).toEqual([5, 5, 7, 5]);
+    expect(stats.get('a')!.cells).toBe(4);
+  });
+
+  it('takes two late turns that come together, and never goes back past a corner', () => {
+    const { w } = floor();
+    const a = place(w, 'a', 5, 5, 0);
+    park(w, 'b');
+    w.setPing('a', 250);
+    ride(w, 'a', 4);
+    w.turn('a', 1, 2);
+    w.turn('a', 2, 3);
+    steps(w, 1);
+    expect(a.pts).toEqual([5, 5, 7, 5, 7, 6]);
+    expect([a.x, a.y, a.dir]).toEqual([6, 6, 2]);
+    w.turn('a', 1, 2); // that corner is made
+    expect(a.pts.length).toBe(6);
+  });
+
+  it('is not taken back over a line it busted through, nor is anybody brought back to life', () => {
+    const { w } = floor(['a', 'b', 'c'], ALL_ON);
+    const a = place(w, 'a', 5, 5, 0);
+    place(w, 'b', 2, 28, 0);
+    const c = place(w, 'c', 8, 3, 1);
+    c.alive = false;
+    line(w, 'b', 7, 0, 7, 10);
+    w.setPing('a', 250);
+    w.bust('a');
+    ride(w, 'a', 3);
+    w.turn('a', 1, 1);
+    expect([a.x, a.dir]).toEqual([8, 0]);
+    expect(w.at(7, 5)).toBe(w.bike('b')!.idx + 1);
+    expect(c.alive).toBe(false);
+  });
+
+  it('is taken in the next cell when that cell is too long behind the bike', () => {
     const { w } = floor();
     const a = place(w, 'a', 5, 5, 0);
     park(w, 'b');

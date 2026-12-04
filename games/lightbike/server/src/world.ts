@@ -9,19 +9,17 @@ import {
   FLAG_BUST,
   FLAG_BUST_SHIFT,
   FLAG_SLIP,
+  LATE_BASE_MS,
+  LATE_MAX_MS,
   PACE_SPEED,
   POINTS_CUT_OFF,
   POINTS_OUTLIVE,
   SHRINK_AFTER_MS,
   SHRINK_EVERY_MS,
   TICK_MS,
-  TURN_LEAD_MIN_CELLS,
-  TURN_LEAD_MS,
-  TURN_QUEUE_SERVER,
 } from '../../shared/src/constants.js';
 import { solidGrid, spawns, type Arena } from '../../shared/src/arenas.js';
-import { WALL, cellAt, stepBikes, type Bike as Riding, type Floor, type Hooks } from '../../shared/src/ride.js';
-import { queueTurn } from '../../shared/src/sim.js';
+import { WALL, bookTurn, cellAt, stepBikes, type Bike as Riding, type Floor, type Hooks } from '../../shared/src/ride.js';
 import type { BikeSnap, Fx, How, PlayerStats, Settings, TrailInit, You } from '../../shared/src/types.js';
 import { shuffle, type Rng } from '@tggame/base/party/roster';
 
@@ -80,6 +78,10 @@ export class World implements Floor<Bike> {
       this.fx.push(['c', b.id, b.x, b.y]);
     },
     claimed: (b) => this.stats.get(b.id)!.cells++,
+    freed: (b, cell) => {
+      this.stats.get(b.id)!.cells--;
+      this.handOver(cell);
+    },
     crossed: (b, cell) => this.crossings.push([cell, b.idx + 1]),
     slipped: (b) => this.stats.get(b.id)!.shaves++,
   };
@@ -102,7 +104,7 @@ export class World implements Floor<Bike> {
       const [x, y, dir] = places[idx];
       const bike: Bike = {
         id, idx, x, y, dir, p: 0, odo: 0, queue: [], alive: true, turns: 0, energy: 1, extra: 0, speed: 0,
-        boosting: false, bustMs: 0, slipping: false, pts: [x, y], gone: false, arrivedAt: 0, thought: -1, ack: 0, slack: null, ping: 0,
+        boosting: false, bustMs: 0, slipping: false, pts: [x, y], gone: false, arrivedAt: 0, thought: -1, ack: 0, slack: null, ping: 0, cornerOdo: 0, fresh: 0, lateMs: LATE_BASE_MS,
       };
       this.bikes.push(bike);
       this.byId.set(id, bike);
@@ -139,8 +141,7 @@ export class World implements Floor<Bike> {
       const spare = ((at - b.odo - b.p) / b.speed) * 1000;
       b.slack = b.slack === null ? spare : Math.min(b.slack, spare);
     }
-    const reach = Math.max(TURN_LEAD_MIN_CELLS, Math.ceil(((b.speed || this.base) * TURN_LEAD_MS) / 1000));
-    queueTurn(b, d, at, reach, TURN_QUEUE_SERVER);
+    bookTurn(this, b, d, at, this.hooks);
   }
 
   /** A rider is back on a new page, which counts its turns from one again. */
@@ -151,7 +152,9 @@ export class World implements Floor<Bike> {
 
   setPing(id: string, ms: number): void {
     const b = this.byId.get(id);
-    if (b) b.ping = ms;
+    if (!b) return;
+    b.ping = ms;
+    b.lateMs = Math.min(LATE_MAX_MS, LATE_BASE_MS + ms);
   }
 
   boost(id: string, on: boolean): void {
@@ -216,6 +219,12 @@ export class World implements Floor<Bike> {
     st.score += points;
     also?.(st);
     this.gained.set(id, (this.gained.get(id) ?? 0) + points);
+  }
+
+  /** An emptied cell goes to whoever busted through the line that was there. */
+  private handOver(cell: number): void {
+    const i = this.crossings.findIndex((c) => c[0] === cell);
+    if (i >= 0) this.occ[cell] = this.crossings.splice(i, 1)[0][1];
   }
 
   private erase(b: Bike): void {

@@ -64,7 +64,14 @@ export const TURN_QUEUE_SERVER = 4;
  * time, because how many cells a client is ahead depends on its line and on the bike's speed…
  */
 export const TURN_LEAD_MS = 500;
-/** …and never fewer cells than this. */
+/**
+ * A turn that comes late is taken back to the cell it was made in, if that is no longer ago than
+ * this much plus the rider's round trip…
+ */
+export const LATE_BASE_MS = 50;
+/** …and never longer ago than this: the others have seen the bike ride on. */
+export const LATE_MAX_MS = 300;
+/** A turn is never kept to fewer cells ahead than this. */
 export const TURN_LEAD_MIN_CELLS = 3;
 
 // ---- the walls close in
