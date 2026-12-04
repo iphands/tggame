@@ -54,6 +54,11 @@ export const sfx = {
     tone('sine', 1320, 1320, 0.06, 0.2);
     tone('sine', 1320, 1320, 0.06, 0.2, 0.12);
   },
+  /** A board creaks under your foot. */
+  creak: () => {
+    tone('sawtooth', 150, 310, 0.16, 0.16);
+    tone('sawtooth', 290, 190, 0.14, 0.12, 0.15);
+  },
   /** Beasts: a chore is being worked on. */
   noise: () => tone('triangle', 196, 247, 0.3, 0.25),
   done: () => [523, 784].forEach((f, i) => tone('triangle', f, f, 0.12, 0.35, i * 0.1)),

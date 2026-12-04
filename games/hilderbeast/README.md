@@ -94,7 +94,7 @@ Every map has traps. They only ever trouble Cousins: Beasts and ghosts walk stra
   spikes take turns, so there is always a moment to cross. A Cousin on them when they are up
   loses 30 % energy and limps, with no boost, for 1.6 seconds. There is always a way round.
 - **Creaky boards** (pale, cracked planks) creak under a moving Cousin, and the Beasts are shown
-  where, just as they are for a chore.
+  where, just as they are for a chore. A bot Beast goes to look more often than not.
 
 ## Just watching
 

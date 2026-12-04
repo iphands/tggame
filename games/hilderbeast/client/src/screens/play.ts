@@ -41,7 +41,7 @@ import { createJuice } from '../juice';
 import { BEAST_LAMP, COUSIN_LAMP, createLamp, type Glow } from '../light';
 import { edgeNow, live, pred, roundAt, stillAt } from '../live';
 import { SNAP_UNITS, type Drawn } from '../predict';
-import { DID_BOOST, DID_BURST, DID_DASH, DID_EMPTY } from '../../../shared/src/body';
+import { DID_BOOST, DID_BURST, DID_CREAK, DID_DASH, DID_EMPTY } from '../../../shared/src/body';
 import { isSeated, nameOf, player, send, store } from '../store';
 import type { Screen } from './index';
 
@@ -305,6 +305,12 @@ export function playScreen(): Screen {
     if (did & DID_BURST) sfx.burst();
     if (did & DID_BOOST) sfx.dash();
     if (did & DID_EMPTY) sfx.empty();
+    if (did & DID_CREAK) {
+      sfx.creak();
+      buzz(30);
+      floats.push({ x: self.x, y: self.y - 26, at: performance.now(), text: 'Creak!' });
+      say('The Beasts heard that!', 2000);
+    }
   };
   live.onDid = onDid;
   pred.setRound(MAP, PACE, exitSpots);

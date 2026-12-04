@@ -98,8 +98,8 @@ export type SelfSnap = {
   /** Energy, and whether a boost is on. */
   e: number;
   on: 0 | 1;
-  /** Ms left of: a Beast's burst, the wait for the next, its dash, the wait for the next, the limp, the den, turning into a Beast. */
-  t: [number, number, number, number, number, number, number];
+  /** Ms left of: a Beast's burst, the wait for the next, its dash, the wait for the next, the limp, the den, turning into a Beast, the quiet after a creaky board. */
+  t: [number, number, number, number, number, number, number, number];
   /** Thrown by a bump: ms left in the air, and units a second each way. */
   fl?: [number, number, number];
   /** How near the nearest Beast is to a Cousin, 0 to `DREAD_STEPS`: a distance only, never a direction. */

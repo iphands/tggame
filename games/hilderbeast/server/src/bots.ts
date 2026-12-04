@@ -30,7 +30,7 @@ type Mind = {
   /** Where a Beast bot last saw a Cousin, and how long ago. */
   seen: Spot | null;
   seenMs: number;
-  /** Where a Beast bot heard a chore being worked on. */
+  /** Where a Beast bot heard a noise it means to look into. */
   heard: Spot | null;
   /** Where a Cousin bot is running to, and for how much longer it keeps running once the Beast is out of sight. */
   flee: Spot | null;
@@ -40,9 +40,12 @@ type Mind = {
 export class Bots {
   private minds = new Map<string, Mind>();
 
-  /** Beast bots hear what Beasts hear. Call with each noise event. */
-  hear(x: number, y: number): void {
-    for (const m of this.minds.values()) m.heard = { x, y };
+  /**
+   * Beast bots hear what Beasts hear. Call once with each noise. Each goes to look with this
+   * `chance`: always for a chore, not always for a creak, or they would never be shaken off.
+   */
+  hear(x: number, y: number, chance: number, rng: Rng): void {
+    for (const m of this.minds.values()) if (chance >= 1 || rng() < chance) m.heard = { x, y };
   }
 
   /** Decide what `b` does until the next think, `dtMs` after the last one. */

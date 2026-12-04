@@ -24,7 +24,7 @@ function script(seed: number): [x: number, y: number, boost: boolean, act: boole
 const mover = (b: Mover): Mover => ({
   role: b.role, x: b.x, y: b.y, fx: b.fx, fy: b.fy, ix: b.ix, iy: b.iy, boostHeld: b.boostHeld, actHeld: b.actHeld, boostTap: b.boostTap, actTap: b.actTap,
   energy: b.energy, boosting: b.boosting, boostMs: b.boostMs, boostWaitMs: b.boostWaitMs, dashMs: b.dashMs, dashWaitMs: b.dashWaitMs, convertMs: b.convertMs,
-  portalMs: b.portalMs, heldMs: b.heldMs, slow: b.slow, hurtMs: b.hurtMs, flingMs: b.flingMs, flingX: b.flingX, flingY: b.flingY, out: b.out, ghost: b.ghost,
+  portalMs: b.portalMs, heldMs: b.heldMs, slow: b.slow, hurtMs: b.hurtMs, creakMs: b.creakMs, flingMs: b.flingMs, flingX: b.flingX, flingY: b.flingY, out: b.out, ghost: b.ghost,
 });
 
 describe("one body's tick, as both sides run it", () => {

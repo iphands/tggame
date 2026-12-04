@@ -78,7 +78,7 @@ export class Predictor extends StampLead<Ctl> {
   /** The body as of `simTick`. */
   private readonly b: Mover = {
     role: 'cousin', x: 0, y: 0, fx: 0, fy: 1, ix: 0, iy: 0, boostHeld: false, actHeld: false, boostTap: false, actTap: false, energy: 0, boosting: false,
-    boostMs: 0, boostWaitMs: 0, dashMs: 0, dashWaitMs: 0, convertMs: 0, portalMs: 0, heldMs: 0, slow: false, hurtMs: 0, flingMs: 0, flingX: 0, flingY: 0, out: false, ghost: false,
+    boostMs: 0, boostWaitMs: 0, dashMs: 0, dashWaitMs: 0, convertMs: 0, portalMs: 0, heldMs: 0, slow: false, hurtMs: 0, flingMs: 0, creakMs: 0, flingX: 0, flingY: 0, out: false, ghost: false,
   };
   private baseTick = 0;
   /** As of `simTick`: ticks the round still stands, ticks of it played, the pills that are there, the exits open. */
@@ -223,7 +223,7 @@ export class Predictor extends StampLead<Ctl> {
     b.boostTap = b.actTap = false;
     b.energy = me.e;
     b.boosting = me.on === 1;
-    [b.boostMs, b.boostWaitMs, b.dashMs, b.dashWaitMs, b.hurtMs, b.heldMs, b.convertMs] = me.t;
+    [b.boostMs, b.boostWaitMs, b.dashMs, b.dashWaitMs, b.hurtMs, b.heldMs, b.convertMs, b.creakMs] = me.t;
     b.portalMs = 0;
     [b.flingMs, b.flingX, b.flingY] = me.fl ?? [0, 0, 0];
     // the way it faces travels with the bodies everyone is sent
@@ -279,8 +279,8 @@ export class Predictor extends StampLead<Ctl> {
 /** Every bit `moverFlags` can set: whatever else the server sends in `f` is not the body's own doing. */
 const ALL_OWN = moverFlags({
   role: 'beast', x: 0, y: 0, fx: 0, fy: 0, ix: 1, iy: 0, boostHeld: false, actHeld: false, boostTap: false, actTap: false, energy: 0, boosting: true, boostMs: 1, boostWaitMs: 0,
-  dashMs: 1, dashWaitMs: 0, convertMs: 1, portalMs: 1, heldMs: 1, slow: true, hurtMs: 0, flingMs: 1, flingX: 0, flingY: 0, out: true, ghost: true,
+  dashMs: 1, dashWaitMs: 0, convertMs: 1, portalMs: 1, heldMs: 1, slow: true, hurtMs: 0, flingMs: 1, creakMs: 0, flingX: 0, flingY: 0, out: true, ghost: true,
 }) | moverFlags({
   role: 'cousin', x: 0, y: 0, fx: 0, fy: 0, ix: 1, iy: 0, boostHeld: false, actHeld: false, boostTap: false, actTap: false, energy: 0, boosting: false, boostMs: 0, boostWaitMs: 0,
-  dashMs: 0, dashWaitMs: 0, convertMs: 0, portalMs: 0, heldMs: 0, slow: false, hurtMs: 1, flingMs: 0, flingX: 0, flingY: 0, out: false, ghost: false,
+  dashMs: 0, dashWaitMs: 0, convertMs: 0, portalMs: 0, heldMs: 0, slow: false, hurtMs: 1, flingMs: 0, creakMs: 0, flingX: 0, flingY: 0, out: false, ghost: false,
 });

@@ -140,6 +140,8 @@ export const HURT_MS = 1600;
 export const HURT_SPEED = 0.6;
 /** One Cousin sets off creaky boards no more often than this. */
 export const CREAK_EVERY_MS = 2500;
+/** How often a bot Beast goes to look where a board creaked. (It always goes to the sound of a chore.) */
+export const BOT_HEARS_CREAK = 0.6;
 
 // ---- ghosts
 

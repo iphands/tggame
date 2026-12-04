@@ -10,6 +10,7 @@
 import {
   BEAST_BOOST_COOLDOWN_MS,
   BEAST_BOOST_MS,
+  CREAK_EVERY_MS,
   DASH_COOLDOWN_MS,
   DASH_MS,
   ENERGY_DRAIN_PER_S,
@@ -33,7 +34,7 @@ import {
   TICK_MS,
   TILE,
 } from './constants.js';
-import { SPIKES_UP, T_GOO, T_SPIKE, kindAt, spikesAt, type GameMap, type Spot } from './map.js';
+import { SPIKES_UP, T_CREAK, T_GOO, T_SPIKE, kindAt, spikesAt, type GameMap, type Spot } from './map.js';
 import { moveBody, speedOf, unit } from './sim.js';
 import type { Role } from './types.js';
 
@@ -77,6 +78,8 @@ export type Mover = {
   slow: boolean;
   /** Time left limping after the spikes; while it lasts they cannot hurt again. */
   hurtMs: number;
+  /** Time until this Cousin can set off another creaky board. */
+  creakMs: number;
   /** Thrown by a bump: time left in the air, and how fast it is going each way. */
   flingMs: number;
   flingX: number;
@@ -104,6 +107,8 @@ export const DID_ARRIVED = 32;
 export const DID_HURT = 64;
 /** It was free to steer this tick (not held, turning, thrown, or a ghost). */
 export const DID_STEER = 128;
+/** A board creaked under it, and the Beasts heard. */
+export const DID_CREAK = 256;
 
 /** Take a player's controls. The stick is cut down to length 1. */
 export function applyControls(b: Mover, x: number, y: number, boost: boolean, act: boolean): void {
@@ -217,17 +222,22 @@ export function stepMover(b: Mover, g: Ground): number {
 
 /**
  * What the floor does to a body standing on it, at round time `timeMs`: the limp wears off, goo
- * slows a Cousin, spikes that are up hurt one. Beasts and ghosts are spared. Returns `DID_HURT`
- * when the spikes got it.
+ * slows a Cousin, spikes that are up hurt one, a creaky board gives a moving one away. Beasts and
+ * ghosts are spared. Returns `DID_HURT` or `DID_CREAK` when it did.
  */
 export function stepFloor(b: Mover, g: Ground, timeMs: number): number {
   if (b.hurtMs > 0) b.hurtMs -= TICK_MS;
+  if (b.creakMs > 0) b.creakMs -= TICK_MS;
   if (b.role !== 'cousin' || b.ghost || !isFree(b)) {
     b.slow = false;
     return 0;
   }
   const kind = kindAt(g.map, b.x, b.y);
   b.slow = kind === T_GOO;
+  if (kind === T_CREAK && b.creakMs <= 0 && (b.ix !== 0 || b.iy !== 0)) {
+    b.creakMs = CREAK_EVERY_MS;
+    return DID_CREAK;
+  }
   if (kind !== T_SPIKE || b.hurtMs > 0 || spikesAt(timeMs, Math.floor(b.x / TILE), Math.floor(b.y / TILE)) !== SPIKES_UP) return 0;
   b.hurtMs = HURT_MS;
   b.energy = Math.max(0, b.energy - SPIKE_ENERGY);

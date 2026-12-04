@@ -5,8 +5,9 @@ import { PretendLine } from '@tggame/base/testing/line';
 import { seat } from '@tggame/base/testing/party';
 import { Predictor, type Ctl, type Drawn } from '../client/src/predict';
 import { Game } from '../server/src/game';
-import { DID_BURST, DID_DASH } from '../shared/src/body';
+import { DID_BURST, DID_CREAK, DID_DASH } from '../shared/src/body';
 import { BEAST_BOOST_MS, CUTSCENE_MS, ENERGY_MAX, F_BEAST, F_BOOST, F_CONVERT, F_DASH, F_HURT, TICK_MS, TILE, TOUCH_R } from '../shared/src/constants';
+import { T_CREAK } from '../shared/src/map';
 import { MAP } from '../shared/src/maps';
 import type { ClientMessage, SnapMessage } from '../shared/src/protocol';
 import type { Fx } from '../shared/src/types';
@@ -201,6 +202,25 @@ describe('our own body, carried ahead of a server a trip away', () => {
     expect(r.fx.some((e) => e[0] === 's')).toBe(true);
     expect(r.pred.net.corrections).toBe(0);
     expect(r.worstMiss(30)).toBeLessThan(0.5);
+  });
+});
+
+describe('a creaky board', () => {
+  it('creaks the moment we step on it, once, and the Beasts hear it', () => {
+    const r = rig({ lagMs: 125, jitterMs: 20 });
+    const i = [...MAP.kind].findIndex((k) => k === T_CREAK);
+    place(r.w, r.me, ((i % MAP.cols) - 0.4) * TILE, (Math.floor(i / MAP.cols) + 0.5) * TILE);
+    r.run(500);
+    let server = 0;
+    for (let t = 0; t < 50; t++) {
+      r.frame({ ...NONE, x: 1 });
+      if (r.body.creakMs > 0 && !server) server = t;
+      if (r.dids.some((d) => d & DID_CREAK) && !server) server = -1; // heard here before it happened there
+    }
+    expect(r.dids.filter((d) => d & DID_CREAK).length).toBe(1);
+    expect(r.body.creakMs).toBeGreaterThan(0);
+    expect(server).toBe(-1);
+    expect(r.pred.net.corrections).toBe(0);
   });
 });
 

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { BODY_R, WALL_T, BEAST_START_CLEAR, F_FLUNG, GHOST_BUMP_COOLDOWN_MS, GHOST_FLING, GHOST_FLING_MS, GHOST_SHOVE, GHOST_SHOVE_MS, SPEEDS, F_SCARE_SHIFT, SCARE_MAX, COUNTDOWN_MS, CUTSCENE_MS, DREAD_STEPS, ESCAPE_CLOCK_MS, F_HELD, HEAD_START_MS, LAST_CLOCK_MS, MAX_PLAYERS, TICK_MS, tasksFor } from '../shared/src/constants';
+import { Bots } from '../server/src/bots';
+import { BODY_R, WALL_T, BEAST_START_CLEAR, F_FLUNG, GHOST_BUMP_COOLDOWN_MS, GHOST_FLING, GHOST_FLING_MS, GHOST_SHOVE, GHOST_SHOVE_MS, SPEEDS, F_SCARE_SHIFT, SCARE_MAX, COUNTDOWN_MS, CUTSCENE_MS, BOT_HEARS_CREAK, DREAD_STEPS, ESCAPE_CLOCK_MS, F_HELD, HEAD_START_MS, LAST_CLOCK_MS, MAX_PLAYERS, TICK_MS, TILE, tasksFor } from '../shared/src/constants';
+import { T_CREAK } from '../shared/src/map';
 import { MAP, MAPS } from '../shared/src/maps';
 import { Game } from '../server/src/game';
 import { sees, speedOf } from '../shared/src/sim';
@@ -468,6 +470,48 @@ describe('controls that name their tick', () => {
     stamped(g, tv.id, 1, g.tick + 1);
     run(g, TICK_MS);
     expect(snap(g, tv.id).me).toBeNull();
+  });
+});
+
+describe('a creaky board', () => {
+  it('sends a bot Beast to look about six times in ten, and a chore always does', () => {
+    const { w } = started(3);
+    const heard = (chance: number): number => {
+      const rng = seeded(4);
+      let n = 0;
+      for (let i = 0; i < 500; i++) {
+        const bots = new Bots();
+        const beast = w.beasts()[0];
+        bots.think(w, beast, rng, 150); // (it has a mind from its first thought on)
+        bots.hear(100, 100, chance, rng);
+        const mind = (bots as unknown as { minds: Map<string, { heard: unknown }> }).minds.get(beast.id)!;
+        if (mind.heard) n++;
+      }
+      return n / 500;
+    };
+    expect(heard(BOT_HEARS_CREAK)).toBeGreaterThan(0.53);
+    expect(heard(BOT_HEARS_CREAK)).toBeLessThan(0.67);
+    expect(heard(1)).toBe(1);
+  });
+
+  it('is heard once by the bots, though the events are sent off and cleared in between', () => {
+    const { g, w } = started(3);
+    const bots = (g as unknown as { bots: Bots }).bots;
+    const calls: number[] = [];
+    bots.hear = (_x, _y, chance) => void calls.push(chance);
+    const c = w.cousins()[0];
+    const i = [...MAP.kind].findIndex((k) => k === T_CREAK);
+    for (const odd of [0, 1]) {
+      place(w, c.id, ((i % MAP.cols) + 0.5) * TILE, (Math.floor(i / MAP.cols) + 0.5) * TILE);
+      c.creakMs = 0;
+      g.input(c.id, 0.1, 0, false, false);
+      // whichever tick it falls on: the server drains the events after every other one
+      for (let t = 0; t < 4; t++) {
+        g.step(TICK_MS);
+        if (t % 2 === odd) g.frame();
+      }
+    }
+    expect(calls).toEqual([BOT_HEARS_CREAK, BOT_HEARS_CREAK]);
   });
 });
 

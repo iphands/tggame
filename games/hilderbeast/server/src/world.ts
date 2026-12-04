@@ -5,7 +5,6 @@
 import {
   CATCH_COOLDOWN_MS,
   CONVERT_MS,
-  CREAK_EVERY_MS,
   DREAD_FULL_R,
   DREAD_R,
   DREAD_STEPS,
@@ -36,8 +35,8 @@ import {
   tasksNeeded,
   TOUCH_R,
 } from '../../shared/src/constants.js';
-import { T_CREAK, kindAt, type GameMap, type Spot } from '../../shared/src/map.js';
-import { DID_ARRIVED, DID_DASH, DID_HURT, DID_STEER, DID_TURNED, applyControls, atExit, endTick, isFree, moverFlags, stepFloor, stepMover, wantsPill, type Mover } from '../../shared/src/body.js';
+import { type GameMap, type Spot } from '../../shared/src/map.js';
+import { DID_ARRIVED, DID_CREAK, DID_DASH, DID_HURT, DID_STEER, DID_TURNED, applyControls, atExit, endTick, isFree, moverFlags, stepFloor, stepMover, wantsPill, type Mover } from '../../shared/src/body.js';
 import { moveBody, sees } from '../../shared/src/sim.js';
 import type { Catch, Fx, Mode, Role } from '../../shared/src/types.js';
 import { pick, type Rng } from '@tggame/base/shared/rng';
@@ -52,8 +51,6 @@ export type Body = Mover & {
   portalWaitMs: number;
   /** Working at a chore right now. */
   working: boolean;
-  /** Time until this Cousin can set off another creaky board. */
-  creakMs: number;
   /** Time until this ghost can bump the Beast again. */
   bumpWaitMs: number;
   /** Where it was at each of the last `TRAIL_TICKS` ticks (a ring: see `World.seen`). */
@@ -364,18 +361,10 @@ export class World {
   /** Goo, spikes and creaky boards: what the floor does to a Cousin standing on it. Beasts and ghosts are spared. */
   private stepTraps(): void {
     for (const b of this.bodies) {
-      if (b.creakMs > 0) b.creakMs -= TICK_MS;
-      if (stepFloor(b, this, this.timeMs) & DID_HURT) {
-        this.fx.push(['s', b.id, Math.round(b.x), Math.round(b.y)]);
-        continue;
-      }
-      if (b.role !== 'cousin' || b.ghost || !isFree(b)) continue;
-      if (kindAt(this.map, b.x, b.y) === T_CREAK && b.creakMs <= 0 && (b.ix !== 0 || b.iy !== 0)) {
-        // the Beasts hear a creak just as they hear a chore
-        b.creakMs = CREAK_EVERY_MS;
-        // strength 0: a creak, not a chore
-        this.fx.push(['n', Math.round(b.x), Math.round(b.y), 0]);
-      }
+      const did = stepFloor(b, this, this.timeMs);
+      if (did & DID_HURT) this.fx.push(['s', b.id, Math.round(b.x), Math.round(b.y)]);
+      // the Beasts hear a creak just as they hear a chore (strength 0: a creak, not a chore)
+      if (did & DID_CREAK) this.fx.push(['n', Math.round(b.x), Math.round(b.y), 0]);
     }
   }
 

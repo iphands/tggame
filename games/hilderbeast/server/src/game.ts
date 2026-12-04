@@ -4,6 +4,7 @@
  */
 import {
   BEAST_START_CLEAR,
+  BOT_HEARS_CREAK,
   BOT_THINK_MS,
   COUNTDOWN_MS,
   CUTSCENE_MS,
@@ -290,7 +291,10 @@ export class Game extends Roster<Player> {
         return;
       }
       this.autopilot(world);
+      const told = world.fx.length;
       world.step(this.rng);
+      // heard right here, once each: the events are gone as soon as they have been sent to the players
+      for (const e of world.fx.slice(told)) if (e[0] === 'n') this.bots.hear(e[1], e[2], e[3] > 0 ? 1 : BOT_HEARS_CREAK, this.rng);
       this.clockMs -= TICK_MS;
       // a catch by a Beast (not a Cousin turned because the Beast walked out) stops everything
       const caught = world.catches.slice(this.shown).some((c) => c.by !== '');
@@ -302,8 +306,6 @@ export class Game extends Roster<Player> {
 
   /** Bots, and the bodies of humans who dropped off, play by themselves. */
   private autopilot(world: World): void {
-    // bot Beasts go to the sound of a chore; a creak (strength 0) they let pass, or they would never be shaken off
-    for (const e of world.fx) if (e[0] === 'n' && e[3] > 0) this.bots.hear(e[1], e[2]);
     this.botThinkMs -= TICK_MS;
     if (this.botThinkMs > 0) return;
     this.botThinkMs = BOT_THINK_MS;
@@ -426,7 +428,7 @@ export class Game extends Roster<Player> {
       held: (b.boostHeld ? 1 : 0) | (b.actHeld ? 2 : 0),
       e: b.energy,
       on: b.boosting ? 1 : 0,
-      t: [b.boostMs, b.boostWaitMs, b.dashMs, b.dashWaitMs, b.hurtMs, b.heldMs, b.convertMs].map((ms) => Math.max(0, ms)) as SelfSnap['t'],
+      t: [b.boostMs, b.boostWaitMs, b.dashMs, b.dashWaitMs, b.hurtMs, b.heldMs, b.convertMs, b.creakMs].map((ms) => Math.max(0, ms)) as SelfSnap['t'],
       ...(b.flingMs > 0 ? { fl: [b.flingMs, b.flingX, b.flingY] as [number, number, number] } : {}),
       dread: world.dread(b),
     };
