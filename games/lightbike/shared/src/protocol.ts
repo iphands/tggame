@@ -52,10 +52,6 @@ export type SnapMessage = {
   rate?: number;
   /** How long this round has been ridden, in ms: the rim moves by it. */
   age: number;
-  /** Countdown left before the round starts (0 once it has). */
-  cd: number;
-  /** Time until the rim starts closing in (0 once it has). */
-  calm: number;
   bikes: BikeSnap[];
   fx: Fx[];
 };

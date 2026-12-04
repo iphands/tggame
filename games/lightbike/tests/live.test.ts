@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { FLAG_DEAD } from '../shared/src/constants';
 import type { ArenaMessage, SnapMessage } from '../shared/src/protocol';
 import type { BikeSnap, Fx } from '../shared/src/types';
 import { Predictor, type FloorEvent } from '../client/src/predict';
 
 const arena = (trails: ArenaMessage['trails']): ArenaMessage => ({ type: 'arena', seq: 1, name: 'Test', w: 40, h: 30, blocks: [], ring: 0, trails, speed: 15, slip: false });
-/** `[id, x, y, dir, p, speed, flags, energy, turns, odo, …booked]` with the usual values filled in. */
+/** `[id, x, y, dir, p, speed, flags, odo, …booked]` with the usual values filled in. */
 const bike = (id: string, x: number, y: number, dir: number, more: Partial<{ p: number; flags: number; odo: number; booked: number[] }> = {}): BikeSnap => [
-  id, x, y, dir, more.p ?? 0, 150, more.flags ?? 0, 100, 0, more.odo ?? 0, ...(more.booked ?? []),
+  id, x, y, dir, (more.p ?? 0) * 10, 1500, more.flags ?? 0, more.odo ?? 0, ...(more.booked ?? []),
 ];
 
 /** A floor and a way to hand it snapshots a thirtieth of a second apart, arriving the moment they are made. */
@@ -20,7 +19,7 @@ function floor(trails: ArenaMessage['trails'], selfId = '') {
   let t = 0;
   const snap = (bikes: BikeSnap[], fx: Fx[] = [], more: Partial<SnapMessage> = {}): void => {
     t += 1000 / 30;
-    p.onSnap({ type: 'snap', simTimeMs: Math.round(t), age: Math.round(t), cd: 0, calm: 9000, bikes, fx, ...more }, t);
+    p.onSnap({ type: 'snap', simTimeMs: Math.round(t), age: Math.round(t), bikes, fx, ...more }, t);
   };
   return { p, events, snap, now: () => t };
 }
@@ -59,7 +58,7 @@ describe('the floor as the client knows it', () => {
     const { p, events, snap, now } = floor([['me', 0, [5, 5]], ['b', 0, [20, 20]]], 'me');
     snap([bike('me', 5, 5, 0), bike('b', 20, 20, 2)]);
     expect(p.riding).toBe(true);
-    snap([bike('me', 8, 5, 0, { flags: FLAG_DEAD }), bike('b', 19, 20, 2)], [['x', 'me', 'b', 8, 5, 'line'], ['e', 'me'], ['b', 'b'], ['s', 1]]);
+    snap([bike('b', 19, 20, 2)], [['x', 'me', 'b', 8, 5, 'line'], ['e', 'me'], ['b', 'b'], ['s', 1]]);
     const me = p.lines.get('me')!;
     expect(me).toMatchObject({ dead: true, pts: [5, 5, 8, 5] });
     expect(me.goneAt).toBeGreaterThan(0);

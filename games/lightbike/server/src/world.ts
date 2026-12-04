@@ -8,7 +8,6 @@ import {
   FLAG_BOOST,
   FLAG_BUST,
   FLAG_BUST_SHIFT,
-  FLAG_DEAD,
   FLAG_SLIP,
   PACE_SPEED,
   POINTS_CUT_OFF,
@@ -251,19 +250,18 @@ export class World implements Floor<Bike> {
 
   // ---- what goes over the wire
 
+  /** Every bike still riding. (Who is out was said once, as an event.) */
   bikeList(): BikeSnap[] {
     return this.bikes
-      .filter((b) => b.alive || !b.gone)
+      .filter((b) => b.alive)
       .map((b) => [
         b.id,
         b.x,
         b.y,
         b.dir,
-        Math.round(b.p * 100),
-        Math.round(b.speed * 10),
-        (b.alive ? 0 : FLAG_DEAD) | (b.alive && b.boosting && b.energy > 0 ? FLAG_BOOST : 0) | (b.bustMs > 0 ? FLAG_BUST : 0) | (b.slipping ? FLAG_SLIP : 0) | (b.bustMs > 0 ? Math.ceil(b.bustMs / TICK_MS - 1e-6) << FLAG_BUST_SHIFT : 0),
-        Math.round(b.energy * 100),
-        b.turns,
+        Math.round(b.p * 1000),
+        Math.round(b.speed * 100),
+        (b.boosting && b.energy > 0 ? FLAG_BOOST : 0) | (b.slipping ? FLAG_SLIP : 0) | (b.bustMs > 0 ? FLAG_BUST | (Math.ceil(b.bustMs / TICK_MS - 1e-6) << FLAG_BUST_SHIFT) : 0),
         b.odo,
         ...b.queue.flatMap((t) => [t.d, t.at]),
       ]);

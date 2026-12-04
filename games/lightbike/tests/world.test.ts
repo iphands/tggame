@@ -124,9 +124,9 @@ describe('a turn booked for a cell', () => {
     place(w, 'a', 5, 5, 0);
     park(w, 'b');
     w.turn('a', 1, 2);
-    expect(w.bikeList()[0].slice(10)).toEqual([1, 2]);
+    expect(w.bikeList()[0].slice(8)).toEqual([1, 2]);
     ride(w, 'a', 2);
-    expect(w.bikeList()[0].slice(10)).toEqual([]);
+    expect(w.bikeList()[0].slice(8)).toEqual([]);
   });
 });
 
@@ -251,9 +251,9 @@ describe('snapshots', () => {
     place(w, 'a', 5, 5, 0);
     park(w, 'b');
     steps(w, 3);
-    const [id, x, y, dir, p, speed, flags, energy, turns, odo] = w.bikeList()[0];
-    expect([id, x, y, dir, flags, energy, turns, odo]).toEqual(['a', 5, 5, 0, 0, 100, 0, 0]);
-    expect(p).toBe(75);
-    expect(speed).toBe(PACE_SPEED.normal * 10);
+    const [id, x, y, dir, p, speed, flags, odo] = w.bikeList()[0];
+    expect([id, x, y, dir, flags, odo]).toEqual(['a', 5, 5, 0, 0, 0]);
+    expect(p).toBe(750);
+    expect(speed).toBe(PACE_SPEED.normal * 100);
   });
 });

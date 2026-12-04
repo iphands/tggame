@@ -47,9 +47,9 @@ function client(name, lead) {
       // ride like somebody who has never seen a bike: a turn every so often, a boost now and then
       const bike = m.bikes.find((b) => b[0] === me.id);
       const now = Date.now();
-      if (!bike || bike[6] & 1 || m.cd > 0 || now - me.lastTurn < 350 + Math.random() * 900) return;
+      if (!bike || m.go !== undefined || now - me.lastTurn < 350 + Math.random() * 900) return;
       me.lastTurn = now;
-      send({ type: 'turn', d: (bike[3] + (Math.random() < 0.5 ? 1 : 3)) % 4, at: bike[9] + 1 });
+      send({ type: 'turn', d: (bike[3] + (Math.random() < 0.5 ? 1 : 3)) % 4, at: bike[7] + 1 });
       if (Math.random() < 0.2) send({ type: 'boost', on: Math.random() < 0.5 });
       if (Math.random() < 0.05) send({ type: 'bust' });
     }

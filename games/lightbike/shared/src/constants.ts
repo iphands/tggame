@@ -88,7 +88,6 @@ export const BOT_WHIM = 0.03;
 
 // ---- bit flags in a bike snapshot
 
-export const FLAG_DEAD = 1;
 export const FLAG_BOOST = 2;
 export const FLAG_BUST = 4;
 export const FLAG_SLIP = 8;

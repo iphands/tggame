@@ -13,7 +13,6 @@ import {
   MIN_PLAYERS,
   PLAYER_COLORS,
   ROUND_END_MS,
-  SHRINK_AFTER_MS,
   TARGETS,
   TICK_HZ,
   TICK_MS,
@@ -333,8 +332,6 @@ export class Game extends Roster<Player> {
       ...(this.decided ? { end: Math.round(this.endAtMs) } : {}),
       ...(this.rate !== 1 && !counting ? { rate: this.rate } : {}),
       age: Math.round(world.ageMs),
-      cd: counting ? Math.max(0, Math.round(this.goAtMs - this.simTimeMs)) : 0,
-      calm: Math.max(0, Math.round(SHRINK_AFTER_MS - world.ageMs)),
       bikes: world.bikeList(),
       fx: world.drainFx(),
     };

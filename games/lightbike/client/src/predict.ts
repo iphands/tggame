@@ -17,7 +17,7 @@
  * Pure: no DOM, and every clock is passed in.
  */
 import { SnapshotBuffer } from '@tggame/base/client/interp';
-import { FLAG_BOOST, FLAG_BUST_SHIFT, FLAG_DEAD, SHRINK_AFTER_MS, SHRINK_EVERY_MS, TICK_MS } from '../../shared/src/constants';
+import { FLAG_BOOST, FLAG_BUST_SHIFT, SHRINK_AFTER_MS, SHRINK_EVERY_MS, TICK_MS } from '../../shared/src/constants';
 import type { Rect } from '../../shared/src/arenas';
 import { solidGrid } from '../../shared/src/arenas';
 import type { ArenaMessage, SnapMessage } from '../../shared/src/protocol';
@@ -221,7 +221,7 @@ export class Predictor {
   private line(id: string, pts: number[], dead: boolean): Line {
     const x = pts[pts.length - 2];
     const y = pts[pts.length - 1];
-    const l: Line = { id, idx: this.lines.size, pts, dead, goneAt: 0, x, y, dir: 0, p: 0, speed: 0, flags: dead ? FLAG_DEAD : 0, odo: 0, queue: [], seen: 0 };
+    const l: Line = { id, idx: this.lines.size, pts, dead, goneAt: 0, x, y, dir: 0, p: 0, speed: 0, flags: 0, odo: 0, queue: [], seen: 0 };
     this.lines.set(id, l);
     return l;
   }
@@ -230,13 +230,13 @@ export class Predictor {
     if (this.seq < 0) return;
     this.buffer.push(msg, localNow);
     this.snapNo++;
-    for (const [id, x, y, dir, p, speed, flags, , , odo, ...booked] of msg.bikes) {
+    for (const [id, x, y, dir, p, speed, flags, odo, ...booked] of msg.bikes) {
       const l = this.lines.get(id) ?? this.line(id, [x, y], false);
       l.x = x;
       l.y = y;
       l.dir = dir;
-      l.p = p / 100;
-      l.speed = speed / 10;
+      l.p = p / 1000;
+      l.speed = speed / 100;
       l.flags = flags;
       l.odo = odo;
       l.queue.length = 0;
@@ -255,7 +255,6 @@ export class Predictor {
       else if (fx[0] === 'x') {
         l.pts.push(fx[3], fx[4]);
         l.dead = true;
-        l.flags |= FLAG_DEAD;
         this.eased.delete(l.id);
         this.onEvent?.({ kind: 'crash', id: l.id, x: fx[3], y: fx[4], dir: l.dir, by: fx[2], how: fx[5] });
       } else if (fx[0] === 'e') l.goneAt = localNow;
@@ -273,7 +272,7 @@ export class Predictor {
     const grid = this.grids[this.drawnFrom?.grid === this.grids[0] ? 1 : 0];
     buildGrid(this.solid, this.w, this.h, this.ring, this.laid(), grid);
     const bikes: Line[] = [];
-    for (const l of this.lines.values()) if (l.seen === this.snapNo && !l.dead && !(l.flags & FLAG_DEAD)) bikes.push({ ...l, queue: l.queue.map((t) => ({ ...t })) });
+    for (const l of this.lines.values()) if (l.seen === this.snapNo && !l.dead) bikes.push({ ...l, queue: l.queue.map((t) => ({ ...t })) });
     this.scene = { simMs: msg.simTimeMs, go: msg.go ?? -Infinity, age: msg.age, rate: msg.rate ?? 1, ring: this.ring, grid, bikes, ack, energy: this.energy };
   }
 
@@ -525,5 +524,5 @@ export class Predictor {
 /** A place in the floor's list of bikes for somebody who is not riding. */
 const GONE: Riding = {
   id: '', idx: 0, x: -1, y: -1, dir: 0, p: 0, odo: 0, queue: [], alive: false, energy: 0, extra: 0, speed: 0,
-  boosting: false, bustMs: 0, slipping: false, arrivedAt: -1, flags: FLAG_DEAD, stuck: false, made: [], cornerOdo: 0,
+  boosting: false, bustMs: 0, slipping: false, arrivedAt: -1, flags: 0, stuck: false, made: [], cornerOdo: 0,
 };

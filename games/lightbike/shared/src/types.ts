@@ -99,13 +99,12 @@ export type StateView = {
 };
 
 /**
- * `[id, x, y, dir, p, speed, flags, energy, turns, odo, …booked]`: the cell, the way it faces, how
- * far it is to the next cell (hundredths), cells per second (tenths), `FLAG_…` bits (and above
- * them the ticks of buster left), the bar
- * (hundredths), how many turns it has made and cells it has reached this round, and then the
+ * A bike still riding: `[id, x, y, dir, p, speed, flags, odo, …booked]`. The cell, the way it faces,
+ * how far it is to the next cell (thousandths), cells per second (hundredths), `FLAG_…` bits (and
+ * above them the ticks of buster left), how many cells it has reached this round, and then the
  * turns it has booked and not yet taken, as `d, at` pairs. A bike riding straight has none.
  */
-export type BikeSnap = [string, number, number, number, number, number, number, number, number, number, ...number[]];
+export type BikeSnap = [string, number, number, number, number, number, number, number, ...number[]];
 
 /**
  * What a snapshot says to one rider about their own bike: `[ack, slack, energy, hold, holdMax]`.

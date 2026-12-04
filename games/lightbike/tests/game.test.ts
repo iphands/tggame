@@ -60,7 +60,6 @@ describe('a round', () => {
     run(g, COUNTDOWN_MS - 100);
     expect(g.phase).toBe('countdown');
     expect(g.world!.bikes.map((b) => [b.x, b.y])).toEqual(before);
-    expect(g.snapshot()!.cd).toBeGreaterThan(0);
     expect(g.snapshot()!.bikes.every((b) => b[5] === 0)).toBe(true);
     // the moment they set off is said ahead of time, on the sim's own clock
     const go = g.snapshot()!.go!;
@@ -72,7 +71,6 @@ describe('a round', () => {
     expect(g.snapshot()!.go).toBeUndefined();
     run(g, 200);
     expect(g.phase).toBe('play');
-    expect(g.snapshot()!.cd).toBe(0);
     expect(g.snapshot()!.age).toBeGreaterThan(100);
     expect(g.viewFor(ids[0]).round).toEqual({ no: 1, arena: 'Open Floor', target: TARGETS.normal });
   });
