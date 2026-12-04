@@ -28,9 +28,11 @@ export type SnapMessage = {
   cd: number;
   /** Left until the first Beast is let loose (0 once it is): the count at the start of a round. */
   go: number;
-  /** Clock left on the round. */
-  left: number;
-  /** Ticks of the round played so far: the round's own time is this many ticks, exactly. */
+  /**
+   * Ticks of the round played so far: the round's own time is this many ticks, exactly. The clock
+   * left, the spikes and the count to the Beast's release all go by it (the round's whole clock is
+   * in `RoundView`).
+   */
   rt: number;
   /** Left of the pause for a catch being shown (0 when the round is running): nothing moves meanwhile. */
   hold: number;

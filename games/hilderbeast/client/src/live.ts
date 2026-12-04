@@ -5,6 +5,7 @@
  */
 import { SnapshotBuffer } from '@tggame/base/client/interp';
 import { Predictor } from './predict';
+import { TICK_MS } from '../../shared/src/constants';
 import type { SnapMessage } from '../../shared/src/protocol';
 import type { BodySnap, Fx, SelfSnap } from '../../shared/src/types';
 
@@ -14,14 +15,15 @@ export type Noise = { x: number; y: number; k: number; at: number };
 
 export const live = {
   buffer: new SnapshotBuffer<BodyFrame>(),
-  /** Countdown and clock as of `stampedAt`. */
+  /** The newest snapshot's sim time, and how many ticks of the round had been played by then. */
+  simMs: 0,
+  rt: 0,
+  /** Countdown left, as of that snapshot. */
   cd: 0,
-  /** Left until the Beast is let loose, as of `stampedAt`. */
+  /** Left until the Beast is let loose, as of that snapshot. */
   go: 0,
-  left: 0,
-  /** Left of a pause for a catch, as of `stampedAt`. */
+  /** Left of a pause for a catch, as of that snapshot. */
   hold: 0,
-  stampedAt: 0,
   /** Our own energy and waits, or null while only watching. */
   me: null as SelfSnap | null,
   /** Bit `i` set while pill `i` is there. */
@@ -45,10 +47,10 @@ export const edgeNow = (now: number): number | null => live.buffer.simTime(now);
 export function clearLive(): void {
   live.buffer.clear();
   live.cd = 0;
-  live.left = 0;
+  live.rt = 0;
+  live.simMs = 0;
   live.go = 0;
   live.hold = 0;
-  live.stampedAt = 0;
   live.me = null;
   live.pills = 0;
   live.tasks = [];
@@ -59,11 +61,11 @@ export function clearLive(): void {
 
 export function onSnap(msg: SnapMessage): void {
   const now = performance.now();
+  live.simMs = msg.simTimeMs;
+  live.rt = msg.rt;
   live.cd = msg.cd;
-  live.left = msg.left;
   live.go = msg.go;
   live.hold = msg.hold;
-  live.stampedAt = now;
   live.me = msg.me;
   live.pills = msg.pl;
   live.tasks = msg.tk;
@@ -77,17 +79,16 @@ export function onSnap(msg: SnapMessage): void {
   }
 }
 
-/** Clock left on the round at `now`, counted on from the last snapshot. `aheadMs` shifts it onto our own timeline. */
-export function clockLeft(now: number, aheadMs = 0): number {
-  return live.cd > 0 || live.hold > 0 ? live.left : Math.max(0, live.left - (now - live.stampedAt) - aheadMs);
+/** How long the round still stands (a catch being shown, the count before it starts) at the sim time `edgeMs`, going by the newest snapshot. */
+export function stillAt(edgeMs: number): number {
+  return Math.max(0, Math.max(live.hold, live.cd) - Math.max(0, edgeMs - live.simMs));
 }
 
-/** Left until the Beast is let loose at the start of a round, on that same timeline. */
-export function goLeft(now: number, aheadMs = 0): number {
-  return live.go > 0 ? Math.max(0, live.go - (live.hold > 0 ? 0 : now - live.stampedAt + aheadMs)) : 0;
-}
-
-/** Countdown left before the round starts, on that same timeline. */
-export function countdownLeft(now: number, aheadMs = 0): number {
-  return live.cd > 0 ? Math.max(0, live.cd - (now - live.stampedAt) - aheadMs) : 0;
+/**
+ * The round's own time at the sim time `edgeMs`, in ms: what the newest snapshot said, carried on
+ * unless the round stands still. For a screen with no body of its own; whoever has one reads the
+ * round's time off the predictor, which is ahead.
+ */
+export function roundAt(edgeMs: number): number {
+  return live.rt * TICK_MS + Math.max(0, edgeMs - live.simMs - Math.max(live.hold, live.cd));
 }

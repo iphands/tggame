@@ -77,6 +77,9 @@ export function sayingFor(seed: number): string {
 
 let showing: { el: HTMLElement; raf: number; timers: number[] } | null = null;
 
+/** Is a catch being shown? */
+export const cutsceneOn = (): boolean => showing !== null;
+
 export function endCutscene(): void {
   if (!showing) return;
   cancelAnimationFrame(showing.raf);
@@ -153,7 +156,8 @@ export function playCutscene(host: HTMLElement, c: Catch): void {
         if (c.ghost) sfx.portal();
         else sfx.turned();
       }, TURN_AT_MS),
-      window.setTimeout(endCutscene, CUTSCENE_MS),
+      // (the play screen ends it when the round goes on; this is only in case it never does)
+      window.setTimeout(endCutscene, CUTSCENE_MS + 1500),
     ],
   };
   sfx.caught(c.mine);

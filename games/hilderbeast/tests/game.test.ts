@@ -465,7 +465,7 @@ describe('a catch', () => {
     const beast = w.beasts()[0];
     const [a, b] = w.cousins();
     run(g, HEAD_START_MS);
-    const left = snap(g, ids[0]).left;
+    const played = snap(g, ids[0]).rt;
     place(w, a.id, beast.x + 10, beast.y);
     run(g, TICK_MS);
     expect(a.role).toBe('beast');
@@ -476,7 +476,7 @@ describe('a catch', () => {
     place(w, b.id, at, b.y);
     run(g, CUTSCENE_MS - 200);
     expect(b.x).toBe(at);
-    expect(snap(g, ids[0]).left).toBeGreaterThan(left - 100);
+    expect(snap(g, ids[0]).rt).toBe(played + 1);
     expect(snap(g, ids[0]).hold).toBeGreaterThan(0);
     run(g, 400);
     expect(snap(g, ids[0]).hold).toBe(0);

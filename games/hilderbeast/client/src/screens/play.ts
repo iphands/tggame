@@ -25,6 +25,7 @@ import {
   SIGHT_R,
   SPEEDS,
   TASK_R,
+  TICK_MS,
   TILE,
   tasksNeeded,
 } from '../../../shared/src/constants';
@@ -34,11 +35,11 @@ import { rayDist, sees } from '../../../shared/src/sim';
 import type { Fx } from '../../../shared/src/types';
 import { INK, NIGHT, PORTAL_COLORS, drawBody, drawCastShadow, drawExit, drawLantern, drawPill, drawPillGlow, drawPortal, drawTask, drawTraps, drawWalls, housePicture, mapPicture, moonSpots } from '../art';
 import { buzz, sfx } from '../audio';
-import { endCutscene, playCutscene } from '../cutscene';
+import { cutsceneOn, endCutscene, playCutscene } from '../cutscene';
 import { createInput } from '../input';
 import { createJuice } from '../juice';
 import { BEAST_LAMP, COUSIN_LAMP, createLamp, type Glow } from '../light';
-import { clockLeft, edgeNow, goLeft, live, pred } from '../live';
+import { edgeNow, live, pred, roundAt, stillAt } from '../live';
 import { SNAP_UNITS, type Drawn } from '../predict';
 import { DID_BOOST, DID_BURST, DID_DASH, DID_EMPTY } from '../../../shared/src/body';
 import { isSeated, nameOf, player, send, store } from '../store';
@@ -107,6 +108,15 @@ export function playScreen(): Screen {
   const self = { x: 0, y: 0, ready: false };
   /** Our own body as the predictor has it this frame, or null with none of ours to steer. */
   let own: Drawn | null = null;
+  /**
+   * The round's own time at the moment this frame is drawn at, in ms, and how long it still stands
+   * (a catch being shown). On our own body's clock when we have one: the round clock, the spikes
+   * and the end of a catch's picture all go by it, so they agree with where our body is.
+   */
+  let roundMs = 0;
+  let stillMs = 0;
+  /** The round has been seen standing still since the catch being shown began. */
+  let stoodStill = false;
   const sent = { x: 0, y: 0, boost: false, act: false, at: 0 };
   /** When the last sends went, for the limit on them. */
   const sentAt: number[] = [];
@@ -468,7 +478,7 @@ export function playScreen(): Screen {
     const y1 = view.y + ch / 2 / scale + 20;
     const inView = (x: number, y: number, pad: number): boolean => x > x0 - pad && x < x1 + pad && y > y0 - pad && y < y1 + pad;
     // how far into the round we are: the spikes go by it, here just as on the server
-    const timeMs = (s.round?.clockMs ?? 0) - clockLeft(now, netClock.rtt / 2);
+    const timeMs = roundMs;
     ctx.drawImage(floor(dpr), 0, 0, MAP.w, MAP.h);
     drawTraps(ctx, MAP, x0, y0, x1, y1, timeMs, now);
     drawWalls(ctx, MAP, x0, y0, x1, y1);
@@ -713,7 +723,9 @@ export function playScreen(): Screen {
     const ghost = sideOf(s.selfId) === 'g';
 
     // the count to the Beast being let loose: the Cousins are already running
-    const cd = s.phase === 'play' || s.phase === 'countdown' ? Math.ceil(goLeft(now, netClock.rtt / 2) / 1000) : 0;
+    // (the Beast's wait runs down with the round's own time)
+    const goLeft = live.go > 0 ? Math.max(0, live.go - (roundMs - live.rt * TICK_MS)) : 0;
+    const cd = s.phase === 'play' || s.phase === 'countdown' ? Math.ceil(goLeft / 1000) : 0;
     if (cd !== shownCount) {
       if (cd > 0) sfx.count();
       else if (shownCount > 0) sfx.go();
@@ -736,7 +748,7 @@ export function playScreen(): Screen {
     setText(role, words);
     if (role.className !== `role ${kind}`) role.className = `role ${kind}`;
 
-    const ms = clockLeft(now, netClock.rtt / 2);
+    const ms = Math.max(0, (s.round?.clockMs ?? 0) - roundMs);
     const second = Math.ceil(ms / 1000);
     if (second !== shownSecond) {
       shownSecond = second;
@@ -835,6 +847,13 @@ export function playScreen(): Screen {
     bodies = bodiesNow(now);
     feel(now, dt);
     steer(now);
+    const edge = edgeNow(now) ?? 0;
+    roundMs = own ? own.roundMs : roundAt(edge);
+    stillMs = own ? own.stillMs : stillAt(edge);
+    // the picture of a catch comes down when the round goes on, by the clock our body moves by
+    if (!cutsceneOn()) stoodStill = false;
+    else if (stillMs > 0) stoodStill = true;
+    else if (stoodStill) endCutscene();
     aimCamera(dt);
     draw(now, dt);
     labels(now);
