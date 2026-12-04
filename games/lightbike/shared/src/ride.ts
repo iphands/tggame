@@ -12,7 +12,6 @@ import {
   SLIP_GAIN,
   SLIP_REACH,
   TICK_HZ,
-  TICK_MS,
 } from './constants.js';
 import { DX, DY, arriveAndTurn, type Rider } from './sim.js';
 import type { How } from './types.js';
@@ -98,7 +97,7 @@ function power<B extends Bike>(f: Floor<B>, b: B, dt: number, hooks: Hooks<B>): 
   }
   b.extra = gain > 0 ? Math.min(EXTRA_MAX, b.extra + gain * dt) : Math.max(0, b.extra - EXTRA_DECAY * dt);
   b.speed = f.base * (1 + b.extra);
-  if (b.bustMs > 0) b.bustMs -= TICK_MS;
+  if (b.bustMs > 0) b.bustMs -= dt * 1000;
 }
 
 /** The bike reaches the next cell: crash, or claim it and take any waiting turn. */
@@ -127,9 +126,11 @@ function arrive<B extends Bike>(f: Floor<B>, b: B, hooks: Hooks<B>): void {
   if (arriveAndTurn(b)) hooks.turned(b);
 }
 
-/** Every bike still riding moves on by one tick. `f.tick` is the tick being stepped. */
-export function stepBikes<B extends Bike>(f: Floor<B>, hooks: Hooks<B>): void {
-  const dt = 1 / TICK_HZ;
+/**
+ * Every bike still riding moves on by one tick; `f.tick` is the tick being stepped. A client
+ * replaying up to a moment between two ticks ends on a shorter step (`dt`, in seconds).
+ */
+export function stepBikes<B extends Bike>(f: Floor<B>, hooks: Hooks<B>, dt = 1 / TICK_HZ): void {
   for (const b of f.bikes) {
     if (!b.alive) continue;
     power(f, b, dt, hooks);

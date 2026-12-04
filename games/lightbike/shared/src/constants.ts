@@ -92,6 +92,8 @@ export const FLAG_DEAD = 1;
 export const FLAG_BOOST = 2;
 export const FLAG_BUST = 4;
 export const FLAG_SLIP = 8;
+/** From this bit up, the flags hold how many ticks of buster are left. */
+export const FLAG_BUST_SHIFT = 8;
 
 /** Bright enough to glow on a dark floor. */
 export const PLAYER_COLORS = ['#3de0e0', '#ff6bcb', '#ffc23d', '#3ddc84', '#ff5d5d', '#4da3ff', '#c77dff', '#ff8c42', '#a3e635', '#f5f6fa', '#ff3d9a', '#7df9ff', '#ffe66d', '#9d7bff', '#2ec4b6', '#ffb3c6'] as const;
