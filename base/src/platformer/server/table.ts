@@ -9,20 +9,14 @@ import { botName, freeColor, uniqueName } from '../../shared/names.js';
 import { MAX_CATCH_UP_MS, TICK_MS } from '../../shared/loop.js';
 import type { Rng } from '../../shared/rng.js';
 import { sanitizeName } from '../../shared/text.js';
-import type { Stamp } from '../protocol.js';
+import { enqueue, newLine, type Line } from '../../server/stamped.js';
+import type { Stamp } from '../../shared/stamp.js';
 import { NO_INPUT, applyInput, type MoveState } from '../sim.js';
 import type { Phase } from '../types.js';
 
 /** How long a body is kept for a player whose connection dropped mid-round. */
 export const SEAT_HOLD_MS = 20_000;
-/** A stamped command may ask for a tick at most this far ahead (a third of a second). */
-export const MAX_LEAD_TICKS = 20;
-/** Stamped commands waiting for their tick, per player; beyond this the line is flooding. */
-export const MAX_QUEUED = 32;
-
-export type Queued<A> = Stamp & { act: A };
-/** What the server keeps about a human's stamped commands. */
-export type Line<A> = { queue: Queued<A>[]; ack: number; slack: number | null };
+export { MAX_LEAD_TICKS, MAX_QUEUED, type Line, type Queued } from '../../server/stamped.js';
 
 export type TablePlayer = Pick<MoveState, 'input' | 'prevJump' | 'jumpBufferMs'> & {
   id: string;
@@ -217,15 +211,8 @@ export abstract class Table<P extends TablePlayer, A> {
   /** Put a stamped command in its player's line, for the tick it names. */
   protected enqueue(id: string, stamp: Stamp, act: A): void {
     let line = this.lines.get(id);
-    if (!line) this.lines.set(id, (line = { queue: [], ack: 0, slack: null }));
-    const next = this.tick + 1;
-    const slack = stamp.tick - next;
-    line.slack = line.slack === null ? slack : Math.min(line.slack, slack);
-    const last = line.queue[line.queue.length - 1];
-    // never before the one ahead of it, never in the past, never far in the future
-    const tick = Math.max(last ? last.tick : 0, Math.min(Math.max(stamp.tick, next), next + MAX_LEAD_TICKS));
-    line.queue.push({ seq: stamp.seq, tick, act });
-    if (line.queue.length > MAX_QUEUED) for (const q of line.queue) q.tick = next;
+    if (!line) this.lines.set(id, (line = newLine()));
+    enqueue(line, this.tick, stamp, act);
   }
 
   /**
