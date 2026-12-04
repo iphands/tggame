@@ -43,6 +43,9 @@ function onMessage(msg: ServerMessage): void {
   switch (msg.type) {
     case 'welcome':
       saved.setToken(msg.token);
+      // a new connection: whatever we had sent and not heard of is gone, and the server has our thumbs at rest
+      pred.reset();
+      live.resend = true;
       break;
     case 'state':
       store.state = msg.state;

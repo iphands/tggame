@@ -34,6 +34,8 @@ export const live = {
   onEvent: null as ((e: Fx) => void) | null,
   /** What our own body did, the moment it is predicted (`DID_…` bits): the play screen makes the noise. */
   onDid: null as ((did: number) => void) | null,
+  /** The server does not know where our controls are (a new connection): say so again, whatever they are. */
+  resend: false,
   /** Our own body as the play screen draws it, for `scripts/lagcheck.mjs`. */
   own: { x: 0, y: 0, ready: false },
 };

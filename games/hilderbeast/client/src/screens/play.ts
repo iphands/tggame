@@ -337,10 +337,11 @@ export function playScreen(): Screen {
     // starting, stopping and turning sharply are what a body is seen to do late; the rest is fine aim
     const rest = (ctl.x === 0 && ctl.y === 0) !== (sent.x === 0 && sent.y === 0);
     const sharp = stick && ctl.x * sent.x + ctl.y * sent.y < SHARP_TURN_DOT * Math.hypot(ctl.x, ctl.y) * Math.hypot(sent.x, sent.y);
-    if (!(buttons || rest || sharp || (stick && now - sent.at >= SEND_EVERY_MS) || now - sent.at >= RESEND_MS)) return;
+    if (!(buttons || rest || sharp || live.resend || (stick && now - sent.at >= SEND_EVERY_MS) || now - sent.at >= RESEND_MS)) return;
     while (sentAt.length && sentAt[0] <= now - 1000) sentAt.shift();
     if (sentAt.length >= SEND_MAX_PER_S) return;
     sentAt.push(now);
+    live.resend = false;
     Object.assign(sent, ctl, { at: now });
     send({ type: 'in', x: ctl.x, y: ctl.y, b: ctl.boost ? 1 : 0, a: ctl.act ? 1 : 0, ...pred.press(ctl, edge) });
   }
@@ -863,6 +864,18 @@ export function playScreen(): Screen {
   return {
     el,
     update() {},
+    /**
+     * A hidden tab is not a player: its frames stop, so nothing more would be sent and the body
+     * would run on with the stick where it was. Let go of everything (which is sent at once); and
+     * on the way back start the body and its clocks afresh from the next snapshot.
+     */
+    visible(on) {
+      if (!on) return input.reset();
+      pred.reset();
+      pred.seedLead(netClock.rtt, netClock.jitter);
+      live.resend = true;
+      last = performance.now();
+    },
     destroy() {
       cancelAnimationFrame(raf);
       document.fonts?.removeEventListener('loadingdone', floorStale);
