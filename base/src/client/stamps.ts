@@ -36,6 +36,12 @@ export abstract class StampLead<I extends object> {
   /** Commands the server got too late to do on their tick, for the net graph. */
   late = 0;
   private spikes = 0;
+  /**
+   * How much of the lead is given back, in ms, with each report of commands that came comfortably
+   * early. A game whose players send only now and then gives back more at a time, or every stall
+   * would leave it a little further ahead for good.
+   */
+  protected easeMs = 1;
   /** The tick the scratch body is at; -1 when not predicting. */
   protected simTick = -1;
 
@@ -104,7 +110,7 @@ export abstract class StampLead<I extends object> {
     // late or nearly so: lead by more at once. Comfortably early: come back in slowly.
     if (slack < 1) this.leadMs += Math.min(100, (want - slack) * TICK_MS);
     else if (slack < want - 1) this.leadMs += 2;
-    else if (slack > want + 1.5) this.leadMs -= 1;
+    else if (slack > want + 1.5) this.leadMs -= this.easeMs;
     this.leadMs = clamp(this.leadMs, MIN_LEAD_MS, MAX_LEAD_MS);
   }
 }
