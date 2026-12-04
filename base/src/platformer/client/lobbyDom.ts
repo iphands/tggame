@@ -41,6 +41,9 @@ export type LobbyDeps<Snap extends LobbySnapshot> = {
   extra?: (snap: Snap) => void;
 };
 
+/** How long the in-game menu stays open when nothing in it is pressed. */
+const MENU_OPEN_MS = 5000;
+
 const $ = (id: string) => document.getElementById(id);
 
 function escapeHtml(s: string): string {
@@ -55,9 +58,21 @@ export function platformerLobby<Snap extends LobbySnapshot>(deps: LobbyDeps<Snap
     $('join')?.classList.toggle('hidden', screen !== 'join');
     $('lobby')?.classList.toggle('hidden', screen !== 'lobby');
     $('game-buttons')?.classList.toggle('hidden', screen === 'join');
+    $('game-buttons')?.classList.toggle('in-game', screen === 'game');
+    if (screen !== 'game') openMenu(false);
     syncRestartButton(screen === 'game');
     syncMuteButton();
   }
+
+  let menuTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The in-game buttons, folded behind ☰ on a touch screen. Left open, they fold themselves away again. */
+  function openMenu(on: boolean): void {
+    clearTimeout(menuTimer);
+    $('game-buttons')?.classList.toggle('open', on);
+    $('menu-btn')?.setAttribute('aria-expanded', String(on));
+    if (on) menuTimer = setTimeout(() => openMenu(false), MENU_OPEN_MS);
+  }
+  const menuOpen = (): boolean => !!$('game-buttons')?.classList.contains('open');
 
   /** ↻ only where the server honors it: results screen, countdown, or solo vs bots. */
   function syncRestartButton(inGame: boolean): void {
@@ -147,6 +162,14 @@ export function platformerLobby<Snap extends LobbySnapshot>(deps: LobbyDeps<Snap
       setItem(prefKey('name'), name);
       store.client?.setName(name);
       store.client?.send({ type: 'rename', name });
+    });
+    click('menu-btn', () => openMenu(!menuOpen()));
+    // a choice that is made at once closes the menu; the ones you may want to press again keep it open
+    for (const id of ['gfx-btn', 'mute-btn']) $(id)?.addEventListener('click', () => menuOpen() && openMenu(true));
+    for (const id of ['fs-btn', 'name-btn', 'restart-btn']) $(id)?.addEventListener('click', () => openMenu(false));
+    // and so does going back to the fight
+    document.addEventListener('pointerdown', (e) => {
+      if (menuOpen() && !(e.target as Element | null)?.closest?.('#game-buttons')) openMenu(false);
     });
     click('fs-btn', () => void toggleFullscreen());
     click('gfx-btn', () => {

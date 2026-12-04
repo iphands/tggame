@@ -451,9 +451,41 @@ body.touch-mode .desktop-only {
   z-index: 4;
 }
 
+/* only a touch screen in a round folds the bar away */
+#menu-btn {
+  display: none;
+}
+
 body.touch-mode .game-buttons {
-  /* below the HUD cards, above the right thumb cluster */
-  top: 24%;
+  /* in the lobby: between the players and the how-to line */
+  top: auto;
+  bottom: 18%;
+}
+
+/*
+ * In a round the thumbs and the fight need the screen: one small button in the corner, level with
+ * the HUD cards (which leave it room). Opened, the others line up beside it along the top edge.
+ */
+body.touch-mode .game-buttons.in-game {
+  top: 1.2%;
+  bottom: auto;
+}
+
+body.touch-mode .game-buttons.in-game:not(.open) > :not(#menu-btn) {
+  display: none;
+}
+
+body.touch-mode .game-buttons.in-game #menu-btn {
+  display: block;
+  position: relative;
+  opacity: 0.8;
+}
+
+/* easier to hit than it looks */
+body.touch-mode .game-buttons.in-game #menu-btn::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--u) * -0.9);
 }
 
 /* ---------------------------------------------------------------- touch controls */
@@ -714,6 +746,11 @@ body.touch-mode .game-buttons {
 
   .howto-tip {
     display: none;
+  }
+
+  /* (the how-to is one line here) */
+  body.touch-mode .game-buttons:not(.in-game) {
+    bottom: 14.5%;
   }
 
   .arena-name {
