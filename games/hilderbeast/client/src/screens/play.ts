@@ -5,10 +5,7 @@ import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
 import { lerp } from '@tggame/base/client/interp';
 import {
   BEAST_BOOST_COOLDOWN_MS,
-  BEAST_BOOST_MS,
-  BODY_R,
   DASH_COOLDOWN_MS,
-  DASH_MS,
   DREAD_STEPS,
   ENERGY_MAX,
   ENERGY_TO_START,
@@ -17,12 +14,9 @@ import {
   F_CONVERT,
   F_DASH,
   F_GHOST,
-  F_HELD,
-  F_HURT,
   F_OUT,
   F_PORTAL,
   F_SCARE_SHIFT,
-  F_SLOW,
   F_WORK,
   NOISE_SHOW_MS,
   PILL_ENERGY,
@@ -36,7 +30,7 @@ import {
 } from '../../../shared/src/constants';
 import { SPIKES_UP, T_GOO, T_SPIKE, kindAt, roomAt, spikesAt } from '../../../shared/src/map';
 import { MAPS } from '../../../shared/src/maps';
-import { moveBody, rayDist, sees, speedOf } from '../../../shared/src/sim';
+import { rayDist, sees } from '../../../shared/src/sim';
 import type { Fx } from '../../../shared/src/types';
 import { INK, NIGHT, PORTAL_COLORS, drawBody, drawCastShadow, drawExit, drawLantern, drawPill, drawPillGlow, drawPortal, drawTask, drawTraps, drawWalls, housePicture, mapPicture, moonSpots } from '../art';
 import { buzz, sfx } from '../audio';
@@ -44,16 +38,15 @@ import { endCutscene, playCutscene } from '../cutscene';
 import { createInput } from '../input';
 import { createJuice } from '../juice';
 import { BEAST_LAMP, COUSIN_LAMP, createLamp, type Glow } from '../light';
-import { clockLeft, goLeft, live } from '../live';
-import { noteStick, predictBody, type SentStick } from '../forecast';
+import { clockLeft, edgeNow, goLeft, live, pred } from '../live';
+import { SNAP_UNITS, type Drawn } from '../predict';
+import { DID_BOOST, DID_BURST, DID_DASH, DID_EMPTY } from '../../../shared/src/body';
 import { isSeated, nameOf, player, send, store } from '../store';
 import type { Screen } from './index';
 
 type BodyView = { id: string; x: number; y: number; flags: number; facing: number };
 type Float = { x: number; y: number; at: number; text: string; color?: string };
 
-/** The drawn body jumps to the forecast when it is this far from it (a Beast door, a new round). */
-const SNAP_UNITS = 120;
 /** The stick is sent at most this often; buttons go at once. */
 const SEND_EVERY_MS = 33;
 /** And at least this often, so a reconnected socket soon knows where the stick is. */
@@ -106,10 +99,10 @@ export function playScreen(): Screen {
   const input = createInput(el, boostPad, actPad);
   /** `want` is the scale the camera is easing to; `sx`, `sy` are this frame's shake, in CSS pixels. */
   const view = { x: MAP.w / 2, y: MAP.h / 2, scale: 1, want: 1, cw: 1, ch: 1, sx: 0, sy: 0 };
-  /** Our own body, moved here ahead of the server so it answers the thumb at once. */
+  /** Where our own body is drawn: carried ahead of the server (`predict.ts`), so it answers the thumb at once. */
   const self = { x: 0, y: 0, ready: false };
-  /** The stick positions sent lately: the body is carried forward through them from each snapshot. */
-  const sticks: SentStick[] = [];
+  /** Our own body as the predictor has it this frame, or null with none of ours to steer. */
+  let own: Drawn | null = null;
   const sent = { x: 0, y: 0, boost: false, act: false, at: 0 };
   const floats: Float[] = [];
   /** How brightly each Beast door is flaring, 0 to 1. */
@@ -118,11 +111,6 @@ export function playScreen(): Screen {
   let raf = 0;
   let last = performance.now();
   let camReady = false;
-  let cousinBoost = false;
-  let burstUntil = 0;
-  let dashUntil = 0;
-  let actWas = false;
-  let boostWas = false;
   let shownSecond = -1;
   let shownCount = -1;
   /** The news showing in the one line of words at the top, what kind it is, and until when. */
@@ -137,8 +125,6 @@ export function playScreen(): Screen {
   let crankAt = 0;
   let miniAt = 0;
   let hudAt = 0;
-  /** How far the drawn body was from the forecast, smoothed, for the net graph. */
-  let offBy = 0;
   let shake = 0;
   /** The camera's own scale, before the heart thumps it. */
   let camScale = 1;
@@ -239,7 +225,8 @@ export function playScreen(): Screen {
         }
         break;
       case 'l':
-        sfx.lunge(e[1] === me);
+        // our own we heard when we began it
+        if (e[1] !== me) sfx.lunge(false);
         break;
       case 'p':
         if (e[2] === me) {
@@ -296,6 +283,16 @@ export function playScreen(): Screen {
     }
   }
   live.onEvent = onEvent;
+  /** What our own body does is heard the moment it does it here, not a round trip later. */
+  const onDid = (did: number): void => {
+    if (did & DID_DASH) sfx.lunge(true);
+    if (did & DID_BURST) sfx.burst();
+    if (did & DID_BOOST) sfx.dash();
+    if (did & DID_EMPTY) sfx.empty();
+  };
+  live.onDid = onDid;
+  pred.setRound(MAP, PACE, exitSpots);
+  pred.seedLead(netClock.rtt, netClock.jitter);
 
   // ---- one frame
 
@@ -310,88 +307,44 @@ export function playScreen(): Screen {
     });
   }
 
-  function steer(now: number, dt: number): void {
+  /** Send the controls when they have changed, stamped for the tick our own body takes them on; and draw that body. */
+  function steer(now: number): void {
     const id = selfId();
-    const shown = bodies.find((o) => o.id === id);
-    const latest = live.buffer.latest?.bodies.find((o) => o[0] === id);
     pushed.x = pushed.y = 0;
-    if (!shown || !latest || latest[3] & F_OUT) {
+    const edge = edgeNow(now);
+    if (edge === null || !live.me) {
+      own = null;
       self.ready = live.own.ready = false;
       return;
     }
     const ctl = input.read();
-    const moving = ctl.x !== 0 || ctl.y !== 0;
-    // our own boost starts the moment the button goes down, not a round trip later
-    let flags = latest[3];
-    const ghost = (flags & F_GHOST) !== 0;
-    if (ghost) {
-      // a ghost has no boosts: it only drifts
-    } else if (flags & F_BEAST) {
-      const free = !(flags & (F_HELD | F_CONVERT | F_PORTAL));
-      if (ctl.act && !actWas && free && (live.me?.t[3] ?? 1) <= 0) dashUntil = now + Math.min(DASH_MS, netClock.rtt + 200);
-      if (now < dashUntil && free) flags |= F_DASH;
-      if (ctl.boost && !boostWas && free && (live.me?.t[1] ?? 1) <= 0) {
-        burstUntil = now + Math.min(BEAST_BOOST_MS, netClock.rtt + 200);
-        sfx.burst();
-      }
-      if (now < burstUntil && free) flags |= F_BOOST;
-    } else {
-      const energy = live.me?.e ?? 0;
-      const was = cousinBoost;
-      cousinBoost = ctl.boost && !(flags & F_HURT) && (cousinBoost ? energy > 0 : energy >= ENERGY_TO_START);
-      if (cousinBoost && !was && moving) sfx.dash();
-      if (ctl.boost && !boostWas && !cousinBoost) sfx.empty();
-      flags = cousinBoost && moving ? flags | F_BOOST : flags & ~F_BOOST;
+    const buttons = ctl.boost !== sent.boost || ctl.act !== sent.act;
+    const stick = ctl.x !== sent.x || ctl.y !== sent.y;
+    if (store.status === 'connected' && (buttons || (stick && now - sent.at >= SEND_EVERY_MS) || now - sent.at >= RESEND_MS)) {
+      Object.assign(sent, ctl, { at: now });
+      send({ type: 'in', x: ctl.x, y: ctl.y, b: ctl.boost ? 1 : 0, a: ctl.act ? 1 : 0, ...pred.press(ctl, edge) });
     }
-    boostWas = ctl.boost;
-    actWas = ctl.act;
-
-    // goo is in the map, so we know we are in it without being told: the flag is worked out here, per place
-    const wades = !ghost && !(flags & F_BEAST);
-    const dry = flags & ~F_SLOW;
-    const speedAt = (x: number, y: number): number => speedOf(wades && kindAt(MAP, x, y) === T_GOO ? dry | F_SLOW : dry, PACE);
-    flags = wades && self.ready && kindAt(MAP, self.x, self.y) === T_GOO ? dry | F_SLOW : dry;
-    const speed = speedOf(flags, PACE);
-    // while the server holds the body (the den, a Beast door, turning, a catch being shown) we only follow
-    const steering = speedOf(dry) > 0 && live.hold <= 0;
-    const ahead = steering ? predictBody({ x: latest[1], y: latest[2] }, live.stampedAt, netClock.rtt, sticks, now, speedAt, MAP, ghost) : { x: latest[1], y: latest[2] };
-    const off = Math.hypot(ahead.x - self.x, ahead.y - self.y);
-    if (!self.ready || off > SNAP_UNITS) {
-      self.x = ahead.x;
-      self.y = ahead.y;
-      if (!self.ready) sticks.length = 0;
-      self.ready = true;
+    own = pred.advance(edge, now);
+    if (!own) {
+      self.ready = live.own.ready = false;
+      return;
     }
-    if (steering) {
-      moveBody(self, ctl.x * speed * dt, ctl.y * speed * dt, MAP, ghost);
+    // a correction is taken at once by the body and eased away in the drawing only
+    self.x = own.x + own.errX;
+    self.y = own.y + own.errY;
+    self.ready = true;
+    Object.assign(live.own, { x: self.x, y: self.y, ready: true });
+    let shown = bodies.find((o) => o.id === id);
+    if (!shown) bodies.push((shown = { id, x: 0, y: 0, flags: 0, facing: 0 }));
+    Object.assign(shown, { x: self.x, y: self.y, flags: own.flags, facing: own.facing });
+    if (own.free) {
       pushed.x = ctl.x;
       pushed.y = ctl.y;
     }
-    // the server has the last word: close on the forecast, which is its word carried forward
-    const pull = Math.min(1, dt * (steering ? 8 : 20));
-    self.x += (ahead.x - self.x) * pull;
-    self.y += (ahead.y - self.y) * pull;
-    shown.x = self.x;
-    shown.y = self.y;
-    shown.flags = flags;
-    if (moving && steering) shown.facing = Math.atan2(ctl.y, ctl.x);
-    offBy += (off - offBy) * 0.05;
-    // for the lag run: how often the body drawn was more than a body from where it belongs
-    const own = live.own;
-    if (off > 2 * BODY_R && own.off <= 2 * BODY_R) own.put++;
-    own.worst = Math.max(own.worst, off);
-    Object.assign(own, { x: self.x, y: self.y, ready: true, off });
     if (netMeterShown()) {
-      setNetExtra('body', `off by ${offBy.toFixed(1)}`);
-      setNetExtra('others', `${live.buffer.delayMs.toFixed(0)} ms behind`);
-    }
-
-    const buttons = ctl.boost !== sent.boost || ctl.act !== sent.act;
-    const stick = ctl.x !== sent.x || ctl.y !== sent.y;
-    if (buttons || (stick && now - sent.at >= SEND_EVERY_MS) || now - sent.at >= RESEND_MS) {
-      Object.assign(sent, ctl, { at: now });
-      send({ type: 'in', x: ctl.x, y: ctl.y, b: ctl.boost ? 1 : 0, a: ctl.act ? 1 : 0 });
-      noteStick(sticks, { at: now, x: ctl.x, y: ctl.y });
+      const n = pred.net;
+      setNetExtra('body', `lead ${pred.leadMs.toFixed(0)} ms · late ${pred.late}× · put right ${n.corrections}× (last ${n.last.toFixed(1)}, worst ${n.worst.toFixed(1)}, cut ${n.cuts}×)`);
+      setNetExtra('others', `${live.buffer.delayMs.toFixed(0)} ms behind · ran dry ${live.buffer.underruns}×`);
     }
   }
 
@@ -806,12 +759,10 @@ export function playScreen(): Screen {
     // the two pads
     const playing = !!mine && !out && !ghost && s.phase === 'play';
     boostPad.hidden = !playing;
-    if (playing && live.me) {
-      const { e: energy, t } = live.me;
-      const boostWait = t[1];
-      const dashWait = t[3];
+    if (playing && own) {
+      const { energy, boostWaitMs: boostWait, dashWaitMs: dashWait } = own;
       boostFill.style.height = `${Math.round(100 * (beast ? 1 - boostWait / BEAST_BOOST_COOLDOWN_MS : energy / ENERGY_MAX))}%`;
-      boostPad.classList.toggle('off', beast ? boostWait > 0 : energy < ENERGY_TO_START && !cousinBoost);
+      boostPad.classList.toggle('off', beast ? boostWait > 0 : energy < ENERGY_TO_START && !(own.flags & F_BOOST));
       let act = '';
       if (beast) act = 'DASH';
       else if (escape() && round && self.ready) {
@@ -860,7 +811,7 @@ export function playScreen(): Screen {
     view.ch = ch;
     bodies = bodiesNow(now);
     feel(now, dt);
-    steer(now, dt);
+    steer(now);
     aimCamera(dt);
     draw(now, dt);
     labels(now);
@@ -876,6 +827,7 @@ export function playScreen(): Screen {
       endCutscene();
       input.destroy();
       if (live.onEvent === onEvent) live.onEvent = null;
+      if (live.onDid === onDid) live.onDid = null;
     },
   };
 }

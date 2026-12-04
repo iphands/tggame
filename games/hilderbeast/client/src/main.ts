@@ -4,7 +4,7 @@ import type { ClientMessage, ServerMessage } from '../../shared/src/protocol';
 import { isMuted, setMuted, sfx, unlockAudio } from './audio';
 import { drawBeast, drawCousin, drawPill } from './art';
 import { onHilderReady } from './hilder';
-import { clearLive, live, onSnap } from './live';
+import { clearLive, live, onSnap, pred } from './live';
 import { defaultWsUrl } from './net';
 import { MODE_NAMES, makeScreen, screenKey } from './screens/index';
 import { isHost, isSeated, me, saved, send, store, watching, wire } from './store';
@@ -37,7 +37,7 @@ onHilderReady(drawDemo);
 
 // `?debug` puts the round as this page sees it on `window.hilderbeast`, for poking at from the
 // console and for `scripts/lagcheck.mjs`
-if (new URLSearchParams(location.search).has('debug')) (window as unknown as { hilderbeast: unknown }).hilderbeast = { live, store, MAPS, wallAt };
+if (new URLSearchParams(location.search).has('debug')) (window as unknown as { hilderbeast: unknown }).hilderbeast = { live, store, pred, MAPS, wallAt };
 
 function onMessage(msg: ServerMessage): void {
   switch (msg.type) {

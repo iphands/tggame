@@ -14,8 +14,8 @@ const LOOK = `(() => {
   const H = window.hilderbeast;
   if (!H) return null;
   const s = H.store.state, own = H.live.own, phase = document.body.dataset.phase;
-  const out = { phase, riding: phase === 'play' && own.ready && H.live.hold <= 0, put: own.put, round: s && s.round ? s.round.seq : -1,
-    net: { off: Math.round(own.off * 10) / 10, worst: Math.round(own.worst * 10) / 10, ...(H.net ? H.net() : {}) }, hold: [], tap: [] };
+  const out = { phase, riding: phase === 'play' && own.ready && H.live.hold <= 0, put: H.pred.net.corrections, round: s && s.round ? s.round.seq : -1,
+    net: { leadMs: Math.round(H.pred.leadMs), late: H.pred.late, ...H.pred.net }, hold: [], tap: [] };
   if (!out.riding) return out;
   const map = H.MAPS[s.round.map], T = 40;
   const k = (H.tour = H.tour || { pill: 0, at: 0, field: null });
@@ -54,4 +54,18 @@ const LOOK = `(() => {
   return out;
 })()`;
 
-await lagcheck({ name: 'hilderbeast', defaultAddress: 'http://localhost:18097/?lag=125&jitter=20', look: LOOK });
+await lagcheck({
+  name: 'hilderbeast',
+  defaultAddress: 'http://localhost:18097/?lag=125&jitter=20',
+  look: LOOK,
+  // On a steady line the body should never be put right at all. A stall holds a change of the
+  // stick back by up to its length, and that is put right when it lands, eased: there only the
+  // ones the eye catches count (more than a body's width), and a cut is never all right.
+  verdict: (seen, t) => {
+    const stalls = /[?&]stall=/.test(t.address);
+    const n = stalls ? seen.net.big : seen.net.corrections;
+    const perMin = n / Math.max(1 / 60, t.ridingSeconds / 60);
+    const ok = perMin <= t.maxPerMin && (!stalls || seen.net.cuts === 0);
+    return { ok, why: `${stalls ? 'put right by more than a body' : 'put right'} ${perMin.toFixed(1)} times a minute (limit ${t.maxPerMin}), cut ${seen.net.cuts} times` };
+  },
+});

@@ -4,6 +4,7 @@
  * it; the play screen reads it every frame.
  */
 import { SnapshotBuffer } from '@tggame/base/client/interp';
+import { Predictor } from './predict';
 import type { SnapMessage } from '../../shared/src/protocol';
 import type { BodySnap, Fx, SelfSnap } from '../../shared/src/types';
 
@@ -29,12 +30,17 @@ export const live = {
   tasks: [] as number[],
   noises: [] as Noise[],
   onEvent: null as ((e: Fx) => void) | null,
-  /**
-   * Our own body as the play screen draws it, and how well that agrees with the server: for the
-   * net graph and for `scripts/lagcheck.mjs`. `put` counts the times it was more than a body off.
-   */
-  own: { x: 0, y: 0, ready: false, off: 0, worst: 0, put: 0 },
+  /** What our own body did, the moment it is predicted (`DID_…` bits): the play screen makes the noise. */
+  onDid: null as ((did: number) => void) | null,
+  /** Our own body as the play screen draws it, for `scripts/lagcheck.mjs`. */
+  own: { x: 0, y: 0, ready: false },
 };
+
+/** Our own body, carried ahead of the snapshots (`predict.ts`). */
+export const pred = new Predictor((did) => live.onDid?.(did));
+
+/** The sim time of a snapshot that would arrive right now: what the predictor stamps and draws against. null before the first. */
+export const edgeNow = (now: number): number | null => live.buffer.simTime(now);
 
 export function clearLive(): void {
   live.buffer.clear();
@@ -48,6 +54,7 @@ export function clearLive(): void {
   live.tasks = [];
   live.noises = [];
   live.own.ready = false;
+  pred.reset();
 }
 
 export function onSnap(msg: SnapMessage): void {
@@ -61,6 +68,9 @@ export function onSnap(msg: SnapMessage): void {
   live.pills = msg.pl;
   live.tasks = msg.tk;
   live.buffer.push({ simTimeMs: msg.simTimeMs, bodies: msg.bodies }, now);
+  // (after a stall several arrive together: the predictor keeps only the newest)
+  pred.jitterMs = live.buffer.jitterMs;
+  pred.onSnapshot(msg);
   for (const e of msg.fx) {
     if (e[0] === 'n') live.noises.push({ x: e[1], y: e[2], k: e[3], at: now });
     live.onEvent?.(e);

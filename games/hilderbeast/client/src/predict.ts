@@ -19,7 +19,7 @@ import { SlewClock } from '@tggame/base/client/simClock';
 import { ERR_DECAY, StampLead, clamp } from '@tggame/base/client/stamps';
 import type { Stamp } from '@tggame/base/shared/stamp';
 import { applyControls, atExit, endTick, isFree, moverFlags, stepFloor, stepMover, wantsPill, type Ground, type Mover } from '../../shared/src/body';
-import { ENERGY_MAX, F_BEAST, F_GHOST, F_OUT, F_PORTAL, F_SLOW, PILL_ENERGY, TICK_MS, tasksNeeded } from '../../shared/src/constants';
+import { BODY_R, ENERGY_MAX, F_BEAST, F_GHOST, F_OUT, F_PORTAL, F_SLOW, PILL_ENERGY, TICK_MS, tasksNeeded } from '../../shared/src/constants';
 import type { GameMap, Spot } from '../../shared/src/map';
 import type { SnapMessage } from '../../shared/src/protocol';
 import type { SelfSnap } from '../../shared/src/types';
@@ -29,6 +29,8 @@ export type Ctl = { x: number; y: number; boost: boolean; act: boolean };
 
 /** A correction this large is cut, not slid (a bump, a Beast door, a new round): about four and a half bodies. */
 export const SNAP_UNITS = 120;
+/** A correction of more than a body's width: one the eye catches even eased. */
+const BIG_UNITS = 2 * BODY_R;
 /** Less than this is the two ends' arithmetic differing in the last place, not a correction. */
 const CORRECT_EPS = 0.5;
 /**
@@ -63,7 +65,7 @@ export type Drawn = {
 
 export class Predictor extends StampLead<Ctl> {
   /** How often the body had to be put right, and by how much (in world units): for the net graph and the lag run. */
-  readonly net = { corrections: 0, last: 0, worst: 0, cuts: 0 };
+  readonly net = { corrections: 0, big: 0, last: 0, worst: 0, cuts: 0 };
 
   private base: SnapMessage | null = null;
   private rebase = false;
@@ -163,6 +165,7 @@ export class Predictor extends StampLead<Ctl> {
           this.net.corrections++;
           this.net.last = d;
           this.net.worst = Math.max(this.net.worst, d);
+          if (d > BIG_UNITS) this.net.big++;
         }
         if (d > SNAP_UNITS) {
           this.net.cuts++;
