@@ -30,6 +30,14 @@ export class SnapshotBuffer<S extends Timed> {
   private snaps: S[] = [];
   /** Estimated localMs - simMs. Tracks the fastest-arriving packets. */
   private offset: number | null = null;
+  /**
+   * The offset only drifts toward later arrivals once per stretch of local time, and then toward
+   * the least late of what came in that stretch: when it began, and that least lateness. So the
+   * snapshots a stall lets go all at once count as the one that was nearly on time, not as ten
+   * late ones, and the clock stays where it was.
+   */
+  private stretchAt = 0;
+  private stretchLeast = Infinity;
   private lastArrival = 0;
   /** How unevenly snapshots arrive, in ms (smoothed). */
   private jitter = 0;
@@ -58,6 +66,7 @@ export class SnapshotBuffer<S extends Timed> {
   clear(): void {
     this.snaps = [];
     this.offset = null;
+    this.stretchLeast = Infinity;
     this.jitter = 0;
     this.delay = INTERP_DELAY_MS;
     this.dry = false;
@@ -78,7 +87,12 @@ export class SnapshotBuffer<S extends Timed> {
     this.lastArrival = localNow;
     const sample = localNow - s.simTimeMs;
     if (this.offset === null || sample < this.offset) this.offset = sample;
-    else this.offset += (sample - this.offset) * 0.02; // drift slowly toward later arrivals
+    if (localNow - this.stretchAt >= this.interval * 0.75) {
+      // the stretch before this one is over: drift slowly toward what it brought, if that was late
+      if (this.stretchLeast > this.offset && this.stretchLeast < Infinity) this.offset += (this.stretchLeast - this.offset) * 0.02;
+      this.stretchAt = localNow;
+      this.stretchLeast = sample;
+    } else this.stretchLeast = Math.min(this.stretchLeast, sample);
     this.snaps.push(s);
     if (this.snaps.length > MAX_SNAPS) this.snaps.shift();
   }

@@ -94,6 +94,30 @@ describe('snapshot interpolation', () => {
     expect(before - buf.renderTime(2000)).toBeLessThan(10);
   });
 
+  it('a stall: what it held back arrives together and does not move the clock', () => {
+    const buf = new SnapshotBuffer<World>();
+    let local = 0;
+    for (let i = 0; i < 60; i++) buf.push(world(i * 33, 0), (local = 1000 + i * 33));
+    const before = buf.simTime(local + 400)!;
+    // ten snapshots held for up to 300 ms, let go in the same instant, then the line is itself again
+    for (let i = 60; i < 70; i++) buf.push(world(i * 33, 0), 1000 + 69 * 33 + 3);
+    expect(Math.abs(buf.simTime(local + 400)! - before)).toBeLessThan(1);
+    for (let i = 70; i < 80; i++) buf.push(world(i * 33, 0), 1000 + i * 33);
+    expect(Math.abs(buf.simTime(local + 400)! - before)).toBeLessThan(1);
+  });
+
+  it('a line that has become slower for good is followed, slowly', () => {
+    const buf = new SnapshotBuffer<World>();
+    let local = 0;
+    for (let i = 0; i < 30; i++) buf.push(world(i * 33, 0), (local = 1000 + i * 33));
+    const before = buf.simTime(local + 5000)!;
+    // every snapshot 50 ms later than it used to be, for three seconds
+    for (let i = 30; i < 120; i++) buf.push(world(i * 33, 0), 1050 + i * 33);
+    const moved = before - buf.simTime(local + 5000)!;
+    expect(moved).toBeGreaterThan(35);
+    expect(moved).toBeLessThanOrEqual(50);
+  });
+
   it('does not smear teleports or interpolate dead players', () => {
     expect(lerpPlayer(body(0), body(600), 0.5).x).toBe(600);
     expect(lerpPlayer(body(0, 100, 'respawning'), body(10), 0.5).x).toBe(10);
