@@ -17,6 +17,12 @@ export interface Screen {
   el: HTMLElement;
   update(): void;
   destroy?(): void;
+  /**
+   * The tab was hidden (`false`) or has come back (`true`). A hidden tab is not a player: its
+   * frames stop and its clock goes stale, so a screen that steers something lets go of it here,
+   * and starts its clocks again on the way back.
+   */
+  visible?(on: boolean): void;
 }
 
 export const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -104,6 +110,9 @@ export function partyShell<C extends { type: string }, S extends { type: string 
     joinError.textContent = error;
     render();
   }
+
+  // one listener for the life of the page; whichever screen is up is the one that is told
+  document.addEventListener('visibilitychange', () => current?.screen.visible?.(document.visibilityState === 'visible'));
 
   // ---- rendering
 
