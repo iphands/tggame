@@ -22,6 +22,9 @@ change that touches input, movement, timing or messages is judged at that distan
 - The pretend line's delay happens inside the page, where the server's own ping cannot see it.
   To try a rule that rests on ping (spoons' scramble, drawlink's first guess) with `?lag=`, start
   the private server with `TRUST_CLIENT_PING=1`. Never set that where strangers play.
+- **The lag run** does that for you: `games/<game>/scripts/lagcheck.mjs` (lightbike, hilderbeast) plays
+  the real page in a headless Chrome and fails on too many corrections. The shared part is
+  `@tggame/base/lagcheck`; a new game needs only a small driver.
 - Private servers only: `PORT=18xxx npx tsx server/src/index.ts`, with the client built to a
   scratch directory (`npx vite build --outDir <scratch>`, `STATIC_DIR=<scratch>`). Stop them by
   the pid that owns the port, never with `pkill -f`.
@@ -39,10 +42,10 @@ change that touches input, movement, timing or messages is judged at that distan
   is 75 ms on a steady line and grows with the unevenness it measures; when the buffer runs dry,
   motion carries on for up to 100 ms (`alpha` passes 1) instead of freezing. Whatever reads a
   bracket must lerp plainly, with no clamp to 1.
-- **Stamped commands and prediction** (arena, runner): the pattern for any game with a body the
-  player steers. The shared halves are `base/src/platformer/stamps.ts` (`StampLead`: the client
-  stamps each command and steers its lead) and `base/src/platformer/server/table.ts`
-  (`Table.enqueue`: the server holds it for its tick). A game extends both and adds its replay
+- **Stamped commands and prediction** (arena, runner, hilderbeast): the pattern for any game with a
+  body the player steers. The shared halves are `base/src/client/stamps.ts` (`StampLead`: the client
+  stamps each command and steers its lead) and `base/src/server/stamped.ts` (`enqueue`, `due`,
+  `told`: the server holds it for its tick). A game extends both and adds its replay
   (`client/src/predict.ts`) and what a due command does (`Game.applyDue`). Use them, do not
   reinvent them.
 - **The plumbing around a game** is base's too: every server's sockets go through
@@ -61,6 +64,12 @@ change that touches input, movement, timing or messages is judged at that distan
   (`base/src/platformer/server/serve.ts`)
   and is sent the snapshots every socket is sent, with an empty `selfId`.
 
+- **A clock to draw by** (`base/src/client/simClock.ts`, `SlewClock`): follows a target sim time without
+  ever jumping. For games that replay to a moment instead of drawing between two snapshots.
+- **A pretend line for tests** (`base/src/testing/line.ts`): lag, jitter and stalls between a real `Game`
+  and a real client, a frame at a time.
+- **A hidden tab** is told to the current screen (`Screen.visible` in `party/shell.ts`).
+
 ### Rules
 
 1. **The server owns the result; the client owns the feel.** Positions, hits, scores and who won
@@ -69,7 +78,7 @@ change that touches input, movement, timing or messages is judged at that distan
    the server runs (it lives in `<game>/shared/src`, pure, no `Date.now()` or `Math.random()`),
    starting from the newest snapshot and carried forward through everything sent since.
 3. **Never pull a predicted thing toward a snapshot.** A snapshot is a round trip old. Carry it
-   forward first, then compare. (Slurp and lightbike both did the former and rubber-banded.)
+   forward first, then compare. Best is not to pull at all: replay from the snapshot every time. (Slurp and lightbike both did the former and rubber-banded.)
 4. **No constant may assume a short line.** A lead, a patience, a tolerance or a window that
    depends on the trip to the server is worked out from `clock.rtt` and `clock.jitter`, with a
    floor that keeps the LAN behaviour and a ceiling past which the game stops guessing.
@@ -96,6 +105,8 @@ change that touches input, movement, timing or messages is judged at that distan
 
 ### Tips
 
+- Act on the press, not the release, and send from the event's handler, not from the next frame.
+- Count corrections (how many, how far) and show them in the net graph: "feels bad" becomes a number.
 - Unknown message types are ignored by every game server, and cost one message of the socket's
   budget. That is what lets `base` add plumbing without touching nine protocols.
 - Make the decision a pure function (`leadFor`, `predictHole`) and test it against a pretend
@@ -109,4 +120,5 @@ change that touches input, movement, timing or messages is judged at that distan
   patience from the jitter you measure, and clamp everything that is a time.
 - Not worth doing yet: WebTransport or WebRTC (nginx cannot proxy the first, and at low loss TCP
   costs little), rollback (needs a small deterministic sim), predicting other players (lightbike replays its
-  whole floor, which is a grid, but even there a rival's predicted path stops nobody).
+  whole floor, which is a grid, but a rival's predicted path must stop nobody: there it caused ten
+  corrections for every one it saved).
