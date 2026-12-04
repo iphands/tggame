@@ -50,9 +50,13 @@ export type Mover = {
   iy: number;
   boostHeld: boolean;
   actHeld: boolean;
-  /** The buttons as they were on the last tick, so a press is seen once. */
-  boostWas: boolean;
-  actWas: boolean;
+  /**
+   * A button went down since the last tick. Noted the moment the controls arrive, so a tap that
+   * is down and up again between two ticks (a quick thumb, or a stall letting both go at once)
+   * still counts; and seen by one tick only.
+   */
+  boostTap: boolean;
+  actTap: boolean;
   /** A Cousin's energy. */
   energy: number;
   /** True while a boost is on (either role). */
@@ -106,6 +110,8 @@ export function applyControls(b: Mover, x: number, y: number, boost: boolean, ac
   const u = unit(x, y);
   b.ix = u.x;
   b.iy = u.y;
+  if (boost && !b.boostHeld) b.boostTap = true;
+  if (act && !b.actHeld) b.actTap = true;
   b.boostHeld = boost;
   b.actHeld = act;
 }
@@ -175,7 +181,7 @@ export function stepMover(b: Mover, g: Ground): number {
     if (b.boostMs > 0) {
       b.boostMs -= TICK_MS;
       if (b.boostMs <= 0) b.boosting = false;
-    } else if (b.boostHeld && !b.boostWas && b.boostWaitMs <= 0) {
+    } else if (b.boostTap && b.boostWaitMs <= 0) {
       b.boosting = true;
       b.boostMs = BEAST_BOOST_MS;
       b.boostWaitMs = BEAST_BOOST_COOLDOWN_MS;
@@ -183,7 +189,7 @@ export function stepMover(b: Mover, g: Ground): number {
     }
     // the dash: the smaller boost, on the action button
     if (b.dashMs > 0) b.dashMs -= TICK_MS;
-    else if (b.actHeld && !b.actWas && b.dashWaitMs <= 0) {
+    else if (b.actTap && b.dashWaitMs <= 0) {
       b.dashMs = DASH_MS;
       b.dashWaitMs = DASH_COOLDOWN_MS;
       did |= DID_DASH;
@@ -194,7 +200,7 @@ export function stepMover(b: Mover, g: Ground): number {
     } else if (b.boostHeld && b.energy >= ENERGY_TO_START && b.hurtMs <= 0) {
       b.boosting = true;
       if (moving) did |= DID_BOOST;
-    } else if (b.boostHeld && !b.boostWas) did |= DID_EMPTY;
+    } else if (b.boostTap) did |= DID_EMPTY;
     // standing still with the button down costs nothing
     if (b.boosting && moving) b.energy = Math.max(0, b.energy - ENERGY_DRAIN_PER_S * dtS);
   }
@@ -229,10 +235,9 @@ export function stepFloor(b: Mover, g: Ground, timeMs: number): number {
   return DID_HURT;
 }
 
-/** The tick is over: what the buttons were is what they are. */
+/** The tick is over: a press that nothing took is gone. Called every tick, also while the round stands still. */
 export function endTick(b: Mover): void {
-  b.boostWas = b.boostHeld;
-  b.actWas = b.actHeld;
+  b.boostTap = b.actTap = false;
 }
 
 /** Would this body take a pill lying there? A full Cousin leaves it for someone else. */

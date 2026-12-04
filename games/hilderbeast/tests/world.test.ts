@@ -51,6 +51,25 @@ describe('boosts', () => {
     steps(w, TICK_MS);
     expect(w.flags(b) & F_BOOST).toBeTruthy();
   });
+  it('a tap that is down and up again within one tick still counts', () => {
+    const w = world(['beast', 'a'], 'last', MAP);
+    const b = place(w, 'beast', ...at(2, 1));
+    place(w, 'a', ...at(30, 20));
+    // both messages arrive between two ticks, as they do after a stall
+    w.setInput('beast', 1, 0, false, true);
+    w.setInput('beast', 1, 0, false, false);
+    steps(w, TICK_MS);
+    expect(w.flags(b) & F_DASH).toBeTruthy();
+    w.setInput('beast', 1, 0, true, false);
+    w.setInput('beast', 1, 0, false, false);
+    steps(w, TICK_MS);
+    expect(w.flags(b) & F_BOOST).toBeTruthy();
+    // and a press is seen once: holding on starts nothing more when these are over
+    w.setInput('beast', 1, 0, true, true);
+    steps(w, BEAST_BOOST_MS + DASH_COOLDOWN_MS + BEAST_BOOST_COOLDOWN_MS);
+    expect(w.flags(b) & (F_BOOST | F_DASH)).toBeFalsy();
+  });
+
   it('the Beast cannot burst again before the cooldown is over', () => {
     const w = world(['beast', 'a'], 'last', YARD);
     const b = w.body('beast')!;
