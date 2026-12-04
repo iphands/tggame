@@ -80,7 +80,7 @@ describe('a round', () => {
     // nobody steers: both ride into the far wall, one of them first
     const [a, b] = g.world!.bikes;
     const revBefore = g.rev;
-    runUntil(g, () => g.world!.alive <= 1, 20_000);
+    runUntil(g, () => g.world!.settled, 20_000);
     expect(g.phase).toBe('play');
     expect(g.rev).toBeGreaterThan(revBefore);
     expect(g.snapshot()!.bikes.every((bk) => bk[5] === 0)).toBe(true);
@@ -92,7 +92,7 @@ describe('a round', () => {
     run(g, ROUND_END_MS + TICK_MS * 2);
     expect(g.phase).toBe('cleared');
     const c = g.viewFor(ids[0]).cleared!;
-    const winner = a.alive ? a : b;
+    const winner = g.world!.winner() === a.id ? a : b;
     expect(c).toMatchObject({ no: 1, winner: winner.id, last: false });
     expect(c.exits.map((e) => [e.place, e.gained])).toEqual([[1, 1], [2, 0]]);
     expect(g.viewFor(ids[0]).players.find((p) => p.id === winner.id)!.score).toBe(1);

@@ -16,6 +16,9 @@ export type Turn = {
   t?: number;
 };
 
+/** Has the time come that a turn made at a wall was made? (Sim times travel rounded, hence the 2 ms.) */
+export const isDue = (t: Turn, now: number): boolean => t.t === undefined || now >= t.t - 2;
+
 export type Rider = {
   x: number;
   y: number;
@@ -52,10 +55,10 @@ export function queueTurn(r: Rider, d: number, at = 0, reach = TURN_LEAD_MIN_CEL
 }
 
 /** Arrived in a cell: count it, and take the turn booked for it (or for one already passed). True when the direction changed. */
-export function arriveAndTurn(r: Rider): boolean {
+export function arriveAndTurn(r: Rider, now = Infinity): boolean {
   r.odo++;
   const t = r.queue[0];
-  if (!t || t.at > r.odo) return false;
+  if (!t || t.at > r.odo || !isDue(t, now)) return false;
   r.queue.shift();
   r.dir = t.d;
   return true;

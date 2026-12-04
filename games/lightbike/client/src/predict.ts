@@ -10,9 +10,9 @@
  *
  * The clock is one round trip and a little ahead of the snapshots (`lead.ts`), so that the cell a
  * turn is booked for is still ahead of the server's bike when the turn lands. Our own bike is
- * drawn at that time. So is the end of everybody else's line, drawn dim from where their bike is
- * known to be (`edge`) to where it will be if it rides on: that stretch is what our bike will meet
- * when it gets there, and it is laid in the cells like any other line.
+ * drawn at that time. Everybody else's bike is drawn where it is known to be (`edge`), with a dim
+ * stretch from there to where it will be by our own time if it rides on. The stretch is a warning
+ * and no more: only lines that are known to be there stop our bike.
  *
  * Pure: no DOM, and every clock is passed in.
  */
@@ -523,6 +523,9 @@ export class Predictor {
     };
     ride(edgeMs);
     const edges = riding.map(spot);
+    // From here on the others are guesswork. Our bike is not stopped by it: they swerve so often that
+    // it would be held, and let go with a jump, ten times for every line that did come to be there.
+    for (const b of riding) b.ghost = b.id !== this.selfId;
     ride(tipMs);
     return riding.map((b, i) => ({
       id: b.id,

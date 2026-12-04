@@ -21,6 +21,11 @@ export const sfx = {
     noise(mine ? 0.5 : 0.28, mine ? 0.5 : 0.18, 2400, 120);
     tone('sawtooth', mine ? 330 : 260, 40, mine ? 0.5 : 0.25, mine ? 0.4 : 0.14);
   },
+  /** Your bike is held at the face of something. */
+  skid: () => {
+    noise(0.22, 0.2, 5200, 1800);
+    tone('sawtooth', 1400, 900, 0.18, 0.06);
+  },
   /** The boost came on. */
   boost: () => tone('sawtooth', 180, 520, 0.22, 0.22),
   /** Somebody set off a buster. */

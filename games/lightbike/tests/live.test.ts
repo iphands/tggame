@@ -50,7 +50,6 @@ describe('the floor as the client knows it', () => {
     expect(a.ahead).toEqual([8, 5]);
     expect(a.tipX).toBe(8.5);
     expect(a.tipY).toBeGreaterThan(8);
-    // and those cells are as good as taken for our own bike
     expect(f.tipMs - f.edgeMs).toBeGreaterThan(250);
   });
 

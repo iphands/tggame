@@ -9,21 +9,28 @@ export type Controls = {
   bust(): void;
 };
 
-/** A finger has to travel this far to count as a swipe and not a tap. */
-const SWIPE_PX = 26;
+/** A finger has to travel this far to count as a swipe. Short, because the turn waits for it. */
+const SWIPE_PX = 16;
 
 const FACE: Record<string, number> = { ArrowRight: 0, KeyD: 0, ArrowDown: 1, KeyS: 1, ArrowLeft: 2, KeyA: 2, ArrowUp: 3, KeyW: 3 };
 const VEER: Record<string, -1 | 1> = { KeyQ: -1, KeyE: 1, Comma: -1, Period: 1 };
 
 /**
- * Touch: tap the left or right half of the floor to turn that way, or swipe to face a direction.
+ * Touch: the left or right half of the floor turns that way, the moment the finger lands. For who
+ * prefers it (`swipes`), a swipe faces a direction instead, and a tap turns on letting go, because
+ * until then it may become a swipe.
  * Keys: arrows or WASD face a direction, Q and E turn left and right, Shift boosts, Space busts.
  */
-export function createInput(el: HTMLElement, c: Controls): { destroy(): void } {
+export function createInput(el: HTMLElement, c: Controls, swipes: () => boolean): { destroy(): void } {
   const fingers = new Map<number, { x: number; y: number; swiped: boolean }>();
 
+  const veerAt = (e: PointerEvent): void => {
+    const box = el.getBoundingClientRect();
+    c.veer(e.clientX < box.left + box.width / 2 ? -1 : 1);
+  };
   const down = (e: PointerEvent): void => {
     if ((e.target as HTMLElement).closest('button')) return;
+    if (!swipes()) return veerAt(e);
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, swiped: false });
   };
   const move = (e: PointerEvent): void => {
@@ -40,8 +47,7 @@ export function createInput(el: HTMLElement, c: Controls): { destroy(): void } {
     const f = fingers.get(e.pointerId);
     fingers.delete(e.pointerId);
     if (!f || f.swiped || e.type === 'pointercancel') return;
-    const box = el.getBoundingClientRect();
-    c.veer(e.clientX < box.left + box.width / 2 ? -1 : 1);
+    veerAt(e);
   };
   const key = (e: KeyboardEvent): void => {
     if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;

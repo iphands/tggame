@@ -19,7 +19,7 @@ import {
   TURN_LEAD_MS,
   TURN_QUEUE_SERVER,
 } from './constants.js';
-import { DX, DY, arriveAndTurn, queueTurn, type Rider } from './sim.js';
+import { DX, DY, arriveAndTurn, isDue, queueTurn, type Rider } from './sim.js';
 import type { How } from './types.js';
 
 /** What a cell holds: 0 for nothing, `WALL`, or 1 + the index of the bike whose line runs through it. */
@@ -46,6 +46,8 @@ export type Bike = Rider & {
   fresh: number;
   /** A turn this late (in ms) is still taken where it was made. */
   lateMs: number;
+  /** Ridden on by guesswork (a client's idea of where a rival is headed): it lays no line and is in nobody's way. */
+  ghost?: boolean;
   /** How long it has been held at the face of something, in ms; 0 while it rides. */
   heldMs: number;
   /** What is left of its skid, 0 to 1, and how long a whole one is. */
@@ -140,7 +142,7 @@ function rivalFor<B extends Bike>(f: Floor<B>, b: B, what: number, nx: number, n
     const o = f.bikes[what - 1];
     return o !== b && o.alive && o.x === nx && o.y === ny && (o.dir + 2) % 4 === b.dir ? o : null;
   }
-  for (const o of f.bikes) if (o !== b && o.alive && o.p >= 1 && o.bustMs <= 0 && o.x + DX[o.dir] === nx && o.y + DY[o.dir] === ny) return o;
+  for (const o of f.bikes) if (o !== b && o.alive && !o.ghost && o.p >= 1 && o.bustMs <= 0 && o.x + DX[o.dir] === nx && o.y + DY[o.dir] === ny) return o;
   return null;
 }
 
@@ -152,14 +154,17 @@ function arrive<B extends Bike>(f: Floor<B>, b: B, hooks: Hooks<B>): boolean {
   if (what === WALL || (b.bustMs <= 0 && (what || rivalFor(f, b, what, nx, ny)))) {
     // a turn that is waiting is taken here, in front of it
     const t = b.queue[0];
-    if (!t || t.at > b.odo + 1 || (t.t !== undefined && f.now < t.t - 2 && b.skid > 0)) return false;
+    if (!t || t.at > b.odo + 1 || (!isDue(t, f.now) && b.skid > 0)) return false;
     b.queue.shift();
+    // how long it has stood here, to the very moment, whatever tick that fell in
+    const stood = b.heldMs + ((b.p - 1) / b.speed) * 1000;
     b.dir = t.d;
     b.cornerOdo = b.odo;
-    if (b.bustMs <= 0 && cellAt(f, b.x + DX[b.dir], b.y + DY[b.dir])) b.p = 1; // no better that way: still held
-    else {
+    // (no better that way: it is still held, and its skid goes on running out)
+    if (b.bustMs > 0 || !cellAt(f, b.x + DX[b.dir], b.y + DY[b.dir])) {
       // from the middle of the cell, and as far on as it would be had the turn not come late
-      b.p = t.t === undefined ? 0 : (Math.min(b.lateMs, Math.max(0, f.now - t.t)) / 1000) * b.speed;
+      const since = t.t === undefined ? stood : Math.min(stood, Math.max(0, f.now - t.t));
+      b.p = (Math.min(b.lateMs, since) / 1000) * b.speed;
       release(b, hooks);
     }
     hooks.turned(b);
@@ -170,7 +175,8 @@ function arrive<B extends Bike>(f: Floor<B>, b: B, hooks: Hooks<B>): boolean {
   b.x = nx;
   b.y = ny;
   b.arrivedAt = f.tick;
-  if (!what) {
+  if (b.ghost) b.fresh = 0;
+  else if (!what) {
     f.occ[ny * f.w + nx] = b.idx + 1;
     b.fresh++;
     hooks.claimed?.(b);
@@ -178,7 +184,7 @@ function arrive<B extends Bike>(f: Floor<B>, b: B, hooks: Hooks<B>): boolean {
     b.fresh = 0;
     if (what !== b.idx + 1) hooks.crossed?.(b, ny * f.w + nx);
   }
-  if (arriveAndTurn(b)) {
+  if (arriveAndTurn(b, f.now)) {
     b.cornerOdo = b.odo;
     hooks.turned(b);
   }
@@ -253,9 +259,10 @@ export function stepBikes<B extends Bike>(f: Floor<B>, hooks: Hooks<B>, dt = 1 /
     if (!b.alive) continue;
     while (b.p >= 1 && arrive(f, b, hooks));
     if (b.p < 1) continue;
+    const ms = Math.max(0.001, ((b.p - 1) / b.speed) * 1000);
     b.p = 1;
-    b.heldMs += dt * 1000;
-    b.skid = Math.max(0, b.skid - (dt * 1000) / b.skidMs);
+    b.heldMs += ms;
+    b.skid = Math.max(0, b.skid - ms / b.skidMs);
   }
   for (const b of f.bikes) if (b.alive && b.heldMs > 0 && b.p >= 1 && b.skid <= 0) settle(f, b, hooks);
 }

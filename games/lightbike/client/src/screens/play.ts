@@ -9,7 +9,7 @@ import { VOID, drawAhead, drawBike, drawFloor, drawLine } from '../art';
 import { buzz, sfx } from '../audio';
 import { createInput } from '../input';
 import { live, type Drawn, type FloorEvent, type Frame } from '../live';
-import { isSeated, player, send, store } from '../store';
+import { isSeated, player, send, store, swipes } from '../store';
 import type { Screen } from './index';
 
 type Spark = { x: number; y: number; vx: number; vy: number; at: number; life: number; color: string };
@@ -31,7 +31,11 @@ export function playScreen(): Screen {
   const bar = h('div', { class: 'energy' }, fill, h('b'));
   const boostBtn = h('button', { class: 'pad boost', type: 'button' }, 'BOOST', h('small', null, 'hold'));
   const bustBtn = h('button', { class: 'pad bust', type: 'button' }, 'BUST', h('small', null, 'half a bar'));
-  const hud = h('div', { class: 'hud' }, h('div', { class: 'corner' }, board, feed), count, alarm, status, bar, boostBtn, bustBtn);
+  /** On a touch screen, while the bikes stand: tap to turn, or swipe. Remembered on this device. */
+  const steer = h('button', { class: 'steer', type: 'button', onclick: () => (swipes.set(!swipes.get()), nameSteer()) });
+  const nameSteer = (): void => void (steer.textContent = swipes.get() ? 'Steering: swipe' : 'Steering: tap left / right');
+  nameSteer();
+  const hud = h('div', { class: 'hud' }, h('div', { class: 'corner' }, board, feed), steer, count, alarm, status, bar, boostBtn, bustBtn);
   const el = h('section', { class: 'screen play' }, canvas, hud);
 
   /**
@@ -57,6 +61,9 @@ export function playScreen(): Screen {
   let boardAt = 0;
   let watching = '';
   let outLine = '';
+  /** Our bike was standing at something in the last frame; when it last threw a spark there. */
+  let wasHeld = false;
+  let sparkAt = 0;
 
   const selfId = (): string => store.state?.selfId ?? '';
   const colorOf = (id: string): string => player(id)?.color ?? '#fff';
@@ -96,7 +103,7 @@ export function playScreen(): Screen {
       send({ type: 'bust' });
     },
   };
-  const input = createInput(el, controls);
+  const input = createInput(el, controls, swipes.get);
   // pressed, not clicked: they must answer at once, and the press must not count as a tap on the floor
   boostBtn.addEventListener('pointerdown', (e) => {
     e.preventDefault();
@@ -119,6 +126,17 @@ export function playScreen(): Screen {
       const v = speed * (0.3 + Math.random());
       sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, at: now, life: 350 + Math.random() * 500, color: i % 3 === 0 ? '#fff' : color });
     }
+  }
+
+  /** Standing at the face of something: it screeches, and throws sparks until it is let go or out. */
+  function skidding(now: number): void {
+    const me = shown?.me;
+    const held = !!me?.held && store.state?.phase === 'play';
+    if (held && !wasHeld) sfx.skid();
+    wasHeld = held;
+    if (!held || !me || now - sparkAt < 45) return;
+    sparkAt = now;
+    burst(me.x + DX[me.dir] * 0.5, me.y + DY[me.dir] * 0.5, colorOf(me.id), 3, 7);
   }
 
   function say(...parts: (string | HTMLElement)[]): void {
@@ -275,6 +293,21 @@ export function playScreen(): Screen {
       });
     }
 
+    // what is left of our skid, round the bike, while it stands at something
+    const me0 = shown?.me;
+    if (me0?.held && store.state?.phase === 'play') {
+      const r = Math.max(1.5, 16 / k);
+      ctx.lineWidth = Math.max(0.3, 3 / k);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+      ctx.beginPath();
+      ctx.arc(me0.x, me0.y, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = me0.skid > 0.35 ? '#fff' : '#ff3d6e';
+      ctx.beginPath();
+      ctx.arc(me0.x, me0.y, r, -Math.PI / 2, -Math.PI / 2 + me0.skid * Math.PI * 2);
+      ctx.stroke();
+    }
+
     // sparks
     for (let i = sparks.length - 1; i >= 0; i--) {
       const s = sparks[i];
@@ -396,6 +429,7 @@ export function playScreen(): Screen {
 
     // the bar and the two buttons
     const me = mine();
+    steer.hidden = !me || left === 0;
     const toys = s.settings.boost || s.settings.bust;
     bar.hidden = !me || !toys;
     boostBtn.hidden = !me || !s.settings.boost;
@@ -447,6 +481,7 @@ export function playScreen(): Screen {
       const n = live.net;
       setNetExtra('lead', `${n.leadMs.toFixed(0)} ms · put back ${n.corrections}× (last ${n.lastCells.toFixed(1)}, worst ${n.worstCells.toFixed(1)} cells)`);
     }
+    skidding(now);
     aimCamera(dt);
     draw(now, dt);
     labels(now);
