@@ -52,13 +52,14 @@ export function drawFloor(c: CanvasRenderingContext2D, w: number, h: number, blo
 }
 
 /**
- * A line of light through `pts` (x, y pairs of cells) and on to (hx, hy): a wide soft stroke under
- * a bright one, which reads as a glow without the cost of a blur.
+ * A line of light through `pts` (x, y pairs of cells), then `more` of them, and on to (hx, hy): a
+ * wide soft stroke under a bright one, which reads as a glow without the cost of a blur.
  */
-export function drawLine(c: CanvasRenderingContext2D, pts: readonly number[], hx: number, hy: number, color: string, k: number, alpha: number): void {
+export function drawLine(c: CanvasRenderingContext2D, pts: readonly number[], hx: number, hy: number, color: string, k: number, alpha: number, more: readonly number[] = []): void {
   c.beginPath();
   c.moveTo(pts[0] + 0.5, pts[1] + 0.5);
   for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i] + 0.5, pts[i + 1] + 0.5);
+  for (let i = 0; i < more.length; i += 2) c.lineTo(more[i] + 0.5, more[i + 1] + 0.5);
   c.lineTo(hx, hy);
   c.lineJoin = 'round';
   c.lineCap = 'round';
@@ -72,6 +73,29 @@ export function drawLine(c: CanvasRenderingContext2D, pts: readonly number[], hx
   c.globalAlpha = alpha * 0.75;
   c.strokeStyle = '#fff';
   c.lineWidth = Math.max(0.1, 0.8 / k);
+  c.stroke();
+  c.globalAlpha = 1;
+}
+
+/**
+ * Where a rider is headed, from their bike at (x, y) through `corners` to (tx, ty): the line they
+ * will have laid by the time our own bike gets there, if they ride on as they are. Faint, because
+ * it is a guess: a rider who turns takes it with them.
+ */
+export function drawAhead(c: CanvasRenderingContext2D, x: number, y: number, corners: readonly number[], tx: number, ty: number, color: string, k: number): void {
+  if (Math.abs(tx - x) + Math.abs(ty - y) < 0.05 && !corners.length) return;
+  c.beginPath();
+  c.moveTo(x, y);
+  for (let i = 0; i < corners.length; i += 2) c.lineTo(corners[i] + 0.5, corners[i + 1] + 0.5);
+  c.lineTo(tx, ty);
+  c.lineJoin = 'round';
+  c.lineCap = 'butt';
+  c.strokeStyle = color;
+  c.globalAlpha = 0.14;
+  c.lineWidth = Math.max(0.95, 5 / k);
+  c.stroke();
+  c.globalAlpha = 0.45;
+  c.lineWidth = Math.max(0.3, 1.6 / k);
   c.stroke();
   c.globalAlpha = 1;
 }

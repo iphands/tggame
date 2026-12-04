@@ -51,8 +51,3 @@ export class RideClock {
     this.running = false;
   }
 }
-
-/** How long our bike may disagree with the server about a turn before it gives in, in ms. */
-export function patienceFor(rttMs: number, jitterMs: number): number {
-  return Math.max(350, rttMs + 2 * jitterMs + 250);
-}

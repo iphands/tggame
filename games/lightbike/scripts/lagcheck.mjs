@@ -6,10 +6,11 @@
 // Start a private server first, with the client built to a scratch directory:
 //   npx vite build --outDir <scratch> --emptyOutDir
 //   PORT=18096 STATIC_DIR=<scratch> TRUST_CLIENT_PING=1 npx tsx server/src/index.ts
-// Add &stall=300 to the address for the second run. Exits non-zero when the bike was put back
+// Add &stall=300 to the address for the second run. SHOT=file.png saves a picture of the ride;
+// VERBOSE=1 says what the page shows, once a second. Exits non-zero when the bike was put back
 // more often than `MAX_PER_MIN` (default 6) times a minute of riding.
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import WebSocket from 'ws';
@@ -147,6 +148,7 @@ let seen = null;
 let rounds = new Set();
 let turns = 0;
 let lastSaid = 0;
+let shot = false;
 while (Date.now() - t0 < seconds * 1000) {
   const s = await js(LOOK);
   const now = Date.now();
@@ -162,6 +164,12 @@ while (Date.now() - t0 < seconds * 1000) {
       lastTurn = now;
       turns++;
       await key(s.turn > 0 ? 'KeyE' : 'KeyQ');
+    }
+    // a picture of the ride, a few seconds in, when asked for one (SHOT=file.png)
+    if (process.env.SHOT && !shot && ridingMs > 4000 && s.riding) {
+      shot = true;
+      const png = await cdp('Page.captureScreenshot', { format: 'png' });
+      writeFileSync(process.env.SHOT, Buffer.from(png.result.data, 'base64'));
     }
     // the match is over: go again
     if (s.phase === 'finale') await click(`(b) => /again/i.test(b.textContent)`);

@@ -1,99 +1,109 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import { clock } from '@tggame/base/client/clock';
+import { describe, expect, it } from 'vitest';
 import { FLAG_DEAD } from '../shared/src/constants';
 import type { ArenaMessage, SnapMessage } from '../shared/src/protocol';
 import type { BikeSnap, Fx } from '../shared/src/types';
-import { clearLive, drawnX, drawnY, live, onArena, onSnap, type LiveEvent } from '../client/src/live';
+import { Predictor, type FloorEvent } from '../client/src/predict';
 
-const arena = (trails: ArenaMessage['trails']): ArenaMessage => ({ type: 'arena', seq: 1, name: 'Test', w: 40, h: 30, blocks: [], ring: 0, trails });
-let t = 0;
-const snap = (bikes: BikeSnap[], fx: Fx[] = []): SnapMessage => ({ type: 'snap', simTimeMs: (t += 33), cd: 0, calm: 9000, bikes, fx });
-/** `[id, x, y, dir, p, speed, flags, energy, turns, odo]` with the usual values filled in. */
-const bike = (id: string, x: number, y: number, dir: number, more: Partial<{ p: number; flags: number; turns: number; odo: number }> = {}): BikeSnap => [
-  id, x, y, dir, more.p ?? 0, 150, more.flags ?? 0, 100, more.turns ?? 0, more.odo ?? 0,
+const arena = (trails: ArenaMessage['trails']): ArenaMessage => ({ type: 'arena', seq: 1, name: 'Test', w: 40, h: 30, blocks: [], ring: 0, trails, speed: 15, slip: false });
+/** `[id, x, y, dir, p, speed, flags, energy, turns, odo, …booked]` with the usual values filled in. */
+const bike = (id: string, x: number, y: number, dir: number, more: Partial<{ p: number; flags: number; odo: number; booked: number[] }> = {}): BikeSnap => [
+  id, x, y, dir, more.p ?? 0, 150, more.flags ?? 0, 100, 0, more.odo ?? 0, ...(more.booked ?? []),
 ];
 
+/** A floor and a way to hand it snapshots a thirtieth of a second apart, arriving the moment they are made. */
+function floor(trails: ArenaMessage['trails'], selfId = '') {
+  const p = new Predictor();
+  p.selfId = selfId;
+  const events: FloorEvent[] = [];
+  p.onEvent = (e) => events.push(e);
+  p.onArena(arena(trails));
+  let t = 0;
+  const snap = (bikes: BikeSnap[], fx: Fx[] = [], more: Partial<SnapMessage> = {}): void => {
+    t += 1000 / 30;
+    p.onSnap({ type: 'snap', simTimeMs: Math.round(t), age: Math.round(t), cd: 0, calm: 9000, bikes, fx, ...more }, t);
+  };
+  return { p, events, snap, now: () => t };
+}
+
 describe('the floor as the client knows it', () => {
-  let events: LiveEvent[];
-  beforeEach(() => {
-    clearLive();
-    live.selfId = '';
-    events = [];
-    live.onEvent = (e) => events.push(e);
-  });
-
   it('starts from the floor message, lines and all', () => {
-    onArena(arena([['a', 0, [5, 5]], ['b', 1, [9, 9, 9, 12]]]));
-    expect([live.w, live.h, live.name]).toEqual([40, 30, 'Test']);
-    expect(live.bikes.get('a')).toMatchObject({ x: 5, y: 5, dead: false });
-    expect(live.bikes.get('b')).toMatchObject({ x: 9, y: 12, dead: true });
+    const { p } = floor([['a', 0, [5, 5]], ['b', 1, [9, 9, 9, 12]]]);
+    expect([p.w, p.h, p.name, p.base]).toEqual([40, 30, 'Test', 15]);
+    expect(p.lines.get('a')).toMatchObject({ x: 5, y: 5, dead: false, idx: 0 });
+    expect(p.lines.get('b')).toMatchObject({ x: 9, y: 12, dead: true, idx: 1 });
   });
 
-  it("puts other riders where the server says, and grows their lines corner by corner", () => {
-    onArena(arena([['a', 0, [5, 5]]]));
-    onSnap(snap([bike('a', 7, 5, 0, { p: 50, odo: 2 })]));
-    const a = live.bikes.get('a')!;
-    expect([a.x, a.y, a.p, a.speed, a.odo]).toEqual([7, 5, 0.5, 15, 2]);
-    expect(drawnX(a)).toBe(8);
-    expect(drawnY(a)).toBe(5.5);
-    onSnap(snap([bike('a', 8, 6, 1, { turns: 1, odo: 4 })], [['c', 'a', 8, 5]]));
-    expect(a.pts).toEqual([5, 5, 8, 5]);
-    expect(a.dir).toBe(1);
+  it('keeps what the server says of each bike, its booked turns too, and grows the lines corner by corner', () => {
+    const { p, snap } = floor([['a', 0, [5, 5]]]);
+    snap([bike('a', 7, 5, 0, { p: 50, odo: 2, booked: [1, 3] })]);
+    expect(p.lines.get('a')).toMatchObject({ x: 7, y: 5, p: 0.5, speed: 15, odo: 2, queue: [{ d: 1, at: 3 }] });
+    snap([bike('a', 8, 6, 1, { odo: 4 })], [['c', 'a', 8, 5]]);
+    expect(p.lines.get('a')).toMatchObject({ pts: [5, 5, 8, 5], dir: 1, queue: [] });
   });
 
-  it('on a slow line carries other riders forward by one trip, to where the server has them by now', () => {
-    clock.reset();
-    clock.add({ rtt: 240, offset: 0 }, 0); // a trip of 120 ms: 1.8 cells at 15 cells a second
-    try {
-      onArena(arena([['a', 0, [5, 5]]]));
-      onSnap(snap([bike('a', 7, 5, 0, { p: 50, odo: 2 })]));
-      const a = live.bikes.get('a')!;
-      expect([a.x, a.y, a.odo]).toEqual([9, 5, 4]);
-      expect(a.p).toBeCloseTo(0.3);
-      // what the server said is kept as it said it
-      expect([a.sx, a.sodo]).toEqual([7, 2]);
-    } finally {
-      clock.reset();
-      clock.add({ rtt: 0, offset: 0 }, 0);
-    }
-  });
-
-  it('leaves our own bike to the play screen, but keeps what the server said', () => {
-    onArena(arena([['me', 0, [5, 5]]]));
-    live.selfId = 'me';
-    onSnap(snap([bike('me', 5, 5, 0)]));
-    const me = live.bikes.get('me')!;
-    me.x = 9; // ridden ahead
-    onSnap(snap([bike('me', 8, 5, 0, { odo: 3 })]));
-    expect(me.x).toBe(9);
-    expect([me.sx, me.sodo]).toEqual([8, 3]);
+  it("draws another rider where the server has them, and a turn it has booked for them before they take it", () => {
+    const { p, snap, now } = floor([['me', 0, [5, 20]], ['a', 0, [5, 5]]], 'me');
+    snap([bike('me', 5, 20, 0), bike('a', 7, 5, 0, { p: 50, odo: 2, booked: [1, 3] })]);
+    const f = p.frame(now(), 250)!;
+    const a = f.bikes.find((b) => b.id === 'a')!;
+    expect([a.x, a.y, a.dir]).toEqual([8, 5.5, 0]);
+    // by our own bike's time it will have turned down at the next cell and ridden on
+    expect(a.ahead).toEqual([8, 5]);
+    expect(a.tipX).toBe(8.5);
+    expect(a.tipY).toBeGreaterThan(8);
+    // and those cells are as good as taken for our own bike
+    expect(f.tipMs - f.edgeMs).toBeGreaterThan(250);
   });
 
   it('a crash ends the line there, an erase starts it fading, and both are passed on', () => {
-    onArena(arena([['me', 0, [5, 5]], ['b', 0, [20, 20]]]));
-    live.selfId = 'me';
-    onSnap(snap([bike('me', 5, 5, 0), bike('b', 20, 20, 2)]));
-    const me = live.bikes.get('me')!;
-    me.pts = [5, 5, 7, 5]; // a turn we guessed at
-    me.queue.push({ d: 1, at: 9 });
-    onSnap(snap([bike('me', 8, 5, 0, { flags: FLAG_DEAD }), bike('b', 19, 20, 2)], [['x', 'me', 'b', 8, 5, 'line'], ['e', 'me'], ['b', 'b'], ['s', 1]]));
-    expect(me).toMatchObject({ dead: true, x: 8, y: 5, p: 0, queue: [] });
-    expect(me.pts).toEqual([5, 5, 8, 5]);
+    const { p, events, snap, now } = floor([['me', 0, [5, 5]], ['b', 0, [20, 20]]], 'me');
+    snap([bike('me', 5, 5, 0), bike('b', 20, 20, 2)]);
+    expect(p.riding).toBe(true);
+    snap([bike('me', 8, 5, 0, { flags: FLAG_DEAD }), bike('b', 19, 20, 2)], [['x', 'me', 'b', 8, 5, 'line'], ['e', 'me'], ['b', 'b'], ['s', 1]]);
+    const me = p.lines.get('me')!;
+    expect(me).toMatchObject({ dead: true, pts: [5, 5, 8, 5] });
     expect(me.goneAt).toBeGreaterThan(0);
-    expect(live.ring).toBe(1);
+    expect(p.ring).toBe(1);
+    expect(p.riding).toBe(false);
     expect(events.map((e) => e.kind)).toEqual(['crash', 'bust', 'shrink']);
-    expect(events[0]).toMatchObject({ by: 'b', how: 'line' });
+    expect(events[0]).toMatchObject({ id: 'me', x: 8, y: 5, by: 'b', how: 'line' });
+    // whoever is out is not drawn as a bike any more, and nothing is ridden ahead for a watcher
+    const f = p.frame(now(), 250)!;
+    expect(f.bikes.map((b) => b.id)).toEqual(['b']);
+    expect(f.me).toBeNull();
+    expect(f.tipMs).toBe(f.edgeMs);
+  });
+
+  it('stops our own bike at the face of what it would hit, and leaves the crash to the server', () => {
+    const { p, snap, now } = floor([['me', 0, [5, 5]], ['b', 0, [8, 0, 8, 10]]], 'me');
+    // b's line crosses three cells ahead; b itself is long gone down the floor
+    snap([bike('me', 5, 5, 0), bike('b', 8, 20, 1)]);
+    const f = p.frame(now(), 250)!;
+    expect(f.me).toMatchObject({ held: true, y: 5.5 });
+    expect(f.me!.x).toBe(8);
+    expect(p.lines.get('me')!.dead).toBe(false);
   });
 
   it('eases away a small correction and takes a big one at once', () => {
-    onArena(arena([['a', 0, [5, 5]]]));
-    onSnap(snap([bike('a', 5, 5, 0)]));
-    const a = live.bikes.get('a')!;
-    a.p = 0.9; // ridden on a little
-    onSnap(snap([bike('a', 6, 5, 0, { p: 20 })]));
-    expect(a.ox).toBeCloseTo(-0.3);
-    expect(drawnX(a)).toBeCloseTo(6.4); // still drawn where it was
-    onSnap(snap([bike('a', 20, 5, 0)]));
-    expect(a.ox).toBe(0);
+    const { p, snap, now } = floor([['a', 0, [5, 5]], ['w', 0, [30, 20]]], 'w');
+    snap([bike('w', 30, 20, 0), bike('a', 5, 5, 0)]);
+    const before = p.frame(now(), 0)!.bikes.find((b) => b.id === 'a')!;
+    // the server has it a cell further on than riding on from the last word would
+    snap([bike('w', 30, 20, 0, { p: 50 }), bike('a', 6, 5, 0, { p: 50, odo: 1 })]);
+    const after = p.frame(now(), 0)!.bikes.find((b) => b.id === 'a')!;
+    expect(after.x - before.x).toBeLessThan(0.6); // still drawn about where it was, and closing
+    snap([bike('w', 30, 20, 0), bike('a', 20, 5, 0, { odo: 15 })]);
+    const far = p.frame(now(), 0)!.bikes.find((b) => b.id === 'a')!;
+    expect(far.x).toBeGreaterThan(20);
+  });
+
+  it('counts down and warns of the rim on the clock our own bike rides by', () => {
+    const { p, snap, now } = floor([['me', 0, [5, 5]]], 'me');
+    snap([bike('me', 5, 5, 0)].map((b) => ((b[5] = 0), b)), [], { go: 1000 });
+    const f = p.frame(now(), 250)!;
+    // a round trip and a little ahead of the snapshot, so that much less to wait
+    expect(p.countdown(f.tipMs)).toBeCloseTo(1000 - 33 - p.leadMs, -1);
+    expect(f.me).toMatchObject({ x: 5.5, y: 5.5 });
+    expect(p.calm(f.tipMs)).toBeGreaterThan(30_000);
   });
 });

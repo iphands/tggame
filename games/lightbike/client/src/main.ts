@@ -28,8 +28,9 @@ function drawDemo(): void {
 }
 drawDemo();
 
-// `?debug` puts the floor as this page sees it on `window.lightbikes`, for poking at from the console
-if (new URLSearchParams(location.search).has('debug')) (window as unknown as { lightbikes: typeof live }).lightbikes = live;
+// `?debug` puts the floor as this page sees it on `window.lightbikes.pred`, for poking at from the console
+// and for `scripts/lagcheck.mjs`
+if (new URLSearchParams(location.search).has('debug')) (window as unknown as { lightbikes: unknown }).lightbikes = { pred: live, store };
 
 function onMessage(msg: ServerMessage): void {
   switch (msg.type) {

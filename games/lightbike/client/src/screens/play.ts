@@ -3,13 +3,12 @@ import { clock } from '@tggame/base/client/clock';
 import { h, reducedMotion } from '@tggame/base/client/dom';
 import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
 import { BUST_COST, ERASE_FADE_MS, FLAG_BOOST, FLAG_BUST, FLAG_SLIP } from '../../../shared/src/constants';
-import { DX, DY, arriveAndTurn, queueTurn, relative } from '../../../shared/src/sim';
+import { DX, DY } from '../../../shared/src/sim';
 import type { How } from '../../../shared/src/types';
-import { VOID, drawBike, drawFloor, drawLine } from '../art';
+import { VOID, drawAhead, drawBike, drawFloor, drawLine } from '../art';
 import { buzz, sfx } from '../audio';
 import { createInput } from '../input';
-import { leadFor, patienceFor } from '../lead';
-import { drawnX, drawnY, live, type BikeView, type LiveEvent } from '../live';
+import { live, type Drawn, type FloorEvent, type Frame } from '../live';
 import { isSeated, player, send, store } from '../store';
 import type { Screen } from './index';
 
@@ -17,10 +16,6 @@ type Spark = { x: number; y: number; vx: number; vy: number; at: number; life: n
 
 /** Cells are never drawn smaller than this; on a small screen the camera follows the bike instead. */
 const MIN_CELL_PX = 9;
-/** With no word from the server, bikes ride on by at most this many cells. */
-const COAST_CELLS = 4;
-/** Our own bike is put back where the server has it when it is this many cells off its place. */
-const ADOPT_CELLS = 2.5;
 
 const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
 
@@ -51,12 +46,8 @@ export function playScreen(): Screen {
   const calmMotion = reducedMotion();
   let raf = 0;
   let last = performance.now();
-  let seenSnap = -1;
-  let agreedAt = 0;
-  /** The server's turn count when it last agreed with us, or last caught up by a turn. */
-  let agreedTurns = 0;
-  /** How far ahead of the snapshots our bike rides, in seconds (`lead.ts`); follows the line slowly. */
-  let lead = leadFor(clock.rtt, clock.jitter);
+  /** The floor as last worked out (`predict.ts`): where every bike and line is drawn. */
+  let shown: Frame | null = null;
   let shakeUntil = 0;
   let shakeBy = 0;
   let flashUntil = 0;
@@ -70,11 +61,10 @@ export function playScreen(): Screen {
   const selfId = (): string => store.state?.selfId ?? '';
   const colorOf = (id: string): string => player(id)?.color ?? '#fff';
   const nameOf = (id: string): string => (id === selfId() ? 'You' : (player(id)?.name ?? 'Somebody'));
-  /** Our own bike, while it is still riding. */
-  const mine = (): BikeView | null => {
-    const b = live.bikes.get(selfId());
-    return b && !b.dead ? b : null;
-  };
+  /** Is our own bike still riding? */
+  const mine = (): boolean => live.riding;
+  /** Whoever is drawn under this id right now. */
+  const drawnOf = (id: string): Drawn | null => shown?.bikes.find((b) => b.id === id) ?? null;
 
   live.selfId = isSeated() ? selfId() : '';
 
@@ -82,9 +72,8 @@ export function playScreen(): Screen {
 
   /** Turn our bike to face `d` on the floor. */
   function turnTo(d: number): void {
-    const me = mine();
-    const at = me ? queueTurn(me, d) : 0;
-    if (at) send({ type: 'turn', d, at, seq: ++live.turnSeq });
+    const turn = live.turn(d, performance.now(), clock.rtt);
+    if (turn) send(turn);
   }
   const controls = {
     // a swipe or an arrow key points across the screen, which may not be how the floor lies
@@ -92,8 +81,8 @@ export function playScreen(): Screen {
       turnTo(view.turned ? (d + 3) % 4 : d);
     },
     veer(side: -1 | 1): void {
-      const me = mine();
-      if (me) turnTo(relative(me, side));
+      const d = live.side(side);
+      if (d >= 0) turnTo(d);
     },
     boost(on: boolean): void {
       if (!store.state?.settings.boost || !mine()) return;
@@ -102,9 +91,8 @@ export function playScreen(): Screen {
       if (on) sfx.boost();
     },
     bust(): void {
-      const me = mine();
-      if (!store.state?.settings.bust || !me || store.state.phase !== 'play') return;
-      if (me.energy < BUST_COST || me.flags & FLAG_BUST) return sfx.nope();
+      if (!store.state?.settings.bust || !mine() || store.state.phase !== 'play') return;
+      if (live.energy < BUST_COST || (live.lines.get(selfId())?.flags ?? 0) & FLAG_BUST) return sfx.nope();
       send({ type: 'bust' });
     },
   };
@@ -157,11 +145,12 @@ export function playScreen(): Screen {
     }
   }
 
-  function onEvent(e: LiveEvent): void {
+  function onEvent(e: FloorEvent): void {
     const me = selfId();
+    if (e.kind === 'turn') return sfx.turn();
     if (e.kind === 'bust') return sfx.bust(e.id === me);
     if (e.kind === 'shrink') return sfx.shrink();
-    const b = e.bike;
+    const b = e;
     const isMe = b.id === me;
     burst(b.x + 0.5 + DX[b.dir] * 0.5, b.y + 0.5 + DY[b.dir] * 0.5, colorOf(b.id), isMe ? 46 : 28, isMe ? 16 : 11);
     sfx.crash(isMe);
@@ -198,83 +187,6 @@ export function playScreen(): Screen {
   }
   live.onEvent = onEvent;
 
-  // ---- riding between snapshots
-
-  /** Our bike rides ahead of the server; this pulls the guess back in line with what the server says happened. */
-  function reconcile(b: BikeView, now: number): void {
-    const adopt = (): void => {
-      b.x = b.sx;
-      b.y = b.sy;
-      b.dir = b.sdir;
-      b.p = b.sp;
-      b.turns = b.sturns;
-      b.odo = b.sodo;
-      b.pts = [...b.spts];
-      b.queue.length = 0;
-      agreedAt = now;
-      agreedTurns = b.sturns;
-      live.adopted++;
-    };
-    lead += (leadFor(clock.rtt, clock.jitter) - lead) * 0.05;
-    if (netMeterShown()) setNetExtra('lead', `${(lead * 1000).toFixed(0)} ms · put back ${live.adopted}×`);
-    if (b.pts === b.spts || b.snapNo <= 1) return adopt();
-    const n = b.pts.length;
-    const sn = b.spts.length;
-    // turns we have made that the server has not got to yet: on a slow line there is nearly
-    // always one, and a quick pair of turns makes it two
-    const pending = b.turns - b.sturns;
-    if (pending < 0) {
-      // the server turned where we did not
-      if (b.queue.length === 0) adopt();
-      return;
-    }
-    // the last corner the server made must be the corner we made for that same turn
-    const at = n - 2 - 2 * pending;
-    if (at < 0 || b.pts[at] !== b.spts[sn - 2] || b.pts[at + 1] !== b.spts[sn - 1]) return adopt();
-    if (pending === 0 && b.sdir !== b.dir) return adopt();
-    if (pending === 0 || b.sturns !== agreedTurns) {
-      // level with us, or one turn nearer to it
-      agreedAt = now;
-      agreedTurns = b.sturns;
-    } else if (now - agreedAt > patienceFor(clock.rtt, clock.jitter)) {
-      return adopt(); // it never made a turn we did
-    }
-    // where we should be (the server's bike, plus the lead) less where we are, along the line ridden
-    const ahead = b.speed * lead;
-    const gap = b.sodo + b.sp - (b.odo + b.p) + ahead;
-    // too far ahead, or behind the server itself: start again from what it says
-    if (gap < -ADOPT_CELLS || gap > ADOPT_CELLS + ahead) return adopt();
-    b.p = Math.max(0, b.p + gap * 0.2);
-  }
-
-  function ride(now: number, dt: number): void {
-    const me = live.selfId;
-    const ease = Math.exp(-dt * 18);
-    for (const b of live.bikes.values()) {
-      if (b.dead) continue;
-      b.ox *= ease;
-      b.oy *= ease;
-      if (b.id === me && b.snapNo !== seenSnap) {
-        seenSnap = b.snapNo;
-        reconcile(b, now);
-      }
-      if (b.speed <= 0 || b.coasted >= COAST_CELLS) continue;
-      b.p += b.speed * dt;
-      while (b.p >= 1) {
-        b.p -= 1;
-        b.x += DX[b.dir];
-        b.y += DY[b.dir];
-        b.coasted++;
-        if (b.id !== me) b.odo++;
-        else if (arriveAndTurn(b)) {
-          b.turns++;
-          b.pts.push(b.x, b.y);
-          sfx.turn();
-        }
-      }
-    }
-  }
-
   // ---- camera
 
   function aimCamera(dt: number): void {
@@ -291,16 +203,15 @@ export function playScreen(): Screen {
     let ty = fh / 2;
     if (view.follow) {
       // our bike; once it is out, whoever we were already watching, or anybody still going
-      let f = mine();
+      let f = shown?.me ?? null;
       if (!f) {
-        const kept = live.bikes.get(watching);
-        f = kept && !kept.dead ? kept : ([...live.bikes.values()].find((b) => !b.dead) ?? null);
+        f = drawnOf(watching) ?? shown?.bikes[0] ?? null;
         watching = f?.id ?? '';
       }
       if (f) {
         // a little ahead of the bike, so there is more to see of where it is going
-        const ax = drawnX(f) + DX[f.dir] * 3;
-        const ay = drawnY(f) + DY[f.dir] * 3;
+        const ax = f.x + DX[f.dir] * 3;
+        const ay = f.y + DY[f.dir] * 3;
         tx = sx(ax, ay);
         ty = sy(ax, ay);
       }
@@ -342,24 +253,24 @@ export function playScreen(): Screen {
     }
 
     const me = selfId();
-    for (const b of live.bikes.values()) {
-      let alpha = b.dead ? 0.5 : 1;
-      if (b.goneAt) {
-        alpha *= 1 - (now - b.goneAt) / ERASE_FADE_MS;
-        if (alpha <= 0) {
-          live.bikes.delete(b.id);
-          continue;
-        }
-      }
-      drawLine(ctx, b.pts, drawnX(b), drawnY(b), colorOf(b.id), k, alpha);
+    const riding = shown?.bikes ?? [];
+    const counting = !!shown && live.countdown(shown.tipMs) > 0;
+    // the lines of whoever is out, then the lines being ridden, with the way ahead of the others
+    for (const l of live.lines.values()) {
+      if (!l.dead) continue;
+      const alpha = 0.5 * (l.goneAt ? 1 - (now - l.goneAt) / ERASE_FADE_MS : 1);
+      if (alpha > 0) drawLine(ctx, l.pts, l.pts[l.pts.length - 2] + 0.5, l.pts[l.pts.length - 1] + 0.5, colorOf(l.id), k, alpha);
     }
-    for (const b of live.bikes.values()) {
-      if (b.dead) continue;
-      drawBike(ctx, drawnX(b), drawnY(b), b.dir, colorOf(b.id), k, {
+    for (const b of riding) {
+      if (b.ahead) drawAhead(ctx, b.x, b.y, b.ahead, b.tipX, b.tipY, colorOf(b.id), k);
+      drawLine(ctx, b.pts, b.x, b.y, colorOf(b.id), k, 1, b.more);
+    }
+    for (const b of riding) {
+      drawBike(ctx, b.x, b.y, b.dir, colorOf(b.id), k, {
         boost: !!(b.flags & FLAG_BOOST),
         bust: !!(b.flags & FLAG_BUST),
         slip: !!(b.flags & FLAG_SLIP),
-        mine: b.id === me && live.cd > 0,
+        mine: b.mine && counting,
         t: now,
       });
     }
@@ -387,13 +298,12 @@ export function playScreen(): Screen {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.font = '600 12px "Trebuchet MS", "Segoe UI", system-ui, sans-serif';
     ctx.textAlign = 'center';
-    for (const b of live.bikes.values()) {
-      if (b.dead) continue;
-      const label = b.id === me ? (live.cd > 0 ? '▼ YOU' : '') : (player(b.id)?.name ?? '');
+    for (const b of riding) {
+      const label = b.mine ? (counting ? '▼ YOU' : '') : (player(b.id)?.name ?? '');
       if (!label) continue;
-      ctx.fillStyle = b.id === me ? '#fff' : colorOf(b.id);
-      ctx.globalAlpha = b.id === me ? 1 : 0.85;
-      ctx.fillText(label, ox + sx(drawnX(b), drawnY(b)) * k, oy + sy(drawnX(b), drawnY(b)) * k - Math.max(k, 12) * 1.5);
+      ctx.fillStyle = b.mine ? '#fff' : colorOf(b.id);
+      ctx.globalAlpha = b.mine ? 1 : 0.85;
+      ctx.fillText(label, ox + sx(b.x, b.y) * k, oy + sy(b.x, b.y) * k - Math.max(k, 12) * 1.5);
     }
     ctx.globalAlpha = 1;
     if (view.follow) drawMap(me);
@@ -422,20 +332,23 @@ export function playScreen(): Screen {
       ctx.fillRect(x0, py(bx, by), (view.turned ? bh : bw) * m, (view.turned ? bw : bh) * m);
     }
     ctx.lineJoin = 'round';
-    for (const b of live.bikes.values()) {
-      if (b.goneAt) continue;
+    for (const l of live.lines.values()) {
+      if (l.goneAt) continue;
+      const b = l.dead ? null : drawnOf(l.id);
+      if (!l.dead && !b) continue;
+      const pts = b ? [...l.pts, ...b.more] : l.pts;
       ctx.beginPath();
-      ctx.moveTo(px(b.pts[0] + 0.5, b.pts[1] + 0.5), py(b.pts[0] + 0.5, b.pts[1] + 0.5));
-      for (let i = 2; i < b.pts.length; i += 2) ctx.lineTo(px(b.pts[i] + 0.5, b.pts[i + 1] + 0.5), py(b.pts[i] + 0.5, b.pts[i + 1] + 0.5));
-      const hx = px(drawnX(b), drawnY(b));
-      const hy = py(drawnX(b), drawnY(b));
-      ctx.lineTo(hx, hy);
-      ctx.strokeStyle = colorOf(b.id);
-      ctx.globalAlpha = b.dead ? 0.4 : 1;
+      ctx.moveTo(px(pts[0] + 0.5, pts[1] + 0.5), py(pts[0] + 0.5, pts[1] + 0.5));
+      for (let i = 2; i < pts.length; i += 2) ctx.lineTo(px(pts[i] + 0.5, pts[i + 1] + 0.5), py(pts[i] + 0.5, pts[i + 1] + 0.5));
+      const hx = b ? px(b.x, b.y) : 0;
+      const hy = b ? py(b.x, b.y) : 0;
+      if (b) ctx.lineTo(hx, hy);
+      ctx.strokeStyle = colorOf(l.id);
+      ctx.globalAlpha = l.dead ? 0.4 : 1;
       ctx.lineWidth = 1.5;
       ctx.stroke();
-      if (!b.dead) {
-        ctx.fillStyle = b.id === me ? '#fff' : colorOf(b.id);
+      if (b) {
+        ctx.fillStyle = l.id === me ? '#fff' : colorOf(l.id);
         ctx.fillRect(hx - 2, hy - 2, 4, 4);
       }
     }
@@ -455,8 +368,9 @@ export function playScreen(): Screen {
     const s = store.state;
     if (!s) return;
     // countdown
-    // counted on our own bike's timeline: it rides `lead` ahead of the snapshots, and starts there
-    const c = live.cd > 0 ? Math.ceil(Math.max(0, live.cd - (now - live.stampedAt) - lead * 1000) / 1000) : 0;
+    // counted on our own bike's clock: it rides ahead of the snapshots, and sets off there
+    const left = shown ? live.countdown(shown.tipMs) : 0;
+    const c = Math.ceil(left / 1000);
     if (c !== shownCount) {
       if (c > 0) sfx.count();
       else if (shownCount > 0) sfx.go();
@@ -470,8 +384,8 @@ export function playScreen(): Screen {
     }
 
     // the rim
-    const calmLeft = live.calm - (live.cd > 0 ? 0 : now - live.stampedAt + lead * 1000);
-    const warn = live.ring > 0 ? 'The walls are closing in!' : live.cd === 0 && calmLeft < 5000 && live.seq >= 0 ? `Walls close in ${Math.max(1, Math.ceil(calmLeft / 1000))}…` : '';
+    const calmLeft = shown ? live.calm(shown.tipMs) : Infinity;
+    const warn = live.ring > 0 ? 'The walls are closing in!' : left === 0 && calmLeft < 5000 && live.seq >= 0 ? `Walls close in ${Math.max(1, Math.ceil(calmLeft / 1000))}…` : '';
     if (warn !== shownAlarm) {
       if (warn && (!shownAlarm || live.ring === 1)) sfx.alarm();
       shownAlarm = warn;
@@ -487,16 +401,16 @@ export function playScreen(): Screen {
     boostBtn.hidden = !me || !s.settings.boost;
     bustBtn.hidden = !me || !s.settings.bust;
     if (me && toys) {
-      fill.style.width = `${Math.round(me.energy * 100)}%`;
+      fill.style.width = `${Math.round(live.energy * 100)}%`;
       bar.classList.toggle('half', s.settings.bust);
-      bar.classList.toggle('low', me.energy < BUST_COST);
-      bustBtn.classList.toggle('spent', me.energy < BUST_COST);
-      bustBtn.classList.toggle('held', !!(me.flags & FLAG_BUST));
+      bar.classList.toggle('low', live.energy < BUST_COST);
+      bustBtn.classList.toggle('spent', live.energy < BUST_COST);
+      bustBtn.classList.toggle('held', !!((shown?.me?.flags ?? 0) & FLAG_BUST));
     }
 
     // who is watching what
     const seated = isSeated();
-    const text = !seated ? (player(store.state?.selfId)?.watcher ? 'Watching' : 'Watching. You ride from the next round.') : !me && live.seq >= 0 && live.stampedAt ? `${outLine || 'You are out.'}${view.follow && watching ? ` Watching ${nameOf(watching)}.` : ''}` : '';
+    const text = !seated ? (player(store.state?.selfId)?.watcher ? 'Watching' : 'Watching. You ride from the next round.') : !me && live.seq >= 0 && shown ? `${outLine || 'You are out.'}${view.follow && watching ? ` Watching ${nameOf(watching)}.` : ''}` : '';
     if (status.textContent !== text) status.textContent = text;
     status.hidden = !text;
 
@@ -505,7 +419,7 @@ export function playScreen(): Screen {
       const riders = s.players.filter((p) => !p.spectator).sort((a, b) => b.score - a.score);
       board.replaceChildren(
         ...riders.map((p) => {
-          const b = live.bikes.get(p.id);
+          const b = live.lines.get(p.id);
           const out = !b || b.dead;
           return h('span', { class: `${out ? 'out' : ''}${p.connected ? '' : ' away'}`, style: `--c:${p.color}` }, h('i'), p.id === s.selfId ? 'You' : p.name, h('b', null, p.score));
         }),
@@ -528,7 +442,11 @@ export function playScreen(): Screen {
     }
     view.cw = cw;
     view.ch = ch;
-    ride(now, dt);
+    shown = live.frame(now, clock.rtt);
+    if (netMeterShown()) {
+      const n = live.net;
+      setNetExtra('lead', `${n.leadMs.toFixed(0)} ms · put back ${n.corrections}× (last ${n.lastCells.toFixed(1)}, worst ${n.worstCells.toFixed(1)} cells)`);
+    }
     aimCamera(dt);
     draw(now, dt);
     labels(now);
