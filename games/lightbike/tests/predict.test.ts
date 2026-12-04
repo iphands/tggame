@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { Predictor, type Frame } from '../client/src/predict';
 import { Game } from '../server/src/game';
 import { COUNTDOWN_MS, PACE_SPEED, TICK_MS } from '../shared/src/constants';
-import type { ServerMessage } from '../shared/src/protocol';
+import type { ClientMessage, ServerMessage } from '../shared/src/protocol';
+import { PretendLine } from '@tggame/base/testing/line';
 import { seat } from '@tggame/base/testing/party';
 import { line, place, seeded } from './helpers';
 import { FLAG_BUST } from '../shared/src/constants';
@@ -29,9 +30,8 @@ type Opts = {
 };
 
 /**
- * A real `Game` and a `Predictor` with a line between them: every message, both ways, as JSON,
- * late by the lag and a seeded bit more, never out of order. One `frame()` is a sixtieth of a
- * second for both ends.
+ * A real `Game` and a `Predictor` with base's pretend line between them. One `frame()` is a
+ * sixtieth of a second for both ends.
  */
 function rig(o: Opts) {
   const g = new Game(seeded(o.seed ?? 3));
@@ -44,23 +44,10 @@ function rig(o: Opts) {
   place(w, b, 40, 30, 0);
   const pred = new Predictor();
   pred.selfId = a;
-  const rand = seeded((o.seed ?? 3) + 100);
-  const jitter = o.jitterMs ?? 0;
-  const rtt = 2 * o.lagMs + jitter;
+  const line = new PretendLine<ClientMessage, ServerMessage>({ lagMs: o.lagMs, jitterMs: o.jitterMs, seed: (o.seed ?? 3) + 100 });
+  const rtt = line.rttMs;
   g.notePing(a, rtt);
-
-  let now = 0;
   let rideFrom = -1;
-  const down: { at: number; msg: ServerMessage }[] = [];
-  const up: { at: number; go: () => void }[] = [];
-  let lastDown = 0;
-  let lastUp = 0;
-  /** When something sent now arrives: late, a little unevenly, held by a stall, and in order. */
-  const arrives = (last: number): number => {
-    let at = now + o.lagMs + rand() * jitter;
-    if (o.stall && rideFrom >= 0 && at >= rideFrom + o.stall[0] && at < rideFrom + o.stall[1]) at = rideFrom + o.stall[1];
-    return Math.max(last, at);
-  };
   /** Path ridden (cells) by the server's bike at each tick's sim time. */
   const truth = new Map<number, number>();
   const frames: { f: Frame; path: number; now: number }[] = [];
@@ -73,8 +60,8 @@ function rig(o: Opts) {
 
   const frame = (steer = true): Frame | null => {
     // ---- the client's sixtieth
-    while (down.length && down[0].at <= now) {
-      const { msg } = down.shift()!;
+    const now = line.now;
+    for (const msg of line.arrivedDown()) {
       if (msg.type === 'arena') pred.onArena(msg);
       else if (msg.type === 'snap') pred.onSnap(msg, now);
     }
@@ -83,7 +70,7 @@ function rig(o: Opts) {
     if (steer && own && nextA < SPIRAL.length && own.odo >= turnAtA - 1) {
       const t = pred.turn(SPIRAL[nextA].d, now, rtt);
       if (t) {
-        up.push({ at: (lastUp = arrives(lastUp)), go: () => g.turn(a, t.d, t.at, t.seq, t.t) });
+        line.up(t);
         nextA++;
         turnAtA += SPIRAL[nextA]?.cells ?? 0;
         f = pred.frame(now, rtt);
@@ -99,7 +86,10 @@ function rig(o: Opts) {
       if (t0 !== undefined && t1 !== undefined) worstMiss = Math.max(worstMiss, Math.abs(path - (t0 + (t1 - t0) * (tick - Math.floor(tick)))));
     }
     // ---- the server's
-    while (up.length && up[0].at <= now) up.shift()!.go();
+    for (const m of line.arrivedUp()) {
+      if (m.type === 'turn') g.turn(a, m.d, m.at, m.seq, m.t);
+      else if (m.type === 'bust') g.bust(a, m.t);
+    }
     const rb = w.bike(b)!;
     if (o.rival !== false && rb.alive && nextB < LOOP.length && rb.odo >= turnAtB - 1 && rb.queue.length === 0) {
       w.turn(b, LOOP[nextB].d);
@@ -108,35 +98,37 @@ function rig(o: Opts) {
     }
     const before = g.tick;
     g.step(TICK_MS);
-    if (g.phase === 'play' && rideFrom < 0) rideFrom = now;
+    if (g.phase === 'play' && rideFrom < 0) {
+      rideFrom = now;
+      if (o.stall) line.stall(rideFrom + o.stall[0], rideFrom + o.stall[1]);
+    }
     const mine = w.bike(a)!;
     truth.set(Math.round(g.simTimeMs / TICK_MS), mine.odo + mine.p);
     if (g.tick !== before && g.tick % 2 === 0 && g.live) {
-      const at = (lastDown = arrives(lastDown));
+      const you = g.youFor(a);
+      const snap = { ...(you ? { you } : {}), ...g.snapshot()! };
       if (sentArena !== g.roundSeq) {
         sentArena = g.roundSeq;
-        down.push({ at, msg: JSON.parse(JSON.stringify(g.arenaMessage())) as ServerMessage });
-      }
-      const you = g.youFor(a);
-      down.push({ at, msg: JSON.parse(JSON.stringify({ ...(you ? { you } : {}), ...g.snapshot() })) as ServerMessage });
+        line.down(g.arenaMessage()!, snap);
+      } else line.down(snap);
     }
-    now += TICK_MS;
+    line.tick();
     return f;
   };
   /** Press a turn right now, whatever the plan says. */
   const turnNow = (d: number): void => {
-    const t = pred.turn(d, now, rtt);
-    if (t) up.push({ at: (lastUp = arrives(lastUp)), go: () => g.turn(a, t.d, t.at, t.seq, t.t) });
+    const t = pred.turn(d, line.now, rtt);
+    if (t) line.up(t);
   };
   const bustNow = (): void => {
-    const m = pred.bust(now, rtt);
-    if (m) up.push({ at: (lastUp = arrives(lastUp)), go: () => g.bust(a, m.t) });
+    const m = pred.bust(line.now, rtt);
+    if (m) line.up(m);
   };
   const run = (ms: number, steer = true): void => {
     for (let t = 0; t < ms; t += TICK_MS) frame(steer);
   };
   /** The server's sim clock is at this many ticks when the truth is compared. */
-  return { g, w, a, b, pred, frame, run, turnNow, bustNow, frames, worstMiss: () => worstMiss, now: () => now };
+  return { g, w, a, b, pred, frame, run, turnNow, bustNow, frames, worstMiss: () => worstMiss, now: () => line.now };
 }
 
 describe('our own bike, ridden ahead of a server a trip away', () => {
