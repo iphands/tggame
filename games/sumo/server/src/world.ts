@@ -1,0 +1,258 @@
+/**
+ * One round of sumo: the ring, the bodies on it and the power-ups lying on it.
+ * Pure and deterministic: time comes from `step`, chance from the RNG it is given.
+ */
+import {
+  ARENA,
+  DASH_CD_MS,
+  FALL_MARGIN,
+  FLAG_FEATHER,
+  FLAG_GREASE,
+  FLAG_HEAVY,
+  FLAG_OVER,
+  HIT_SPEED,
+  MAX_POWERS,
+  POWER_EVERY_MS,
+  POWER_MS,
+  POWER_R,
+  POWER_RING_SHARE,
+  POWER_SPACING,
+  POWERS,
+  PUSH_MEMORY_MS,
+  RESTITUTION,
+  TICK_MS,
+  ringRadius,
+} from '../../shared/src/constants.js';
+import type { Rng } from '@tggame/base/shared/rng';
+import { applyDash, bodyRadius, collideBodies, dashMult, offRing, startPos, stepBody, tuning, type BodyState } from '../../shared/src/sim.js';
+import type { Fx, PlayerStats, PowerSnap } from '../../shared/src/types.js';
+
+export type Body = BodyState & {
+  id: string;
+  alive: boolean;
+  /** Sim time this body may dash again. */
+  dashAt: number;
+  /** Sim time each power (an index into `POWERS`) stops being carried; 0 is none. */
+  until: number[];
+  /** The last body to bump this one, and when: they get the credit if it falls soon after. */
+  pusher: string;
+  pushedAt: number;
+};
+
+export type PowerUp = { id: number; kind: number; x: number; y: number };
+
+const DT_S = TICK_MS / 1000;
+const round1 = (n: number): number => Math.round(n * 10) / 10;
+
+export class World {
+  readonly cx = ARENA / 2;
+  readonly cy = ARENA / 2;
+  /** Milliseconds since the round began. */
+  t = 0;
+  readonly bodies: Body[] = [];
+  powers: PowerUp[] = [];
+  fx: Fx[] = [];
+  private nextPower = 0;
+  private nextPowerId = 1;
+
+  constructor(
+    ids: readonly string[],
+    private readonly stats: Map<string, PlayerStats>,
+  ) {
+    ids.forEach((id, i) => {
+      const p = startPos(i, ids.length, this.cx, this.cy, ringRadius(0));
+      this.bodies.push({ id, x: p.x, y: p.y, vx: 0, vy: 0, ax: this.cx, ay: this.cy, alive: true, dashAt: 0, until: [0, 0, 0, 0], pusher: '', pushedAt: -Infinity });
+    });
+  }
+
+  /** The ring's radius right now. */
+  get ringR(): number {
+    return ringRadius(this.t);
+  }
+
+  get aliveCount(): number {
+    let n = 0;
+    for (const b of this.bodies) if (b.alive) n++;
+    return n;
+  }
+
+  survivors(): Body[] {
+    return this.bodies.filter((b) => b.alive);
+  }
+
+  body(id: string): Body | undefined {
+    return this.bodies.find((b) => b.id === id);
+  }
+
+  /** The `FLAG_…` bits for whatever this body is carrying right now. */
+  flagsOf(b: Body): number {
+    return (
+      (b.until[0] > this.t ? FLAG_HEAVY : 0) |
+      (b.until[1] > this.t ? FLAG_GREASE : 0) |
+      (b.until[2] > this.t ? FLAG_OVER : 0) |
+      (b.until[3] > this.t ? FLAG_FEATHER : 0)
+    );
+  }
+
+  setAim(id: string, x: number, y: number): void {
+    const b = this.body(id);
+    if (!b || !b.alive) return;
+    b.ax = Math.min(ARENA, Math.max(0, x));
+    b.ay = Math.min(ARENA, Math.max(0, y));
+  }
+
+  /** May this body dash right now? */
+  canDash(b: Body): boolean {
+    return b.alive && b.dashAt <= this.t;
+  }
+
+  /** Lunge. False when the body is out, cooling down, or has nowhere to go. */
+  dash(id: string): boolean {
+    const b = this.body(id);
+    if (!b || !this.canDash(b)) return false;
+    if (!applyDash(b, dashMult(this.flagsOf(b)))) return false;
+    b.dashAt = this.t + DASH_CD_MS;
+    this.fx.push(['dash', id]);
+    return true;
+  }
+
+  /** Someone left for good: their body goes with them. */
+  removeBody(id: string): void {
+    const i = this.bodies.findIndex((b) => b.id === id);
+    if (i >= 0) this.bodies.splice(i, 1);
+  }
+
+  /**
+   * One tick. `live` is false during the countdown: bodies may slide and bump, but the ring holds
+   * them in, nothing spawns and nobody falls.
+   */
+  step(rng: Rng, live: boolean): void {
+    this.t += TICK_MS;
+    const ringR = this.ringR;
+
+    for (const b of this.bodies) {
+      if (!b.alive) continue;
+      stepBody(b, this.flagsOf(b), DT_S);
+      if (!live) this.holdIn(b, ringR);
+    }
+
+    // bodies meet bodies
+    const alive = this.bodies.filter((b) => b.alive);
+    for (let i = 0; i < alive.length; i++) {
+      for (let j = i + 1; j < alive.length; j++) {
+        const a = alive[i];
+        const b = alive[j];
+        const fa = this.flagsOf(a);
+        const fb = this.flagsOf(b);
+        const ta = tuning(fa);
+        const tb = tuning(fb);
+        const speed = collideBodies(a, b, bodyRadius(fa), bodyRadius(fb), ta.mass, tb.mass, RESTITUTION);
+        if (speed <= 0) continue;
+        // last to bump gets the credit if one of them falls soon after
+        a.pusher = b.id;
+        a.pushedAt = this.t;
+        b.pusher = a.id;
+        b.pushedAt = this.t;
+        if (speed > HIT_SPEED) this.fx.push(['hit', a.id, b.id, Math.round(speed)]);
+      }
+    }
+
+    if (!live) return;
+
+    // the closing ring abandons whatever lies outside it
+    this.powers = this.powers.filter((p) => Math.hypot(p.x - this.cx, p.y - this.cy) <= ringR);
+    this.spawnPowers(rng, ringR);
+    this.grabPowers();
+    this.fallOut(ringR);
+  }
+
+  /** During the countdown the rim is a wall: slide along it rather than fall. */
+  private holdIn(b: Body, ringR: number): void {
+    const dx = b.x - this.cx;
+    const dy = b.y - this.cy;
+    const d = Math.hypot(dx, dy);
+    const wall = ringR - bodyRadius(this.flagsOf(b)) * 0.5;
+    if (d <= wall) return;
+    const nx = d > 0.001 ? dx / d : 1;
+    const ny = d > 0.001 ? dy / d : 0;
+    b.x = this.cx + nx * wall;
+    b.y = this.cy + ny * wall;
+    const outward = b.vx * nx + b.vy * ny;
+    if (outward > 0) {
+      b.vx -= outward * nx;
+      b.vy -= outward * ny;
+    }
+  }
+
+  private spawnPowers(rng: Rng, ringR: number): void {
+    if (this.t < this.nextPower || this.powers.length >= MAX_POWERS) return;
+    this.nextPower = this.t + POWER_EVERY_MS;
+    const reach = ringR * POWER_RING_SHARE;
+    for (let attempt = 0; attempt < 30; attempt++) {
+      const a = rng() * Math.PI * 2;
+      const r = Math.sqrt(rng()) * reach;
+      const x = this.cx + Math.cos(a) * r;
+      const y = this.cy + Math.sin(a) * r;
+      const clear = (px: number, py: number): boolean =>
+        this.bodies.every((b) => !b.alive || Math.hypot(b.x - px, b.y - py) > POWER_SPACING) &&
+        this.powers.every((p) => Math.hypot(p.x - px, p.y - py) > POWER_SPACING);
+      if (!clear(x, y)) continue;
+      const kind = Math.floor(rng() * POWERS.length);
+      const power = { id: this.nextPowerId++, kind, x: round1(x), y: round1(y) };
+      this.powers.push(power);
+      this.fx.push(['spawn', power.id, kind, power.x, power.y]);
+      return;
+    }
+  }
+
+  private grabPowers(): void {
+    for (let i = this.powers.length - 1; i >= 0; i--) {
+      const p = this.powers[i];
+      for (const b of this.bodies) {
+        if (!b.alive) continue;
+        if (Math.hypot(b.x - p.x, b.y - p.y) > bodyRadius(this.flagsOf(b)) + POWER_R) continue;
+        b.until[p.kind] = this.t + POWER_MS[POWERS[p.kind]];
+        this.powers.splice(i, 1);
+        this.fx.push(['grab', p.id, b.id, p.kind]);
+        const s = this.stats.get(b.id);
+        if (s) s.powers++;
+        break;
+      }
+    }
+  }
+
+  private fallOut(ringR: number): void {
+    for (const b of this.bodies) {
+      if (!b.alive) continue;
+      if (!offRing(b.x, b.y, this.cx, this.cy, ringR, FALL_MARGIN)) continue;
+      b.alive = false;
+      b.vx = b.vy = 0;
+      const fell = this.stats.get(b.id);
+      if (fell) fell.falls++;
+      if (b.pusher && b.pusher !== b.id && this.t - b.pushedAt <= PUSH_MEMORY_MS) {
+        const pusher = this.stats.get(b.pusher);
+        if (pusher) pusher.kos++;
+      }
+      this.fx.push(['ko', b.id]);
+    }
+  }
+
+  // ---- what goes over the wire
+
+  /** Every body still in the ring: `[id, x, y, vx, vy, ax, ay, flags, dashReady]`. */
+  bodyList(): [string, number, number, number, number, number, number, number, number][] {
+    return this.bodies
+      .filter((b) => b.alive)
+      .map((b) => [b.id, round1(b.x), round1(b.y), Math.round(b.vx), Math.round(b.vy), round1(b.ax), round1(b.ay), this.flagsOf(b), b.dashAt <= this.t ? 1 : 0]);
+  }
+
+  powerList(): PowerSnap[] {
+    return this.powers.map((p) => [p.id, p.kind, p.x, p.y]);
+  }
+
+  drainFx(): Fx[] {
+    const fx = this.fx;
+    this.fx = [];
+    return fx;
+  }
+}

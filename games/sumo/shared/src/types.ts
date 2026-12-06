@@ -37,6 +37,9 @@ export type Standing = {
   powers: number;
 };
 
+/** What the match keeps on each player while it runs. */
+export type PlayerStats = Omit<Standing, 'wins'>;
+
 /** The whole match, shown in the finale. */
 export type ResultView = {
   /** The player who took the match. */

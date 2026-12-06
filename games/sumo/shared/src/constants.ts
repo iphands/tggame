@@ -93,6 +93,11 @@ export const COUNTDOWN_MS = 2400;
 export const ROUND_END_MS = 3000;
 /** First to this many round wins takes the match. */
 export const ROUNDS_TO_WIN = 3;
+/**
+ * A round lasts at most this long: then whoever is holding the middle of the ring wins it. The
+ * ring alone should decide most rounds; this is the backstop so none can stall for ever.
+ */
+export const MAX_ROUND_MS = 60_000;
 
 // ---- bots
 

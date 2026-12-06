@@ -1,0 +1,282 @@
+/**
+ * The whole match as a pure state machine: no sockets, no timers, no wall clock. `index.ts` feeds
+ * it player actions and elapsed time, and asks it what to send.
+ */
+import {
+  BOT_THINK_MS,
+  COUNTDOWN_MS,
+  MAX_PLAYERS,
+  MAX_ROUND_MS,
+  MIN_PLAYERS,
+  PLAYER_COLORS,
+  ROUND_END_MS,
+  ROUNDS_TO_WIN,
+  TICK_MS,
+} from '../../shared/src/constants.js';
+import type { Phase, PlayerStats, PlayerView, ResultView, RoundResult, StateView } from '../../shared/src/types.js';
+import type { SnapMessage } from '../../shared/src/protocol.js';
+import { Roster, type Joined, type Seated } from '@tggame/base/party/roster';
+import { MAX_CATCH_UP_MS } from '@tggame/base/shared/loop';
+import { botThink } from './bots.js';
+import { BOT_NAMES } from './names.js';
+import { World } from './world.js';
+
+/** Players plus spectators a server will hold on to. */
+const MAX_PEOPLE = 20;
+
+type Player = Seated;
+
+export type JoinResult = Joined | 'full';
+
+export class Game extends Roster<Player> {
+  phase: Phase = 'lobby';
+  /** Bumped each time a match starts. */
+  gameNo = 0;
+  /** 1-based round number; 0 in the lobby. */
+  roundNo = 0;
+  /** The round being played, or the last one played. */
+  world: World | null = null;
+  /** Fixed ticks run so far, and the time they add up to. Never reset, so snapshots stay in order. */
+  tick = 0;
+  simTimeMs = 0;
+  /** Round wins per player, for this match. */
+  wins = new Map<string, number>();
+  stats = new Map<string, PlayerStats>();
+  roundResult: RoundResult | null = null;
+  result: ResultView | null = null;
+
+  private acc = 0;
+  /** Left of the countdown, or of the pause between rounds. */
+  private phaseLeftMs = 0;
+  private botThinkMs = 0;
+  /** Set when somebody has taken the match; the finale follows the round announcement. */
+  private champion = '';
+
+  constructor(rng: () => number = Math.random) {
+    super(rng, MAX_PLAYERS, PLAYER_COLORS);
+  }
+
+  // ---- joining and leaving
+
+  join(rawName: unknown, token: string | undefined, watch = false): JoinResult {
+    const back = this.resume(token, watch);
+    if (back) return back;
+    if (this.players.size >= MAX_PEOPLE) return 'full';
+    // mid-round arrivals watch until the next round
+    const player: Player = this.newSeat(rawName, 'Shover', this.phase === 'lobby', watch);
+    this.players.set(player.id, player);
+    return { id: player.id, token: player.token, resumed: false };
+  }
+
+  /** Socket closed. A body in a running round is kept for a reconnect (and steered meanwhile). */
+  drop(id: string): void {
+    const p = this.players.get(id);
+    if (!p) return;
+    if (this.phase === 'lobby' || this.phase === 'finale' || p.spectator) this.remove(id);
+    else p.connected = false;
+  }
+
+  /** The player chose to go: the seat is given up for good. */
+  leave(id: string): void {
+    this.remove(id);
+  }
+
+  addBot(by: string): void {
+    if (!this.canAddBot(by)) return;
+    const bot = this.botSeat(BOT_NAMES, 'Bumper');
+    this.players.set(bot.id, bot);
+  }
+
+  /** Nobody is left: clear the ring (bots included) so the next visitor finds an open lobby. */
+  reset(): void {
+    this.players.clear();
+    this.toLobby();
+  }
+
+  // ---- the match
+
+  start(by: string): void {
+    if (this.phase !== 'lobby' || by !== this.hostId()) return;
+    if (this.participants().length < MIN_PLAYERS) return;
+    this.gameNo++;
+    this.wins.clear();
+    this.stats.clear();
+    this.result = null;
+    this.roundResult = null;
+    this.roundNo = 0;
+    this.champion = '';
+    this.nextRound();
+  }
+
+  /** Where this player's body should head. */
+  aim(id: string, x: number, y: number): void {
+    if (this.phase !== 'countdown' && this.phase !== 'play') return;
+    this.world?.setAim(id, x, y);
+  }
+
+  /** This player lunges towards their aim point. */
+  dash(id: string): void {
+    if (this.phase !== 'play') return;
+    this.world?.dash(id);
+  }
+
+  /** Advance by real elapsed time, in fixed ticks. */
+  step(dtMs: number): void {
+    this.acc += Math.min(dtMs, MAX_CATCH_UP_MS);
+    while (this.acc >= TICK_MS - 1e-6) {
+      this.acc -= TICK_MS;
+      this.tickOnce();
+    }
+  }
+
+  private tickOnce(): void {
+    this.tick++;
+    this.simTimeMs += TICK_MS;
+    const world = this.world;
+    if (this.phase === 'countdown' && world) {
+      this.autopilot(world, false);
+      world.step(this.rng, false);
+      this.phaseLeftMs -= TICK_MS;
+      if (this.phaseLeftMs <= 0) this.phase = 'play';
+    } else if (this.phase === 'play' && world) {
+      this.autopilot(world, true);
+      world.step(this.rng, true);
+      if (world.t >= MAX_ROUND_MS) this.endRound(world, true);
+      else if (world.aliveCount <= 1) this.endRound(world, false);
+    } else if (this.phase === 'roundover') {
+      this.phaseLeftMs -= TICK_MS;
+      if (this.phaseLeftMs <= 0) {
+        if (this.champion) this.finish();
+        else this.nextRound();
+      }
+    }
+  }
+
+  /** Bots, and the bodies of humans who dropped off, steer themselves. */
+  private autopilot(world: World, live: boolean): void {
+    this.botThinkMs -= TICK_MS;
+    if (this.botThinkMs > 0) return;
+    this.botThinkMs = BOT_THINK_MS;
+    for (const body of world.bodies) {
+      if (!body.alive) continue;
+      const p = this.players.get(body.id);
+      if (p && (p.bot || !p.connected)) botThink(world, body, this.rng, live);
+    }
+  }
+
+  private nextRound(): void {
+    // whoever has been watching gets a body now
+    this.promote();
+    const ids = this.participants().map((p) => p.id);
+    for (const id of ids) if (!this.stats.has(id)) this.stats.set(id, { id, kos: 0, falls: 0, powers: 0 });
+    this.roundNo++;
+    this.world = new World(ids, this.stats);
+    this.phase = 'countdown';
+    this.phaseLeftMs = COUNTDOWN_MS;
+    this.botThinkMs = 0;
+  }
+
+  /**
+   * The round is over. `timedOut`: the clock ran out with bodies left — the one holding the
+   * middle of the ring wins it. Otherwise the last body standing does (nobody, if the last two
+   * fell together).
+   */
+  private endRound(world: World, timedOut: boolean): void {
+    const alive = world.survivors();
+    let winner = '';
+    if (timedOut) {
+      // the clock ran out: whoever is holding the middle of the ring wins it
+      let bestD = Infinity;
+      for (const b of alive) {
+        const d = Math.hypot(b.x - world.cx, b.y - world.cy);
+        if (d < bestD) {
+          bestD = d;
+          winner = b.id;
+        }
+      }
+    } else winner = alive[0]?.id ?? '';
+    if (winner) {
+      this.wins.set(winner, (this.wins.get(winner) ?? 0) + 1);
+      if ((this.wins.get(winner) ?? 0) >= ROUNDS_TO_WIN) this.champion = winner;
+    }
+    this.roundResult = { no: this.roundNo, winner, wins: this.participants().map((p) => ({ id: p.id, wins: this.wins.get(p.id) ?? 0 })) };
+    this.phase = 'roundover';
+    this.phaseLeftMs = ROUND_END_MS;
+  }
+
+  private finish(): void {
+    this.phase = 'finale';
+    const standings = [...this.stats.values()]
+      .filter((s) => this.players.has(s.id))
+      .map((s) => ({ ...s, wins: this.wins.get(s.id) ?? 0 }))
+      .sort((a, b) => b.wins - a.wins || b.kos - a.kos || a.falls - b.falls);
+    this.result = { champion: this.champion, rounds: this.roundNo, standings };
+  }
+
+  private remove(id: string): void {
+    const p = this.players.get(id);
+    if (!p) return;
+    this.players.delete(id);
+    if (p.spectator || this.phase === 'lobby' || this.phase === 'finale') return;
+    this.world?.removeBody(id);
+    if (this.participants().length === 0) return this.toLobby();
+    const world = this.world;
+    if (world && this.phase === 'play' && world.aliveCount <= 1) this.endRound(world, false);
+  }
+
+  protected toLobby(): void {
+    this.phase = 'lobby';
+    this.roundNo = 0;
+    this.world = null;
+    this.roundResult = null;
+    this.result = null;
+    this.champion = '';
+    this.settleLobby();
+  }
+
+  // ---- what goes over the wire
+
+  viewFor(id: string): StateView {
+    const players: PlayerView[] = [...this.players.values()].map((p) => ({
+      id: p.id,
+      name: p.name,
+      color: p.color,
+      bot: p.bot,
+      connected: p.connected,
+      spectator: p.spectator,
+      watcher: p.watcher,
+      wins: this.wins.get(p.id) ?? 0,
+    }));
+    return {
+      game: this.gameNo,
+      phase: this.phase,
+      selfId: id,
+      hostId: this.hostId(),
+      players,
+      round: this.roundNo,
+      roundResult: this.roundResult,
+      result: this.result,
+    };
+  }
+
+  /** True while there is something to send snapshots about. */
+  get live(): boolean {
+    return !!this.world && (this.phase === 'countdown' || this.phase === 'play' || this.world.fx.length > 0);
+  }
+
+  /** Positions, the ring and what just happened. Drains the events: call once per broadcast. */
+  snapshot(): SnapMessage | null {
+    const world = this.world;
+    if (!world) return null;
+    return {
+      type: 'snap',
+      simTimeMs: Math.round(this.simTimeMs),
+      cd: this.phase === 'countdown' ? Math.max(0, Math.round(this.phaseLeftMs)) : 0,
+      round: this.roundNo,
+      ringR: Math.round(world.ringR * 10) / 10,
+      bodies: world.bodyList(),
+      powers: world.powerList(),
+      fx: world.drainFx(),
+    };
+  }
+}

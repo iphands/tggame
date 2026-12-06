@@ -1,0 +1,167 @@
+import { describe, expect, it } from 'vitest';
+import { COUNTDOWN_MS, MAX_ROUND_MS, RING_R, ROUND_END_MS, ROUNDS_TO_WIN, TICK_MS } from '../shared/src/constants';
+import { join, run, started, table } from './helpers';
+
+/** Put a body past the rim and let one tick decide it. */
+function out(g: { world: import('../server/src/world').World | null }, id: string): void {
+  const w = g.world!;
+  const b = w.body(id)!;
+  b.x = w.cx + RING_R + 60;
+  b.y = w.cy;
+  b.ax = b.x;
+  b.ay = b.y;
+  run(g, TICK_MS * 2);
+}
+
+describe('the match', () => {
+  it('starts with two players and steps into the first round', () => {
+    const { g, ids } = table(2);
+    expect(g.phase).toBe('lobby');
+    g.start(ids[0]);
+    expect(g.phase).toBe('countdown');
+    expect(g.roundNo).toBe(1);
+    expect(g.world!.bodies.length).toBe(2);
+    run(g, COUNTDOWN_MS + TICK_MS);
+    expect(g.phase).toBe('play');
+  });
+
+  it('refuses to start with too few', () => {
+    const { g, ids } = table(1);
+    g.start(ids[0]);
+    expect(g.phase).toBe('lobby');
+  });
+
+  it('the last body standing wins the round, and the next one is laid', () => {
+    const { g, ids } = started(3);
+    out(g, ids[0]);
+    expect(g.phase).toBe('play'); // two still in: the round goes on
+    out(g, ids[1]);
+    expect(g.phase).toBe('roundover');
+    expect(g.roundResult!.winner).toBe(ids[2]);
+    expect(g.wins.get(ids[2])).toBe(1);
+    run(g, ROUND_END_MS + TICK_MS * 2);
+    expect(g.phase).toBe('countdown');
+    expect(g.roundNo).toBe(2);
+    expect(g.world!.bodies.length).toBe(3); // everybody is back in
+  });
+
+  it('three round wins take the match', () => {
+    const { g, ids } = started(2);
+    for (let r = 0; r < ROUNDS_TO_WIN; r++) {
+      if (r > 0) run(g, COUNTDOWN_MS + TICK_MS); // through the next countdown
+      out(g, ids[1]);
+      expect(g.phase).toBe('roundover');
+      expect(g.roundResult!.winner).toBe(ids[0]);
+      run(g, ROUND_END_MS + TICK_MS);
+    }
+    expect(g.phase).toBe('finale');
+    expect(g.result!.champion).toBe(ids[0]);
+    expect(g.result!.rounds).toBe(ROUNDS_TO_WIN);
+    expect(g.result!.standings[0]).toMatchObject({ id: ids[0], wins: ROUNDS_TO_WIN });
+  });
+
+  it('the last two falling together win nobody the round', () => {
+    const { g, ids } = started(2);
+    const w = g.world!;
+    for (const id of ids) {
+      const b = w.body(id)!;
+      b.x = w.cx + RING_R + 60;
+      b.y = w.cy + (id === ids[0] ? 40 : -40);
+      b.ax = b.x;
+      b.ay = b.y;
+    }
+    run(g, TICK_MS * 2);
+    expect(g.phase).toBe('roundover');
+    expect(g.roundResult!.winner).toBe('');
+    expect(g.wins.size).toBe(0);
+  });
+
+  it('a round that stalls ends on the clock, to whoever holds the middle', () => {
+    const { g, ids } = started(2);
+    const w = g.world!;
+    // parked inside the smallest ring, aimed at themselves: nothing can decide it but the clock
+    const park = (id: string, d: number): void => {
+      const b = w.body(id)!;
+      b.x = w.cx + d;
+      b.y = w.cy;
+      b.ax = b.x;
+      b.ay = b.y;
+    };
+    park(ids[0], 0);
+    park(ids[1], 100);
+    run(g, MAX_ROUND_MS + TICK_MS * 2);
+    expect(g.phase).toBe('roundover');
+    expect(g.roundResult!.winner).toBe(ids[0]);
+  });
+
+  it('a mid-round arrival watches, then gets a body next round', () => {
+    const { g, ids } = started(2);
+    const late = join(g, 'Late');
+    expect(g.players.get(late.id)!.spectator).toBe(true);
+    out(g, ids[1]);
+    expect(g.phase).toBe('roundover');
+    run(g, ROUND_END_MS + TICK_MS);
+    expect(g.phase).toBe('countdown');
+    expect(g.players.get(late.id)!.spectator).toBe(false);
+    expect(g.world!.body(late.id)).toBeDefined();
+  });
+
+  it('a dropped socket keeps its seat and its body', () => {
+    const { g, ids, tokens } = started(2);
+    g.drop(ids[1]);
+    expect(g.players.get(ids[1])!.connected).toBe(false);
+    expect(g.world!.body(ids[1])).toBeDefined();
+    const back = g.join('P2', tokens[1]);
+    expect(back.id).toBe(ids[1]);
+    expect(g.players.get(ids[1])!.connected).toBe(true);
+  });
+
+  it('leaving for good takes the body with it', () => {
+    const { g, ids } = started(2);
+    g.leave(ids[1]);
+    expect(g.world!.body(ids[1])).toBeUndefined();
+    expect(g.players.size).toBe(1);
+  });
+
+  it('everyone gone ends the match', () => {
+    const { g, ids } = started(2);
+    g.leave(ids[0]);
+    g.leave(ids[1]);
+    expect(g.phase).toBe('lobby');
+    expect(g.world).toBeNull();
+  });
+
+  it('the host can end the match, and start a new one', () => {
+    const { g, ids } = started(2);
+    g.abort(ids[0]);
+    expect(g.phase).toBe('lobby');
+    expect(g.world).toBeNull();
+    g.start(ids[0]);
+    expect(g.phase).toBe('countdown');
+    expect(g.roundNo).toBe(1);
+    expect(g.wins.size).toBe(0);
+  });
+
+  it('tells each screen who has won what', () => {
+    const { g, ids } = started(2);
+    out(g, ids[1]);
+    const view = g.viewFor(ids[0]);
+    expect(view.round).toBe(1);
+    expect(view.players.map((p) => p.wins)).toEqual([1, 0]);
+    expect(view.roundResult!.wins).toEqual([
+      { id: ids[0], wins: 1 },
+      { id: ids[1], wins: 0 },
+    ]);
+  });
+
+  it('is deterministic for a given seed', () => {
+    const runMatch = (): string => {
+      const { g, ids } = table(2, 4);
+      g.addBot(ids[0]); // the bot thinks with the rng
+      g.start(ids[0]);
+      run(g, COUNTDOWN_MS + TICK_MS + 15_000);
+      return JSON.stringify([g.phase, g.roundNo, g.world?.bodyList()]);
+    };
+    expect(runMatch()).toBe(runMatch());
+  });
+});

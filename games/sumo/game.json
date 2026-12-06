@@ -1,0 +1,9 @@
+{
+  "title": "Shove",
+  "tagline": "Steer, dash and shove everyone else off the shrinking ring.",
+  "port": 8099,
+  "players": "2–8 players",
+  "accent": "#ff8c42",
+  "order": 10,
+  "phases": { "lobby": "Lobby open", "countdown": "Stepping in", "play": "Shoving", "roundover": "Round over", "finale": "Champion" }
+}

@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <radialGradient id="sky" cx=".5" cy="0" r="1.1"><stop offset="0" stop-color="#d4593a"/><stop offset=".6" stop-color="#a63a24"/><stop offset="1" stop-color="#6e2415"/></radialGradient>
+    <radialGradient id="clay" cx=".5" cy=".42" r=".75"><stop offset="0" stop-color="#eec48d"/><stop offset=".7" stop-color="#deb274"/><stop offset="1" stop-color="#c99a5c"/></radialGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#sky)"/>
+  <g transform="rotate(-3 400 260)">
+    <!-- the ring: clay, straw rim, closing in -->
+    <ellipse cx="400" cy="278" rx="330" ry="196" fill="#3d150b" fill-opacity=".35"/>
+    <ellipse cx="400" cy="262" rx="330" ry="196" fill="#8a5a2b" stroke="#1f2440" stroke-width="7"/>
+    <ellipse cx="400" cy="262" rx="300" ry="172" fill="url(#clay)" stroke="#1f2440" stroke-width="4"/>
+    <ellipse cx="400" cy="262" rx="212" ry="120" fill="none" stroke="#c0392b" stroke-width="6" stroke-dasharray="26 18" opacity=".8"/>
+    <!-- the yellow body, mid-charge -->
+    <g transform="translate(300 250)">
+      <ellipse cx="10" cy="14" rx="66" ry="58" fill="#1f2440" opacity=".25"/>
+      <circle r="64" fill="#ffd23f" stroke="#1f2440" stroke-width="7"/>
+      <path d="M-58 18Q0 44 58 18L52 44Q0 62-52 44Z" fill="#c0392b" stroke="#1f2440" stroke-width="5"/>
+      <circle cx="-20" cy="-18" r="7" fill="#1f2440"/>
+      <circle cx="20" cy="-18" r="7" fill="#1f2440"/>
+      <path d="M-14 8Q0 18 14 8" fill="none" stroke="#1f2440" stroke-width="5" stroke-linecap="round"/>
+      <path d="M-6-52Q0-64 6-52Q0-46-6-52z" fill="#1f2440"/>
+      <!-- speed lines -->
+      <path d="M-96-16h-34M-104 6h-46M-96 28h-30" stroke="#fff6e8" stroke-width="7" stroke-linecap="round" opacity=".85"/>
+    </g>
+    <!-- the coral body, going the wrong way -->
+    <g transform="translate(520 288) rotate(24)">
+      <ellipse cx="8" cy="12" rx="56" ry="50" fill="#1f2440" opacity=".25"/>
+      <circle r="54" fill="#ff5d73" stroke="#1f2440" stroke-width="7"/>
+      <path d="M-49 15Q0 37 49 15L44 37Q0 52-44 37Z" fill="#2b2d5e" stroke="#1f2440" stroke-width="5"/>
+      <circle cx="-17" cy="-15" r="6" fill="#1f2440"/>
+      <circle cx="17" cy="-15" r="6" fill="#1f2440"/>
+      <path d="M-11 7Q0-2 11 7" fill="none" stroke="#1f2440" stroke-width="5" stroke-linecap="round"/>
+      <path d="M-5-44Q0-54 5-44Q0-39-5-44z" fill="#1f2440"/>
+    </g>
+    <!-- the bump -->
+    <g transform="translate(412 268)" stroke="#fff6e8" stroke-width="8" stroke-linecap="round">
+      <path d="M0-46V-70M32-32l18-18M46 0h24M-32-32l-18-18"/>
+    </g>
+    <!-- a power-up waiting on the clay -->
+    <g transform="translate(560 170)">
+      <circle r="24" fill="#fff6e8" stroke="#1f2440" stroke-width="5"/>
+      <path d="M0-13L-7 2h5l-3 12L9-2H3z" fill="#ffb26b" stroke="#1f2440" stroke-width="3" stroke-linejoin="round"/>
+    </g>
+  </g>
+  <g transform="rotate(-3 400 60)">
+    <rect x="272" y="24" width="256" height="76" rx="20" fill="#2a0d05" fill-opacity=".4" transform="translate(6 7)"/>
+    <rect x="272" y="24" width="256" height="76" rx="20" fill="#ffd23f" stroke="#1f2440" stroke-width="6"/>
+    <text x="400" y="82" font-family="'Chewy','Comic Sans MS',cursive" font-size="58" text-anchor="middle" fill="#1f2440">Shove!</text>
+  </g>
+</svg>
