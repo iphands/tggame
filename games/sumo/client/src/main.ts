@@ -43,8 +43,8 @@ function drawDemo(): void {
   c.fillStyle = 'rgba(255,246,232,.8)';
   c.fillRect(cx - 16, cy - 5, 32, 2.5);
   c.fillRect(cx - 16, cy + 3, 32, 2.5);
-  drawBody(c, cx - 13, cy + 3, 14, '#ffd23f', 0, 1, -0.35, 0, 0);
-  drawBody(c, cx + 13, cy - 3, 14, '#ff5d73', 0, -1, 0.35, 0, 0);
+  drawBody(c, cx - 22, cy + 3, 22, '#ffd23f', 0, 1, -0.35, 0, 0);
+  drawBody(c, cx + 22, cy - 3, 22, '#ff5d73', 0, -1, 0.35, 0, 0);
   c.save();
   c.translate(cx + 78, cy - 16);
   c.scale(0.72, 0.72);

@@ -88,8 +88,8 @@ describe('knockouts', () => {
 
   it('bodies bump and pass momentum on', () => {
     const { w } = arena(['a', 'b']);
-    place(w, 'a', w.cx - 30, w.cy, 400, 0);
-    place(w, 'b', w.cx + 30, w.cy, 0, 0);
+    place(w, 'a', w.cx - 60, w.cy, 400, 0);
+    place(w, 'b', w.cx + 60, w.cy, 0, 0);
     steps(w, TICK_MS, seeded(9), false);
     // the bump carried b onwards and slowed a
     expect(w.body('b')!.vx).toBeGreaterThan(0);
@@ -128,8 +128,8 @@ describe('power-ups', () => {
     const { w } = arena(['a', 'b']);
     const a = w.body('a')!;
     a.until[POWERS.indexOf('heavy')] = w.t + 5000;
-    place(w, 'a', w.cx - 30, w.cy, 300, 0);
-    place(w, 'b', w.cx + 30, w.cy, 0, 0);
+    place(w, 'a', w.cx - 65, w.cy, 300, 0);
+    place(w, 'b', w.cx + 65, w.cy, 0, 0);
     steps(w, TICK_MS, seeded(9), false);
     // whatever the bump took from the heavy body, it gave the light one more
     expect(w.body('b')!.vx).toBeGreaterThan(300 - w.body('a')!.vx);

@@ -51,7 +51,7 @@ export function botThink(world: World, b: Body, rng: Rng, live: boolean): void {
     const nx = fd > 1 ? fx / fd : 0;
     const ny = fd > 1 ? fy / fd : -1;
     // where this bot stands relative to the foe: beyond it (rim side) or in front of it (centre side)
-    const gap = bodyRadius(world.flagsOf(b)) + bodyRadius(world.flagsOf(foe)) + 6;
+    const gap = bodyRadius(world.flagsOf(b)) + bodyRadius(world.flagsOf(foe)) + 12;
     const side = (b.x - foe.x) * nx + (b.y - foe.y) * ny;
     // this bot's own glance angle, so charges do not meet dead-on
     const bias = biasOf(b.id);

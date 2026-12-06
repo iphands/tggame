@@ -20,7 +20,7 @@ export const GRACE_MS = 15_000;
 /** Once it closes, this many world units per second. */
 export const SHRINK_RATE = 8;
 /** The ring stops closing at this radius. */
-export const MIN_RING_R = 120;
+export const MIN_RING_R = 240;
 /** A body's centre this far past the rim and it is falling. */
 export const FALL_MARGIN = 10;
 
@@ -31,7 +31,7 @@ export function ringRadius(tMs: number): number {
 
 // ---- bodies
 
-export const BODY_R = 30;
+export const BODY_R = 60;
 export const BODY_MASS = 1;
 /** Acceleration towards the aim point, world units per second squared. */
 export const ACCEL = 1500;

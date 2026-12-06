@@ -74,7 +74,7 @@ describe('dash', () => {
 describe('power-up tuning', () => {
   it('heavy is heavier and bigger', () => {
     expect(tuning(FLAG_HEAVY).mass).toBeCloseTo(HEAVY_MASS, 6);
-    expect(bodyRadius(FLAG_HEAVY)).toBeCloseTo(30 * HEAVY_SCALE, 6);
+    expect(bodyRadius(FLAG_HEAVY)).toBeCloseTo(60 * HEAVY_SCALE, 6);
   });
 
   it('grease is slidey', () => {
@@ -84,12 +84,12 @@ describe('power-up tuning', () => {
   it('feather is light, small and quick', () => {
     expect(tuning(FLAG_FEATHER).mass).toBeLessThan(1);
     expect(tuning(FLAG_FEATHER).speed).toBeGreaterThan(1);
-    expect(bodyRadius(FLAG_FEATHER)).toBeLessThan(30);
+    expect(bodyRadius(FLAG_FEATHER)).toBeLessThan(60);
   });
 
   it('plain is plain', () => {
     expect(tuning(0)).toEqual({ mass: 1, friction: FRICTION, speed: 1 });
-    expect(bodyRadius(0)).toBe(30);
+    expect(bodyRadius(0)).toBe(60);
   });
 });
 
