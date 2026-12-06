@@ -2,7 +2,7 @@
  * Sumo bots: work round to the centre side of their nearest rival, charge through it towards the
  * rim, dash when lined up, and keep off the edge themselves. Also steers a dropped human's body.
  */
-import { AIM_LEASH, BOT_EDGE_MARGIN, POWER_R } from '../../shared/src/constants.js';
+import { AIM_LEASH, BOT_EDGE_MARGIN, BOT_EDGE_SHARE, POWER_R } from '../../shared/src/constants.js';
 import { bodyRadius } from '../../shared/src/sim.js';
 import { type Body, type World } from './world.js';
 import type { Rng } from '@tggame/base/shared/rng';
@@ -27,7 +27,8 @@ export function botThink(world: World, b: Body, rng: Rng, live: boolean): void {
   const { cx, cy } = world;
   const ringR = world.ringR;
   const own = Math.hypot(b.x - cx, b.y - cy);
-  const safe = own < ringR - BOT_EDGE_MARGIN;
+  // the margin closes with the ring, so a bot still has somewhere safe to charge from at the end
+  const safe = own < ringR - Math.min(BOT_EDGE_MARGIN, ringR * BOT_EDGE_SHARE);
 
   // the nearest rival still in the ring
   let foe: Body | null = null;
