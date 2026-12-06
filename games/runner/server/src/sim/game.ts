@@ -113,6 +113,8 @@ export class Game extends Table<Player, Act> {
   /**
    * Held buttons. A stamped one waits for its tick, so it is done exactly where the client's
    * prediction did it; one that is already late is done on the next tick.
+   *
+   * Per game on purpose: `Table` cannot build this game's `Act` type.
    */
   setInput(id: string, input: Input, stamp?: Stamp): void {
     const p = this.w.players.get(id);
