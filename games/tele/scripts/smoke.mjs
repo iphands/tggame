@@ -1,42 +1,21 @@
 // Plays whole games over real WebSockets and checks the result.
 // Usage: node scripts/smoke.mjs [ws://localhost:8092]   (needs a server with an empty lobby)
-import WebSocket from 'ws';
+import { fail, openClient, sleep, until } from '@tggame/base/smoke';
 
 const URL = process.argv[2] ?? 'ws://localhost:8092';
-const fail = (msg) => {
-  console.error('FAIL:', msg);
-  process.exit(1);
-};
 
-function client(name) {
-  const ws = new WebSocket(URL);
-  const c = { name, ws, state: null, task: null, pages: new Map(), seen: [], token: '', id: '' };
-  ws.on('message', (raw) => {
-    const m = JSON.parse(raw.toString());
-    if (m.type === 'welcome') Object.assign(c, { id: m.selfId, token: m.token });
-    else if (m.type === 'task') c.task = m.task;
-    else if (m.type === 'pages') for (const r of m.pages) c.pages.set(`${r.book}:${r.index}`, r.page);
-    else if (m.type === 'state') c.state = m.state;
-    c.seen.push(m);
+function client(name, token) {
+  return openClient(URL, name, {
+    token,
+    init: (c) => {
+      c.pages = new Map();
+      c.seen = [];
+    },
+    onMessage: (c, m) => {
+      c.seen.push(m);
+      if (m.type === 'pages') for (const r of m.pages) c.pages.set(`${r.book}:${r.index}`, r.page);
+    },
   });
-  c.send = (m) => ws.send(JSON.stringify(m));
-  c.ready = new Promise((res, rej) => {
-    ws.on('open', () => {
-      c.send({ type: 'join', name });
-      res();
-    });
-    ws.on('error', rej);
-  });
-  return c;
-}
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function until(what, cond, ms = 5000) {
-  const end = Date.now() + ms;
-  while (!cond()) {
-    if (Date.now() > end) fail(`timed out waiting for ${what}`);
-    await sleep(15);
-  }
 }
 
 async function play(n) {
@@ -93,10 +72,8 @@ async function play(n) {
   await until('heart', () => cs.every((c) => c.state.hearts['0:0'] === (cs[0].state.seats[0] === cs[1].id ? undefined : 1)), 3000);
 
   // reconnect with the seat token resumes the same player, pages included
-  const again = client('ignored');
-  again.ready = new Promise((res) => again.ws.on('open', res));
-  again.ws.removeAllListeners('open');
-  again.ws.on('open', () => again.send({ type: 'join', name: 'x', token: cs[2].token }));
+  const again = client('x', cs[2].token);
+  await again.ready;
   await until('resume', () => again.id === cs[2].id && again.pages.size === cs[2].pages.size && again.state?.phase === 'finale');
 
   // the host may be the very player whose seat just moved to the new socket
