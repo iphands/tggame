@@ -294,6 +294,7 @@ a.btn {
 }
 
 .frame-wrap {
+  width: min(100%, 52vh);
   width: min(100%, 52dvh);
   aspect-ratio: 1;
   border: var(--line);

@@ -81,6 +81,7 @@ body {
   position: relative;
   flex: none;
   width: var(--w);
+  height: calc(var(--w) * 7 / 5); /* the 5/7 shape, for engines without aspect-ratio */
   aspect-ratio: 5 / 7;
   padding: 0;
   font-family: var(--display);
