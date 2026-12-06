@@ -4,6 +4,8 @@
  */
 import {
   BOT_THINK_MS,
+  BUMPER_BASE,
+  BUMPER_CAP,
   COUNTDOWN_MS,
   DEFAULT_KNOCKBACK,
   KO_BEAT_MS,
@@ -23,7 +25,7 @@ import { Roster, seatView, type Joined, type Seated } from '@tggame/base/party/r
 import { MAX_CATCH_UP_MS } from '@tggame/base/shared/loop';
 import { botThink } from './bots.js';
 import { BOT_NAMES } from './names.js';
-import { World, type Body } from './world.js';
+import { World, type Body, type BumperPlan } from './world.js';
 
 /** Players plus spectators a server will hold on to. */
 const MAX_PEOPLE = 20;
@@ -66,7 +68,7 @@ export class Game extends Roster<Player> {
   roundResult: RoundResult | null = null;
   result: ResultView | null = null;
   /** What the host picked in the lobby. Every round of a match runs on it. */
-  settings: Settings = { knockback: DEFAULT_KNOCKBACK };
+  settings: Settings = { knockback: DEFAULT_KNOCKBACK, bumpers: true };
 
   private acc = 0;
   /** Left of the countdown, or of the pause between rounds. */
@@ -120,10 +122,16 @@ export class Game extends Roster<Player> {
 
   // ---- the match
 
-  /** The host picks how bumps are shared out: in the lobby only, and only from the host. */
-  configure(by: string, knockback?: Knockback): void {
+  /** The host picks how bumps are shared out, and whether the table gets bumpers: in the lobby only, and only from the host. */
+  configure(by: string, knockback?: Knockback, bumpers?: boolean): void {
     if (this.phase !== 'lobby' || by !== this.hostId()) return;
     if (knockback !== undefined && KNOCKBACKS.includes(knockback)) this.settings.knockback = knockback;
+    if (bumpers !== undefined) this.settings.bumpers = bumpers;
+  }
+
+  /** This round's table: bumpers when the host wants them, and one more allowed per round of the match. */
+  private bumperPlan(): BumperPlan {
+    return { on: this.settings.bumpers, max: Math.min(BUMPER_CAP, BUMPER_BASE + this.roundNo - 1) };
   }
 
   start(by: string): void {
@@ -205,7 +213,7 @@ export class Game extends Roster<Player> {
     const ids = this.participants().map((p) => p.id);
     for (const id of ids) if (!this.stats.has(id)) this.stats.set(id, { id, kos: 0, falls: 0, powers: 0 });
     this.roundNo++;
-    this.world = new World(ids, this.stats, this.settings.knockback);
+    this.world = new World(ids, this.stats, this.settings.knockback, this.bumperPlan());
     this.phase = 'countdown';
     this.phaseLeftMs = COUNTDOWN_MS;
     this.botThinkMs = 0;

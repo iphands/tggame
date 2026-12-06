@@ -21,6 +21,8 @@ describe('isClientMessage', () => {
     expect(isClientMessage({ type: 'dash' })).toBe(true);
     expect(isClientMessage({ type: 'settings' })).toBe(true);
     for (const knockback of KNOCKBACKS) expect(isClientMessage({ type: 'settings', knockback })).toBe(true);
+    expect(isClientMessage({ type: 'settings', bumpers: true })).toBe(true);
+    expect(isClientMessage({ type: 'settings', bumpers: false })).toBe(true);
   });
 
   it('rejects shapes it should not', () => {
@@ -37,5 +39,6 @@ describe('isClientMessage', () => {
     expect(isClientMessage({ type: 'rename' })).toBe(false);
     expect(isClientMessage({ type: 'settings', knockback: 'chaos' })).toBe(false);
     expect(isClientMessage({ type: 'settings', knockback: 3 })).toBe(false);
+    expect(isClientMessage({ type: 'settings', bumpers: 'yes' })).toBe(false);
   });
 });

@@ -34,7 +34,7 @@ serveParty({
         game.dash(id);
         break;
       case 'settings':
-        game.configure(id, msg.knockback);
+        game.configure(id, msg.knockback, msg.bumpers);
         break;
     }
   },

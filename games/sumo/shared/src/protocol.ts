@@ -27,7 +27,7 @@ export type Fx =
 export type ClientMessage =
   | LobbyMessage
   /** What the host picks in the lobby; ignored from anybody else, and once a match is on. */
-  | { type: 'settings'; knockback?: Knockback }
+  | { type: 'settings'; knockback?: Knockback; bumpers?: boolean }
   /** Where this player's body should head, in arena coordinates. */
   | { type: 'aim'; x: number; y: number }
   /** Lunge towards the current aim point. */
@@ -71,7 +71,10 @@ export function isClientMessage(x: unknown): x is ClientMessage {
   if (NO_ARGS.has(m.type)) return true;
   switch (m.type) {
     case 'settings':
-      return m.knockback === undefined || (KNOCKBACKS as readonly unknown[]).includes(m.knockback);
+      return (
+        (m.knockback === undefined || (KNOCKBACKS as readonly unknown[]).includes(m.knockback)) &&
+        (m.bumpers === undefined || typeof m.bumpers === 'boolean')
+      );
     case 'aim':
       return Number.isFinite(m.x) && Number.isFinite(m.y);
     default:

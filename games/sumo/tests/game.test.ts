@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COUNTDOWN_MS, KO_BEAT_MS, RING_R, ROUND_END_MS, ROUNDS_TO_WIN, TICK_MS } from '../shared/src/constants';
+import { BUMPER_BASE, COUNTDOWN_MS, KO_BEAT_MS, RING_R, ROUND_END_MS, ROUNDS_TO_WIN, TICK_MS } from '../shared/src/constants';
 import { join, run, runUntil, started, table } from './helpers';
 
 /** Put a body past the rim and let one tick decide it. */
@@ -202,7 +202,7 @@ describe('the match', () => {
 describe('the knockback rule', () => {
   it('is the host\'s to pick, in the lobby, and everybody sees it', () => {
     const { g, ids } = table(2);
-    expect(g.viewFor(ids[0]).settings).toEqual({ knockback: 'classic' });
+    expect(g.viewFor(ids[0]).settings).toEqual({ knockback: 'classic', bumpers: true });
     g.configure(ids[1], 'blast'); // not the host
     expect(g.settings.knockback).toBe('classic');
     g.configure(ids[0], 'nonsense'); // and not a mode that is not there
@@ -231,5 +231,37 @@ describe('the knockback rule', () => {
     expect(g.phase).toBe('lobby');
     g.start(ids[0]);
     expect(g.world!.knockback).toBe('sumo');
+  });
+});
+
+describe('the bumpers pick', () => {
+  it('is on by default, the host\'s to change, in the lobby, and everybody sees it', () => {
+    const { g, ids } = table(2);
+    expect(g.viewFor(ids[0]).settings.bumpers).toBe(true);
+    g.configure(ids[1], undefined, false); // not the host
+    expect(g.settings.bumpers).toBe(true);
+    g.configure(ids[0], undefined, false);
+    expect(g.viewFor(ids[1]).settings.bumpers).toBe(false);
+  });
+
+  it('hands the plan to every round, one more bumper allowed per round', () => {
+    const { g, ids } = table(2);
+    g.configure(ids[0], undefined, false);
+    g.start(ids[0]);
+    expect(g.world!.bumperPlan).toEqual({ on: false, max: BUMPER_BASE });
+    run(g, COUNTDOWN_MS + TICK_MS); // into the round, where a fall counts
+    out(g, ids[1]);
+    beat(g);
+    run(g, ROUND_END_MS + TICK_MS);
+    expect(g.roundNo).toBe(2);
+    expect(g.world!.bumperPlan).toEqual({ on: false, max: BUMPER_BASE + 1 });
+  });
+
+  it('stops once a match is on', () => {
+    const { g, ids } = table(2);
+    g.start(ids[0]);
+    g.configure(ids[0], undefined, false); // mid-match: ignored
+    expect(g.settings.bumpers).toBe(true);
+    expect(g.world!.bumperPlan.on).toBe(true);
   });
 });

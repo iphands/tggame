@@ -4,8 +4,9 @@ import type { Knockback } from './constants.js';
 
 export type { Fx };
 
-/** What the host picks in the lobby before a match. */
-export type Settings = { knockback: Knockback };
+/** What the host picks in the lobby before a match: how bumps are shared out, and whether the
+ * table gets pinball bumpers as the round goes on. */
+export type Settings = { knockback: Knockback; bumpers: boolean };
 
 /**
  * `countdown`: the round is being stepped into — bodies may slide and bump, but nothing can be
