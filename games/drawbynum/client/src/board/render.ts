@@ -3,6 +3,7 @@
  * one pixel per cell holds every cell's look; colouring a cell rewrites one pixel of it, and
  * each frame stretches it onto the screen and adds lines and numbers for the cells in view.
  */
+import { fitDpr } from '@tggame/base/client/canvas';
 import { reducedMotion } from '@tggame/base/client/dom';
 import { cellAt, clampView, fit, type View } from '../../../shared/src/camera';
 import { isFilled, type Progress } from '../../../shared/src/progress';
@@ -131,7 +132,7 @@ export class Board {
     const cy = this.view.y + this.vh / this.view.k / 2;
     this.vw = r.width;
     this.vh = r.height;
-    this.dpr = Math.min(3, window.devicePixelRatio || 1);
+    this.dpr = fitDpr(r.width, r.height, 3);
     this.canvas.width = Math.round(r.width * this.dpr);
     this.canvas.height = Math.round(r.height * this.dpr);
     if (!this.sized) {

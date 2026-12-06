@@ -1,4 +1,5 @@
 /** A picture from a photo: choose it, frame it in the square, say how hard, and colour it. */
+import { fitDpr } from '@tggame/base/client/canvas';
 import { h } from '@tggame/base/client/dom';
 import { toast } from '@tggame/base/client/fx';
 import type { Screen } from '@tggame/base/party/shell';
@@ -98,7 +99,7 @@ export function createScreen(): Screen {
     // the same part of the photo stays framed
     const scale = r.width / size;
     size = r.width;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = fitDpr(size, size);
     frame.width = frame.height = Math.round(size * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     view = clamp({ ...view, k: view.k * scale });
