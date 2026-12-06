@@ -71,6 +71,21 @@
           saveLog();
           banner().textContent = errs.join('\n');
         }
+        // the game code reports through here too (its frame guard), so its words land in the same log
+        window.reportPageError = report;
+        // a masked message hides the detail, but the Error object often still carries it
+        function detail(err) {
+          if (!err) return '';
+          var msg = err.message ? String(err.message) : '';
+          if (!msg && err.stack) msg = String(err.stack).split('\n')[0];
+          var where = '';
+          if (err.stack) {
+            var lines = String(err.stack).split('\n').slice(1, 3);
+            for (var i = 0; i < lines.length; i++) lines[i] = lines[i].replace(/^\s*(at\s*)?/, '').replace(/\s+/g, ' ');
+            where = ' @ ' + lines.join(' <- ');
+          }
+          return msg + where;
+        }
         // capture, so a module that fails to load or parse is reported too
         var onError = function (e) {
           var t = e.target;
@@ -79,16 +94,20 @@
             if (t.tagName === 'SCRIPT' || t.tagName === 'LINK') report('failed to load: ' + (t.src || t.href || '?'));
             return;
           }
-          var msg = e.message || (e.error && e.error.message) || '';
+          var msg = e.message || '';
+          if (!msg || msg === 'Script error.') {
+            var dug = detail(e.error);
+            msg = dug || (msg === 'Script error.' ? 'Script error. (the browser hid the detail, and gave no Error object)' : 'error with no message from this browser');
+          }
           var where = e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : '';
-          if (!msg) msg = 'error with no message from this browser';
-          if (msg === 'Script error.') msg += ' (the browser hid the detail)';
           report(msg + where);
         };
         window.addEventListener('error', onError, true);
         window.addEventListener('unhandledrejection', function (e) {
           var r = e.reason;
-          report('promise: ' + ((r && r.message) || r || 'unknown'));
+          var text = (r && r.message) || (typeof r === 'string' && r) || (r && r !== Object(r) ? String(r) : '') || 'unknown';
+          if (r && r.stack) text += ' @ ' + String(r.stack).split('\n').slice(1, 3).join(' <- ').replace(/^\s*(at\s*)?/gm, '');
+          report('promise: ' + text);
         });
         loadLog();
         if (errs.length) banner().textContent = errs.join('\n');

@@ -2,6 +2,7 @@
 import { clock as netClock } from '@tggame/base/client/clock';
 import { h } from '@tggame/base/client/dom';
 import { lerp } from '@tggame/base/client/interp';
+import { frameGuard } from '@tggame/base/client/frame';
 import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
 import { AIM_LEASH, ARENA, BODY_R, BUMPER_R, DASH_CD_MS, FLAG_FEATHER, FLAG_GREASE, FLAG_HEAVY, FLAG_OVER, KNOCKBACK_LABEL, PRINT_FADE_MS, PRINT_STEP_UNITS, PUFF_COOLDOWN_MS, PUFF_FADE_MS, PUFF_MIN_SPEED, RING_R, ROUNDS_TO_WIN } from '../../../shared/src/constants';
 import { applyDash, bodyRadius, dashMult, stepBody } from '../../../shared/src/sim';
@@ -491,7 +492,7 @@ export function playScreen(): Screen {
   }
 
   function frame(now: number): void {
-    raf = requestAnimationFrame(frame);
+    raf = requestAnimationFrame(guarded);
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -511,7 +512,8 @@ export function playScreen(): Screen {
     draw(now, dt);
     labels(now);
   }
-  raf = requestAnimationFrame(frame);
+  const guarded = frameGuard(frame);
+  raf = requestAnimationFrame(guarded);
 
   // what the lag run reads (see scripts/lagcheck.mjs), when the page was asked for it
   if (new URLSearchParams(location.search).has('debug')) {
