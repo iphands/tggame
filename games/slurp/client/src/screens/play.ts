@@ -1,6 +1,8 @@
 /** A course being played: one canvas for the table, a few floating labels over it, one frame loop. */
+import { fitDpr } from '@tggame/base/client/canvas';
 import { clock as netClock } from '@tggame/base/client/clock';
 import { h } from '@tggame/base/client/dom';
+import { createFpsLine } from '@tggame/base/client/fps';
 import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
 import { lerp } from '@tggame/base/client/interp';
 import { createSteer, type SteerView } from '@tggame/base/client/steer';
@@ -86,6 +88,7 @@ export function playScreen(): Screen {
   let holes: HoleView[] = [];
   let raf = 0;
   let last = performance.now();
+  const fpsLine = createFpsLine();
   let lastAimAt = 0;
   /** The aims sent lately: the hole is carried forward through them from each snapshot. */
   const sentAims: SentAim[] = [];
@@ -256,8 +259,8 @@ export function playScreen(): Screen {
   }
 
   function draw(now: number, dt: number): void {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
     const { cw, ch, scale } = view;
+    const dpr = fitDpr(cw, ch);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = GRASS;
     ctx.fillRect(0, 0, cw, ch);
@@ -584,16 +587,17 @@ export function playScreen(): Screen {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
     const cw = el.clientWidth;
     const ch = el.clientHeight;
     if (!cw || !ch) return;
+    const dpr = fitDpr(cw, ch);
     if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
       canvas.width = Math.round(cw * dpr);
       canvas.height = Math.round(ch * dpr);
     }
     view.cw = cw;
     view.ch = ch;
+    if (netMeterShown()) setNetExtra('fps', fpsLine(dt * 1000));
     holes = holesNow(now);
     steer(now, dt);
     aimCamera(dt);
