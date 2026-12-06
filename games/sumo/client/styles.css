@@ -186,6 +186,11 @@ body {
   padding-left: 6px;
   letter-spacing: 0.08em;
 }
+/* the tiny chip: whoever joined mid-match and is waiting for a seat at the next round */
+.team .waiting {
+  opacity: 0.72;
+  font-style: italic;
+}
 .count {
   position: absolute;
   inset: 0;

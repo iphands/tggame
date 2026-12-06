@@ -32,9 +32,20 @@ export function roundScreen(): Screen {
   // the bar drains over the pause, however the server counts it
   const drain = h('i', { style: `animation: drain ${ROUND_END_MS}ms linear forwards` });
   const bar = h('div', { class: 'nextbar' }, drain);
-  const next = h('p', { class: 'sub' }, rr && (s0.players.find((p) => p.id === rr.winner)?.wins ?? 0) >= ROUNDS_TO_WIN ? 'The match is decided — the champion is next…' : 'Next round stepping in…');
+  const decided = !!(rr && (s0.players.find((p) => p.id === rr.winner)?.wins ?? 0) >= ROUNDS_TO_WIN);
+  const next = h('p', { class: 'sub' }, decided ? 'The match is decided — the champion is next…' : 'Next round stepping in…');
+  // someone can join (and a bot can make room for them) while the bar drains, so this is kept live
+  const waitingNote = h('p', { class: 'sub', hidden: true });
 
-  const el = h('section', { class: 'screen roundover' }, h('h2', { class: 'headline big' }, headline), h('div', { class: 'sheet spiral' }, crew), bar, next);
+  const el = h(
+    'section',
+    { class: 'screen roundover' },
+    h('h2', { class: 'headline big' }, headline),
+    h('div', { class: 'sheet spiral' }, crew),
+    bar,
+    next,
+    waitingNote,
+  );
 
   if (mine) {
     sfx.tada();
@@ -43,7 +54,17 @@ export function roundScreen(): Screen {
   return {
     el,
     update() {
-      // the state only changes when the phase does; nothing to redo while the bar drains
+      const s = store.state!;
+      const waiting = s.players.filter((p) => p.spectator && !p.watcher);
+      const text = decided
+        ? ''
+        : waiting.some((p) => p.id === s.selfId)
+          ? "You're up next — you'll step in for the next round."
+          : waiting.length > 0
+            ? `${waiting.length} waiting for the next round.`
+            : '';
+      waitingNote.textContent = text;
+      waitingNote.hidden = !text;
     },
   };
 }

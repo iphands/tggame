@@ -26,6 +26,8 @@ const SNAP_UNITS = 160;
 const AIM_EVERY_MS = 33;
 /** How much clay the camera shows beyond the ring's start, in world units. */
 const EDGE_VIEW = 70;
+/** The tiny note for a player who joined mid-match and is waiting for a seat at the next round. */
+const NEXT_ROUND_WAITING = "You're up next — you get a body when the next round starts.";
 
 export function playScreen(): Screen {
   const canvas = h('canvas');
@@ -34,7 +36,7 @@ export function playScreen(): Screen {
   const roundLabel = h('div', { class: 'roundlabel' });
   const alive = h('div', { class: 'alive' });
   const count = h('div', { class: 'count' });
-  const watching = h('div', { class: 'watching' }, 'Watching. You get a body on the next round.');
+  const watching = h('div', { class: 'watching' }, NEXT_ROUND_WAITING);
   const effects = h('div', { class: 'effects' });
   // the dash: pressed, not clicked, so it answers at once — and the press must not steer the body
   const cdFill = h('i', { class: 'cdfill' });
@@ -368,13 +370,15 @@ export function playScreen(): Screen {
       shownCount = c;
     }
     roundLabel.textContent = `Round ${s.round} · first to ${ROUNDS_TO_WIN}`;
-    // who is in it, and who has won what so far
+    // who is in it, and who has won what so far; whoever is waiting for a seat rides along as a tiny chip
     if (now - teamAt > 250) {
       teamAt = now;
+      const waiting = s.players.filter((p) => p.spectator && !p.watcher).length;
       team.replaceChildren(
         ...s.players
           .filter((p) => !p.spectator)
           .map((p) => h('span', { class: p.connected ? '' : 'away', style: `--c:${p.color}` }, h('i'), p.id === s.selfId ? 'You' : p.name, h('b', null, pips(p.wins, ROUNDS_TO_WIN)))),
+        ...(waiting > 0 ? [h('span', { class: 'waiting' }, `+${waiting} waiting`)] : []),
       );
     }
     const n = live.buffer.latest?.bodies.length ?? 0;
@@ -472,7 +476,7 @@ export function playScreen(): Screen {
     el,
     update() {
       watching.hidden = isSeated();
-      watching.textContent = player(store.state?.selfId)?.watcher ? 'Watching' : 'Watching. You get a body on the next round.';
+      watching.textContent = player(store.state?.selfId)?.watcher ? 'Watching' : NEXT_ROUND_WAITING;
       teamAt = 0;
     },
     visible(on: boolean) {
