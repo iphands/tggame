@@ -383,6 +383,31 @@ export function playScreen(): Screen {
       ctx.fillStyle = '#1f2440';
       ctx.fillText(name, px, ty);
     }
+    // and the small tag over your own body: the ring hides your name, so say it here instead
+    if (self.ready && bodies.some((o) => o.id === id)) {
+      const px = sx(self.x);
+      const a = sy(self.y) - self.r * scale - 26;
+      ctx.font = "bold 14px 'Patrick Hand', cursive";
+      const w = ctx.measureText('YOU').width + 18;
+      ctx.beginPath();
+      ctx.roundRect(px - w / 2, a - 13, w, 20, 10);
+      ctx.fillStyle = SUN;
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = '#1f2440';
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(px - 4.5, a + 7);
+      ctx.lineTo(px + 4.5, a + 7);
+      ctx.lineTo(px, a + 13);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#1f2440';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('YOU', px, a - 3);
+      ctx.textBaseline = 'alphabetic';
+    }
     ctx.font = "26px 'Chewy', cursive";
     for (let i = floats.length - 1; i >= 0; i--) {
       const f = floats[i];
