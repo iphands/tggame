@@ -1,5 +1,6 @@
 import '@fontsource/patrick-hand/400.css';
 import '@fontsource/chewy/400.css';
+import { gameNightLink } from '@tggame/base/client/gameNight';
 import { blockTouchZoom } from '@tggame/base/client/noZoom';
 import type { Screen } from '@tggame/base/party/shell';
 import { isMuted, setMuted, sfx, unlockAudio } from './audio';
@@ -16,6 +17,12 @@ const progressEl = $('progress');
 const toolsEl = $('tools');
 const muteBtn = $<HTMLButtonElement>('mute');
 const TITLE = document.title;
+// the way back to the Game Night shelf, on the pictures screen only: the first item in the header
+const shelf = gameNightLink();
+if (shelf) {
+  shelf.el.classList.add('in-header');
+  $('top').prepend(shelf.el);
+}
 
 let screen: Screen | null = null;
 
@@ -43,6 +50,7 @@ function route(): void {
   }
   const home = !puzzle && hash !== 'new';
   backBtn.hidden = home;
+  if (shelf) shelf.el.hidden = !home;
   $('logo').hidden = !!puzzle;
   document.title = puzzle ? `${puzzle.title} · ${TITLE}` : TITLE;
   screenEl.replaceChildren(screen.el);
