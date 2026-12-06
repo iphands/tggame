@@ -1,0 +1,368 @@
+/* Shove: a dohyo of clay and straw, on the same paper and ink as the other games. */
+@import '@tggame/base/css/party.css';
+@import '@tggame/base/css/party-ranking.css';
+@import '@tggame/base/css/party-paper.css';
+@import '@tggame/base/css/party-canvas.css';
+
+:root {
+  --desk: #a63a24;
+  --desk-deep: #6f2413;
+  --paper: #fff6e8;
+  --ink: #1f2440;
+  --muted: #6b6f8d;
+  --sun: #ffd23f;
+  --coral: #ff5d73;
+  --mint: #3ddc97;
+  --accent: #ff8c42;
+  --line: 3px solid var(--ink);
+  --shadow: 5px 6px 0 rgba(40, 10, 4, 0.42);
+  --hand: 'Patrick Hand', 'Comic Sans MS', 'Segoe Print', 'Bradley Hand', cursive;
+  --display: 'Chewy', 'Patrick Hand', 'Comic Sans MS', cursive;
+  /* slightly uneven corners read as hand-cut */
+  --wobble: 20px 14px 22px 13px / 13px 22px 14px 20px;
+  --dots: radial-gradient(rgba(31, 36, 64, 0.14) 1.3px, transparent 1.5px);
+}
+
+body {
+  font-family: var(--hand);
+  font-size: 20px;
+  line-height: 1.25;
+  color: var(--ink);
+  background-color: var(--desk);
+  /* faint rings and shoves scattered over the desk */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' fill='none' stroke='%23ffffff' stroke-opacity='.09' stroke-width='3' stroke-linecap='round'%3E%3Ccircle cx='52' cy='52' r='24'/%3E%3Ccircle cx='52' cy='52' r='11'/%3E%3Cpath d='M148 38c12 0 20 9 20 20s-8 20-20 20'/%3E%3Cpath d='M138 150l14 14 14-14'/%3E%3Ccircle cx='58' cy='162' r='9'/%3E%3Cpath d='M168 138c8-10 16 10 24 0'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 50% 0%, #c65a3a 0%, var(--desk) 55%, var(--desk-deep) 100%);
+  background-attachment: fixed;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.tagline {
+  text-align: center;
+  font-size: 1.5em;
+  color: var(--paper);
+  transform: rotate(-1deg);
+}
+.fineprint {
+  color: #f6d9c8;
+  font-size: 0.95em;
+  text-align: center;
+}
+.note {
+  background: var(--c, var(--sun));
+  border: var(--line);
+  box-shadow: 3px 4px 0 rgba(40, 10, 4, 0.38);
+  rotate: var(--tilt, 0deg);
+}
+.pencil-spin {
+  font-size: 3em;
+  animation: bob 0.9s ease-in-out infinite;
+}
+#top {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  color: var(--paper);
+  background: rgba(60, 18, 8, 0.55);
+  border-bottom: 2px solid rgba(40, 12, 6, 0.5);
+}
+
+/* ---- join */
+
+.demo {
+  height: 96px;
+}
+.demo canvas {
+  width: 320px;
+  height: 96px;
+}
+
+/* ---- play: the canvas fills the screen and the HUD floats over it */
+
+.screen.play {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  animation: none;
+  touch-action: none;
+  cursor: crosshair;
+}
+.hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: var(--ink);
+}
+.roundlabel {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  translate: -50% 0;
+  padding: 0 14px;
+  font-family: var(--display);
+  font-size: 1.25em;
+  line-height: 1.35;
+  color: var(--paper);
+  background: rgba(20, 30, 60, 0.55);
+  border-radius: 99px;
+  white-space: nowrap;
+}
+.alive {
+  position: absolute;
+  top: 46px;
+  left: 50%;
+  translate: -50% 0;
+  padding: 0 10px;
+  font-size: 0.9em;
+  color: var(--paper);
+  background: rgba(20, 30, 60, 0.55);
+  border-radius: 99px;
+  white-space: nowrap;
+}
+.team {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 0.85em;
+}
+/* a short screen cannot stack a full table of eight: two columns of four */
+@media (max-height: 520px) {
+  .team {
+    display: grid;
+    grid-template-rows: repeat(4, auto);
+    grid-auto-flow: column;
+    gap: 2px 4px;
+    font-size: 0.75em;
+  }
+}
+.team span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px 0 4px;
+  color: var(--paper);
+  background: rgba(20, 30, 60, 0.55);
+  border-radius: 99px;
+  white-space: nowrap;
+}
+.team i {
+  width: 0.8em;
+  height: 0.8em;
+  border-radius: 50%;
+  background: var(--c);
+  border: 2px solid var(--ink);
+}
+.team .away {
+  opacity: 0.55;
+}
+.team b {
+  font-family: var(--display);
+  font-weight: 400;
+  margin-left: auto;
+  padding-left: 6px;
+  letter-spacing: 0.08em;
+}
+.count {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--display);
+  font-size: min(34vw, 34vh);
+  color: var(--paper);
+  -webkit-text-stroke: 4px var(--ink);
+  text-shadow: 6px 8px 0 rgba(40, 10, 4, 0.45);
+}
+.count span {
+  animation: count-in 0.9s ease-out both;
+}
+.watching {
+  position: absolute;
+  left: 50%;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  translate: -50% 0;
+  padding: 2px 14px;
+  color: var(--paper);
+  background: rgba(20, 30, 60, 0.7);
+  border-radius: 99px;
+  white-space: nowrap;
+}
+
+/* the dash: a big round button, pressed not clicked, with its cooldown filling over it */
+.dash {
+  position: absolute;
+  right: calc(14px + env(safe-area-inset-right));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  width: 96px;
+  height: 96px;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  touch-action: none;
+  font-family: var(--display);
+  font-size: 1.15em;
+  letter-spacing: 0.06em;
+  color: var(--paper);
+  background: var(--accent);
+  border: var(--line);
+  border-radius: 50%;
+  box-shadow: 4px 5px 0 rgba(40, 10, 4, 0.45);
+  overflow: hidden;
+  animation: dash-ready 0.9s ease-in-out infinite alternate;
+}
+.dash small {
+  position: relative;
+  z-index: 1;
+  font-size: 0.72em;
+  letter-spacing: 0.16em;
+}
+.dash .cdfill {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 0;
+  height: 100%;
+  background: rgba(31, 36, 64, 0.55);
+}
+.dash.cooling {
+  animation: none;
+  filter: saturate(0.55);
+}
+@keyframes dash-ready {
+  to {
+    background: #ffa45f;
+    scale: 1.04;
+  }
+}
+
+@keyframes count-in {
+  from {
+    scale: 1.8;
+    opacity: 0;
+  }
+  30% {
+    scale: 1;
+    opacity: 1;
+  }
+  to {
+    scale: 0.9;
+    opacity: 0.2;
+  }
+}
+
+/* ---- between rounds, and the end */
+
+.nextbar {
+  width: min(100%, 320px);
+  height: 12px;
+  border: 2px solid var(--ink);
+  border-radius: 99px;
+  overflow: hidden;
+  background: #fff;
+}
+.nextbar i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: var(--accent);
+}
+@keyframes drain {
+  from {
+    width: 100%;
+  }
+  to {
+    width: 0;
+  }
+}
+
+.roundover .sheet,
+.finale .sheet {
+  width: 100%;
+  max-width: 560px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.crew {
+  width: 100%;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+}
+.crew li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 8px;
+  border-radius: 10px;
+}
+.crew li.me {
+  outline: 2px dashed var(--coral);
+}
+.crew .who {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.crew .medals {
+  font-size: 0.8em;
+  color: var(--muted);
+  display: block;
+}
+.pips {
+  font-size: 1.05em;
+  letter-spacing: 0.1em;
+  color: var(--sun);
+  -webkit-text-stroke: 0.6px var(--ink);
+  white-space: nowrap;
+}
+.award {
+  color: var(--paper);
+  font-size: 1.2em;
+  text-align: center;
+}
+
+/* ---- powers: what is acting on your body */
+
+.effects {
+  position: absolute;
+  left: 50%;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  translate: -50% 0;
+  display: flex;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: 0.85em;
+}
+.effects span {
+  padding: 1px 10px;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 99px;
+}
+
+@media (max-width: 520px) {
+  .team {
+    font-size: 0.75em;
+  }
+  .dash {
+    width: 84px;
+    height: 84px;
+  }
+}

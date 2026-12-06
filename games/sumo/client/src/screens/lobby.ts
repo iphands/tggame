@@ -1,0 +1,40 @@
+import { MAX_PLAYERS, MIN_PLAYERS, ROUNDS_TO_WIN } from '../../../shared/src/constants';
+import { sfx } from '../audio';
+import { h } from '@tggame/base/client/dom';
+import { isHost, nameOf, send, store, watching } from '../store';
+import { lobbyKit } from '@tggame/base/party/lobby';
+import type { Screen } from './index';
+
+export function lobbyScreen(): Screen {
+  const kit = lobbyKit({ send, watching, pop: sfx.pop, startLabel: 'Start the match', botLabel: 'Bumper', minPlayers: MIN_PLAYERS, maxPlayers: MAX_PLAYERS });
+  const { notes, status, start, hostRow, share } = kit;
+
+  const el = h(
+    'section',
+    { class: 'screen lobby' },
+    h('div', { class: 'sheet spiral' }, h('h2', null, "Who's stepping up?"), notes, status, hostRow, start, kit.tv, share),
+    h(
+      'ol',
+      { class: 'howto' },
+      h('li', null, h('span', null, h('b', null, 'Drag'), ' (or point the mouse, or use WASD) to steer your body.')),
+      h('li', null, h('span', null, h('b', null, 'DASH'), ' — the button, or Space — to lunge at your rival.')),
+      h('li', null, 'Shove everybody else ', h('b', null, 'past the rim'), '. Last one in the ring wins the round.'),
+      h('li', null, 'The ring ', h('b', null, 'starts closing'), ' after a while, and it will not wait for you.'),
+      h('li', null, h('b', null, 'Power-ups'), ': Heavy, Grease, Overcharge, Feather. Grab them before your rivals do.'),
+      h('li', null, h('b', null, `First to ${ROUNDS_TO_WIN} round wins`), ' takes the match. Bots fill any empty seats.'),
+    ),
+  );
+
+  return {
+    el,
+    update() {
+      const s = store.state!;
+      const host = isHost();
+      const online = store.status === 'connected';
+      const seated = kit.update(s, host, online);
+      status.textContent = host
+        ? `${seated.length} of ${MAX_PLAYERS} in the ring. Play alone, add a Bumper or invite friends, then start the match!`
+        : `${seated.length} of ${MAX_PLAYERS} in the ring. Waiting for ${nameOf(s.hostId)} to start…`;
+    },
+  };
+}
