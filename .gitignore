@@ -2,3 +2,5 @@ node_modules/
 *.log
 .DS_Store
 .env
+# scratch dirs (design toys, previews) at any level, e.g. games/sumo/tmp/
+tmp/
