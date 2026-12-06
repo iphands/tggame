@@ -1,8 +1,10 @@
 /** A round being played: one canvas for the whole ring, a few floating labels over it, one frame loop. */
+import { fitDpr } from '@tggame/base/client/canvas';
 import { clock as netClock } from '@tggame/base/client/clock';
 import { h } from '@tggame/base/client/dom';
 import { lerp } from '@tggame/base/client/interp';
 import { frameGuard } from '@tggame/base/client/frame';
+import { createFpsLine } from '@tggame/base/client/fps';
 import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
 import { AIM_LEASH, ARENA, BODY_R, BUMPER_R, DASH_CD_MS, FLAG_FEATHER, FLAG_GREASE, FLAG_HEAVY, FLAG_OVER, KNOCKBACK_LABEL, PRINT_FADE_MS, PRINT_STEP_UNITS, PUFF_COOLDOWN_MS, PUFF_FADE_MS, PUFF_MIN_SPEED, RING_R, ROUNDS_TO_WIN } from '../../../shared/src/constants';
 import { applyDash, bodyRadius, dashMult, stepBody } from '../../../shared/src/sim';
@@ -78,6 +80,7 @@ export function playScreen(): Screen {
   const strides = new Map<string, { x: number; y: number; acc: number; side: number; puffAt: number }>();
   let raf = 0;
   let last = performance.now();
+  const fpsLine = createFpsLine();
   let lastAimAt = 0;
   let sentX = Infinity;
   let sentY = Infinity;
@@ -279,8 +282,8 @@ export function playScreen(): Screen {
   }
 
   function draw(now: number, dt: number): void {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
     const { cw, ch, scale } = view;
+    const dpr = fitDpr(cw, ch);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = EARTH;
     ctx.fillRect(0, 0, cw, ch);
@@ -495,16 +498,17 @@ export function playScreen(): Screen {
     raf = requestAnimationFrame(guarded);
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
     const cw = el.clientWidth;
     const ch = el.clientHeight;
     if (!cw || !ch) return;
+    const dpr = fitDpr(cw, ch);
     if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
       canvas.width = Math.round(cw * dpr);
       canvas.height = Math.round(ch * dpr);
     }
     view.cw = cw;
     view.ch = ch;
+    if (netMeterShown()) setNetExtra('fps', fpsLine(dt * 1000));
     // the whole ring always fits: nobody is ever off the screen
     view.scale = Math.min(cw, ch) / (2 * (RING_R + EDGE_VIEW));
     bodies = bodiesNow(now);
