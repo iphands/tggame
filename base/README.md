@@ -7,17 +7,18 @@ a game.
 |---|---|---|
 | `src/server/` | `http` (static client, `/health`, placeholder page, WebSocket server, ping), `peers` (`pump`: budget, parse, the game's check and handler; `reclaimSeat`, `abandonWatch`, `send`, `sendEnvelope`: the `state`/`task` envelopes), `loop` (`fixedLoop`), `stamped` (each player's line of commands waiting for their tick) | all games |
 | `src/client/` | `dom`, `fx` (confetti, toast), `textedit`, `storage`, `audio` engine and the common cues, `download` (a file made in the page), `net` (`SocketClient`, `wsUrl`), `clock`, `lag`, `netMeter`, `interp` (snapshot buffer), `simClock` (a clock that never jumps), `stamps` (`StampLead`: stamping commands and steering the lead), `watch`, `rename`, `noZoom` | all games |
-| `src/party/` | server: `roster` (host, bots, names, colours, seats, joining), `protocol` (the lobby messages). client: `store`, `shell` (the page around a game), `lobby` (`lobbyKit`), `finale` (`finaleBar`: the play-again/waiting bar), `watchRow`, `draw/` (page, pens, stroke checks, fill, paint). `types` (`SeatView`) | the six party games |
+| `src/party/` | server: `roster` (host, bots, names, colours, seats, joining, `seatView`), `protocol` (the lobby messages). client: `store` (with `isSeated`), `shell` (the page around a game), `lobby` (`lobbyKit`), `finale` (`finaleBar`, `most`), `watchRow`, `draw/` (page, pens, stroke checks, fill, paint). `types` (`SeatView`) | the party games |
 | `src/platformer/` | `sim` (movement helpers both sides run), `protocol` (the core messages), `server/` (`Table`: seats, bots, lobby, command lines, the tick clock; `servePlatformer`), `client/` (socket, store, start-up, lobby overlay), art (`color`, `themes`, `sprites`), `controls`, `quality`, `particles`, `audio`, `perfMeter`, `levels` core, constants, wire types | `arena`, `runner` |
-| `src/shared/` | `text` (names, lines, word comparison, `pickLine`), `rng` (`Rng`, `makeRng`, `pick`, `randRange`), `names` (unique names, bot names, free colours), `loop` (the tick constants), `stamp` (when a command is for) | server and browser |
+| `src/shared/` | `text` (names, lines, word comparison, `pickLine`), `rng` (`Rng`, `makeRng`, `pick`, `randRange`), `names` (unique names, bot names, free colours), `loop` (the tick constants), `stamp` (when a command is for), `num` (`clamp`: the one clamp every side re-exports) | server and browser |
 | `src/testing/` | `seeded` RNG, `party` (`join`, `seat`, `run`, `runUntil`), `line` (`PretendLine`: lag, jitter and stalls between a game and a client) | game tests |
 | `css/` | `party.css`, `party-paper.css`, `party-sketch.css`, `party-ranking.css`, `party-canvas.css`, `platformer.css` | imported at the top of each game's `styles.css` |
 | `config/` | `tsconfig.server.json`, `tsconfig.client.json` (the games extend them), `vite.mjs` (`gameVite`) | all games |
 | `scripts/icons.mjs` | PNG icon generator; each game supplies its pixel art | all games |
-| `scripts/lagcheck.mjs` | plays a game's real page in a headless Chrome on a pretend slow line; each game supplies a driver | lightbike, hilderbeast |
+| `scripts/lagcheck.mjs` | plays a game's real page in a headless Chrome on a pretend slow line; each game supplies a driver | lightbike, hilderbeast, sumo |
+| `scripts/smoke.mjs` | the smoke-test kit: `openClient`/`connectUntil` (a socket that joins and remembers), `until`/`check`/`fail`, `statsRun` (join, lobby, play, count the wire, verdict); each game supplies its scenario or steering | all games with a `scripts/smoke.mjs` |
 
 Import by path: `@tggame/base/client/dom`, `@tggame/base/css/party.css`, `@tggame/base/icons`, `@tggame/base/lagcheck`,
-`@tggame/base/vite`.
+`@tggame/base/smoke`, `@tggame/base/vite`.
 
 ## Building
 
