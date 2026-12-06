@@ -8,17 +8,17 @@ loop come from `slurp/` and `lightbike/`. Shared code is imported from `@tggame/
 
 | Path | What |
 |---|---|
-| `shared/src/constants.ts` | every tunable number: ring, bodies, power-ups, the match, bots |
-| `shared/src/sim.ts` | rules both sides run: `stepBody`, `collideBodies`, `applyDash`, `tuning`, `bodyRadius`, `dashMult`, `offRing`, `startPos`; and the knockback rules: `knockMasses`, `applyShove`, `centreShare`, `chargeShare` |
+| `shared/src/constants.ts` | every tunable number: ring, bodies, power-ups, bumpers, the match, bots |
+| `shared/src/sim.ts` | rules both sides run: `stepBody`, `collideBodies`, `collideBumper`, `applyDash`, `tuning`, `bodyRadius`, `dashMult`, `offRing`, `startPos`; and the knockback rules: `knockMasses`, `applyShove`, `centreShare`, `chargeShare` |
 | `shared/src/protocol.ts`, `types.ts` | messages and views |
-| `server/src/world.ts` | one round: bodies, bumps, power-ups, falls, the rim holding bodies in |
+| `server/src/world.ts` | one round: bodies, bumps, power-ups, bumpers, falls, the rim holding bodies in |
 | `server/src/game.ts` | `Game extends Roster`: phases, rounds, the closing ring, stats, views, snapshots |
 | `server/src/bots.ts` | `botThink`; also steers a human's body while they are disconnected |
 | `server/src/index.ts` | the `serveParty` wiring (own messages, the busy list), the tick loop and `broadcast()` for snapshots |
 | `client/src/live.ts` | the ring as the client knows it, fed by `snap`; not in the store |
 | `client/src/screens/play.ts` | canvas, camera, own-body prediction, HUD, the frame loop |
 | `client/src/predict.ts` | our body carried forward from a snapshot through the aims and dashes sent since |
-| `client/src/art.ts` | ring, bodies and power-ups: all drawn in code |
+| `client/src/art.ts` | ring, bodies, power-ups and bumpers: all drawn in code |
 | `client/src/outs.ts` | the four ways a body goes out of the ring, and how each one is drawn |
 | `client/src/input.ts` | keys and the thumb stick (Hilderbeast's), read as one set of controls |
 
@@ -52,6 +52,16 @@ loop come from `slurp/` and `lightbike/`. Shared code is imported from `@tggame/
   bump is, and whether it shoves. Only the *difference* counts, so two equally planted or equally
   quick bodies trade the usual bump. Prediction never collides, so a rule cannot desync a body: it
   only changes how big a correction is.
+- **Bumpers turn up as the round goes on, never before.** The first drops when the ring starts to
+  close (`BUMPER_FIRST_MS` is `GRACE_MS`), one every `BUMPER_EVERY_MS` while the round's share
+  allows. The share is the host's pick in the lobby (`settings.bumpers`, on by default), handed to
+  every round's `World` as a `BumperPlan`: one more bumper allowed per round of the match, up to
+  `BUMPER_CAP`. `collideBumper` in `sim.ts` is the whole pop: the bounce reversed and the bumper's
+  fixed kick added along the normal, capped at `MAX_SPEED`; arriving slower than `BUMPER_MIN_POP`
+  is a graze that only slides off. Pops are server-side only — prediction never collides with
+  them, so they arrive as corrections like any other bump — and they never set `pusher`: the
+  credit for a fall stays with the last body that earned it. The closing ring abandons bumpers
+  outside it, and bots steer around them and never dash through one.
 - **The server picks the fall, the client draws it.** `World.fallOut` chooses an `OutVariant` from the
   injected RNG and puts it on the `ko` event, so every client draws the same way out; the client never
   rolls its own. The sequences run `OUT_MS` on the client's clock, in a frame at the point the body went

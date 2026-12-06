@@ -110,7 +110,7 @@ export class Game extends Roster<Player> {
 
   addBot(by: string): void {
     if (!this.canAddBot(by)) return;
-    const bot = this.botSeat(BOT_NAMES, 'Bumper');
+    const bot = this.botSeat(BOT_NAMES, 'Rival');
     this.players.set(bot.id, bot);
   }
 

@@ -32,6 +32,12 @@ Phones on the same Wi-Fi join at `http://<your-ip>:5182`.
 - **The ring closes.** Fifteen seconds in, the rim starts moving inward and will not wait for you.
   It keeps closing until it is too small for two bodies to share, so the ring itself decides every
   round — there is no round clock. If the last two go out together, the one holding the middle takes it.
+- **Bumpers.** The moment the ring starts to close, pinball bumpers begin dropping onto the clay —
+  never before — and the table fires whoever touches them: arrive fast enough and you are bounced
+  back with the bumper's own kick added on top; a graze only slides off. Each round of the match
+  allows one more than the last, the closing rim abandons them like power-ups, and the host can
+  turn them off in the lobby. A bumper's fling does not steal credit: the last body that bumped
+  whoever it fired still owns the fall.
 - **Power-ups.** Four lie on the ring now and then, and a body picks one up by touching it:
   🏋️ **Heavy** (much heavier and bigger, for shoving), 🧈 **Grease** (slide far), ⚡
   **Overcharge** (dashes much stronger), 🪶 **Feather** (light, small and quick). They last a few
@@ -40,8 +46,8 @@ Phones on the same Wi-Fi join at `http://<your-ip>:5182`.
   champion. Between rounds you see who took it and how close everyone is.
 - **Players.** Late arrivals watch and get a body on the next round. A player who drops off keeps
   the seat (their body steers itself meanwhile) and can come straight back.
-- **Host.** The first player picks up to 8 in the ring, adds Bumpers, picks the knockback rule and
-  starts the match.
+- **Host.** The first player picks up to 8 in the ring, adds Rivals (bots), picks the knockback
+  rule and whether the table gets bumpers, and starts the match.
 
 ## Just watching
 

@@ -6,7 +6,7 @@ import { lobbyKit } from '@tggame/base/party/lobby';
 import type { Screen } from './index';
 
 export function lobbyScreen(): Screen {
-  const kit = lobbyKit({ send, watching, pop: sfx.pop, startLabel: 'Start the match', botLabel: 'Bumper', minPlayers: MIN_PLAYERS, maxPlayers: MAX_PLAYERS });
+  const kit = lobbyKit({ send, watching, pop: sfx.pop, startLabel: 'Start the match', botLabel: 'Rival', minPlayers: MIN_PLAYERS, maxPlayers: MAX_PLAYERS });
   const { notes, status, start, hostRow, share } = kit;
 
   // how a bump is shared out: the host chooses, everybody else sees the choice
@@ -86,7 +86,7 @@ export function lobbyScreen(): Screen {
       kbBtns.forEach((b, i) => b.classList.toggle('primary', KNOCKBACKS[i] === kb));
       bumperBtns.forEach((b, i) => b.classList.toggle('primary', BUMPER_ON[i] === bump));
       status.textContent = host
-        ? `${seated.length} of ${MAX_PLAYERS} in the ring. Play alone, add a Bumper or invite friends, then start the match!`
+        ? `${seated.length} of ${MAX_PLAYERS} in the ring. Play alone, add a Rival or invite friends, then start the match!`
         : `${seated.length} of ${MAX_PLAYERS} in the ring. Waiting for ${nameOf(s.hostId)} to start…`;
     },
   };
