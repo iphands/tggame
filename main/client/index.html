@@ -29,6 +29,58 @@
     <div class="toast" id="toast" role="status" hidden></div>
     <noscript><p class="empty">This page needs JavaScript to find the games.</p></noscript>
 
+    <!-- Puts the console on the screen: an old browser (a TV, say) has no developer tools, so any
+         error this page hits is shown as a banner instead. ES5 on purpose: it has to parse even
+         where the game bundle does not. Plus two polyfills for APIs that engine may lack. -->
+    <script>
+      (function () {
+        var shown = 0;
+        function banner() {
+          var el = document.getElementById('page-error');
+          if (!el) {
+            el = document.createElement('div');
+            el.id = 'page-error';
+            el.setAttribute('role', 'alert');
+            el.style.cssText =
+              'position:fixed;top:0;left:0;right:0;z-index:99999;max-height:40vh;overflow:auto;' +
+              'padding:8px 12px;background:#7a1020;color:#fffaf0;font:12px/1.4 monospace;' +
+              'word-break:break-word;white-space:pre-wrap;';
+            (document.body || document.documentElement).appendChild(el);
+          }
+          return el;
+        }
+        function report(text) {
+          console.error(text);
+          shown += 1;
+          banner().textContent = (shown > 1 ? shown + ' errors so far. Latest: ' : '') + text;
+        }
+        // capture, so a module that fails to load or parse is reported too
+        var onError = function (e) {
+          var t = e.target;
+          if (t && t !== window && t.tagName && t.tagName !== 'SCRIPT') return; // a missing picture, not a broken page
+          var where = e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : '';
+          report((e.message || 'script error') + where);
+        };
+        window.addEventListener('error', onError, true);
+        window.addEventListener('unhandledrejection', function (e) {
+          var r = e.reason;
+          report('promise: ' + ((r && r.message) || r || 'unknown'));
+        });
+        if (!Array.prototype.flat) {
+          Array.prototype.flat = function () {
+            return Array.prototype.concat.apply([], this);
+          };
+        }
+        if (!Element.prototype.replaceChildren) {
+          Element.prototype.replaceChildren = function () {
+            this.textContent = '';
+            for (var i = 0; i < arguments.length; i++) {
+              this.appendChild(typeof arguments[i] === 'string' ? document.createTextNode(arguments[i]) : arguments[i]);
+            }
+          };
+        }
+      })();
+    </script>
     <script type="module" src="app.js"></script>
   </body>
 </html>
