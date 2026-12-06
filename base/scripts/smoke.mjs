@@ -119,10 +119,11 @@ export function wireLine(stats, secs) {
  * @param {(state: object, c: object) => void} [o.lobby] what the lead sends while the table is
  *   full in the lobby; defaults to addBot when no bot sits, start otherwise
  * @param {(state: object) => boolean} [o.done] when the match is over; defaults to `finale`
- * @param {(m: object, text: string, c: object, lead: boolean) => void} [o.onMessage] every
- *   message of every socket, after the kit's own handling (extra message types, lead-only logs)
- * @param {(m: object, text: string, c: object, lead: boolean) => void} [o.onSnap] every snapshot
- *   of every socket (the game's steering)
+ * @param {(m: object, text: string, c: object, lead: boolean, stats: object) => void} [o.onMessage]
+ *   every message of every socket, after the kit's own handling (extra message types, lead-only
+ *   logs); `stats` is the kit's counter object
+ * @param {(m: object, text: string, c: object, lead: boolean, stats: object) => void} [o.onSnap]
+ *   every snapshot of every socket (the game's steering)
  * @param {(state: object, stats: object, secs: number) => void} o.report prints the result
  * @param {(state: object, stats: object, secs: number) => boolean} [o.verdict] OK or FAILED;
  *   defaults to true
@@ -181,9 +182,9 @@ export function statsRun(o) {
           stats.snapBytes += text.length;
           stats.maxSnap = Math.max(stats.maxSnap, text.length);
         }
-        o.onSnap?.(m, text, c, lead);
+        o.onSnap?.(m, text, c, lead, stats);
       }
-      o.onMessage?.(m, text, c, lead);
+      o.onMessage?.(m, text, c, lead, stats);
     });
     ws.on('error', (e) => {
       console.error(`${name}: ${e.message}`);
