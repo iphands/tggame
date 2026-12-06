@@ -73,6 +73,19 @@ body {
   border-bottom: 2px solid rgba(40, 12, 6, 0.5);
 }
 
+/* ---- lobby: the host's picker */
+
+.setting {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.setting > span {
+  color: var(--muted);
+  font-size: 0.85em;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
 /* ---- join */
 
 .demo {

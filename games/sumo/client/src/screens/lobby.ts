@@ -1,4 +1,4 @@
-import { MAX_PLAYERS, MIN_PLAYERS, ROUNDS_TO_WIN } from '../../../shared/src/constants';
+import { KNOCKBACKS, KNOCKBACK_BLURB, KNOCKBACK_LABEL, MAX_PLAYERS, MIN_PLAYERS, ROUNDS_TO_WIN } from '../../../shared/src/constants';
 import { sfx } from '../audio';
 import { h } from '@tggame/base/client/dom';
 import { isHost, nameOf, send, store, watching } from '../store';
@@ -9,10 +9,33 @@ export function lobbyScreen(): Screen {
   const kit = lobbyKit({ send, watching, pop: sfx.pop, startLabel: 'Start the match', botLabel: 'Bumper', minPlayers: MIN_PLAYERS, maxPlayers: MAX_PLAYERS });
   const { notes, status, start, hostRow, share } = kit;
 
+  // how a bump is shared out: the host chooses, everybody else sees the choice
+  const kbBtns = KNOCKBACKS.map((kb) =>
+    h(
+      'button',
+      { class: 'btn small', type: 'button', 'data-kb': kb, title: KNOCKBACK_BLURB[kb], onclick: () => send({ type: 'settings', knockback: kb }) },
+      KNOCKBACK_LABEL[kb],
+    ),
+  );
+  const settings = h('div', { class: 'settings' }, h('span', { class: 'setting' }, h('span', null, 'Knockback'), kbBtns));
+  const summary = h('p', { class: 'share' });
+
   const el = h(
     'section',
     { class: 'screen lobby' },
-    h('div', { class: 'sheet spiral' }, h('h2', null, "Who's stepping up?"), notes, status, hostRow, start, kit.tv, share),
+    h(
+      'div',
+      { class: 'sheet spiral' },
+      h('h2', null, "Who's stepping up?"),
+      notes,
+      status,
+      settings,
+      summary,
+      hostRow,
+      start,
+      kit.tv,
+      share,
+    ),
     h(
       'ol',
       { class: 'howto' },
@@ -21,6 +44,7 @@ export function lobbyScreen(): Screen {
       h('li', null, 'Shove everybody else ', h('b', null, 'past the rim'), '. Last one in the ring wins the round.'),
       h('li', null, 'The ring ', h('b', null, 'starts closing'), ' after a while, and it will not wait for you.'),
       h('li', null, h('b', null, 'Power-ups'), ': Heavy, Grease, Overcharge, Feather. Grab them before your rivals do.'),
+      h('li', null, 'The host picks the ', h('b', null, 'knockback rule'), ': how much of a bump each body takes.'),
       h('li', null, h('b', null, `First to ${ROUNDS_TO_WIN} round wins`), ' takes the match. Bots fill any empty seats.'),
     ),
   );
@@ -32,6 +56,10 @@ export function lobbyScreen(): Screen {
       const host = isHost();
       const online = store.status === 'connected';
       const seated = kit.update(s, host, online);
+      const kb = s.settings.knockback;
+      settings.hidden = !host;
+      summary.textContent = host ? KNOCKBACK_BLURB[kb] : `${KNOCKBACK_LABEL[kb]}: ${KNOCKBACK_BLURB[kb]}`;
+      kbBtns.forEach((b, i) => b.classList.toggle('primary', KNOCKBACKS[i] === kb));
       status.textContent = host
         ? `${seated.length} of ${MAX_PLAYERS} in the ring. Play alone, add a Bumper or invite friends, then start the match!`
         : `${seated.length} of ${MAX_PLAYERS} in the ring. Waiting for ${nameOf(s.hostId)} to start…`;

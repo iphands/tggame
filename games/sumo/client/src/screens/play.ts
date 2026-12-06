@@ -3,7 +3,7 @@ import { clock as netClock } from '@tggame/base/client/clock';
 import { h } from '@tggame/base/client/dom';
 import { lerp } from '@tggame/base/client/interp';
 import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
-import { AIM_LEASH, ARENA, BODY_R, DASH_CD_MS, FLAG_FEATHER, FLAG_GREASE, FLAG_HEAVY, FLAG_OVER, RING_R, ROUNDS_TO_WIN } from '../../../shared/src/constants';
+import { AIM_LEASH, ARENA, BODY_R, DASH_CD_MS, FLAG_FEATHER, FLAG_GREASE, FLAG_HEAVY, FLAG_OVER, KNOCKBACK_LABEL, RING_R, ROUNDS_TO_WIN } from '../../../shared/src/constants';
 import { applyDash, bodyRadius, dashMult, stepBody } from '../../../shared/src/sim';
 import { EARTH, POWER_NAMES, drawArena, drawBody, drawPower } from '../art';
 import { buzz, sfx } from '../audio';
@@ -351,7 +351,9 @@ export function playScreen(): Screen {
       );
     }
     const n = live.buffer.latest?.bodies.length ?? 0;
-    const countText = s.phase !== 'play' ? '' : n === 1 ? 'Last one in the ring!' : `${n} in the ring`;
+    // the rule the host picked rides along, unless it is the plain one
+    const kb = s.settings.knockback;
+    const countText = s.phase !== 'play' ? '' : `${n === 1 ? 'Last one in the ring!' : `${n} in the ring`}${kb === 'classic' ? '' : ` · ${KNOCKBACK_LABEL[kb]}`}`;
     if (alive.textContent !== countText) alive.textContent = countText;
 
     // the dash button and its cooldown
