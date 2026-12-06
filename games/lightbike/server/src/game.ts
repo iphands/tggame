@@ -20,7 +20,7 @@ import {
 import { makeArena } from '../../shared/src/arenas.js';
 import type { ArenaMessage, SnapMessage } from '../../shared/src/protocol.js';
 import type { ClearedView, Exit, Phase, PlayerStats, PlayerView, ResultView, Settings, StateView, You } from '../../shared/src/types.js';
-import { Roster, type Joined, type Seated } from '@tggame/base/party/roster';
+import { Roster, seatView, type Joined, type Seated } from '@tggame/base/party/roster';
 import { pilot, type Rng } from './bots.js';
 import { World } from './world.js';
 import { MAX_CATCH_UP_MS } from '@tggame/base/shared/loop';
@@ -288,16 +288,7 @@ export class Game extends Roster<Player> {
   // ---- what goes over the wire
 
   viewFor(id: string): StateView {
-    const players: PlayerView[] = [...this.players.values()].map((p) => ({
-      id: p.id,
-      name: p.name,
-      color: p.color,
-      bot: p.bot,
-      connected: p.connected,
-      spectator: p.spectator,
-      watcher: p.watcher,
-      score: this.stats.get(p.id)?.score ?? 0,
-    }));
+    const players: PlayerView[] = [...this.players.values()].map((p) => ({ ...seatView(p), score: this.stats.get(p.id)?.score ?? 0 }));
     return {
       game: this.gameNo,
       phase: this.phase,
