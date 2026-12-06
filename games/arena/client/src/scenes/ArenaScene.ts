@@ -7,31 +7,15 @@ import { fireHeld, mergeInput, requests, setTouchControlsVisible, touchInput } f
 import { play, setMuted, isMuted } from '@tggame/base/platformer/audio';
 import { hexNum } from '@tggame/base/platformer/art/color';
 import { LevelView } from '../view/levelView';
-import { FighterView, TEXT_RES } from '../view/fighters';
+import { FighterView } from '../view/fighters';
 import { Particles } from '@tggame/base/platformer/particles';
-import { view as camView } from './HudScene';
+import { KEYMAP, type KeyName, glow, popup, ring, view as camView } from '@tggame/base/platformer/client/scenes';
 import { setPerfExtra } from '@tggame/base/platformer/perfMeter';
 import { showScreen, syncGfxButton, syncMuteButton, syncRestartButton } from '../lobby';
 import { prefKey } from '@tggame/base/platformer/prefs';
 
 /** Camera zoom on phone-sized screens (the HUD is unaffected). */
 const SMALL_SCREEN_ZOOM = 1.45;
-
-type KeyName = 'left' | 'right' | 'jump' | 'down' | 'fire';
-
-const KEYMAP: Record<KeyName, number[]> = {
-  left: [Phaser.Input.Keyboard.KeyCodes.LEFT, Phaser.Input.Keyboard.KeyCodes.A],
-  right: [Phaser.Input.Keyboard.KeyCodes.RIGHT, Phaser.Input.Keyboard.KeyCodes.D],
-  jump: [Phaser.Input.Keyboard.KeyCodes.SPACE, Phaser.Input.Keyboard.KeyCodes.UP, Phaser.Input.Keyboard.KeyCodes.W],
-  down: [Phaser.Input.Keyboard.KeyCodes.DOWN, Phaser.Input.Keyboard.KeyCodes.S],
-  fire: [
-    Phaser.Input.Keyboard.KeyCodes.K,
-    Phaser.Input.Keyboard.KeyCodes.J,
-    Phaser.Input.Keyboard.KeyCodes.C,
-    Phaser.Input.Keyboard.KeyCodes.X,
-    Phaser.Input.Keyboard.KeyCodes.F,
-  ],
-};
 
 const ITEM_LABEL: Record<string, [string, string]> = {
   boomstick: ['BOOMSTICK!', '#ffb02e'],
@@ -455,36 +439,6 @@ export class ArenaScene extends Phaser.Scene {
     }
   }
 
-  // ------------------------------------------------------------ effects
-
-  private ring(x: number, y: number, color: number, size: number, dur: number): void {
-    const r = this.add.image(x, y, 'ring').setTint(color).setDepth(25).setScale(0.1).setBlendMode(Phaser.BlendModes.ADD);
-    this.tweens.add({ targets: r, scale: size / 64, alpha: 0, duration: dur, ease: 'Cubic.easeOut', onComplete: () => r.destroy() });
-  }
-
-  private glow(x: number, y: number, color: number, size: number, dur: number): void {
-    const g = this.add.image(x, y, 'soft').setTint(color).setDepth(24).setBlendMode(Phaser.BlendModes.ADD).setDisplaySize(size, size);
-    this.tweens.add({ targets: g, alpha: 0, scale: g.scale * 1.4, duration: dur, onComplete: () => g.destroy() });
-  }
-
-  private popup(x: number, y: number, msg: string, color: string, size = 22): void {
-    const t = this.add
-      .text(x, y, msg, {
-        fontFamily: '"Trebuchet MS", "Segoe UI", system-ui, sans-serif',
-        fontSize: `${size}px`,
-        fontStyle: 'bold',
-        color,
-        stroke: '#120a20',
-        strokeThickness: 6,
-      })
-      .setOrigin(0.5)
-      .setDepth(60)
-      .setResolution(TEXT_RES)
-      .setScale(0.4);
-    this.tweens.add({ targets: t, scale: 1, duration: 160, ease: 'Back.easeOut' });
-    this.tweens.add({ targets: t, y: y - 46, alpha: 0, delay: 500, duration: 600, onComplete: () => t.destroy() });
-  }
-
   private handleFx(f: Fx): void {
     const self = 'id' in f && f.id === store.selfId;
     const vol = self ? 1 : 0.55;
@@ -498,7 +452,7 @@ export class ArenaScene extends Phaser.Scene {
         break;
       case 'airjump':
         view?.onJump();
-        this.ring(f.x, f.y, 0xbff4ff, 34, 300);
+        ring(this, f.x, f.y, 0xbff4ff, 34, 300);
         this.particles.burst(f.x, f.y, { count: 8, colors: [0xbff4ff, 0xffffff], speed: [60, 160], angle: [20, 160], life: [200, 360], size: [2, 3], add: true });
         play('airjump', vol);
         break;
@@ -509,7 +463,7 @@ export class ArenaScene extends Phaser.Scene {
         break;
       case 'bounce':
         view?.onJump();
-        this.ring(f.x, f.y, 0xffe066, 60, 350);
+        ring(this, f.x, f.y, 0xffe066, 60, 350);
         this.particles.burst(f.x, f.y, { count: 14, colors: [0xffe066, 0xffffff, 0xff9f43], speed: [120, 320], angle: [-160, -20], life: [250, 500], size: [2, 4], gravity: 600 });
         play('bounce', vol);
         break;
@@ -518,15 +472,15 @@ export class ArenaScene extends Phaser.Scene {
         const big = f.power > 900;
         const n = Math.min(30, 6 + Math.floor(f.power / 60));
         this.particles.burst(f.x, f.y, { count: n, colors: [0xffffff, 0xffe066, 0xff9f43], speed: [120, 260 + f.power * 0.3], life: [180, 420], size: [2, 4], add: true, drag: 4 });
-        this.glow(f.x, f.y, 0xfff2c0, big ? 110 : 60, 200);
-        if (big) this.ring(f.x, f.y, 0xffffff, 70, 260);
+        glow(this, f.x, f.y, 0xfff2c0, big ? 110 : 60, 200);
+        if (big) ring(this, f.x, f.y, 0xffffff, 70, 260);
         if (f.power > 700) this.cameras.main.shake(big ? 180 : 100, Math.min(0.014, f.power / 120000));
         if (big) this.zoomKick = Math.max(this.zoomKick, 0.025);
         play(big ? 'hitBig' : 'hit', self || f.by === store.selfId ? 1 : 0.6);
         break;
       }
       case 'block':
-        this.ring(f.x, f.y, 0x7fd3ff, 50, 260);
+        ring(this, f.x, f.y, 0x7fd3ff, 50, 260);
         this.particles.burst(f.x, f.y, { count: 10, colors: [0x7fd3ff, 0xffffff], speed: [80, 200], life: [200, 350], size: [2, 3], add: true });
         play('block', vol);
         break;
@@ -534,21 +488,21 @@ export class ArenaScene extends Phaser.Scene {
         if (f.weapon === 'bombs') {
           play('throw', vol);
         } else if (f.weapon === 'smg') {
-          this.glow(f.x, f.y, 0x3df2ff, 28, 70);
+          glow(this, f.x, f.y, 0x3df2ff, 28, 70);
           play('smg', vol * 0.8);
         } else if (f.weapon === 'rockets') {
-          this.glow(f.x, f.y, 0xff9a3d, 60, 160);
+          glow(this, f.x, f.y, 0xff9a3d, 60, 160);
           this.particles.burst(f.x - f.face * 20, f.y, { count: 8, colors: [0xcfc6dc, 0x8d88a0], speed: [40, 160], angle: f.face > 0 ? [150, 210] : [-30, 30], life: [250, 500], size: [5, 9], texture: 'puff', alpha: 0.6, drag: 3 });
           play('rocket', vol);
         } else {
-          this.glow(f.x, f.y, f.weapon === 'boomstick' ? 0xff9a3d : 0xffe066, f.weapon === 'boomstick' ? 70 : 40, 110);
+          glow(this, f.x, f.y, f.weapon === 'boomstick' ? 0xff9a3d : 0xffe066, f.weapon === 'boomstick' ? 70 : 40, 110);
           this.particles.burst(f.x, f.y, { count: f.weapon === 'boomstick' ? 10 : 4, colors: [0xffe066, 0xffffff], speed: [80, 240], angle: f.face > 0 ? [-30, 30] : [150, 210], life: [80, 200], size: [1, 3], add: true });
           if (f.weapon === 'boomstick') this.cameras.main.shake(80, self ? 0.006 : 0.003);
           play(f.weapon === 'boomstick' ? 'boomstick' : 'pistol', vol);
         }
         break;
       case 'charge':
-        this.glow(f.x, f.y, 0xff4fd8, 70, 330);
+        glow(this, f.x, f.y, 0xff4fd8, 70, 330);
         this.particles.burst(f.x, f.y, { count: 14, colors: [0xff4fd8, 0xffffff, 0x3df2ff], speed: [60, 140], life: [250, 330], size: [1, 2], add: true, drag: 1, gravity: 0 });
         play('charge', self ? 1 : 0.7);
         break;
@@ -565,7 +519,7 @@ export class ArenaScene extends Phaser.Scene {
           const k = i / n;
           this.particles.burst(f.x + (f.x2 - f.x) * k, f.y + (f.y2 - f.y) * k, { count: 1, colors: [0xffffff, 0xff4fd8, c], speed: [20, 120], life: [200, 500], size: [2, 3], add: true });
         }
-        this.glow(f.x, f.y, 0xffffff, 120, 220);
+        glow(this, f.x, f.y, 0xffffff, 120, 220);
         this.cameras.main.shake(260, 0.02);
         this.cameras.main.flash(90, 255, 120, 230);
         this.zoomKick = Math.max(this.zoomKick, 0.045);
@@ -573,9 +527,9 @@ export class ArenaScene extends Phaser.Scene {
         break;
       }
       case 'boom':
-        this.glow(f.x, f.y, 0xffb347, f.r * 2.6, 380);
-        this.glow(f.x, f.y, 0xffffff, f.r * 1.2, 160);
-        this.ring(f.x, f.y, 0xffd166, f.r * 1.1, 420);
+        glow(this, f.x, f.y, 0xffb347, f.r * 2.6, 380);
+        glow(this, f.x, f.y, 0xffffff, f.r * 1.2, 160);
+        ring(this, f.x, f.y, 0xffd166, f.r * 1.1, 420);
         this.particles.burst(f.x, f.y, { count: 30, colors: [0xffd166, 0xff7a1a, 0xff4f2e, 0xffffff], speed: [150, 520], life: [300, 700], size: [2, 5], add: true, drag: 3, gravity: 300 });
         this.particles.burst(f.x, f.y, { count: 14, colors: [0x4b4560, 0x2a2438, 0x6b6680], speed: [40, 140], life: [600, 1100], size: [8, 14], texture: 'puff', alpha: 0.75, gravity: -60, drag: 1.5, endScale: 1.4 });
         this.cameras.main.shake(260, 0.016);
@@ -585,13 +539,13 @@ export class ArenaScene extends Phaser.Scene {
         const c = hexNum(f.color);
         const ang = Phaser.Math.RadToDeg(Math.atan2(f.dirY, f.dirX || 0.0001));
         const spread = f.dirX === 0 && f.dirY === 0 ? 180 : 35;
-        this.glow(f.x, f.y, c, 260, 500);
-        this.glow(f.x, f.y, 0xffffff, 120, 200);
-        this.ring(f.x, f.y, c, 150, 600);
+        glow(this, f.x, f.y, c, 260, 500);
+        glow(this, f.x, f.y, 0xffffff, 120, 200);
+        ring(this, f.x, f.y, c, 150, 600);
         this.particles.burst(f.x, f.y, { count: 46, colors: [c, 0xffffff, 0xffe066], speed: [300, 900], angle: [ang - spread, ang + spread], life: [400, 900], size: [3, 6], add: true, drag: 2.5 });
         this.cameras.main.shake(380, 0.02);
         this.zoomKick = Math.max(this.zoomKick, 0.05);
-        this.popup(
+        popup(this, 
           Phaser.Math.Clamp(f.x + f.dirX * 60, camView.x + 80, camView.x + camView.w - 80),
           Phaser.Math.Clamp(f.y + f.dirY * 60, camView.y + 80, camView.y + camView.h - 80),
           'KO!',
@@ -602,14 +556,14 @@ export class ArenaScene extends Phaser.Scene {
         break;
       }
       case 'spawn':
-        this.ring(f.x, f.y - PHYS.playerH / 2, 0xffffff, 60, 500);
+        ring(this, f.x, f.y - PHYS.playerH / 2, 0xffffff, 60, 500);
         this.particles.burst(f.x, f.y - 20, { count: 16, colors: [0xffffff, 0xbff4ff, 0xffe066], speed: [30, 120], angle: [-120, -60], life: [400, 800], size: [2, 3], add: true, gravity: -80 });
         play('spawn', vol);
         break;
       case 'pickup': {
         const [label, color] = ITEM_LABEL[f.item] ?? [f.item, '#ffffff'];
-        this.popup(f.x, f.y - 30, label, color);
-        this.ring(f.x, f.y, hexNum(color), 50, 350);
+        popup(this, f.x, f.y - 30, label, color);
+        ring(this, f.x, f.y, hexNum(color), 50, 350);
         this.particles.burst(f.x, f.y, { count: 14, colors: [hexNum(color), 0xffffff], speed: [80, 220], life: [250, 500], size: [2, 3], add: true });
         play('pickup', vol);
         break;

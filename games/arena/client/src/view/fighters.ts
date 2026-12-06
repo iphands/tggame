@@ -5,6 +5,7 @@ import type { PlatformState, PlayerState } from '../../../shared/src/types';
 import { store } from '../store';
 import { FRAMES, fighterTexture } from '../art/sprites';
 import { hexNum } from '@tggame/base/platformer/art/color';
+import { TEXT_RES } from '@tggame/base/platformer/client/scenes';
 
 const W = PHYS.playerW;
 const H = PHYS.playerH;
@@ -18,7 +19,7 @@ export function dmgColor(dmg: number): string {
 }
 
 /** Render text at device resolution (capped) so it stays crisp on high-DPI phones. */
-export const TEXT_RES = Math.min(2, typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1);
+export { TEXT_RES };
 
 /**
  * Update a Text only when something actually changed. In Phaser, setColor()
