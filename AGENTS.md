@@ -26,8 +26,10 @@ change that touches input, movement, timing or messages is judged at that distan
   the real page in a headless Chrome and fails on too many corrections. The shared part is
   `@tggame/base/lagcheck`; a new game needs only a small driver.
 - Private servers only: `PORT=18xxx npx tsx server/src/index.ts`, with the client built to a
-  scratch directory (`npx vite build --outDir <scratch>`, `STATIC_DIR=<scratch>`). Stop them by
-  the pid that owns the port, never with `pkill -f`.
+  scratch directory (`npx vite build --outDir <scratch>`, `STATIC_DIR=<scratch>`). Stop a test run
+  with `./scripts/kill-test-leftovers.sh` (`-n` to see first): it finds the private test servers by
+  their `PORT=18…`, the lagcheck driver, and lagcheck's headless Chrome by its `lagcheck-` profile,
+  and never touches a real browser or a game on its own port. Never `pkill -f`.
 
 ### What `base` gives every game
 
