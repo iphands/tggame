@@ -24,6 +24,11 @@ Phones on the same Wi-Fi join at `http://<your-ip>:5182`.
   cooldown, shown on the button. A dash is how you put a rival over the rim.
 - **Fall.** A body whose centre goes past the straw rim is out of the round. The last body in the
   ring wins it. The body that bumped somebody hardest just before they fell gets the credit.
+- **Knockback.** How a bump is shared out is the host's choice, made in the lobby before the match:
+  **Classic** (bump for bump), **Middle** (the body nearer the rim flies and the middle is solid),
+  **Momentum** (the body driving in wins the exchange), **Sumo rule** (the middle and the charge
+  both count) and **Blast** (every hard hit explodes both bodies apart). Whichever one the match is
+  on rides along on the ring's line while you play.
 - **The ring closes.** Fifteen seconds in, the rim starts moving inward and will not wait for you.
   A round that somehow stalls is won by whoever is holding the middle.
 - **Power-ups.** Four lie on the ring now and then, and a body picks one up by touching it:
@@ -34,7 +39,8 @@ Phones on the same Wi-Fi join at `http://<your-ip>:5182`.
   champion. Between rounds you see who took it and how close everyone is.
 - **Players.** Late arrivals watch and get a body on the next round. A player who drops off keeps
   the seat (their body steers itself meanwhile) and can come straight back.
-- **Host.** The first player picks up to 8 in the ring, adds Bumpers and starts the match.
+- **Host.** The first player picks up to 8 in the ring, adds Bumpers, picks the knockback rule and
+  starts the match.
 
 ## Just watching
 
@@ -49,6 +55,9 @@ The server owns the simulation: 60 fixed ticks a second, snapshots 30 times a se
 only where their body should head and when to dash. A client moves its own body ahead of the
 server with the same `stepBody()` and eases everything else toward what the server says. See
 `AGENTS.md`.
+
+Prediction carries a body through aims and dashes and never through a collision, so the knockback
+rule cannot pull it away from what the server says: a rule only changes how big a correction is.
 
 Everything on screen is drawn in code (`client/src/art.ts`); sounds are synthesised. No binary
 assets.

@@ -9,7 +9,7 @@ loop come from `slurp/` and `lightbike/`. Shared code is imported from `@tggame/
 | Path | What |
 |---|---|
 | `shared/src/constants.ts` | every tunable number: ring, bodies, power-ups, the match, bots |
-| `shared/src/sim.ts` | rules both sides run: `stepBody`, `collideBodies`, `applyDash`, `tuning`, `bodyRadius`, `dashMult`, `offRing`, `startPos` |
+| `shared/src/sim.ts` | rules both sides run: `stepBody`, `collideBodies`, `applyDash`, `tuning`, `bodyRadius`, `dashMult`, `offRing`, `startPos`; and the knockback rules: `knockMasses`, `applyShove`, `centreShare`, `chargeShare` |
 | `shared/src/protocol.ts`, `types.ts` | messages and views |
 | `server/src/world.ts` | one round: bodies, bumps, power-ups, falls, the rim holding bodies in |
 | `server/src/game.ts` | `Game extends Roster`: phases, rounds, the closing ring, stats, views, snapshots |
@@ -45,6 +45,13 @@ loop come from `slurp/` and `lightbike/`. Shared code is imported from `@tggame/
   mouse steer the same way. The protocol still carries `aim`, never a direction.
 - **A fall is credited to the last body that bumped it** (`pusher`/`pushedAt`, `PUSH_MEMORY_MS`),
   so a shove lands even when the victim slides out a moment later.
+- **The knockback rule is the host's.** Picked in the lobby (`settings`), handed to every round's
+  `World`, and never changeable once a match is on. A mode's whole idea is one row of
+  `KNOCKBACK_RULE` in `constants.ts`: what it weighs (the middle, the charge), how big a difference
+  between the two bodies earns the whole anchor, what that anchor is worth as mass, how springy the
+  bump is, and whether it shoves. Only the *difference* counts, so two equally planted or equally
+  quick bodies trade the usual bump. Prediction never collides, so a rule cannot desync a body: it
+  only changes how big a correction is.
 - **The server picks the fall, the client draws it.** `World.fallOut` chooses an `OutVariant` from the
   injected RNG and puts it on the `ko` event, so every client draws the same way out; the client never
   rolls its own. The sequences run `OUT_MS` on the client's clock, in a frame at the point the body went
@@ -88,8 +95,10 @@ node scripts/lagcheck.mjs 'http://localhost:18099/?lag=125&jitter=20&stall=300' 
 ```
 
 It steers a body among bots and fails when the body was put back more than six times a minute.
-Restart the server between runs. `tests/predict.test.ts` carries the body forward across a slow
-line. `?debug` puts the ring as the page sees it on `window.shove`; `shove.net` counts how often
-the body was put right and how far behind the snapshots are.
+Restart the server between runs. `KNOCKBACK=middle node scripts/lagcheck.mjs …` picks the host's
+rule in the lobby first, so a knockback mode can be judged on the slow line too.
+`tests/predict.test.ts` carries the body forward across a slow line. `?debug` puts the ring as the
+page sees it on `window.shove`; `shove.net` counts how often the body was put right and how far
+behind the snapshots are.
 
 Commit in small conventional commits: `feat(sumo): …`, `fix(sumo): …`.
