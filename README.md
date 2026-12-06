@@ -1,10 +1,11 @@
-<img src="assets/readme-hero.svg" alt="tggame — multiplayer browser games for phones and laptops on the same Wi-Fi" width="1200">
+<img src="assets/readme-hero.svg" alt="tggame — browser games for phones and laptops" width="1200">
 
 ## What is this
 
-Party and arena games you play together on the same Wi-Fi: everyone opens one address on their own
-phone or laptop, picks a game, and plays. No accounts, no downloads, no matchmaking — the landing
-page lists everything and each game lives at `/play/<name>/`.
+Browser games for phones and laptops. Nine are party or arena games you play together on the same
+Wi-Fi; Draw by Number is a single-player colouring game that stays on your device. Everyone opens
+one address on their own phone or laptop, picks a game, and plays. No accounts, no app to download,
+no matchmaking — the landing page lists everything and each game lives at `/play/<name>/`.
 
 ```sh
 ./build   # every game → one image
@@ -18,24 +19,24 @@ Lightbikes · Hilder Beast · Draw by Number · Shove
 
 ---
 
-| Directory | What | Port |
-|---|---|---|
-| `main` | Game Night, the landing page | 8081 |
-| `games/arena` | Last Survivor Arena | 8090 |
-| `games/runner` | Last Survivor Run | 8091 |
-| `games/tele` | Doodle Telephone | 8092 |
-| `games/drawlink` | Drawlink | 8093 |
-| `games/spoons` | Spoons | 8094 |
-| `games/slurp` | Slurp | 8095 |
-| `games/lightbike` | Lightbikes | 8096 |
-| `games/hilderbeast` | Hilder Beast | 8097 |
-| `games/drawbynum` | Draw by Number (one player) | 8098 |
-| `games/sumo` | Shove | 8099 |
+| Directory | What | Players | Port |
+|---|---|---|---|
+| `main` | Game Night, the landing page | — | 8081 |
+| `games/arena` | Last Survivor Arena | 1–16 | 8090 |
+| `games/runner` | Last Survivor Run | 1–16 | 8091 |
+| `games/tele` | Doodle Telephone | 3–16 | 8092 |
+| `games/drawlink` | Drawlink | 3–16 | 8093 |
+| `games/spoons` | Spoons | 3–16 | 8094 |
+| `games/slurp` | Slurp | 1–16, co-op | 8095 |
+| `games/lightbike` | Lightbikes | 2–16 | 8096 |
+| `games/hilderbeast` | Hilder Beast | 2–24 | 8097 |
+| `games/drawbynum` | Draw by Number | 1 | 8098 |
+| `games/sumo` | Shove | 2–8 | 8099 |
 
-`games/` holds the games; `base/` holds the code they share (servers, clients, drawing,
-platformer core, styles); see `base/README.md`. The repo is one npm workspace: `base`, `main` and
-everything under `games/` (`games/*` in the root `package.json`); run `npm install` once, here
-or in any project.
+`games/` holds the games; `base/` holds the code they share: server and client plumbing, netcode
+helpers, drawing, the platformer core, styles and test kits; see `base/README.md`. The repo is one
+npm workspace: `base`, `main` and everything under `games/` (`games/*` in the root `package.json`);
+run `npm install` once, here or in any project.
 
 ## One container, one port
 
@@ -59,21 +60,40 @@ own ports stay inside.
   Run it again after `./build` and it replaces the old container, starting the new one if the
   old one was running.
 - `./publish` pushes the built image to Docker Hub as `iphands/tggame`. Tags name the kind of
-  machine it was built on: `latest-arm64` or `latest-x64`, plus the commit (`<commit>-arm64`).
-  `latest` is whichever was pushed last. Log in first.
+  machine it was built on: `latest-arm64` or `latest-x64`, plus the commit (`<commit>-arm64` or
+  `<commit>-x64`). `latest` is whichever was pushed last. Log in first.
 - `nginx/tggame.conf` is the nginx site that puts the container on the internet under HTTPS. It
   must pass WebSocket upgrades through, or the landing page loads but no game can be joined.
 - The scripts use `docker` when it is installed and `podman` otherwise (`ENGINE=podman` to choose).
 
-## Without a container
+## Working without a container
+
+Node.js 20 or newer is required.
 
 ```sh
-npm install                       # once, for every project
+npm install                       # at the root, once for the whole workspace
 cd games/tele && npm run dev      # one game, with hot reload
-npm run build                     # at the root: build everything
-npm test                          # at the root: every project's tests
+
+# back at the root:
+npm run build                     # build everything
+npm test                          # every project's tests
+npm run typecheck                 # every project's type checks
 cd main && npm run all            # after a build: every game plus the landing page
 ```
 
-See `main/README.md`, which also explains how a new game gets onto the landing page. A new game
-needs nothing else: drop it under `games/` and it is part of the workspace by glob.
+Each game's own README has its rules, controls and development commands. See `main/README.md`,
+which explains how a new game gets onto the landing page: registering one needs nothing else, as
+long as it lives under `games/`, has a `game.json` and a cover, and uses the next free port.
+
+## Testing the multiplayer games
+
+The multiplayer games are server-authoritative. `base/` supplies the shared clock, interpolation,
+command stamps and prediction helpers, plus a pretend line with lag, jitter and stalls. Add
+`?lag=125&jitter=20` to a game's address to feel a 125 ms line; add `&stall=300` for bursts like
+lost TCP packets. `?net=1` shows ping, jitter and traffic.
+
+Every multiplayer game has `scripts/smoke.mjs`, which plays it over real sockets. Lightbikes,
+Hilder Beast and Shove also have `scripts/lagcheck.mjs`, which plays the real page in headless
+Chrome on the pretend line. Private test servers belong on `PORT=18xxx`;
+`./scripts/kill-test-leftovers.sh` clears those, the test drivers and lagcheck's headless Chrome
+(`-n` lists first).
