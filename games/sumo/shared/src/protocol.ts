@@ -1,5 +1,5 @@
 import type { BodySnap, PowerSnap, StateView } from './types.js';
-import type { OutVariant } from './constants.js';
+import { KNOCKBACKS, type Knockback, type OutVariant } from './constants.js';
 import { LOBBY_NO_ARGS, isLobbyMessage, type LobbyMessage } from '@tggame/base/party/protocol';
 
 /**
@@ -22,6 +22,8 @@ export type Fx =
 
 export type ClientMessage =
   | LobbyMessage
+  /** What the host picks in the lobby; ignored from anybody else, and once a match is on. */
+  | { type: 'settings'; knockback?: Knockback }
   /** Where this player's body should head, in arena coordinates. */
   | { type: 'aim'; x: number; y: number }
   /** Lunge towards the current aim point. */
@@ -62,6 +64,8 @@ export function isClientMessage(x: unknown): x is ClientMessage {
   if (typeof m.type !== 'string') return false;
   if (NO_ARGS.has(m.type)) return true;
   switch (m.type) {
+    case 'settings':
+      return m.knockback === undefined || (KNOCKBACKS as readonly unknown[]).includes(m.knockback);
     case 'aim':
       return Number.isFinite(m.x) && Number.isFinite(m.y);
     default:

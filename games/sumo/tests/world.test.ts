@@ -12,6 +12,7 @@ import {
   POWERS,
   RING_R,
   TICK_MS,
+  type Knockback,
 } from '../shared/src/constants';
 import { arena, place, seeded, steps } from './helpers';
 
@@ -211,5 +212,52 @@ describe('the arena', () => {
     w.removeBody('a');
     expect(w.body('a')).toBeUndefined();
     expect(w.bodyList().length).toBe(1);
+  });
+});
+
+describe('knockback modes', () => {
+  /**
+   * One bump, laid by hand: `a` drives out from `ax` into `b`, which sits at `bx`, both measured
+   * from the middle of the ring. One tick, not live, so the rim is a wall and nobody falls.
+   */
+  function bump(mode: Knockback, ax: number, bx: number, speed = 400): { kept: number; flung: number } {
+    const { w } = arena(['a', 'b'], mode);
+    place(w, 'a', w.cx + ax, w.cy, speed, 0);
+    place(w, 'b', w.cx + bx, w.cy, 0, 0);
+    steps(w, TICK_MS, seeded(9), false);
+    return { kept: w.body('a')!.vx, flung: w.body('b')!.vx };
+  }
+
+  it('middle: the body nearer the rim flies, and the middle one barely notices', () => {
+    const plain = bump('classic', 0, 120);
+    const held = bump('middle', 0, 120);
+    expect(held.kept).toBeGreaterThan(plain.kept); // pushed back less…
+    expect(held.flung).toBeGreaterThan(plain.flung); // …and it takes more out of the other
+  });
+
+  it('momentum: the one driving in wins the exchange', () => {
+    const plain = bump('classic', 0, 120, 800);
+    const charge = bump('momentum', 0, 120, 800);
+    expect(charge.kept).toBeGreaterThan(plain.kept);
+    expect(charge.flung).toBeGreaterThan(plain.flung);
+    // and only the drive counts: at a crawl there is barely an edge to weigh
+    const gap = (speed: number): number => Math.abs(bump('momentum', 0, 120, speed).flung - bump('classic', 0, 120, speed).flung);
+    expect(gap(60)).toBeLessThan(gap(800));
+  });
+
+  it('blast: a hard hit shoves both harder, a soft one is left alone', () => {
+    const plain = bump('classic', 0, 120, 600);
+    const blast = bump('blast', 0, 120, 600);
+    expect(blast.kept).toBeLessThan(plain.kept); // the shove holds the charger back
+    expect(blast.flung).toBeGreaterThan(plain.flung); // and sends the other further
+    expect(bump('blast', 0, 120, 60).flung).toBeCloseTo(bump('classic', 0, 120, 60).flung, 6);
+  });
+
+  it('sumo rule: the middle counts, and so does the charge', () => {
+    // a holds the middle of the ring and drives out; b sits a body-width out towards the rim
+    const plain = bump('classic', 0, 120);
+    const sumo = bump('sumo', 0, 120);
+    expect(sumo.kept).toBeGreaterThan(plain.kept);
+    expect(sumo.flung).toBeGreaterThan(plain.flung);
   });
 });

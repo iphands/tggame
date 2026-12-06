@@ -5,7 +5,9 @@
 import {
   BOT_THINK_MS,
   COUNTDOWN_MS,
+  DEFAULT_KNOCKBACK,
   KO_BEAT_MS,
+  KNOCKBACKS,
   MAX_PLAYERS,
   MAX_ROUND_MS,
   MIN_PLAYERS,
@@ -13,8 +15,9 @@ import {
   ROUND_END_MS,
   ROUNDS_TO_WIN,
   TICK_MS,
+  type Knockback,
 } from '../../shared/src/constants.js';
-import type { Phase, PlayerStats, PlayerView, ResultView, RoundResult, StateView } from '../../shared/src/types.js';
+import type { Phase, PlayerStats, PlayerView, ResultView, RoundResult, Settings, StateView } from '../../shared/src/types.js';
 import type { SnapMessage } from '../../shared/src/protocol.js';
 import { Roster, seatView, type Joined, type Seated } from '@tggame/base/party/roster';
 import { MAX_CATCH_UP_MS } from '@tggame/base/shared/loop';
@@ -45,6 +48,8 @@ export class Game extends Roster<Player> {
   stats = new Map<string, PlayerStats>();
   roundResult: RoundResult | null = null;
   result: ResultView | null = null;
+  /** What the host picked in the lobby. Every round of a match runs on it. */
+  settings: Settings = { knockback: DEFAULT_KNOCKBACK };
 
   private acc = 0;
   /** Left of the countdown, or of the pause between rounds. */
@@ -97,6 +102,12 @@ export class Game extends Roster<Player> {
   }
 
   // ---- the match
+
+  /** The host picks how bumps are shared out: in the lobby only, and only from the host. */
+  configure(by: string, knockback?: Knockback): void {
+    if (this.phase !== 'lobby' || by !== this.hostId()) return;
+    if (knockback !== undefined && KNOCKBACKS.includes(knockback)) this.settings.knockback = knockback;
+  }
 
   start(by: string): void {
     if (this.phase !== 'lobby' || by !== this.hostId()) return;
@@ -177,7 +188,7 @@ export class Game extends Roster<Player> {
     const ids = this.participants().map((p) => p.id);
     for (const id of ids) if (!this.stats.has(id)) this.stats.set(id, { id, kos: 0, falls: 0, powers: 0 });
     this.roundNo++;
-    this.world = new World(ids, this.stats);
+    this.world = new World(ids, this.stats, this.settings.knockback);
     this.phase = 'countdown';
     this.phaseLeftMs = COUNTDOWN_MS;
     this.botThinkMs = 0;
@@ -252,6 +263,7 @@ export class Game extends Roster<Player> {
       selfId: id,
       hostId: this.hostId(),
       players,
+      settings: { ...this.settings },
       round: this.roundNo,
       roundResult: this.roundResult,
       result: this.result,

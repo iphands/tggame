@@ -33,9 +33,12 @@ serveParty({
       case 'dash':
         game.dash(id);
         break;
+      case 'settings':
+        game.configure(id, msg.knockback);
+        break;
     }
   },
-  // steering and dashing change nothing the state carries
+  // steering and dashing change nothing the state carries; a setting does, so it must not be busy
   busy: (msg) => msg.type === 'aim' || msg.type === 'dash',
 });
 

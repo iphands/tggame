@@ -1,7 +1,11 @@
 import type { SeatView } from '@tggame/base/party/types';
 import type { Fx } from './protocol.js';
+import type { Knockback } from './constants.js';
 
 export type { Fx };
+
+/** What the host picks in the lobby before a match. */
+export type Settings = { knockback: Knockback };
 
 /**
  * `countdown`: the round is being stepped into — bodies may slide and bump, but nothing can be
@@ -58,6 +62,8 @@ export type StateView = {
   selfId: string;
   hostId: string | null;
   players: PlayerView[];
+  /** What the host picked in the lobby. */
+  settings: Settings;
   /** 1-based round number; 0 in the lobby. */
   round: number;
   roundResult: RoundResult | null;

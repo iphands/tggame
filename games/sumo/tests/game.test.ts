@@ -185,3 +185,38 @@ describe('the match', () => {
     expect(runMatch()).toBe(runMatch());
   });
 });
+
+describe('the knockback rule', () => {
+  it('is the host\'s to pick, in the lobby, and everybody sees it', () => {
+    const { g, ids } = table(2);
+    expect(g.viewFor(ids[0]).settings).toEqual({ knockback: 'classic' });
+    g.configure(ids[1], 'blast'); // not the host
+    expect(g.settings.knockback).toBe('classic');
+    g.configure(ids[0], 'nonsense'); // and not a mode that is not there
+    expect(g.settings.knockback).toBe('classic');
+    g.configure(ids[0], 'middle');
+    expect(g.viewFor(ids[1]).settings.knockback).toBe('middle');
+  });
+
+  it('runs the round on it, and stops once a match is on', () => {
+    const { g, ids } = table(2);
+    g.configure(ids[0], 'momentum');
+    g.start(ids[0]);
+    expect(g.world!.knockback).toBe('momentum');
+    g.configure(ids[0], 'blast'); // mid-match: ignored
+    expect(g.settings.knockback).toBe('momentum');
+    run(g, COUNTDOWN_MS + TICK_MS * 2);
+    expect(g.phase).toBe('play');
+    expect(g.world!.knockback).toBe('momentum');
+  });
+
+  it('keeps the pick for the next match', () => {
+    const { g, ids } = table(2);
+    g.configure(ids[0], 'sumo');
+    g.start(ids[0]);
+    g.abort(ids[0]); // back to the lobby
+    expect(g.phase).toBe('lobby');
+    g.start(ids[0]);
+    expect(g.world!.knockback).toBe('sumo');
+  });
+});

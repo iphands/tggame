@@ -5,6 +5,7 @@
 import {
   ARENA,
   DASH_CD_MS,
+  DEFAULT_KNOCKBACK,
   FALL_MARGIN,
   FLAG_FEATHER,
   FLAG_GREASE,
@@ -20,12 +21,26 @@ import {
   POWER_SPACING,
   POWERS,
   PUSH_MEMORY_MS,
-  RESTITUTION,
   TICK_MS,
   ringRadius,
+  type Knockback,
 } from '../../shared/src/constants.js';
 import type { Rng } from '@tggame/base/shared/rng';
-import { applyDash, bodyRadius, collideBodies, dashMult, offRing, startPos, stepBody, tuning, type BodyState } from '../../shared/src/sim.js';
+import {
+  applyDash,
+  applyShove,
+  bodyRadius,
+  collideBodies,
+  dashMult,
+  knockMasses,
+  offRing,
+  restitutionOf,
+  startPos,
+  stepBody,
+  tuning,
+  type BodyState,
+  type Ring,
+} from '../../shared/src/sim.js';
 import type { Fx, PlayerStats, PowerSnap } from '../../shared/src/types.js';
 
 export type Body = BodyState & {
@@ -59,6 +74,8 @@ export class World {
   constructor(
     ids: readonly string[],
     private readonly stats: Map<string, PlayerStats>,
+    /** How bumps are shared out: the mode the host picked in the lobby. */
+    readonly knockback: Knockback = DEFAULT_KNOCKBACK,
   ) {
     ids.forEach((id, i) => {
       const p = startPos(i, ids.length, this.cx, this.cy, ringRadius(0));
@@ -130,6 +147,7 @@ export class World {
   step(rng: Rng, live: boolean): void {
     this.t += TICK_MS;
     const ringR = this.ringR;
+    const ring: Ring = { cx: this.cx, cy: this.cy, r: ringR };
 
     for (const b of this.bodies) {
       if (!b.alive) continue;
@@ -139,6 +157,7 @@ export class World {
 
     // bodies meet bodies
     const alive = this.bodies.filter((b) => b.alive);
+    const springy = restitutionOf(this.knockback);
     for (let i = 0; i < alive.length; i++) {
       for (let j = i + 1; j < alive.length; j++) {
         const a = alive[i];
@@ -147,8 +166,11 @@ export class World {
         const fb = this.flagsOf(b);
         const ta = tuning(fa);
         const tb = tuning(fb);
-        const speed = collideBodies(a, b, bodyRadius(fa), bodyRadius(fb), ta.mass, tb.mass, RESTITUTION);
+        // the mode's idea is worth mass: whoever holds its advantage shoves harder, and is shoved less
+        const m = knockMasses(this.knockback, a, b, ring);
+        const speed = collideBodies(a, b, bodyRadius(fa), bodyRadius(fb), ta.mass * m.a, tb.mass * m.b, springy);
         if (speed <= 0) continue;
+        applyShove(this.knockback, a, b, speed);
         // last to bump gets the credit if one of them falls soon after
         a.pusher = b.id;
         a.pushedAt = this.t;
