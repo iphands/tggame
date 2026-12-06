@@ -39,7 +39,7 @@ node scripts/smoke.mjs ws://localhost:8192    # needs an empty lobby
 | `client/src/main.ts` | this game's messages, its header and its words, handed to base's `partyShell` (join flow, connection, screen switching) |
 | `client/src/screens/` | one module per screen; `index.ts` maps state → screen key |
 | `client/src/pad.ts` | drawing input (pointer events → strokes, undo/redo) |
-| `client/src/render.ts` `fill.ts` | stroke painting, replay animation, PNG export; bucket fills, flooded at a fixed resolution so every screen agrees |
+| `client/src/render.ts`, base's `party/draw/fill.ts` | stroke painting, replay animation, PNG export; bucket fills, flooded at a fixed resolution so every screen agrees |
 | `client/styles.css` | this game's styling, on top of the base sheets it imports |
 
 ## Rules that must hold

@@ -71,7 +71,7 @@ a few seconds.
   "title": "Doodle Telephone",
   "tagline": "Word, doodle, guess, repeat.",
   "port": 8092,
-  "players": "3–12 players",
+  "players": "3–16 players",
   "accent": "#ffd23f",
   "order": 3,
   "phases": { "lobby": "Lobby open", "draw": "Doodling" }

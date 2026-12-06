@@ -28,45 +28,47 @@ Env vars: `PORT` (default 8090) and `STATIC_DIR` (default `client/dist`).
 ## Layout
 
 ```
-shared/src/constants.ts  ALL tuning: TICK_HZ/TICK_MS, ARENA (blast zones), PHYS, COMBAT, MATCH, ITEMS, COLORS, BOT_NAMES
-shared/src/levels.ts     LEVELS (5 arenas: platforms w/ kind + motion, spawns, theme, gravityScale), platformPos()
-shared/src/types.ts      snapshot entity types (PlayerState, PlatformState, Fx, FeedEntry, ResultRow…)
-shared/src/protocol.ts   ClientMessage / ServerMessage / SnapshotBody + isClientMessage()
-server/src/index.ts      the port, the title and this game's own messages; the rest is base's `servePlatformer`
-                         (HTTP static + /health, WebSocket dispatch, message budget, 60 Hz loop, 30 Hz broadcast)
-server/src/sim/game.ts   Game: roster/bots, phases, stocks/KOs/respawn, results, snapshot()
-                         extends base's `Table` (seats, tokens, bots, names, lobby auto-start, command lines, tick clock)
-client/src/predict.ts    our own fighter carried ahead of the snapshots (prediction, corrections, lead)
-shared/src/sim/model.ts  internal Player/Plat/Projectile/Crate/World types + reset helpers
+shared/src/constants.ts     ALL tuning: TICK_HZ/TICK_MS, ARENA (blast zones), PHYS, COMBAT, MATCH, ITEMS, COLORS, BOT_NAMES
+shared/src/levels.ts        LEVELS (5 arenas: platforms w/ kind + motion, spawns, theme, gravityScale), platformPos()
+shared/src/types.ts         snapshot entity types (PlayerState, PlatformState, Fx, FeedEntry, ResultRow…)
+shared/src/protocol.ts      ClientMessage / ServerMessage / SnapshotBody + isClientMessage()
+shared/src/sim/model.ts     internal Player/Plat/Projectile/Crate/World types + reset helpers
 shared/src/sim/physics.ts   applyInput, stepPlayer (gravity, jumps, ice, bounce, landing), tryDrop, separateBodies
+shared/src/sim/platforms.ts buildPlats, updatePlats (motion + crumble), findLanding
+server/src/index.ts         the port, the title and this game's own messages; the rest is base's `servePlatformer`
+                            (HTTP static + /health, WebSocket dispatch, message budget, 60 Hz loop, 30 Hz broadcast)
+server/src/sim/game.ts      Game: roster/bots, phases, stocks/KOs/respawn, results, snapshot()
+                            extends base's `Table` (seats, tokens, bots, names, lobby auto-start, command lines, tick clock)
 server/src/sim/combat.ts    applyHit/knockback, stomp, fire (pistol/boomstick/bombs), projectiles, explode
 server/src/sim/items.ts     crate spawn timer, falling/riding, pickup, grantItem
-shared/src/sim/platforms.ts buildPlats, updatePlats (motion + crumble), findLanding
 server/src/sim/bots.ts      thinkBot: targeting, edge safety, gap jumps, recovery, attacks
-server/src/sim/rng.ts       seedable PRNG (all sim randomness goes through World.rng)
-client/src/main.ts       hands this game's parts to base's `startPlatformer` (Phaser config, join flow, touch + audio unlock)
-client/src/net.ts        defaultWsUrl() (same-origin; 5173 → 8090); the socket itself is base's `PlatformerClient`
-client/src/interp.ts     SnapshotBuffer: server-clock sync + interpolation (pure, unit-tested)
-client/src/store.ts      shared client state, from base's `platformerStore`; onSnapshot() feeds buffer + fx queue
-client/src/lobby.ts      DOM overlay (base's `platformerLobby`): join/lobby/game screens, roster, arena picker, buttons
-client/src/controls.ts   touch buttons → touchInput / fireHeld / requests (DOM-free at import)
-client/src/audio.ts      WebAudio synthesized sfx (play('hit') etc.), mute persisted
-client/src/art/          color helpers, sprites.ts (re-exports base's: fighter sheets, items, fx textures), themes.ts (backdrops, layers, platforms)
-client/src/view/         LevelView, FighterView, Hud, Particles
-client/src/scenes/       Boot (bake textures) → Lobby (live arena preview) → Arena (render + input + fx + camera)
-                         HudScene: base's HUD-scene kit with this game's cards; shares `view` (visible world rect)
-client/src/fullscreen.ts Fullscreen API / standalone detection; manifest in client/public/
-scripts/make-icons.mjs   generates client/public/icons/*.png (gitignored) before dev/build
-tests/sim/               sim tests (helpers.ts: newGame/startMatch/run/place/park)
-tests/*.test.ts          levels, interp, protocol, controls
+client/src/main.ts          hands this game's parts to base's `startPlatformer` (Phaser config, join flow, touch + audio unlock)
+client/src/net.ts           defaultWsUrl() (same-origin; 5173 → 8090); the socket itself is base's `PlatformerClient`
+client/src/predict.ts       our own fighter carried ahead of the snapshots (prediction, corrections, lead)
+client/src/store.ts         shared client state, from base's `platformerStore`; onSnapshot() feeds buffer + fx queue
+client/src/lobby.ts         DOM overlay (base's `platformerLobby`): join/lobby/game screens, roster, arena picker, buttons
+client/src/art/sprites.ts   re-exports base's fighter sheets, items and fx textures
+client/src/view/            LevelView, FighterView, Hud, Particles
+client/src/scenes/          Boot (bake textures) → Lobby (live arena preview) → Arena (render + input + fx + camera)
+                            HudScene: base's HUD-scene kit with this game's cards; shares `view` (visible world rect)
+client/public/              web app manifest; generated icons live in icons/ (gitignored)
+scripts/make-icons.mjs      generates client/public/icons/*.png before dev/build
+tests/sim/                  sim tests (helpers.ts: newGame/startMatch/run/place/park)
+tests/*.test.ts             levels, prediction, protocol, controls
+
+The platformer's shared pieces live in `../../base`: `src/client/interp.ts` (SnapshotBuffer),
+`src/platformer/controls.ts`, `src/platformer/audio.ts`, `src/platformer/fullscreen.ts`,
+`src/platformer/art/` (color, themes, sprites), `src/shared/rng.ts` (the seedable PRNG behind
+World.rng) and the rest of `src/platformer/`.
 ```
 
 ## Architecture rules
 
 - **The server owns the sim.** Physics, damage, items, bots and phase
   transitions all live in `server/src/sim/` and `shared/src/sim/`. The client
-  sends input + one-shot actions, interpolates snapshots (`INTERP_DELAY_MS` in
-  `interp.ts`), and plays `fx` events. Keep gameplay logic out of the client.
+  sends input + one-shot actions, predicts its own fighter, interpolates the
+  other snapshots (base's `src/client/interp.ts`) and plays `fx` events. Keep
+  gameplay logic out of the client.
 - **The one thing the client simulates is your own fighter's movement**
   (`client/src/predict.ts`), so it answers at once on a slow line. It runs the
   very `stepPlayer` the server runs (that is why the physics lives in
@@ -118,7 +120,7 @@ tests/*.test.ts          levels, interp, protocol, controls
   `ArenaScene.handleFx()` (particles + `play()` sound).
 - **Levels** are pure data in `shared/src/levels.ts`. `tests/levels.test.ts`
   checks that spawns sit on static platforms and that motion stays on screen.
-  A new theme needs a `Theme` in `client/src/art/themes.ts`.
+  A new theme needs a `Theme` in `../../base/src/platformer/art/themes.ts`.
 
 ## Adding a client → server message (checklist)
 
@@ -132,7 +134,8 @@ Skipping a step makes the message drop silently:
 3. `server/src/sim/game.ts`: add the `Game` method, guarded on phase / life.
 4. Client: send it with `store.client?.send({ type: ... })`. In the arena, wire
    it in `ArenaScene.handleInput()`. Every gameplay action needs a keyboard key
-   **and** a touch button (`index.html` + `controls.ts` + `styles.css`).
+   **and** a touch button (`client/index.html` + base's `src/platformer/controls.ts` +
+   `client/styles.css`).
 5. Add a case to `tests/protocol.test.ts`.
 
 Adding server → client data: update `SnapshotBody` / the types in
@@ -151,8 +154,8 @@ body (it splices `selfId` into the JSON string).
 - Style (no linter/formatter is configured, so match what's there): 2-space
   indent, single quotes, semicolons, JSDoc `/** */` on non-obvious members,
   section dividers like `// ---- input`.
-- Client modules imported by tests (`controls.ts`, `interp.ts`, `net.ts`) must
-  not touch `document`/`window` at import time. Tests run in node.
+- Client modules imported by tests (base's `controls.ts` and `interp.ts`, this
+  game's `net.ts`) must not touch `document`/`window` at import time. Tests run in node.
 - WebSocket URL: same origin as the page, except the Vite dev port 5173 → 8090.
   `?ws=` overrides it.
 - The client is touch-first: landscape-only, forced 16:9 stage. On touch
