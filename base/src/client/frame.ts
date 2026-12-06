@@ -5,28 +5,19 @@
  * page's own error reporter, when it is there, so the words land in its log and, in debug mode, in
  * the server's — and lets the loop carry on: one bad frame is a bad frame, not a dead page.
  */
+import { describeThrow, reportThrow } from './errors.js';
+
 export function frameGuard(frame: (now: number) => void): (now: number) => void {
   const seen = new Set<string>();
   return (now: number): void => {
     try {
       frame(now);
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      const where =
-        e instanceof Error && e.stack
-          ? ' @ ' +
-            String(e.stack)
-              .split('\n')
-              .slice(1, 2)
-              .map((l) => l.trim().replace(/^at\s*/, ''))
-              .join('')
-          : '';
+      const { msg, where } = describeThrow(e);
       const key = msg + where;
       if (seen.has(key)) return;
       seen.add(key);
-      console.error(e);
-      const w = typeof window === 'undefined' ? undefined : (window as unknown as { reportPageError?: (text: string) => void });
-      w?.reportPageError?.('frame: ' + msg + where);
+      reportThrow(e, 'frame');
     }
   };
 }

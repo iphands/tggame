@@ -1,6 +1,7 @@
 /** The browser's connection to a game server: where it lives, and a socket that keeps itself alive. */
 
 import { clock } from './clock.js';
+import { reportThrow } from './errors.js';
 import { LagLine, lagSettings, type LagSettings } from './lag.js';
 import { netMeterEnabled, reportRtt, showLineBadge, startNetMeter, type NetStats } from './netMeter.js';
 
@@ -224,7 +225,13 @@ export class SocketClient<C extends { type: string }, S extends { type: string }
       ws.close();
       return;
     }
-    this.opts.onMessage(msg);
+    try {
+      this.opts.onMessage(msg);
+    } catch (e) {
+      // a game's handler throwing would otherwise surface as the engine's masked one-liner;
+      // caught here it keeps its own detail, and the page keeps taking messages
+      reportThrow(e, `msg ${msg.type}`);
+    }
   }
 
   /**

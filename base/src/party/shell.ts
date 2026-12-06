@@ -9,6 +9,7 @@
  */
 import { gameNightLink } from '../client/gameNight.js';
 import { debugToggle } from '../client/debugToggle.js';
+import { reportThrow } from '../client/errors.js';
 import { blockTouchZoom } from '../client/noZoom.js';
 import { SocketClient, type ConnectionStatus } from '../client/net.js';
 import { askName } from '../client/rename.js';
@@ -158,19 +159,25 @@ export function partyShell<C extends { type: string }, S extends { type: string 
       current = null;
       return;
     }
-    const key = opts.screenKey();
-    if (key !== current?.key) {
-      current?.screen.destroy?.();
-      current = { key, screen: opts.makeScreen(key) };
-      screenEl.replaceChildren(current.screen.el);
-      gameEl.dataset.screen = key.split(':')[0];
+    try {
+      const key = opts.screenKey();
+      if (key !== current?.key) {
+        current?.screen.destroy?.();
+        current = { key, screen: opts.makeScreen(key) };
+        screenEl.replaceChildren(current.screen.el);
+        gameEl.dataset.screen = key.split(':')[0];
+      }
+      current.screen.update();
+      if (opts.progress) progressEl.textContent = opts.progress(s);
+      opts.header?.(s);
+      connEl.hidden = store.status === 'connected';
+      connEl.textContent = store.status === 'connecting' ? 'Connecting…' : 'Reconnecting…';
+      $('end-game').hidden = !opts.isHost() || s.phase === 'lobby';
+    } catch (e) {
+      // a screen that throws on the way up would leave the shell half-drawn with the engine's
+      // masked one-liner as the only word: caught here it carries its detail to the page's log
+      reportThrow(e, 'render');
     }
-    current.screen.update();
-    if (opts.progress) progressEl.textContent = opts.progress(s);
-    opts.header?.(s);
-    connEl.hidden = store.status === 'connected';
-    connEl.textContent = store.status === 'connecting' ? 'Connecting…' : 'Reconnecting…';
-    $('end-game').hidden = !opts.isHost() || s.phase === 'lobby';
   }
 
   // ---- chrome wiring
