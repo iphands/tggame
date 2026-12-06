@@ -36,19 +36,21 @@ export function drawArena(ctx: CanvasRenderingContext2D, now: number, ringR: num
   const cx = ARENA / 2;
   const cy = ARENA / 2;
   const heat = ringHeat(ringR);
+  // the trim scales with the ring: a band of fixed width would swamp one that has closed right in
+  const band = Math.max(0.3, ringR / RING_R);
 
   ctx.fillStyle = EARTH;
   ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
 
   // a shadow under the whole ring
   ctx.beginPath();
-  ctx.arc(cx + 8, cy + 12, ringR + 24, 0, Math.PI * 2);
+  ctx.arc(cx + 8 * band, cy + 12 * band, ringR + 24 * band, 0, Math.PI * 2);
   ctx.fillStyle = 'rgba(40,10,4,.35)';
   ctx.fill();
 
   // the straw rim, glowing as the ring closes
   ctx.beginPath();
-  ctx.arc(cx, cy, ringR + 20, 0, Math.PI * 2);
+  ctx.arc(cx, cy, ringR + 20 * band, 0, Math.PI * 2);
   ctx.fillStyle = mix(STRAW, HOT, heat);
   ctx.fill();
   ctx.lineWidth = 5;
@@ -69,13 +71,13 @@ export function drawArena(ctx: CanvasRenderingContext2D, now: number, ringR: num
 
   // the starting lines
   ctx.fillStyle = 'rgba(255,246,232,.8)';
-  ctx.fillRect(cx - 55, cy - 17, 110, 7);
-  ctx.fillRect(cx - 55, cy + 10, 110, 7);
+  ctx.fillRect(cx - 55 * band, cy - 17 * band, 110 * band, 7 * band);
+  ctx.fillRect(cx - 55 * band, cy + 10 * band, 110 * band, 7 * band);
 
   // the closing warning
   if (heat > 0) {
     ctx.beginPath();
-    ctx.arc(cx, cy, ringR + 30 + 5 * Math.sin(now / 190), 0, Math.PI * 2);
+    ctx.arc(cx, cy, ringR + (30 + 5 * Math.sin(now / 190)) * band, 0, Math.PI * 2);
     ctx.lineWidth = 4;
     ctx.strokeStyle = `rgba(224,74,47,${0.45 + 0.3 * Math.sin(now / 150)})`;
     ctx.setLineDash([16, 12]);
