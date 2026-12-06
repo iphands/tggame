@@ -1,7 +1,7 @@
 // Drives a few socket players through a round against a running server, and reports what the wire
-// carried. One round is enough to smoke the loop and the wire: a whole best-of-five of deliberately
-// dumb players can stall to the 60 s backstop each and run for minutes. Match progression is
-// covered by tests/game.test.ts, so this stops as soon as the first round is decided.
+// carried. One round is enough to smoke the loop and the wire: the closing ring decides every round
+// on its own, in well under a minute, so this stops as soon as the first one is decided. Match
+// progression is covered by tests/game.test.ts.
 // Usage: node scripts/smoke.mjs [ws://localhost:8099] [players]
 // Start a server on a private port first: PORT=8199 npx tsx server/src/index.ts
 import { statsRun, wireLine } from '@tggame/base/smoke';
@@ -12,7 +12,7 @@ statsRun({
   defaultUrl: 'ws://localhost:8099',
   players: 3,
   done: (s) => !!s.roundResult, // the first decided round ends it, not the whole match
-  timeoutMs: 120_000, // one round is at most MAX_ROUND_MS plus overhead; fail fast, not in five minutes
+  timeoutMs: 120_000, // the ring decides a round in about a minute; fail fast, not in five minutes
   timeoutMsg: 'timed out waiting for a round to be decided',
   init: (c) => {
     c.lastAim = 0;

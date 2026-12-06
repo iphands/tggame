@@ -57,11 +57,16 @@ loop come from `slurp/` and `lightbike/`. Shared code is imported from `@tggame/
   rolls its own. The sequences run `OUT_MS` on the client's clock, in a frame at the point the body went
   out (`client/src/outs.ts`). The round waits `KO_BEAT_MS` after the last body falls before it is called
   over, so the fall is actually seen; the ring keeps stepping during the beat.
-- **Bots play by the rules.** They steer and dash like anyone, keep off the rim when they can, and
-  each carries a small fixed angle (from its id) so two head-on charges glance off instead of
-  deadlocking in a small ring.
-- **No round lasts for ever.** The ring closes after `GRACE_MS` and stops at `MIN_RING_R`;
-  `MAX_ROUND_MS` is the backstop, won by whoever holds the middle.
+- **Bots play by the rules.** They steer and dash like anyone, keep off the rim when they can (by
+  `BOT_EDGE_MARGIN`, clamped to `BOT_EDGE_SHARE` of the ring so a closing ring still leaves them
+  somewhere safe to charge from), and each carries a small fixed angle (from its id) so two head-on
+  charges glance off instead of deadlocking in a small ring.
+- **No round lasts for ever, and no round needs a clock.** The ring closes after `GRACE_MS` down to
+  `MIN_RING_R`, which sits under `CRUSH_RING_R`: below that two bodies can no longer both fit inside
+  it, so `collideBodies` forces them together and one of them has to fall. That is what decides
+  every round. `MAX_ROUND_MS` is a crash-guard against a future change to the ring, never reached in
+  play. When the ring does close so far that the last two go out together, the one nearer the middle
+  takes the round (`innermost` in `game.ts`), so a round is never left winless.
 - **Tuning lives in `constants.ts`.**
 - **No binary assets.** Art is canvas code, sound is WebAudio, icons are generated.
 

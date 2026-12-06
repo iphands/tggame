@@ -30,7 +30,8 @@ Phones on the same Wi-Fi join at `http://<your-ip>:5182`.
   both count) and **Blast** (every hard hit explodes both bodies apart). Whichever one the match is
   on rides along on the ring's line while you play.
 - **The ring closes.** Fifteen seconds in, the rim starts moving inward and will not wait for you.
-  A round that somehow stalls is won by whoever is holding the middle.
+  It keeps closing until it is too small for two bodies to share, so the ring itself decides every
+  round — there is no round clock. If the last two go out together, the one holding the middle takes it.
 - **Power-ups.** Four lie on the ring now and then, and a body picks one up by touching it:
   🏋️ **Heavy** (much heavier and bigger, for shoving), 🧈 **Grease** (slide far), ⚡
   **Overcharge** (dashes much stronger), 🪶 **Feather** (light, small and quick). They last a few
