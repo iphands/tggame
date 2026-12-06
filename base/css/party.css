@@ -486,6 +486,37 @@ input[type='text']::placeholder {
   font-size: 0.85em;
 }
 
+/* ---- the way back to the Game Night shelf */
+
+/* The chip in the top-left corner: where it sits and how it looks. On the join screen it is a
+   corner chip; once the header is up (the lobby) it rides in the header as its first item
+   (`in-header`), which the shell and drawbynum arrange. */
+.game-night-back {
+  position: fixed;
+  left: 10px;
+  top: max(10px, env(safe-area-inset-top));
+  z-index: 25;
+  padding: 4px 12px;
+  font-size: 0.95em;
+  color: var(--ink);
+  background: var(--paper);
+  border: var(--line);
+  border-radius: 14px 11px 15px 10px / 10px 15px 11px 14px;
+  box-shadow: 2px 3px 0 var(--ink);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* the first thing in the header row instead of a corner */
+.game-night-back.in-header {
+  position: static;
+  flex: none;
+}
+
+.game-night-back:hover {
+  filter: brightness(1.04);
+}
+
 /* ---- what base's fx.ts puts on the page */
 .confetti {
   position: fixed;

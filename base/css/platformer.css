@@ -425,6 +425,33 @@ body.touch-mode .desktop-only {
   display: none !important;
 }
 
+/* ---------------------------------------------------------------- the way back to Game Night */
+
+/* The chip in the corner of the stage, on the join and lobby screens only: the overlay toggles
+   `hidden` itself, so this only says how it looks. */
+.game-night-back {
+  position: absolute;
+  left: 1.2%;
+  top: 1.4%;
+  z-index: 3;
+  padding: calc(var(--u) * 0.45) calc(var(--u) * 1.1);
+  font-size: calc(var(--u) * 1.4);
+  font-weight: bold;
+  letter-spacing: 0.04em;
+  color: var(--text);
+  background: linear-gradient(#3a2a66, #271a48);
+  border: 2px solid #56428a;
+  border-radius: calc(var(--u) * 0.9);
+  text-decoration: none;
+  cursor: pointer;
+  /* the overlay it sits in lets clicks through to the game underneath */
+  pointer-events: auto;
+}
+
+.game-night-back:hover {
+  filter: brightness(1.18);
+}
+
 /* ---------------------------------------------------------------- in-game chrome */
 
 .conn {
