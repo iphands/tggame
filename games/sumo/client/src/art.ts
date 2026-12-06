@@ -401,6 +401,18 @@ function drawFace(ctx: CanvasRenderingContext2D, r: number, hx: number, hy: numb
   ctx.fill();
 }
 
+/**
+ * The thin bright rim on the one body that is always drawn on top — the one you are. So a pile-up
+ * at the closing rim never buries you: you are the last body drawn, and this says which one that is.
+ */
+export function drawSelfRim(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, now: number): void {
+  ctx.beginPath();
+  ctx.arc(x, y, r + 4, 0, Math.PI * 2);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = `rgba(255,246,232,${0.55 + 0.25 * Math.sin(now / 350)})`;
+  ctx.stroke();
+}
+
 /** Rings round a body for whatever it is carrying. */
 function drawFlags(ctx: CanvasRenderingContext2D, r: number, flags: number, now: number): void {
   ctx.lineCap = 'round';

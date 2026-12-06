@@ -5,7 +5,7 @@ import { lerp } from '@tggame/base/client/interp';
 import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
 import { AIM_LEASH, ARENA, BODY_R, BUMPER_R, DASH_CD_MS, FLAG_FEATHER, FLAG_GREASE, FLAG_HEAVY, FLAG_OVER, KNOCKBACK_LABEL, PRINT_FADE_MS, PRINT_STEP_UNITS, PUFF_COOLDOWN_MS, PUFF_FADE_MS, PUFF_MIN_SPEED, RING_R, ROUNDS_TO_WIN } from '../../../shared/src/constants';
 import { applyDash, bodyRadius, dashMult, stepBody } from '../../../shared/src/sim';
-import { EARTH, POWER_NAMES, PAPER, SUN, drawArena, drawBody, drawBumper, drawPower, drawPrints, type Print, type Puff } from '../art';
+import { EARTH, POWER_NAMES, PAPER, SUN, drawArena, drawBody, drawBumper, drawPower, drawPrints, drawSelfRim, type Print, type Puff } from '../art';
 import { buzz, sfx } from '../audio';
 import { createInput, type AimView } from '../input';
 import { makeOut, outFrame, type OutInstance } from '../outs';
@@ -325,13 +325,21 @@ export function playScreen(): Screen {
       drawPower(ctx, p.kind, p.x, p.y, now, now - p.at);
     }
 
-    // bodies: ours where the prediction has it, everyone else where the snapshots say
+    // bodies: ours where the prediction has it, everyone else where the snapshots say.
+    // Ours last, so a pile-up at the closing rim never buries the one you are.
     const id = selfId();
+    const mine = self.ready ? bodies.find((o) => o.id === id) : undefined;
     for (const o of bodies) {
+      if (o === mine) continue;
       const p = pulses.get(o.id) ?? 0;
       if (p > 0) pulses.set(o.id, Math.max(0, p - dt * 4));
-      if (o.id === id && self.ready) drawBody(ctx, self.x, self.y, self.r, colorOf(o.id), selfFlags, lastAim.x - self.x, lastAim.y - self.y, now, p);
-      else drawBody(ctx, o.x, o.y, o.r, colorOf(o.id), o.flags, o.fdx, o.fdy, now, p);
+      drawBody(ctx, o.x, o.y, o.r, colorOf(o.id), o.flags, o.fdx, o.fdy, now, p);
+    }
+    if (mine) {
+      const p = pulses.get(id) ?? 0;
+      if (p > 0) pulses.set(id, Math.max(0, p - dt * 4));
+      drawBody(ctx, self.x, self.y, self.r, colorOf(id), selfFlags, lastAim.x - self.x, lastAim.y - self.y, now, p);
+      drawSelfRim(ctx, self.x, self.y, self.r, now);
     }
 
     // the ones that went out: each plays its own two seconds, in the frame where it went out
