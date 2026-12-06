@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Roster, type Seated } from '../src/party/roster.js';
+import { Roster, seatView, type Seated } from '../src/party/roster.js';
 
 class Table extends Roster<Seated> {
   phase = 'lobby';
@@ -147,5 +147,30 @@ describe('changing your name', () => {
     expect(t.hostId()).toBe(mo);
     t.rename(al, 'EasyE');
     expect(t.hostId()).toBe(al);
+  });
+});
+
+describe('seatView', () => {
+  it('sends what every screen needs and never the seat token', () => {
+    const p: Seated = {
+      id: 'p1',
+      name: 'Mo',
+      color: '#111',
+      bot: false,
+      token: 'secret',
+      connected: true,
+      spectator: false,
+      watcher: false,
+    };
+    expect(seatView(p)).toEqual({
+      id: 'p1',
+      name: 'Mo',
+      color: '#111',
+      bot: false,
+      connected: true,
+      spectator: false,
+      watcher: false,
+    });
+    expect(seatView(p)).not.toHaveProperty('token');
   });
 });

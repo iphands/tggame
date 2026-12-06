@@ -8,8 +8,11 @@
  *
  * Pure: no DOM, no clocks of its own.
  */
+import { clamp } from '../shared/num.js';
 import { TICK_MS } from '../shared/loop.js';
 import type { Stamp } from '../shared/stamp.js';
+
+export { clamp };
 
 /** A stamped command not yet known to be done: held buttons, or (null) a drop. */
 export type Cmd<I> = Stamp & { input: I | null };
@@ -115,6 +118,3 @@ export abstract class StampLead<I extends object> {
   }
 }
 
-export function clamp(n: number, lo: number, hi: number): number {
-  return Math.min(hi, Math.max(lo, n));
-}

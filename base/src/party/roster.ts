@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { botName, freeColor, uniqueName } from '../shared/names.js';
 import type { Rng } from '../shared/rng.js';
 import { sanitizeName } from '../shared/text.js';
+import type { SeatView } from './types.js';
 
 export type { Rng };
 
@@ -237,4 +238,20 @@ export function shuffle<T>(list: T[], rng: Rng): T[] {
     [list[i], list[j]] = [list[j], list[i]];
   }
   return list;
+}
+
+/**
+ * The part of a seated player that goes over the wire: everything but the seat token. Each game
+ * spreads this into its own `PlayerView` and adds whatever its rules keep.
+ */
+export function seatView(p: Seated): SeatView {
+  return {
+    id: p.id,
+    name: p.name,
+    color: p.color,
+    bot: p.bot,
+    connected: p.connected,
+    spectator: p.spectator,
+    watcher: p.watcher,
+  };
 }

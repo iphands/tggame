@@ -44,3 +44,10 @@ export function finaleBar(opts: FinaleBarOptions) {
     },
   };
 }
+
+/** The player with the most of something, if anybody has any and nobody ties. */
+export function most<T extends { id: string }>(rows: T[], of: (row: T) => number): string | null {
+  const top = Math.max(0, ...rows.map(of));
+  const who = rows.filter((row) => of(row) === top);
+  return top > 0 && who.length === 1 ? who[0].id : null;
+}

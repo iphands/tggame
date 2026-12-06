@@ -1,4 +1,7 @@
 /** What the drawing games agree on: the page, the pens, a stroke and how to check one. */
+import { clamp } from '../../shared/num.js';
+
+export { clamp };
 
 /** `p` is a flat `x,y,…` list in page units; `f: 1` marks a bucket fill at the single point. */
 export type Stroke = { c: number; w: number; p: number[]; f?: 1 };
@@ -66,6 +69,4 @@ export function hasInk(d: Drawing): boolean {
   return d.some((s) => s.c !== ERASER);
 }
 
-export function clamp(v: number, lo: number, hi: number): number {
-  return v < lo ? lo : v > hi ? hi : v;
-}
+
