@@ -59,6 +59,22 @@ const seated: SyncGame = {
   viewFor: () => ({}),
 };
 
+/** A turn-based game as a class: its methods read `this`, so nothing may detach them. */
+class TaskGame {
+  card = 7;
+  humansConnected(): number {
+    return 1;
+  }
+  players = { size: 2 };
+  reset(): void {}
+  viewFor(): unknown {
+    return {};
+  }
+  taskFor(id: string): unknown {
+    return { card: this.card, id };
+  }
+}
+
 describe('handleJoin', () => {
   it('seats a new socket and welcomes it', () => {
     const { game, calls } = fakeGame();
@@ -235,18 +251,17 @@ describe('makeSync', () => {
 
   it('sends a turn-based game’s task beside the state, each on change', () => {
     const { ws, sent } = fakeWs();
-    let card = 7;
-    const game: SyncGame = { ...seated, taskFor: () => ({ card }) };
+    const game = new TaskGame();
     const peer = { ...peerOf('p1'), lastTask: '' };
     const sync = makeSync(game, new Map([[ws, peer]]));
     sync();
     expect(sent.map((s) => JSON.parse(s).type)).toEqual(['task', 'state']);
     sync();
     expect(sent).toHaveLength(2);
-    card = 8;
+    game.card = 8;
     sync();
     expect(sent.map((s) => JSON.parse(s).type)).toEqual(['task', 'state', 'task']);
-    expect(peer.lastTask).toBe(JSON.stringify({ card: 8 }));
+    expect(peer.lastTask).toBe(JSON.stringify({ card: 8, id: 'p1' }));
   });
 
   it('runs the hooks around the sockets, in order', () => {

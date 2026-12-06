@@ -151,7 +151,8 @@ export function makeSync<P extends PartyPeer, C = void>(
 ): () => void {
   const { prepare, beforePeer, afterPeer, after } = hooks;
   const watchAbandoned = abandonWatch(game);
-  const taskFor = game.taskFor;
+  // bound to the game: its `taskFor` is a method and reads `this`
+  const taskFor = game.taskFor?.bind(game);
   return () => {
     const ctx = prepare?.() as C;
     for (const [ws, peer] of peers) {
