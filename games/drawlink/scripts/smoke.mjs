@@ -1,49 +1,30 @@
 // Plays a short game over real WebSockets and checks what each socket was sent.
 // Usage: node scripts/smoke.mjs [ws://localhost:8093]   (needs a server with an empty lobby)
-import WebSocket from 'ws';
+import { WebSocket, fail, openClient, sleep, until } from '@tggame/base/smoke';
 
 const URL = process.argv[2] ?? 'ws://localhost:8093';
-const fail = (msg) => {
-  console.error('FAIL:', msg);
-  process.exit(1);
-};
 
 function client(name, token) {
-  const ws = new WebSocket(URL);
-  const c = { name, ws, state: null, task: null, canvas: { turn: -1, strokes: [] }, chat: [], token: '', id: '', booted: false, raw: [] };
-  ws.on('message', (data) => {
-    const m = JSON.parse(data.toString());
-    c.raw.push(m);
-    if (m.type === 'welcome') Object.assign(c, { id: m.selfId, token: m.token });
-    else if (m.type === 'task') c.task = m.task;
-    else if (m.type === 'state') c.state = m.state;
-    else if (m.type === 'chat') c.chat.push(...m.lines);
-    else if (m.type === 'booted') c.booted = true;
-    else if (m.type === 'canvas') c.canvas = { turn: m.turn, strokes: m.strokes };
-    else if (m.type === 'ink' && m.turn === c.canvas.turn) {
-      if (m.i === c.canvas.strokes.length) c.canvas.strokes.push({ c: m.c, w: m.w, p: [] });
-      c.canvas.strokes[m.i].p.push(...m.p);
-    } else if (m.type === 'undo' && m.turn === c.canvas.turn) c.canvas.strokes.pop();
-    else if (m.type === 'clear' && m.turn === c.canvas.turn) c.canvas.strokes = [];
+  return openClient(URL, name, {
+    token,
+    init: (c) => {
+      c.raw = [];
+      c.canvas = { turn: -1, strokes: [] };
+      c.chat = [];
+      c.booted = false;
+    },
+    onMessage: (c, m) => {
+      c.raw.push(m);
+      if (m.type === 'chat') c.chat.push(...m.lines);
+      else if (m.type === 'booted') c.booted = true;
+      else if (m.type === 'canvas') c.canvas = { turn: m.turn, strokes: m.strokes };
+      else if (m.type === 'ink' && m.turn === c.canvas.turn) {
+        if (m.i === c.canvas.strokes.length) c.canvas.strokes.push({ c: m.c, w: m.w, p: [] });
+        c.canvas.strokes[m.i].p.push(...m.p);
+      } else if (m.type === 'undo' && m.turn === c.canvas.turn) c.canvas.strokes.pop();
+      else if (m.type === 'clear' && m.turn === c.canvas.turn) c.canvas.strokes = [];
+    },
   });
-  c.send = (m) => ws.send(JSON.stringify(m));
-  c.ready = new Promise((res, rej) => {
-    ws.on('open', () => {
-      c.send({ type: 'join', name, token });
-      res();
-    });
-    ws.on('error', rej);
-  });
-  return c;
-}
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function until(what, cond, ms = 5000) {
-  const end = Date.now() + ms;
-  while (!cond()) {
-    if (Date.now() > end) fail(`timed out waiting for ${what}`);
-    await sleep(15);
-  }
 }
 const scoreOf = (c, id = c.id) => c.state.players.find((p) => p.id === id)?.score;
 
