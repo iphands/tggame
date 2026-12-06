@@ -9,9 +9,10 @@ import { botName, freeColor, uniqueName } from '../../shared/names.js';
 import { MAX_CATCH_UP_MS, TICK_MS } from '../../shared/loop.js';
 import type { Rng } from '../../shared/rng.js';
 import { sanitizeName } from '../../shared/text.js';
-import { enqueue, newLine, type Line } from '../../server/stamped.js';
+import { enqueue, newLine, told, due, type Line } from '../../server/stamped.js';
 import type { Stamp } from '../../shared/stamp.js';
 import { NO_INPUT, applyInput, type MoveState } from '../sim.js';
+import type { SelfCore } from '../protocol.js';
 import type { Phase } from '../types.js';
 
 /** How long a body is kept for a player whose connection dropped mid-round. */
@@ -213,6 +214,52 @@ export abstract class Table<P extends TablePlayer, A> {
     let line = this.lines.get(id);
     if (!line) this.lines.set(id, (line = newLine()));
     enqueue(line, this.tick, stamp, act);
+  }
+
+  /**
+   * Do every line's commands that are due by now, oldest first. A line whose player is gone is
+   * still drained (and acked): its commands simply have nobody to run them.
+   */
+  protected runDue(apply: (p: P, act: A) => void): void {
+    for (const [id, line] of this.lines) {
+      const p = this.w.players.get(id);
+      for (const q of due(line, this.tick)) if (p) apply(p, q.act);
+    }
+  }
+
+  /**
+   * A player's private state for their own client: everything `MoveState` carries (the fields the
+   * prediction reads), the command line's ack and slack, the sim clock — and whatever `extra`
+   * holds that only this game's step reads. Listed field by field on purpose: `SelfCore` is the
+   * contract, and TypeScript fails here when a `MoveState` field is added and not sent.
+   */
+  protected selfStateOf<M extends MoveState & Pick<TablePlayer, 'id'>, E extends Record<string, unknown> = Record<string, never>>(
+    p: M,
+    extra?: E,
+  ): SelfCore & E {
+    return {
+      ...told(this.lines.get(p.id)),
+      t: this.w.t,
+      x: p.x,
+      y: p.y,
+      vx: p.vx,
+      vy: p.vy,
+      face: p.face,
+      grounded: p.grounded,
+      platIdx: p.platIdx,
+      coyoteMs: p.coyoteMs,
+      jumpBufferMs: p.jumpBufferMs,
+      prevJump: p.prevJump,
+      cuttable: p.cuttable,
+      airJumpsLeft: p.airJumpsLeft,
+      dropFrom: p.dropFrom,
+      dropUntil: p.dropUntil,
+      prevBottom: p.prevBottom,
+      launchUntil: p.launchUntil,
+      boostUntil: p.boostUntil,
+      input: p.input,
+      ...extra,
+    } as SelfCore & E;
   }
 
   /**
