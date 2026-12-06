@@ -1,4 +1,5 @@
 /** Eye candy: confetti and toasts. */
+import { fitDpr } from './canvas.js';
 import { reducedMotion } from './dom.js';
 
 const COLORS = ['#ffd23f', '#ff5d73', '#3ddc97', '#7bdff2', '#cdb4ff', '#ff8c42', '#fffaf0'];
@@ -9,7 +10,7 @@ export function confetti(ms = 3800): void {
   const canvas = document.createElement('canvas');
   canvas.className = 'confetti';
   document.body.append(canvas);
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const dpr = fitDpr(innerWidth, innerHeight);
   const W = (canvas.width = innerWidth * dpr);
   const H = (canvas.height = innerHeight * dpr);
   const ctx = canvas.getContext('2d')!;
