@@ -23,7 +23,11 @@ export type PlayerView = SeatView & {
 /** How the round that just ended went. */
 export type RoundResult = {
   no: number;
-  /** The player who won the round; '' when nobody did (the last two fell together). */
+  /**
+   * The player who won the round. Empty only when the round ended with nobody left to hand it to;
+   * when the ring closes so far that the last two go out together, the one nearer the middle takes
+   * it, so a round is not left winless for want of a clock.
+   */
   winner: string;
   /** Round wins each player has now, in seat order. */
   wins: { id: string; wins: number }[];

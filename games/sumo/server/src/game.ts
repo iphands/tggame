@@ -23,12 +23,29 @@ import { Roster, seatView, type Joined, type Seated } from '@tggame/base/party/r
 import { MAX_CATCH_UP_MS } from '@tggame/base/shared/loop';
 import { botThink } from './bots.js';
 import { BOT_NAMES } from './names.js';
-import { World } from './world.js';
+import { World, type Body } from './world.js';
 
 /** Players plus spectators a server will hold on to. */
 const MAX_PEOPLE = 20;
 
 type Player = Seated;
+
+/**
+ * Whose centre is nearest the middle of the ring. The ring only ever closes in, so this is also the
+ * body that fell last: the one that would have outlasted the others.
+ */
+function innermost(bodies: readonly Body[], cx: number, cy: number): string {
+  let bestD = Infinity;
+  let id = '';
+  for (const b of bodies) {
+    const d = Math.hypot(b.x - cx, b.y - cy);
+    if (d < bestD) {
+      bestD = d;
+      id = b.id;
+    }
+  }
+  return id;
+}
 
 export type JoinResult = Joined | 'full';
 
@@ -196,24 +213,17 @@ export class Game extends Roster<Player> {
   }
 
   /**
-   * The round is over. `timedOut`: the clock ran out with bodies left — the one holding the
-   * middle of the ring wins it. Otherwise the last body standing does (nobody, if the last two
-   * fell together).
+   * The round is over. `timedOut`: the guard ran out with bodies left, so whoever holds the middle
+   * takes it. Otherwise the last body standing does — and when the ring has closed so far that the
+   * last two went out together, the one that was nearest the middle does, since it would have
+   * outlasted them. A round is never left without a winner for want of a clock.
    */
   private endRound(world: World, timedOut: boolean): void {
     const alive = world.survivors();
     let winner = '';
-    if (timedOut) {
-      // the clock ran out: whoever is holding the middle of the ring wins it
-      let bestD = Infinity;
-      for (const b of alive) {
-        const d = Math.hypot(b.x - world.cx, b.y - world.cy);
-        if (d < bestD) {
-          bestD = d;
-          winner = b.id;
-        }
-      }
-    } else winner = alive[0]?.id ?? '';
+    if (timedOut) winner = innermost(alive, world.cx, world.cy);
+    else if (alive.length === 1) winner = alive[0].id;
+    else winner = innermost(world.bodies.filter((b) => !b.alive), world.cx, world.cy);
     if (winner) {
       this.wins.set(winner, (this.wins.get(winner) ?? 0) + 1);
       if ((this.wins.get(winner) ?? 0) >= ROUNDS_TO_WIN) this.champion = winner;

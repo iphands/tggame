@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { COUNTDOWN_MS, KO_BEAT_MS, MAX_ROUND_MS, RING_R, ROUND_END_MS, ROUNDS_TO_WIN, TICK_MS } from '../shared/src/constants';
-import { join, run, started, table } from './helpers';
+import { COUNTDOWN_MS, KO_BEAT_MS, RING_R, ROUND_END_MS, ROUNDS_TO_WIN, TICK_MS } from '../shared/src/constants';
+import { join, run, runUntil, started, table } from './helpers';
 
 /** Put a body past the rim and let one tick decide it. */
 function out(g: { world: import('../server/src/world').World | null }, id: string): void {
@@ -77,27 +77,31 @@ describe('the match', () => {
     expect(g.result!.standings[0]).toMatchObject({ id: ids[0], wins: ROUNDS_TO_WIN });
   });
 
-  it('the last two falling together win nobody the round', () => {
+  it('the last two going out together hands the round to the one nearer the middle', () => {
     const { g, ids } = started(2);
     const w = g.world!;
-    for (const id of ids) {
+    // both past the rim in the same tick, one of them the further out: the ring closed too far for
+    // either to stay, so the one that would have outlasted the other takes it
+    const past = (id: string, dy: number): void => {
       const b = w.body(id)!;
       b.x = w.cx + RING_R + 60;
-      b.y = w.cy + (id === ids[0] ? 40 : -40);
+      b.y = w.cy + dy;
       b.ax = b.x;
       b.ay = b.y;
-    }
+    };
+    past(ids[0], 0);
+    past(ids[1], 200);
     run(g, TICK_MS * 2);
     beat(g);
     expect(g.phase).toBe('roundover');
-    expect(g.roundResult!.winner).toBe('');
-    expect(g.wins.size).toBe(0);
+    expect(g.roundResult!.winner).toBe(ids[0]);
+    expect(g.wins.get(ids[0])).toBe(1);
   });
 
-  it('a round that stalls ends on the clock, to whoever holds the middle', () => {
+  it('a standoff is decided by the ring closing, not by a clock', () => {
     const { g, ids } = started(2);
     const w = g.world!;
-    // parked inside the smallest ring, aimed at themselves: nothing can decide it but the clock
+    // parked and aimed at themselves: neither will move, so only the closing ring can decide it
     const park = (id: string, d: number): void => {
       const b = w.body(id)!;
       b.x = w.cx + d;
@@ -107,9 +111,12 @@ describe('the match', () => {
     };
     park(ids[0], 0);
     park(ids[1], 100);
-    run(g, MAX_ROUND_MS + TICK_MS * 2);
-    expect(g.phase).toBe('roundover');
-    expect(g.roundResult!.winner).toBe(ids[0]);
+    // under the old floor of 240 neither could ever leave, and the sixty-second clock handed the
+    // round over with nobody out. The ring closes past that now and puts one of them out itself.
+    const took = runUntil(g, () => g.phase === 'roundover', 90_000);
+    expect(w.bodies.filter((b) => !b.alive).length).toBe(1); // somebody actually went out
+    expect(g.roundResult!.winner).toBe(ids[0]); // and it was the one holding the middle
+    expect(took).toBeLessThan(60_000); // decided inside the old limit, by the ring
   });
 
   it('a mid-round arrival watches, then gets a body next round', () => {
