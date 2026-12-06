@@ -57,7 +57,3 @@ assets.
 snapshot rate and size. `scripts/lagcheck.mjs` plays the real page on a pretend slow line and
 reports how often the body had to be put back. Add `?debug` to the page's address to get the ring
 as the page sees it on `window.shove`.
-
-## License
-
-MIT

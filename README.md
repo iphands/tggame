@@ -105,3 +105,7 @@ Hilder Beast and Shove also have `scripts/lagcheck.mjs`, which plays the real pa
 Chrome on the pretend line. Private test servers belong on `PORT=18xxx`;
 `./scripts/kill-test-leftovers.sh` clears those, the test drivers and lagcheck's headless Chrome
 (`-n` lists first).
+
+## License
+
+MIT — see [LICENSE](LICENSE).

@@ -222,7 +222,3 @@ different server, add `?ws=ws://host:port` to the URL.
 - `PORT`: listen port (default `8090`)
 - `STATIC_DIR`: built client directory (default `client/dist`)
 - `GET /health` returns `{ ok, phase, players, bots }`
-
-## License
-
-MIT

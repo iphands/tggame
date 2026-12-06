@@ -271,7 +271,3 @@ different server, add `?ws=ws://host:port` to the URL.
 - `STATIC_DIR`: built client directory (default `client/dist`)
 - `RECORDS_FILE`: where the best times are kept (default `records.json`, relative to the server's working directory)
 - `GET /health` returns `{ ok, phase, players, bots }`
-
-## License
-
-MIT
