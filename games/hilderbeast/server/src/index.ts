@@ -2,23 +2,19 @@
 import { WebSocket } from 'ws';
 import { createGameServer, pingOf } from '@tggame/base/server/http';
 import { fixedLoop } from '@tggame/base/server/loop';
-import { abandonWatch, pump, reclaimSeat, send as sendJson, sendEnvelope, type Peer as BasePeer } from '@tggame/base/server/peers';
+import { pump } from '@tggame/base/server/peers';
+import { handleJoin, handleLobby, makeSync, partyHealth, type PartyPeer } from '@tggame/base/party/server';
 import { Game } from './game.js';
 import { stampOf } from '@tggame/base/shared/stamp';
-import { isClientMessage, type ClientMessage, type ServerMessage } from '../../shared/src/protocol.js';
+import { isClientMessage, type ClientMessage } from '../../shared/src/protocol.js';
 import { MAX_PLAYERS, MAX_PAYLOAD_BYTES, SNAP_EVERY_TICKS } from '../../shared/src/constants.js';
 
 const PORT = Number(process.env.PORT ?? 8097);
 /** Max messages a socket may send per second before extras are dropped. */
 const MSG_BUDGET_PER_SEC = 120;
 
-type Peer = BasePeer & {
-  /** Last state sent, so unchanged state is not resent. */
-  lastState: string;
-};
-
 const game = new Game();
-const peers = new Map<WebSocket, Peer>();
+const peers = new Map<WebSocket, PartyPeer>();
 
 const { wss, listen } = createGameServer({
   title: 'Hilder Beast',
@@ -27,24 +23,12 @@ const { wss, listen } = createGameServer({
   bg: '#1d1a2b',
   fg: '#f4ecd8',
   maxPayload: MAX_PAYLOAD_BYTES,
-  health: () => ({ phase: game.phase, players: game.players.size, bots: game.botCount(), capacity: MAX_PLAYERS }),
+  health: partyHealth(game, MAX_PLAYERS),
 });
 
-const send: (ws: WebSocket, msg: ServerMessage) => void = sendJson;
-
-function handle(ws: WebSocket, peer: Peer, msg: ClientMessage): void {
+function handle(ws: WebSocket, peer: PartyPeer, msg: ClientMessage): void {
   if (msg.type === 'join') {
-    if (peer.id) game.drop(peer.id); // one identity per socket
-    peer.id = null;
-    const joined = game.join(msg.name, msg.token, msg.watch);
-    if (joined === 'full') {
-      send(ws, { type: 'full' });
-      return;
-    }
-    reclaimSeat(peers, peer, joined.id);
-    peer.id = joined.id;
-    peer.lastState = '';
-    send(ws, { type: 'welcome', selfId: joined.id, token: joined.token });
+    handleJoin(game, ws, peers, peer, msg);
     return;
   }
 
@@ -54,54 +38,18 @@ function handle(ws: WebSocket, peer: Peer, msg: ClientMessage): void {
     case 'in':
       game.input(id, msg.x, msg.y, msg.b === 1, msg.a === 1, stampOf(msg));
       break;
-    case 'watch':
-      game.watch(id, msg.on);
-      break;
-    case 'rename':
-      game.rename(id, msg.name);
-      break;
-    case 'leave':
-      game.leave(id);
-      peer.id = null;
-      break;
-    case 'addBot':
-      game.addBot(id);
-      break;
-    case 'removeBot':
-      game.removeBot(id);
-      break;
     case 'settings':
       game.configure(id, msg.mode, msg.map, msg.speed);
       break;
-    case 'start':
-      game.start(id);
-      break;
-    case 'again':
-      game.again(id);
-      break;
-    case 'abort':
-      game.abort(id);
-      break;
+    default:
+      handleLobby(game, peer, msg);
   }
 }
 
 /** Send each joined socket the game state, if it changed. */
-function sync(): void {
-  for (const [ws, peer] of peers) {
-    if (!peer.id || ws.readyState !== WebSocket.OPEN) continue;
-    const state = JSON.stringify(game.viewFor(peer.id));
-    if (state !== peer.lastState) {
-      peer.lastState = state;
-      sendEnvelope(ws, 'state', state);
-    }
-  }
-  watchAbandoned();
-}
+const sync = makeSync(game, peers);
 
-// An abandoned table (everyone closed the tab) must not strand the next visitor in a dead game.
-const watchAbandoned = abandonWatch(game);
-
-pump<ClientMessage, Peer>(wss, {
+pump<ClientMessage, PartyPeer>(wss, {
   peers,
   budgetPerSec: MSG_BUDGET_PER_SEC,
   isMessage: isClientMessage,
