@@ -15,7 +15,7 @@ import {
 } from '../../shared/src/constants.js';
 import type { Phase, PlayerStats, PlayerView, ResultView, RoundResult, StateView } from '../../shared/src/types.js';
 import type { SnapMessage } from '../../shared/src/protocol.js';
-import { Roster, type Joined, type Seated } from '@tggame/base/party/roster';
+import { Roster, seatView, type Joined, type Seated } from '@tggame/base/party/roster';
 import { MAX_CATCH_UP_MS } from '@tggame/base/shared/loop';
 import { botThink } from './bots.js';
 import { BOT_NAMES } from './names.js';
@@ -237,16 +237,7 @@ export class Game extends Roster<Player> {
   // ---- what goes over the wire
 
   viewFor(id: string): StateView {
-    const players: PlayerView[] = [...this.players.values()].map((p) => ({
-      id: p.id,
-      name: p.name,
-      color: p.color,
-      bot: p.bot,
-      connected: p.connected,
-      spectator: p.spectator,
-      watcher: p.watcher,
-      wins: this.wins.get(p.id) ?? 0,
-    }));
+    const players: PlayerView[] = [...this.players.values()].map((p) => ({ ...seatView(p), wins: this.wins.get(p.id) ?? 0 }));
     return {
       game: this.gameNo,
       phase: this.phase,

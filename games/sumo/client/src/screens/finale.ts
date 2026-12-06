@@ -2,17 +2,9 @@ import { ROUNDS_TO_WIN } from '../../../shared/src/constants';
 import { h } from '@tggame/base/client/dom';
 import { confetti } from '@tggame/base/client/fx';
 import { sfx } from '../audio';
-import { finaleBar } from '@tggame/base/party/finale';
+import { finaleBar, most } from '@tggame/base/party/finale';
 import { isHost, nameOf, send, store } from '../store';
-import type { Standing } from '../../../shared/src/types';
 import { pips, type Screen } from './index';
-
-/** The player with the most of something, if anybody has any and nobody ties. */
-function most(standings: Standing[], of: (s: Standing) => number): string | null {
-  const top = Math.max(0, ...standings.map(of));
-  const who = standings.filter((s) => of(s) === top);
-  return top > 0 && who.length === 1 ? who[0].id : null;
-}
 
 /** The champion, and how the whole match went. */
 export function finaleScreen(): Screen {
