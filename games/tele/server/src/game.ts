@@ -9,7 +9,7 @@ import { bookHeldBy, passingSteps, turnCount, turnKind } from '../../shared/src/
 import { heartKey } from '../../shared/src/awards.js';
 import { WORDS } from '../../shared/src/words.js';
 import type { Heckle, Order, Page, PageRef, Phase, PlayerView, Settings, StateView, Task } from '../../shared/src/types.js';
-import { Roster, shuffle, type Joined, type Seated } from '@tggame/base/party/roster';
+import { Roster, seatView, shuffle, type Joined, type Seated } from '@tggame/base/party/roster';
 import { BOT_NAMES, botDoodle, botGuess, type Rng } from './bots.js';
 import { pick } from '@tggame/base/shared/rng';
 
@@ -234,13 +234,7 @@ export class Game extends Roster<Player> {
     const players: PlayerView[] = [...this.players.values()].map((p) => {
       const s = this.seatOf(p.id);
       return {
-        id: p.id,
-        name: p.name,
-        color: p.color,
-        bot: p.bot,
-        connected: p.connected,
-        spectator: p.spectator,
-        watcher: p.watcher,
+        ...seatView(p),
         done: inTurn && s >= 0 && this.pending[s] !== null,
       };
     });

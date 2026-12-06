@@ -5,7 +5,7 @@ import { partyStore } from '@tggame/base/party/store';
 import { getItem, setItem, savedBits } from '@tggame/base/client/storage';
 
 /** Everything the client knows. Screens read this and re-render when `main.ts` says so. */
-export const { store, wire, send, refresh, player, me, nameOf, isHost } = partyStore<StateView, PlayerView, Task, ClientMessage>()({
+export const { store, wire, send, refresh, player, me, nameOf, isHost, isSeated } = partyStore<StateView, PlayerView, Task, ClientMessage>()({
   /** Revealed pages, by book then page index. */
   books: new Map<number, Page[]>(),
   /** Game number the cached pages belong to. */
@@ -38,8 +38,6 @@ export function taskArrived(task: Task | null): void {
   if (JSON.stringify(task) === handedIn.task) send(handedIn.msg);
   else handedIn = null;
 }
-
-export const isSeated = (): boolean => !!me() && !me()!.spectator;
 
 /** Small persisted bits. */
 export const saved = { ...savedBits('dt'), draft: () => getItem('dt-draft'), setDraft: (v: string | null) => setItem('dt-draft', v) };
