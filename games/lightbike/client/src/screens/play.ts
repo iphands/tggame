@@ -468,7 +468,8 @@ export function playScreen(): Screen {
 
   function frame(now: number): void {
     raf = requestAnimationFrame(frame);
-    const dt = Math.min(0.1, (now - last) / 1000);
+    const rawMs = now - last;
+    const dt = Math.min(0.1, rawMs / 1000);
     last = now;
     const cw = el.clientWidth;
     const ch = el.clientHeight;
@@ -483,7 +484,7 @@ export function playScreen(): Screen {
     shown = live.frame(now, clock.rtt);
     if (netMeterShown()) {
       const n = live.net;
-      setNetExtra('fps', fpsLine(dt * 1000));
+      setNetExtra('fps', fpsLine(rawMs));
       setNetExtra('lead', `${n.leadMs.toFixed(0)} ms · put back ${n.corrections}× (last ${n.lastCells.toFixed(1)}, worst ${n.worstCells.toFixed(1)} cells)`);
     }
     skidding(now);

@@ -496,7 +496,8 @@ export function playScreen(): Screen {
 
   function frame(now: number): void {
     raf = requestAnimationFrame(guarded);
-    const dt = Math.min(0.1, (now - last) / 1000);
+    const rawMs = now - last;
+    const dt = Math.min(0.1, rawMs / 1000);
     last = now;
     const cw = el.clientWidth;
     const ch = el.clientHeight;
@@ -508,7 +509,7 @@ export function playScreen(): Screen {
     }
     view.cw = cw;
     view.ch = ch;
-    if (netMeterShown()) setNetExtra('fps', fpsLine(dt * 1000));
+    if (netMeterShown()) setNetExtra('fps', fpsLine(rawMs));
     // the whole ring always fits: nobody is ever off the screen
     view.scale = Math.min(cw, ch) / (2 * (RING_R + EDGE_VIEW));
     bodies = bodiesNow(now);

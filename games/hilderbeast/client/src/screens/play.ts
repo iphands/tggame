@@ -843,7 +843,8 @@ export function playScreen(): Screen {
 
   function frame(now: number): void {
     raf = requestAnimationFrame(frame);
-    const dt = Math.min(0.1, (now - last) / 1000);
+    const rawMs = now - last;
+    const dt = Math.min(0.1, rawMs / 1000);
     last = now;
     const cw = el.clientWidth;
     const ch = el.clientHeight;
@@ -855,7 +856,7 @@ export function playScreen(): Screen {
     }
     view.cw = cw;
     view.ch = ch;
-    if (netMeterShown()) setNetExtra('fps', fpsLine(dt * 1000));
+    if (netMeterShown()) setNetExtra('fps', fpsLine(rawMs));
     bodies = bodiesNow(now);
     feel(now, dt);
     steer(now);
