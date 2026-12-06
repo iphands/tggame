@@ -1,7 +1,7 @@
 {
   "name": "last-survivor-run",
   "version": "0.1.0",
-  "description": "Multiplayer 2D arena platformer - last survivor wins",
+  "description": "Multiplayer 2D co-op runner - jump the pits, break the gates together, first across the finish line wins",
   "type": "module",
   "private": true,
   "scripts": {
