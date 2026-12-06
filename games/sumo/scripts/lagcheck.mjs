@@ -43,6 +43,8 @@ const LOOK = `(() => {
 
 // which rule to play under: the page joins first, so it is the host and the lobby is its to set
 const mode = process.env.KNOCKBACK ?? '';
+/** The page expression picking the host's button for a rule. */
+const kbPick = (kb) => `b.dataset.kb === ${JSON.stringify(kb)}`;
 
 await lagcheck({
   name: 'sumo',
@@ -52,10 +54,14 @@ await lagcheck({
   setup: mode
     ? async (page) => {
         for (let i = 0; i < 10; i++) {
-          if (await page.click(`(b) => b.dataset.kb === ${JSON.stringify(mode)}`)) return;
-          await page.sleep(300); // the lobby takes a moment to come up
+          if (await page.click(`(b) => ${kbPick(mode)}`)) {
+            // and the server has it: the button it lit up is the one the state says
+            const lit = await page.js(`(() => { const b = document.querySelector('button[data-kb=${JSON.stringify(mode)}]'); return !!b && b.classList.contains('primary'); })()`);
+            if (lit) return;
+          }
+          await page.sleep(300); // the lobby takes a moment to come down a slow line
         }
-        throw new Error(`lagcheck: no ${mode} button in the lobby`);
+        throw new Error(`lagcheck: the ${mode} rule did not take`);
       }
     : undefined,
 });
