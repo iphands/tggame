@@ -94,53 +94,22 @@ export class Game extends Table<Player, Act> {
 
   /** Do the stamped commands whose tick has come. */
   private applyDue(): void {
-    for (const [id, line] of this.lines) {
-      const p = this.w.players.get(id);
-      while (line.queue.length && line.queue[0].tick <= this.tick) {
-        const q = line.queue.shift()!;
-        line.ack = q.seq;
-        if (!p) continue;
-        const playing = this.w.phase === 'playing';
-        if (typeof q.act === 'object') applyInput(p, q.act);
-        else if (q.act === 'drop') {
-          if (playing || this.w.phase === 'ended') tryDrop(this.w, p);
-        } else if (q.act === 'shoot') {
-          if (playing) pressFire(this.w, p);
-        } else if (playing) releaseFire(this.w, p);
-      }
-    }
+    this.runDue((p, act) => {
+      const playing = this.w.phase === 'playing';
+      if (typeof act === 'object') applyInput(p, act);
+      else if (act === 'drop') {
+        if (playing || this.w.phase === 'ended') tryDrop(this.w, p);
+      } else if (act === 'shoot') {
+        if (playing) pressFire(this.w, p);
+      } else if (playing) releaseFire(this.w, p);
+    });
   }
 
   /** What only this player is sent about their own fighter (see `SelfState`). */
   selfState(id: string | null): SelfState | null {
     const p = id ? this.w.players.get(id) : undefined;
     if (!p) return null;
-    const line = this.lines.get(p.id);
-    const slack = line?.slack ?? null;
-    if (line) line.slack = null;
-    return {
-      ack: line?.ack ?? 0,
-      slack,
-      t: this.w.t,
-      x: p.x,
-      y: p.y,
-      vx: p.vx,
-      vy: p.vy,
-      face: p.face,
-      grounded: p.grounded,
-      platIdx: p.platIdx,
-      coyoteMs: p.coyoteMs,
-      jumpBufferMs: p.jumpBufferMs,
-      prevJump: p.prevJump,
-      cuttable: p.cuttable,
-      airJumpsLeft: p.airJumpsLeft,
-      dropFrom: p.dropFrom,
-      dropUntil: p.dropUntil,
-      prevBottom: p.prevBottom,
-      launchUntil: p.launchUntil,
-      boostUntil: p.boostUntil,
-      input: p.input,
-    };
+    return this.selfStateOf(p);
   }
 
   /** Pull the trigger. Stamped, it fires on its tick: from where the shooter drew themself. */
