@@ -2,17 +2,9 @@ import { h } from '@tggame/base/client/dom';
 import { confetti } from '@tggame/base/client/fx';
 import { TIER_NAMES } from '../art';
 import { sfx } from '../audio';
-import { finaleBar } from '@tggame/base/party/finale';
+import { finaleBar, most } from '@tggame/base/party/finale';
 import { isHost, nameOf, send, store } from '../store';
-import type { PlayerStats } from '../../../shared/src/types';
 import { starText, type Screen } from './index';
-
-/** The player with the most of something, if anybody has any and nobody ties. */
-function most(stats: PlayerStats[], of: (s: PlayerStats) => number): string | null {
-  const top = Math.max(0, ...stats.map(of));
-  const who = stats.filter((s) => of(s) === top);
-  return top > 0 && who.length === 1 ? who[0].id : null;
-}
 
 /** How the run went for the team, and who did what. There is no winner: everybody is on one side. */
 export function finaleScreen(): Screen {

@@ -23,7 +23,7 @@ import {
 } from '../../shared/src/constants.js';
 import type { CourseMessage, SnapMessage } from '../../shared/src/protocol.js';
 import type { Bites, ClearedView, CourseTally, Difficulty, Phase, PlayerStats, PlayerView, ResultView, Settings, StateView } from '../../shared/src/types.js';
-import { Roster, type Joined, type Seated } from '@tggame/base/party/roster';
+import { Roster, seatView, type Joined, type Seated } from '@tggame/base/party/roster';
 import { BOT_NAMES, botAim, type Rng } from './bots.js';
 import { makeCourse } from './course.js';
 import { World } from './world.js';
@@ -271,15 +271,7 @@ export class Game extends Roster<Player> {
   // ---- what goes over the wire
 
   viewFor(id: string): StateView {
-    const players: PlayerView[] = [...this.players.values()].map((p) => ({
-      id: p.id,
-      name: p.name,
-      color: p.color,
-      bot: p.bot,
-      connected: p.connected,
-      spectator: p.spectator,
-      watcher: p.watcher,
-    }));
+    const players: PlayerView[] = [...this.players.values()].map(seatView);
     return {
       game: this.gameNo,
       phase: this.phase,
