@@ -21,6 +21,14 @@ describe('createFpsLine', () => {
     expect(line(0)).toBe('30 fps · 33.4 ms');
   });
 
+  it('reads a stall as a stall, not as a frame rate', () => {
+    const line = createFpsLine();
+    line(100);
+    expect(line(100)).toBe('10 fps · 100.0 ms');
+    expect(line(9000)).toBe('10 fps · 100.0 ms'); // a hidden tab's gap does not move the reading
+    expect(line(50)).toBe('10 fps · 97.5 ms'); // and the frames after it still count
+  });
+
   it('keeps its own count per screen', () => {
     const a = createFpsLine();
     const b = createFpsLine();
