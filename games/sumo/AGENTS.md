@@ -14,7 +14,7 @@ loop come from `slurp/` and `lightbike/`. Shared code is imported from `@tggame/
 | `server/src/world.ts` | one round: bodies, bumps, power-ups, falls, the rim holding bodies in |
 | `server/src/game.ts` | `Game extends Roster`: phases, rounds, the closing ring, stats, views, snapshots |
 | `server/src/bots.ts` | `botThink`; also steers a human's body while they are disconnected |
-| `server/src/index.ts` | sockets, `sync()` for state, the tick loop and `broadcast()` for snapshots |
+| `server/src/index.ts` | the `serveParty` wiring (own messages, the busy list), the tick loop and `broadcast()` for snapshots |
 | `client/src/live.ts` | the ring as the client knows it, fed by `snap`; not in the store |
 | `client/src/screens/play.ts` | canvas, camera, own-body prediction, HUD, the frame loop |
 | `client/src/predict.ts` | our body carried forward from a snapshot through the aims and dashes sent since |
@@ -51,8 +51,8 @@ loop come from `slurp/` and `lightbike/`. Shared code is imported from `@tggame/
 
 1. Add it to `ClientMessage` and `isClientMessage` in `shared/src/protocol.ts`.
 2. Add a method on `Game` that checks who and which phase.
-3. Dispatch it in `handle()` in `server/src/index.ts`. If it is sent many times a second, add it
-   to the messages that skip `sync()`.
+3. Dispatch it in the `own` handler in `server/src/index.ts`. If it is sent many times a second,
+   add it to the `busy` list that skips `sync()`.
 4. Send it from the client with `send()`.
 5. Test it in `tests/protocol.test.ts` and `tests/game.test.ts`.
 
