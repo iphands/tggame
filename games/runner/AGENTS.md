@@ -65,7 +65,7 @@ client/src/audio.ts      WebAudio synthesized sfx (play('hit') etc.), mute persi
 client/src/art/          color helpers, sprites.ts (boxes, gate, finish line; the fighter sheets, items and fx textures are base's), themes.ts (backdrops, layers, platforms)
 client/src/view/         LevelView (course pieces near the screen), FighterView, Hud, Particles
 client/src/scenes/       Boot (bake textures) → Lobby (live course preview) → Arena (render + input + fx + camera)
-                         HudScene: HUD overlay launched by Arena (unzoomed); shares `view` (visible world rect)
+                         HudScene: base's HUD-scene kit with this game's cards; shares `view` (visible world rect)
 client/src/fullscreen.ts Fullscreen API / standalone detection; manifest in client/public/
 scripts/make-icons.mjs   generates client/public/icons/*.png (gitignored) before dev/build
 scripts/bot-run.ts       dev tool: bots run every course offline (course tuning)
