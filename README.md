@@ -1,7 +1,22 @@
-# tggame
+<img src="assets/readme-hero.svg" alt="tggame — multiplayer browser games for phones and laptops on the same Wi-Fi" width="1200">
 
-Multiplayer browser games for phones and laptops on the same Wi-Fi, plus a landing page that
-lists them all.
+## What is this
+
+Party and arena games you play together on the same Wi-Fi: everyone opens one address on their own
+phone or laptop, picks a game, and plays. No accounts, no downloads, no matchmaking — the landing
+page lists everything and each game lives at `/play/<name>/`.
+
+```sh
+./build   # every game → one image
+./run     # → http://localhost:8081
+```
+
+Docker or podman · only port 8081 leaves the container · `PORT=… ./run` to change it.
+
+Last Survivor Arena · Last Survivor Run · Doodle Telephone · Drawlink · Spoons · Slurp ·
+Lightbikes · Hilder Beast · Draw by Number · Shove
+
+---
 
 | Directory | What | Port |
 |---|---|---|
@@ -15,6 +30,7 @@ lists them all.
 | `games/lightbike` | Lightbikes | 8096 |
 | `games/hilderbeast` | Hilder Beast | 8097 |
 | `games/drawbynum` | Draw by Number (one player) | 8098 |
+| `games/sumo` | Shove | 8099 |
 
 `games/` holds the games; `base/` holds the code they share (servers, clients, drawing,
 platformer core, styles); see `base/README.md`. The repo is one npm workspace: `base`, `main` and
