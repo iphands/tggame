@@ -58,12 +58,19 @@
     </div>
 
     <!-- Puts the console on the screen: an old browser (a TV, say) has no developer tools, so any
-         error this page hits is shown as a banner instead. ES5 on purpose: it has to parse even
-         where the game bundle does not. Plus polyfills for APIs that engine may lack. -->
+         error this page hits is shown as a banner instead. The DEBUG switch beside the Game Night
+         chip (or ?debug=1 in the address) turns on posting every trapped error to this site's own
+         /__errors, where the server keeps it in its log — that is how a page far from a keyboard
+         gets debugged. ES5 on purpose: it has to parse even where the game bundle does not. Plus
+         polyfills for APIs that engine may lack. -->
     <script>
       (function () {
         var LOG = 'page-error-log';
+        var DBG_KEY = 'page-error-debug';
+        var MAX_POSTS = 40;
         var errs = [];
+        var posted = 0;
+        var lastPost = { text: '', at: 0 };
         function banner() {
           var el = document.getElementById('page-error');
           if (!el) {
@@ -94,15 +101,59 @@
             /* private mode: forget as we go */
           }
         }
+        // debug mode: every error trapped is posted to the site's own endpoint, where the server
+        // keeps it in its log
+        function debugOn() {
+          try {
+            return localStorage.getItem(DBG_KEY) === '1';
+          } catch (e) {
+            return false;
+          }
+        }
+        function send(text) {
+          if (posted >= MAX_POSTS) return;
+          // the same error every frame is not news every frame
+          if (text === lastPost.text && Date.now() - lastPost.at < 5000) return;
+          lastPost = { text: text, at: Date.now() };
+          posted += 1;
+          try {
+            var xhr = new XMLHttpRequest();
+            xhr.open('POST', '/__errors', true);
+            xhr.setRequestHeader('content-type', 'text/plain');
+            xhr.send(JSON.stringify({ at: new Date().toISOString(), page: location.href, ua: navigator.userAgent, text: text }));
+          } catch (e) {
+            /* the log is a nicety: never let it break the page */
+          }
+        }
         function report(text) {
           console.error(text);
           errs.push(text);
           if (errs.length > 6) errs = errs.slice(-6);
           saveLog();
           banner().textContent = errs.join('\n');
+          if (debugOn()) send(text);
         }
         // the game code reports through here too (its frame guard), so its words land in the same log
         window.reportPageError = report;
+        // the DEBUG switch talks through here: ask it, set it, and when it goes on, send whatever
+        // the page already trapped
+        window.pageErrorDebug = function (on) {
+          if (on === undefined) return debugOn();
+          try {
+            localStorage.setItem(DBG_KEY, on ? '1' : '0');
+          } catch (e) {
+            /* private mode: this page only */
+          }
+          if (on) for (var i = 0; i < errs.length; i++) send(errs[i]);
+          return debugOn();
+        };
+        // ?debug=1 / ?debug=0 flip the switch for this device without pressing anything
+        try {
+          var dm = location.search.match(/[?&]debug=([^&]*)/);
+          if (dm) localStorage.setItem(DBG_KEY, dm[1] === '1' ? '1' : '0');
+        } catch (e) {
+          /* private mode */
+        }
         // a masked message hides the detail, but the Error object often still carries it
         function detail(err) {
           if (!err) return '';
