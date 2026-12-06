@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BUMPER_BASE, COUNTDOWN_MS, KO_BEAT_MS, RING_R, ROUND_END_MS, ROUNDS_TO_WIN, TICK_MS } from '../shared/src/constants';
+import { BUMPER_BASE, COUNTDOWN_MS, KO_BEAT_MS, MAX_PLAYERS, RING_R, ROUND_END_MS, ROUNDS_TO_WIN, TICK_MS } from '../shared/src/constants';
 import { join, run, runUntil, started, table } from './helpers';
 
 /** Put a body past the rim and let one tick decide it. */
@@ -130,6 +130,75 @@ describe('the match', () => {
     expect(g.phase).toBe('countdown');
     expect(g.players.get(late.id)!.spectator).toBe(false);
     expect(g.world!.body(late.id)).toBeDefined();
+  });
+
+  it('a human joining a full table mid-match shoves a Rival out to make room', () => {
+    const { g, ids } = table(MAX_PLAYERS - 1); // seven humans
+    g.addBot(ids[0]); // the eighth seat is a Rival: the table is full
+    g.start(ids[0]);
+    run(g, COUNTDOWN_MS + TICK_MS);
+    expect(g.phase).toBe('play');
+    const bot = [...g.players.values()].find((p) => p.bot)!;
+    const late = join(g, 'Late');
+    expect(g.players.has(bot.id)).toBe(false); // the Rival is out
+    expect(g.world!.body(bot.id)).toBeUndefined(); // and its body has left the ring
+    expect(g.players.get(late.id)!.spectator).toBe(true); // the newcomer watches this round
+    for (const id of ids.slice(0, MAX_PLAYERS - 2)) out(g, id); // six of the seven left in the ring
+    beat(g);
+    expect(g.phase).toBe('roundover');
+    expect(g.roundResult!.winner).toBe(ids[MAX_PLAYERS - 2]);
+    run(g, ROUND_END_MS + TICK_MS);
+    expect(g.phase).toBe('countdown');
+    expect(g.roundNo).toBe(2);
+    expect(g.players.get(late.id)!.spectator).toBe(false); // the newcomer took the Rival's seat
+    expect(g.world!.body(late.id)).toBeDefined(); // and has a body in the ring
+    expect(g.stats.get(late.id)).toMatchObject({ kos: 0, falls: 0, powers: 0 }); // with no knockouts yet
+  });
+
+  it('a full table of humans keeps every seat, and the newcomer waits it out', () => {
+    const { g, ids } = table(MAX_PLAYERS);
+    g.start(ids[0]);
+    run(g, COUNTDOWN_MS + TICK_MS);
+    const late = join(g, 'Late');
+    expect(g.players.size).toBe(MAX_PLAYERS + 1); // nobody was shoved out
+    expect(g.players.get(late.id)!.spectator).toBe(true);
+    for (const id of ids.slice(0, MAX_PLAYERS - 1)) out(g, id); // seven of the eight
+    beat(g);
+    expect(g.phase).toBe('roundover');
+    run(g, ROUND_END_MS + TICK_MS);
+    expect(g.phase).toBe('countdown');
+    expect(g.players.get(late.id)!.spectator).toBe(true); // still waiting: every seat is a human
+  });
+
+  it('a watcher joining a full table shoves nobody', () => {
+    const { g, ids } = table(MAX_PLAYERS - 1);
+    g.addBot(ids[0]);
+    g.start(ids[0]);
+    run(g, COUNTDOWN_MS + TICK_MS);
+    const bot = [...g.players.values()].find((p) => p.bot)!;
+    const tv = g.join('TV', undefined, true);
+    if (typeof tv === 'string') throw new Error('the TV was refused');
+    expect(g.players.has(bot.id)).toBe(true); // the Rival keeps its seat
+    expect(g.players.get(tv.id)!.spectator).toBe(true);
+    expect(g.players.get(tv.id)!.watcher).toBe(true);
+  });
+
+  it('shoving the last Rival out decides the round on the spot', () => {
+    const { g, ids } = table(MAX_PLAYERS - 1);
+    g.addBot(ids[0]);
+    g.start(ids[0]);
+    run(g, COUNTDOWN_MS + TICK_MS);
+    const bot = [...g.players.values()].find((p) => p.bot)!;
+    for (const id of ids.slice(0, MAX_PLAYERS - 2)) out(g, id); // the round narrows to a human and the Rival
+    expect(g.world!.body(bot.id)!.alive).toBe(true);
+    const last = ids[MAX_PLAYERS - 2];
+    expect(g.world!.body(last)!.alive).toBe(true);
+    const late = join(g, 'Late');
+    expect(g.players.has(bot.id)).toBe(false);
+    expect(g.phase).toBe('roundover'); // the eviction decided the round, not a shove
+    expect(g.roundResult!.winner).toBe(last);
+    expect(g.wins.get(last)).toBe(1);
+    expect(g.players.get(late.id)!.spectator).toBe(true); // the newcomer waits for the next round
   });
 
   it('a dropped socket keeps its seat and its body', () => {

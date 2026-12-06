@@ -88,11 +88,27 @@ export class Game extends Roster<Player> {
   join(rawName: unknown, token: string | undefined, watch = false): JoinResult {
     const back = this.resume(token, watch);
     if (back) return back;
+    this.makeRoom(watch);
     if (this.players.size >= MAX_PEOPLE) return 'full';
     // mid-round arrivals watch until the next round
     const player: Player = this.newSeat(rawName, 'Shover', this.phase === 'lobby', watch);
     this.players.set(player.id, player);
     return { id: player.id, token: player.token, resumed: false };
+  }
+
+  /**
+   * A human joining mid-match should not be left waiting behind a bot: when every seat is taken, the
+   * last bot is shoved out to free one, so `promote` can seat the newcomer at the next round. The
+   * newcomer still watches until then — this only makes the seat available. A watcher (a TV) never
+   * takes a seat, the lobby is `Roster.bumpBot`'s job, and the finale is over, so none of those
+   * evict anyone here.
+   */
+  private makeRoom(watch: boolean): void {
+    if (watch) return;
+    if (this.phase !== 'countdown' && this.phase !== 'play' && this.phase !== 'roundover') return;
+    if (this.participants().length < MAX_PLAYERS) return;
+    const bot = [...this.players.values()].reverse().find((p) => p.bot);
+    if (bot) this.remove(bot.id);
   }
 
   /** Socket closed. A body in a running round is kept for a reconnect (and steered meanwhile). */
