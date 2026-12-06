@@ -38,6 +38,14 @@ export const sfx = {
   },
   /** A power-up appeared on the ring. */
   spawn: (): void => tone('sine', 300, 520, 0.08, 0.14),
+  /** A bumper fired: a rising boing, louder the harder the pop. */
+  bumper: (speed: number, mine: boolean): void => {
+    const k = Math.min(1, speed / 900);
+    tone('sine', 150 + k * 90, 560, 0.11, 0.15 + k * 0.2 + (mine ? 0.1 : 0));
+    noise(0.05, 0.07 + k * 0.1, 1600, 500);
+  },
+  /** A bumper dropped onto the ring. */
+  bumperUp: (): void => tone('sine', 460, 200, 0.09, 0.13),
   /** The countdown. */
   count: cues.count,
   go: cues.go,

@@ -3,9 +3,9 @@ import { clock as netClock } from '@tggame/base/client/clock';
 import { h } from '@tggame/base/client/dom';
 import { lerp } from '@tggame/base/client/interp';
 import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
-import { AIM_LEASH, ARENA, BODY_R, DASH_CD_MS, FLAG_FEATHER, FLAG_GREASE, FLAG_HEAVY, FLAG_OVER, KNOCKBACK_LABEL, RING_R, ROUNDS_TO_WIN } from '../../../shared/src/constants';
+import { AIM_LEASH, ARENA, BODY_R, BUMPER_R, DASH_CD_MS, FLAG_FEATHER, FLAG_GREASE, FLAG_HEAVY, FLAG_OVER, KNOCKBACK_LABEL, RING_R, ROUNDS_TO_WIN } from '../../../shared/src/constants';
 import { applyDash, bodyRadius, dashMult, stepBody } from '../../../shared/src/sim';
-import { EARTH, POWER_NAMES, drawArena, drawBody, drawPower } from '../art';
+import { EARTH, POWER_NAMES, PAPER, SUN, drawArena, drawBody, drawBumper, drawPower } from '../art';
 import { buzz, sfx } from '../audio';
 import { createInput, type AimView } from '../input';
 import { makeOut, outFrame, type OutInstance } from '../outs';
@@ -62,6 +62,8 @@ export function playScreen(): Screen {
   let selfFlags = 0;
   let bodies: BodyView[] = [];
   const pulses = new Map<string, number>();
+  /** When each bumper last fired, for its flash. */
+  const bumperHits = new Map<number, number>();
   const sparks: Spark[] = [];
   const floats: Float[] = [];
   const outs: Out[] = [];
@@ -119,6 +121,20 @@ export function playScreen(): Screen {
       if (mine(e.id)) {
         buzz(40);
         floats.push({ x: e.x, y: e.y, at: performance.now(), text: POWER_NAMES[e.power] ?? '' });
+      }
+    } else if (e.kind === 'bumperSpawn') {
+      sfx.bumperUp();
+    } else if (e.kind === 'bumperHit') {
+      bumperHits.set(e.id, performance.now());
+      const k = Math.min(1, e.speed / 900);
+      sfx.bumper(e.speed, mine(e.body));
+      if (mine(e.body)) buzz(Math.round(20 + k * 50));
+      // sparks off the dome
+      const n = 3 + Math.round(k * 5);
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const v = 90 + Math.random() * 140 * (0.5 + k);
+        sparks.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, at: performance.now(), color: Math.random() < 0.5 ? SUN : PAPER });
       }
     }
   }
@@ -240,6 +256,17 @@ export function playScreen(): Screen {
     const y0 = view.y - ch / 2 / scale;
     const y1 = view.y + ch / 2 / scale;
     drawArena(ctx, now, live.ringR || RING_R, x0, y0, x1, y1);
+
+    // the bumpers standing on the clay, each flashing when it fires
+    for (const b of live.bumpers.values()) {
+      const hitAt = bumperHits.get(b.id);
+      let hitAge = -1;
+      if (hitAt !== undefined) {
+        if (now - hitAt > 320) bumperHits.delete(b.id);
+        else hitAge = now - hitAt;
+      }
+      drawBumper(ctx, b.x, b.y, BUMPER_R, now, now - b.at, hitAge);
+    }
 
     // power-ups, each easing to where the server has it
     const ease = Math.min(1, dt * 22);

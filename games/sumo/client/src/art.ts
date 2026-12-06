@@ -409,6 +409,65 @@ function drawFlags(ctx: CanvasRenderingContext2D, r: number, flags: number, now:
   }
 }
 
+/**
+ * A pinball bumper standing on the clay: a dark base ring, a domed top and a bright cap.
+ * `age` is how long it has stood (it pops into being); `hitAge` is how long since it last fired
+ * (-1 for never): the dome flashes and a bright ring races outward from it.
+ */
+export function drawBumper(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, now: number, age: number, hitAge: number): void {
+  const PI2 = Math.PI * 2;
+  const grow = age < 220 ? 0.4 + 0.6 * (age / 220) : 1 + 0.02 * Math.sin(now / 320 + x * 0.03);
+  const flash = hitAge >= 0 && hitAge < 320 ? 1 - hitAge / 320 : 0;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(grow, grow);
+  // its shadow on the clay
+  ctx.beginPath();
+  ctx.ellipse(4, r * 0.32, r * 0.96, r * 0.32, 0, 0, PI2);
+  ctx.fillStyle = 'rgba(31,36,64,.25)';
+  ctx.fill();
+  // the base ring
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, PI2);
+  ctx.fillStyle = shade(HOT, 0.62);
+  ctx.fill();
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = INK;
+  ctx.stroke();
+  // the dome
+  const g = ctx.createRadialGradient(-r * 0.3, -r * 0.35, r * 0.12, 0, 0, r * 0.8);
+  g.addColorStop(0, shade(HOT, 1.45));
+  g.addColorStop(1, HOT);
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.78, 0, PI2);
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = INK;
+  ctx.stroke();
+  // the cap
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.3, 0, PI2);
+  ctx.fillStyle = SUN;
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = INK;
+  ctx.stroke();
+  // the pop: the dome flashes, and a bright ring races outward from it
+  if (flash > 0) {
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, PI2);
+    ctx.fillStyle = `rgba(255,246,232,${flash * 0.5})`;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 5 + (1 - flash) * 30, 0, PI2);
+    ctx.lineWidth = 7 * flash + 1;
+    ctx.strokeStyle = `rgba(255,246,232,${0.95 * flash})`;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 /** A power-up lying on the clay: a badge with its mark, bobbing gently. */
 export function drawPower(ctx: CanvasRenderingContext2D, kind: number, x: number, y: number, now: number, age: number): void {
   const bob = Math.sin(now / 300 + x * 0.05) * 3;
