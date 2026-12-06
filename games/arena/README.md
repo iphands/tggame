@@ -144,44 +144,50 @@ Pick the next arena in the lobby with ◀ ▶. Arenas rotate after every round.
 ## Architecture
 
 ```
-shared/src/constants.ts   ALL gameplay tuning (PHYS, COMBAT, MATCH, ITEMS, ARENA, colors, bot names)
-shared/src/levels.ts      the five arena definitions + platformPos()
-shared/src/types.ts       snapshot entity types (players, platforms, projectiles, crates, fx, feed, results)
-shared/src/protocol.ts    client/server messages + isClientMessage()
-server/src/index.ts       HTTP (static client, /health) + WebSocket + 60 Hz loop / 30 Hz broadcast (the shared `servePlatformer`)
-server/src/sim/game.ts    Game: roster, lobby → starting → playing → ended, stocks, KOs, snapshot
-server/src/sim/physics.ts movement, jumps, one-way landing, drop-through, ice, bounce pads
-server/src/sim/combat.ts  knockback, stomp, pistol/boomstick/bombs, explosions
-server/src/sim/items.ts   crate spawning, falling, pickup, item effects
-server/src/sim/platforms.ts moving + crumbling platforms, landing test
-server/src/sim/bots.ts    bot brains (targeting, edge safety, recovery, attacks)
-client/src/main.ts        bootstrap: Phaser game, join flow, touch wiring (the shared `startPlatformer`)
-client/src/net.ts         WebSocket client (reconnect, input de-dupe, origin-aware URL)
-client/src/interp.ts      snapshot buffer + server-clock sync for smooth interpolation
-client/src/store.ts       shared client state + fx queue
-client/src/lobby.ts       DOM: join screen, lobby panels, in-game buttons
-client/src/controls.ts    touch buttons + keyboard/touch merge
-client/src/audio.ts       WebAudio synthesized sound effects
-client/src/art/           procedural pixel-art fighters, items, themed backdrops + platforms
-client/src/view/          LevelView, FighterView, Hud, Particles
-client/src/fullscreen.ts  Fullscreen API + standalone (home-screen) detection
-client/public/            web app manifest (icons are generated into icons/)
-client/src/scenes/        Boot → Lobby (live arena preview) → Arena (+ Hud overlay scene)
-tests/                    vitest suites (tests/sim/* drive the Game directly)
+shared/src/constants.ts    ALL gameplay tuning (PHYS, COMBAT, MATCH, ITEMS, ARENA, colors, bot names)
+shared/src/levels.ts       the five arena definitions + platformPos()
+shared/src/types.ts        snapshot entity types (players, platforms, projectiles, crates, fx, feed, results)
+shared/src/protocol.ts     client/server messages + isClientMessage()
+shared/src/sim/model.ts    internal Player/Plat/Projectile/Crate/World types + reset helpers
+shared/src/sim/physics.ts  movement, jumps, one-way landing, drop-through, ice, bounce pads
+shared/src/sim/platforms.ts moving + crumbling platforms, landing test
+server/src/index.ts        HTTP (static client, /health) + WebSocket + 60 Hz loop / 30 Hz broadcast (the shared `servePlatformer`)
+server/src/sim/game.ts     Game: roster, lobby → starting → playing → ended, stocks, KOs, snapshot
+server/src/sim/combat.ts   knockback, stomp, pistol/boomstick/bombs, explosions
+server/src/sim/items.ts    crate spawning, falling, pickup, item effects
+server/src/sim/bots.ts     bot brains (targeting, edge safety, recovery, attacks)
+client/src/main.ts         bootstrap: Phaser game, join flow, touch wiring (the shared `startPlatformer`)
+client/src/net.ts          this game's WebSocket URL and client type (the socket itself is base's)
+client/src/predict.ts      our own fighter carried ahead of the snapshots
+client/src/store.ts        shared client state + fx queue
+client/src/lobby.ts        DOM: join screen, lobby panels, in-game buttons (the shared workings)
+client/src/art/sprites.ts  re-exports the shared fighter and item textures
+client/src/view/           LevelView, FighterView, Hud, Particles
+client/public/             web app manifest (icons are generated into icons/)
+client/src/scenes/         Boot → Lobby (live arena preview) → Arena (+ Hud overlay scene)
+tests/                     vitest suites (tests/sim/* drive the Game directly)
 ```
+
+The platformer's shared server, client, art, controls, audio, interpolation and fullscreen pieces
+live in `@tggame/base`; see `../../base/README.md`.
 
 ### Netcode
 
 The server is authoritative. It runs the simulation in **fixed 60 Hz ticks**,
 which makes it deterministic for a given seed and inputs. Every 2 ticks it
 broadcasts a full snapshot (30 Hz). Clients send held-button state when it
-changes, plus one-shot actions (`shoot`, `drop`).
+changes, plus one-shot actions (`shoot`, `drop`, `release`); those commands
+carry the server tick they are for, so a late one is done where the client
+did it.
 
-Clients draw about 75 ms behind the server clock and interpolate between
-snapshots by **server sim time**, so network jitter doesn't cause stutter.
-One-shot effects (hits, KOs, explosions…) are queued and played when the
-render clock reaches them, so sounds and particles line up with what's on
-screen.
+Your own fighter is predicted with the same `stepPlayer` the server runs: it
+is carried forward from the newest snapshot through the commands sent since.
+Other players are drawn about 75 ms behind the server clock and interpolated
+between snapshots by **server sim time**, so network jitter doesn't cause
+stutter. Hits, shoves and respawns are not predicted: the simulation takes
+the server's word at once and only the drawing eases across. One-shot effects
+(hits, KOs, explosions…) are queued and played when the render clock reaches
+them, so sounds and particles line up with what's on screen.
 
 ### Protocol (JSON, one message per WebSocket frame)
 
@@ -189,19 +195,21 @@ Client → server:
 
 | Message | Payload | Notes |
 | --- | --- | --- |
-| `join` | `name?` | Letters, digits, space, `-` and `_`; max 16 chars; de-duplicated |
-| `input` | `left`, `right`, `jump` | Held state; sent on change |
-| `shoot` / `drop` | — | One-shot actions; the server enforces cooldowns |
+| `join` | `name?`, `token?`, `watch?` | Sit down, reclaim a dropped seat, or join as a watching screen |
+| `input` | `left`, `right`, `jump`, `seq?`, `tick?` | Held state; sent on change and stamped for prediction |
+| `shoot` / `drop` | `seq?`, `tick?` | One-shot actions; stamped so both sides do them on the same tick |
+| `release` | `seq?`, `tick?` | Fire button let go; throws a bomb still winding up |
+| `rename` | `name` | Change your name |
 | `restart` | — | Start a fresh round now (lobby START, ↻) |
 | `addBot` / `removeBot` | — | Manage bots |
 | `pickLevel` | `dir: 1 \| -1` | Change the next arena (lobby / results only) |
 | `leave` | — | Leave the game |
 
-Server → client: `welcome` (`selfId`, `capacity`), `full` (the arena has 16
-humans), and `snapshot`. A snapshot carries the phase, timers, current and
-next arena, players, platforms, projectiles, crates, one-shot `fx`, the KO
-`feed` and the final `results`. See `shared/src/protocol.ts` for the full
-shape.
+Server → client: `welcome` (`selfId`, `token`, `capacity`, `serverTimeMs`),
+`renamed` (`id`, `name`), `full` (the arena has 16 humans), and `snapshot`.
+A snapshot carries the phase, timers, current and next arena, players,
+platforms, projectiles, crates, one-shot `fx`, the KO `feed` and the final
+`results`. See `shared/src/protocol.ts` for the full shape.
 
 ## Deploying
 
