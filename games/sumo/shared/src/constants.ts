@@ -217,6 +217,19 @@ export const BOT_EDGE_MARGIN = 80;
  * otherwise leave every spot "unsafe", and the bots would stop charging and pile into the middle. */
 export const BOT_EDGE_SHARE = 0.4;
 
+// ---- clay memory: the footprints every body leaves on the clay (client garnish, the server never sees them)
+
+/** One footprint per this much travel, alternating left foot and right foot. */
+export const PRINT_STEP_UNITS = 42;
+/** How long a footprint takes to fade out of the clay. */
+export const PRINT_FADE_MS = 1400;
+/** A body moving faster than this (units/s) kicks up dust… */
+export const PUFF_MIN_SPEED = 380;
+/** …but at most one puff per body this often… */
+export const PUFF_COOLDOWN_MS = 260;
+/** …and a puff fades out over this long. */
+export const PUFF_FADE_MS = 700;
+
 /** Rim colours handed to players in join order. */
 export const PLAYER_COLORS = ['#ffd23f', '#ff5d73', '#7bdff2', '#b8f2a6', '#ffb26b', '#cdb4ff', '#f7a072', '#9be7c4'] as const;
 

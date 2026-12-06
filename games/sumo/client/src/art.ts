@@ -1,5 +1,5 @@
 /** All the art, drawn in code: the ring, the bodies and the power-ups. */
-import { ARENA, FLAG_FEATHER, FLAG_GREASE, FLAG_HEAVY, FLAG_OVER, MIN_RING_R, RING_R } from '../../shared/src/constants';
+import { ARENA, FLAG_FEATHER, FLAG_GREASE, FLAG_HEAVY, FLAG_OVER, MIN_RING_R, PRINT_FADE_MS, PUFF_FADE_MS, RING_R } from '../../shared/src/constants';
 
 export const INK = '#1f2440';
 export const PAPER = '#fff6e8';
@@ -84,6 +84,40 @@ export function drawArena(ctx: CanvasRenderingContext2D, now: number, ringR: num
     ctx.lineDashOffset = -now / 40;
     ctx.stroke();
     ctx.setLineDash([]);
+  }
+}
+
+/** One footprint pressed into the clay, and one dust puff: where, and when it was stamped. */
+export type Print = { x: number; y: number; at: number };
+export type Puff = { x: number; y: number; at: number; r: number };
+
+/**
+ * The clay memory: footprints fading under whoever walked, and dust puffing off a hard drive.
+ * Atmosphere for every body — it marks no one and names no one.
+ */
+export function drawPrints(ctx: CanvasRenderingContext2D, prints: Print[], puffs: Puff[], now: number): void {
+  const PI2 = Math.PI * 2;
+  for (const p of prints) {
+    const t = (now - p.at) / PRINT_FADE_MS;
+    if (t >= 1) continue;
+    ctx.save();
+    ctx.globalAlpha = (1 - t) * 0.5;
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y, 13, 7, 0, 0, PI2);
+    ctx.fillStyle = shade(CLAY_LO, 0.72);
+    ctx.fill();
+    ctx.restore();
+  }
+  for (const p of puffs) {
+    const t = (now - p.at) / PUFF_FADE_MS;
+    if (t >= 1) continue;
+    ctx.save();
+    ctx.globalAlpha = (1 - t) * 0.55;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y - t * 22, p.r * (1 + t * 1.6), 0, PI2);
+    ctx.fillStyle = PAPER;
+    ctx.fill();
+    ctx.restore();
   }
 }
 

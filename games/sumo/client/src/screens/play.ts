@@ -3,9 +3,9 @@ import { clock as netClock } from '@tggame/base/client/clock';
 import { h } from '@tggame/base/client/dom';
 import { lerp } from '@tggame/base/client/interp';
 import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
-import { AIM_LEASH, ARENA, BODY_R, BUMPER_R, DASH_CD_MS, FLAG_FEATHER, FLAG_GREASE, FLAG_HEAVY, FLAG_OVER, KNOCKBACK_LABEL, RING_R, ROUNDS_TO_WIN } from '../../../shared/src/constants';
+import { AIM_LEASH, ARENA, BODY_R, BUMPER_R, DASH_CD_MS, FLAG_FEATHER, FLAG_GREASE, FLAG_HEAVY, FLAG_OVER, KNOCKBACK_LABEL, PRINT_FADE_MS, PRINT_STEP_UNITS, PUFF_COOLDOWN_MS, PUFF_FADE_MS, PUFF_MIN_SPEED, RING_R, ROUNDS_TO_WIN } from '../../../shared/src/constants';
 import { applyDash, bodyRadius, dashMult, stepBody } from '../../../shared/src/sim';
-import { EARTH, POWER_NAMES, PAPER, SUN, drawArena, drawBody, drawBumper, drawPower } from '../art';
+import { EARTH, POWER_NAMES, PAPER, SUN, drawArena, drawBody, drawBumper, drawPower, drawPrints, type Print, type Puff } from '../art';
 import { buzz, sfx } from '../audio';
 import { createInput, type AimView } from '../input';
 import { makeOut, outFrame, type OutInstance } from '../outs';
@@ -14,7 +14,7 @@ import { noteEvent, predictBody, type SentEvent } from '../predict';
 import { isSeated, player, send, store } from '../store';
 import { pips, type Screen } from './index';
 
-type BodyView = { id: string; x: number; y: number; r: number; flags: number; fdx: number; fdy: number };
+type BodyView = { id: string; x: number; y: number; vx: number; vy: number; r: number; flags: number; fdx: number; fdy: number };
 type Spark = { x: number; y: number; vx: number; vy: number; at: number; color: string };
 type Float = { x: number; y: number; at: number; text: string };
 /** A body that went out, playing the sequence the server picked for it. */
@@ -70,6 +70,11 @@ export function playScreen(): Screen {
   const floats: Float[] = [];
   const outs: Out[] = [];
   const sentEvents: SentEvent[] = [];
+  /** Clay memory: the footprints and dust every body leaves on the clay. */
+  const prints: Print[] = [];
+  const puffs: Puff[] = [];
+  /** Per body: where it last printed, how far it has walked since, which foot is next, when it last puffed. */
+  const strides = new Map<string, { x: number; y: number; acc: number; side: number; puffAt: number }>();
   let raf = 0;
   let last = performance.now();
   let lastAimAt = 0;
@@ -152,8 +157,8 @@ export function playScreen(): Screen {
       const a = br.a.bodies.find((o) => o[0] === b[0]);
       const r = bodyRadius(b[7]);
       return a
-        ? { id: b[0], x: lerp(a[1], b[1], br.alpha), y: lerp(a[2], b[2], br.alpha), r, flags: b[7], fdx: b[5] - b[1], fdy: b[6] - b[2] }
-        : { id: b[0], x: b[1], y: b[2], r, flags: b[7], fdx: b[5] - b[1], fdy: b[6] - b[2] };
+        ? { id: b[0], x: lerp(a[1], b[1], br.alpha), y: lerp(a[2], b[2], br.alpha), vx: lerp(a[3], b[3], br.alpha), vy: lerp(a[4], b[4], br.alpha), r, flags: b[7], fdx: b[5] - b[1], fdy: b[6] - b[2] }
+        : { id: b[0], x: b[1], y: b[2], vx: b[3], vy: b[4], r, flags: b[7], fdx: b[5] - b[1], fdy: b[6] - b[2] };
     });
   }
 
@@ -233,6 +238,45 @@ export function playScreen(): Screen {
     buzz(30);
   }
 
+  /** Clay memory: a print under each body's drawn feet every stride, and dust when it drives hard. */
+  function stampClay(now: number): void {
+    const here = new Set(bodies.map((o) => o.id));
+    for (const key of strides.keys()) if (!here.has(key)) strides.delete(key);
+    const id = selfId();
+    for (const o of bodies) {
+      const mine = o.id === id && self.ready;
+      const x = mine ? self.x : o.x;
+      const y = mine ? self.y : o.y;
+      const fx = mine ? lastAim.x - self.x : o.fdx;
+      const fy = mine ? lastAim.y - self.y : o.fdy;
+      const d = Math.hypot(fx, fy) || 1;
+      const ux = fx / d;
+      const uy = fy / d;
+      let s = strides.get(o.id);
+      if (!s) {
+        s = { x, y, acc: 0, side: 1, puffAt: -1e9 };
+        strides.set(o.id, s);
+      }
+      const sp = Math.hypot(mine ? self.vx : o.vx, mine ? self.vy : o.vy);
+      if (sp > PUFF_MIN_SPEED && now - s.puffAt > PUFF_COOLDOWN_MS) {
+        s.puffAt = now;
+        puffs.push({ x: x - ux * 40, y: y - uy * 40 + 30, at: now, r: 8 + Math.random() * 8 });
+      }
+      s.acc += Math.hypot(x - s.x, y - s.y);
+      s.x = x;
+      s.y = y;
+      if (s.acc < PRINT_STEP_UNITS) continue;
+      s.acc -= PRINT_STEP_UNITS;
+      s.side = -s.side;
+      // the two feet straddle the heading, a step behind it
+      prints.push({ x: x - ux * 20 - uy * s.side * 18, y: y - uy * 20 + ux * s.side * 18, at: now });
+    }
+    for (let i = prints.length - 1; i >= 0; i--) if (now - prints[i].at > PRINT_FADE_MS) prints.splice(i, 1);
+    for (let i = puffs.length - 1; i >= 0; i--) if (now - puffs[i].at > PUFF_FADE_MS) puffs.splice(i, 1);
+    if (prints.length > 240) prints.splice(0, prints.length - 240);
+    if (puffs.length > 80) puffs.splice(0, puffs.length - 80);
+  }
+
   function draw(now: number, dt: number): void {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const { cw, ch, scale } = view;
@@ -258,6 +302,9 @@ export function playScreen(): Screen {
     const y0 = view.y - ch / 2 / scale;
     const y1 = view.y + ch / 2 / scale;
     drawArena(ctx, now, live.ringR || RING_R, x0, y0, x1, y1);
+    // the clay remembers: prints under every body's feet, dust off a hard drive
+    stampClay(now);
+    drawPrints(ctx, prints, puffs, now);
 
     // the bumpers standing on the clay, each flashing when it fires
     for (const b of live.bumpers.values()) {
