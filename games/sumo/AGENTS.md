@@ -1,0 +1,85 @@
+# Notes for agents working on Shove
+
+The party-game skeleton (roster, host, seat tokens, lobby, keyed DOM screens) and the real-time
+loop come from `slurp/` and `lightbike/`. Shared code is imported from `@tggame/base`. Read
+`README.md` for the rules.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `shared/src/constants.ts` | every tunable number: ring, bodies, power-ups, the match, bots |
+| `shared/src/sim.ts` | rules both sides run: `stepBody`, `collideBodies`, `applyDash`, `tuning`, `bodyRadius`, `dashMult`, `offRing`, `startPos` |
+| `shared/src/protocol.ts`, `types.ts` | messages and views |
+| `server/src/world.ts` | one round: bodies, bumps, power-ups, falls, the rim holding bodies in |
+| `server/src/game.ts` | `Game extends Roster`: phases, rounds, the closing ring, stats, views, snapshots |
+| `server/src/bots.ts` | `botThink`; also steers a human's body while they are disconnected |
+| `server/src/index.ts` | sockets, `sync()` for state, the tick loop and `broadcast()` for snapshots |
+| `client/src/live.ts` | the ring as the client knows it, fed by `snap`; not in the store |
+| `client/src/screens/play.ts` | canvas, camera, own-body prediction, HUD, the frame loop |
+| `client/src/predict.ts` | our body carried forward from a snapshot through the aims and dashes sent since |
+| `client/src/input.ts` | mouse, finger drag and keys to an aim point |
+| `client/src/art.ts` | ring, bodies and power-ups: all drawn in code |
+
+## Rules that must hold
+
+- **`Game` and `World` are pure.** No sockets, timers, `Date.now()` or `Math.random()`: time
+  comes from `step(dtMs)`, chance from the injected RNG. Tests drive them directly.
+- **The server owns the simulation.** A client sends `aim` and `dash` and nothing else during play.
+  Never trust a position from a client.
+- **Two channels.** `state` is per player and sent only when its JSON changes: keep anything that
+  changes every tick (positions, the ring, the countdown) out of `StateView`. `snap` carries the
+  bodies, the power-ups and what just happened.
+- **`snapshot()` drains** the events. Call it once per broadcast.
+- **The ring is a pure function of round time** (`ringRadius` in `constants.ts`): the server
+  shrinks it, the client draws the same one. A body is out when its centre passes the rim
+  (`offRing`, `FALL_MARGIN` past it).
+- **Prediction replays, it does not lean.** The client carries its own body forward from the
+  newest snapshot through the aims and dashes sent since, with the very `stepBody()`/`applyDash()`
+  the server runs. Nothing is pulled toward a snapshot beyond a short ease; a big gap is a cut.
+  Change the physics in `sim.ts` only, and both sides move with it.
+- **A fall is credited to the last body that bumped it** (`pusher`/`pushedAt`, `PUSH_MEMORY_MS`),
+  so a shove lands even when the victim slides out a moment later.
+- **Bots play by the rules.** They steer and dash like anyone, keep off the rim when they can, and
+  each carries a small fixed angle (from its id) so two head-on charges glance off instead of
+  deadlocking in a small ring.
+- **No round lasts for ever.** The ring closes after `GRACE_MS` and stops at `MIN_RING_R`;
+  `MAX_ROUND_MS` is the backstop, won by whoever holds the middle.
+- **Tuning lives in `constants.ts`.**
+- **No binary assets.** Art is canvas code, sound is WebAudio, icons are generated.
+
+## Adding a client → server message
+
+1. Add it to `ClientMessage` and `isClientMessage` in `shared/src/protocol.ts`.
+2. Add a method on `Game` that checks who and which phase.
+3. Dispatch it in `handle()` in `server/src/index.ts`. If it is sent many times a second, add it
+   to the messages that skip `sync()`.
+4. Send it from the client with `send()`.
+5. Test it in `tests/protocol.test.ts` and `tests/game.test.ts`.
+
+## Testing
+
+`npm test && npm run typecheck` must pass. For a live check use private ports, never 8099 or
+5182 (someone may be playing there):
+
+```sh
+npm run build && PORT=8199 npx tsx server/src/index.ts   # serves the built client too
+node scripts/smoke.mjs ws://localhost:8199 3             # 3 socket players and a bot, one match
+# or with hot reload: npx vite --port 5199, then open http://localhost:5199/?ws=ws://localhost:8199
+```
+
+Netcode changes are judged on a pretend slow line, in a real browser, twice:
+
+```sh
+npx vite build --outDir <scratch> --emptyOutDir
+PORT=18099 STATIC_DIR=<scratch> TRUST_CLIENT_PING=1 npx tsx server/src/index.ts
+node scripts/lagcheck.mjs 'http://localhost:18099/?lag=125&jitter=20' 120
+node scripts/lagcheck.mjs 'http://localhost:18099/?lag=125&jitter=20&stall=300' 120
+```
+
+It steers a body among bots and fails when the body was put back more than six times a minute.
+Restart the server between runs. `tests/predict.test.ts` carries the body forward across a slow
+line. `?debug` puts the ring as the page sees it on `window.shove`; `shove.net` counts how often
+the body was put right and how far behind the snapshots are.
+
+Commit in small conventional commits: `feat(sumo): …`, `fix(sumo): …`.

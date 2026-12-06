@@ -37,6 +37,7 @@ Environment: `PORT` (8081), `GAMES_DIR` (`../games`, the directory that holds th
 | 8096 | `games/lightbike`: Lightbikes |
 | 8097 | `games/hilderbeast`: Hilder Beast |
 | 8098 | `games/drawbynum`: Draw by Number |
+| 8099 | `games/sumo`: Shove |
 
 A card links to `/play/<game>/` on the landing page's own port, and the landing page passes
 that address (pages and WebSockets alike) on to the game's server. So visitors only ever need
