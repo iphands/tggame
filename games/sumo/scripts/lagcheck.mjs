@@ -3,6 +3,9 @@
 // first: see base/scripts/lagcheck.mjs.
 //
 //   node scripts/lagcheck.mjs 'http://localhost:18099/?lag=125&jitter=20' [seconds] [bots]
+//
+// Environment: KNOCKBACK=middle (or momentum, sumo, blast) picks the host's rule in the lobby
+// first, so a knockback mode can be judged on the slow line too.
 import { lagcheck } from '@tggame/base/lagcheck';
 
 /**
@@ -38,4 +41,21 @@ const LOOK = `(() => {
   return out;
 })()`;
 
-await lagcheck({ name: 'sumo', defaultAddress: 'http://localhost:18099/?lag=125&jitter=20', look: LOOK, again: /rematch|again|another/i });
+// which rule to play under: the page joins first, so it is the host and the lobby is its to set
+const mode = process.env.KNOCKBACK ?? '';
+
+await lagcheck({
+  name: 'sumo',
+  defaultAddress: 'http://localhost:18099/?lag=125&jitter=20',
+  look: LOOK,
+  again: /rematch|again|another/i,
+  setup: mode
+    ? async (page) => {
+        for (let i = 0; i < 10; i++) {
+          if (await page.click(`(b) => b.dataset.kb === ${JSON.stringify(mode)}`)) return;
+          await page.sleep(300); // the lobby takes a moment to come up
+        }
+        throw new Error(`lagcheck: no ${mode} button in the lobby`);
+      }
+    : undefined,
+});
