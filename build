@@ -2,12 +2,19 @@
 # Builds the image that holds every game and the landing page.
 #   ./build            image "tggame"
 #   IMAGE=foo ./build  another name; extra arguments go to the build command
+#   JOBS=6 ./build     how many build stages podman runs at once (default 3, 0 = all of them)
 #   ./build --print    show the Dockerfile this script generates, without building
 #
 # The Dockerfile is generated. Dependencies are installed once for the whole workspace, base/ is
 # built once, and each game under games/ plus the landing page in main/ get their own build
 # stage. So changing one game rebuilds only that game, changing base/ rebuilds the games but
 # not the install, and a new game is picked up without editing this (drop it under games/).
+#
+# Those per-game stages are independent, and docker's BuildKit overlaps them by itself. podman
+# (buildah) builds one stage at a time unless --jobs says otherwise, so it gets --jobs here: a
+# pull that touches base/ rebuilds every game, and that is a minute of stages in a row on a
+# one-core-at-a-time build. The stages are RAM-hungry (each runs tsc and a vite build), so the
+# default is low: on a 3 GB box JOBS=3 keeps it out of swap, and JOBS=0 there is how you OOM it.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -92,5 +99,16 @@ fi
 ENGINE=${ENGINE:-$(command -v docker || command -v podman || true)}
 [ -n "$ENGINE" ] || { echo "Neither docker nor podman is installed." >&2; exit 1; }
 
-generated=$(dockerfile)
-"$ENGINE" build -t "${IMAGE:-tggame}" "$@" -f - . <<<"$generated"
+# The Dockerfile goes to a file, not to stdin: buildah reads stdin from /dev/null once --jobs is
+# more than 1, which would hand it an empty one.
+generated=$(mktemp)
+trap 'rm -f "$generated"' EXIT
+dockerfile >"$generated"
+
+args=(build -t "${IMAGE:-tggame}")
+# Only podman needs the hint; docker's BuildKit overlaps independent stages by itself, and its
+# build command has no --jobs to pass.
+case "$(basename "$ENGINE")" in
+  podman | buildah) args+=(--jobs "${JOBS:-3}") ;;
+esac
+"$ENGINE" "${args[@]}" "$@" -f "$generated" .
