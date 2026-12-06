@@ -116,6 +116,48 @@ export function collideBodies(a: BodyState, b: BodyState, ra: number, rb: number
   return -closing;
 }
 
+/**
+ * A body meeting a fixed bumper: pushed clear of it, and — when it arrives faster than `minPop` —
+ * fired back along the normal with the bumper's own kick added on top, the way a pinball bumper
+ * puts energy into the ball. A graze (slower than `minPop`, or already separating) only gets pushed
+ * clear and stopped against the bumper, so a body can lean on one or slide along it. Returns the
+ * pop: the closing speed when the bumper fired, 0 otherwise.
+ */
+export function collideBumper(b: BodyState, bx: number, by: number, br: number, r: number, restitution: number, kick: number, minPop: number): number {
+  const dx = b.x - bx;
+  const dy = b.y - by;
+  const min = br + r;
+  const d2 = dx * dx + dy * dy;
+  if (d2 >= min * min) return 0;
+  const d = Math.sqrt(d2);
+  // the normal, from the bumper's middle out to the body
+  const nx = d > 0.001 ? dx / d : 1;
+  const ny = d > 0.001 ? dy / d : 0;
+  const over = min - d;
+  b.x += nx * over;
+  b.y += ny * over;
+  const closing = -(b.vx * nx + b.vy * ny); // positive when the body drives into the bumper
+  if (closing >= minPop) {
+    // the pop: the normal component reverses, springier than a bump between bodies, and the
+    // bumper adds its own kick on top
+    b.vx += ((1 + restitution) * closing + kick) * nx;
+    b.vy += ((1 + restitution) * closing + kick) * ny;
+    // capped, so no pop can fling a body faster than the fastest dash
+    const sp = Math.hypot(b.vx, b.vy);
+    if (sp > MAX_SPEED) {
+      b.vx *= MAX_SPEED / sp;
+      b.vy *= MAX_SPEED / sp;
+    }
+    return closing;
+  }
+  if (closing > 0) {
+    // a graze: stopped against the bumper, sliding along it, like the rim's wall during the countdown
+    b.vx += closing * nx;
+    b.vy += closing * ny;
+  }
+  return 0;
+}
+
 /** True when a body's centre has gone past the rim of a ring: it is falling. */
 export const offRing = (x: number, y: number, cx: number, cy: number, r: number, margin: number): boolean =>
   Math.hypot(x - cx, y - cy) > r + margin;

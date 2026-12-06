@@ -141,6 +141,29 @@ export const FLAG_GREASE = 2;
 export const FLAG_OVER = 4;
 export const FLAG_FEATHER = 8;
 
+// ---- bumpers: pinball furniture that turns up as the round goes on
+
+/** A bumper's radius: smaller than a body's, so there is always a way past one. */
+export const BUMPER_R = 55;
+/** The first bumper drops the moment the ring starts to close — never before. */
+export const BUMPER_FIRST_MS = GRACE_MS;
+/** …and after that, one this often, while the ring still has room for it. */
+export const BUMPER_EVERY_MS = 9_000;
+/** Round one of the match allows this many at most; every later round allows one more… */
+export const BUMPER_BASE = 3;
+/** …up to this many, so a long match stays playable. */
+export const BUMPER_CAP = 6;
+/** The speed a pop adds along the normal, on top of the bounce: the energy the table puts in. */
+export const BUMPER_KICK = 620;
+/** How springy a bumper's bounce is: livelier than any bump between bodies. */
+export const BUMPER_RESTITUTION = 0.9;
+/** Arriving slower than this is a graze: the body bounces off and slides along, the bumper does not fire. */
+export const BUMPER_MIN_POP = 90;
+/** Keep a new bumper this far from bodies and from other bumpers… */
+export const BUMPER_SPACING = 230;
+/** …and this far in from the rim, so it never hangs over the straw. */
+export const BUMPER_RIM_MARGIN = 30;
+
 // ---- why the ring can decide a round on its own
 
 /**

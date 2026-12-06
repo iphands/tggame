@@ -3,6 +3,10 @@ import {
   ACCEL,
   BLAST_MAX,
   BODY_R,
+  BUMPER_KICK,
+  BUMPER_MIN_POP,
+  BUMPER_R,
+  BUMPER_RESTITUTION,
   CHARGE_REF,
   CRUSH_RING_R,
   DASH_IMPULSE,
@@ -34,6 +38,7 @@ import {
   centreShare,
   chargeShare,
   collideBodies,
+  collideBumper,
   dashMult,
   knockMasses,
   offRing,
@@ -146,6 +151,47 @@ describe('collisions', () => {
     const y = body(40, 0);
     collideBodies(x, y, 30, 30, 1, 1, 0.35);
     expect(y.x - x.x).toBeCloseTo(60, 6);
+  });
+});
+
+describe('bumpers', () => {
+  /** A body at `x` on the line through a bumper at the origin, driving along it at `vx`. */
+  const at = (x: number, vx = 0, vy = 0) => body(x, 0, vx, vy);
+  /** One meeting with a bumper of the game's own size and tuning, against a body of radius 60. */
+  const meet = (b: ReturnType<typeof body>): number => collideBumper(b, 0, 0, BUMPER_R, BODY_R, BUMPER_RESTITUTION, BUMPER_KICK, BUMPER_MIN_POP);
+
+  it('fires a body that arrives faster than a graze', () => {
+    const b = at(110, -400); // overlapping, driving in at 400
+    expect(meet(b)).toBe(400);
+    // bounced back along the normal, springier than a bump, plus the bumper's kick
+    expect(b.vx).toBeCloseTo(BUMPER_RESTITUTION * 400 + BUMPER_KICK, 6);
+    expect(b.x).toBeCloseTo(115, 6); // pushed clear of the bumper
+  });
+
+  it('a graze is stopped against the bumper and slides along it', () => {
+    const b = at(110, -50, 30); // slow into it, but sliding
+    expect(meet(b)).toBe(0);
+    expect(b.vx).toBeCloseTo(0, 6); // the drive into it is taken out…
+    expect(b.vy).toBe(30); // …but the slide along it is kept
+  });
+
+  it('never fires a body that is already separating', () => {
+    const b = at(110, 300); // overlapping, but heading away
+    expect(meet(b)).toBe(0);
+    expect(b.vx).toBe(300);
+  });
+
+  it('a pop cannot outfling the fastest dash', () => {
+    const b = at(110, -5000);
+    meet(b);
+    expect(Math.hypot(b.vx, b.vy)).toBeCloseTo(MAX_SPEED, 6);
+  });
+
+  it('says nothing when they do not touch', () => {
+    const b = at(200, -400);
+    expect(meet(b)).toBe(0);
+    expect(b.vx).toBe(-400);
+    expect(b.x).toBe(200);
   });
 });
 
