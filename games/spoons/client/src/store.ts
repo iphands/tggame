@@ -6,7 +6,7 @@ import { clock, serverNow } from '@tggame/base/client/clock';
 import { savedBits } from '@tggame/base/client/storage';
 
 /** Everything the client knows. Screens read this and re-render when `main.ts` says so. */
-export const { store, wire, send, refresh, player, me, nameOf, isHost } = partyStore<StateView, PlayerView, Task, ClientMessage>()({
+export const { store, wire, send, refresh, player, me, nameOf, isHost, isSeated } = partyStore<StateView, PlayerView, Task, ClientMessage>()({
 });
 
 /** What the server last said our cards are; `store.task` may be a guess ahead of it. */
@@ -38,7 +38,6 @@ export function guessTask(task: Task): void {
   }, 2000 + clock.rtt);
 }
 
-export const isSeated = (): boolean => !!me() && !me()!.spectator;
 /** The server's idea of now, from the socket's ping/pong pairs. */
 export { serverNow };
 
