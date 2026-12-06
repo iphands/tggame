@@ -1,7 +1,8 @@
 /** WebSocket entrypoint (the HTTP side is shared). Sends each player only what they may see. */
 import { WebSocket } from 'ws';
 import { createGameServer } from '@tggame/base/server/http';
-import { abandonWatch, pump, reclaimSeat, send as sendJson, sendEnvelope, type Peer as BasePeer } from '@tggame/base/server/peers';
+import { pump, send as sendJson } from '@tggame/base/server/peers';
+import { handleJoin, handleLobby, makeSync, partyHealth, type PartyPeer } from '@tggame/base/party/server';
 import { Game } from './game.js';
 import { isClientMessage, type ClientMessage, type ServerMessage } from '../../shared/src/protocol.js';
 import { MAX_PLAYERS, BOT_DELAY_MS, MAX_PAYLOAD_BYTES } from '../../shared/src/constants.js';
@@ -10,10 +11,7 @@ const PORT = Number(process.env.PORT ?? 8092);
 /** Max messages a socket may send per second before extras are dropped. */
 const MSG_BUDGET_PER_SEC = 40;
 
-type Peer = BasePeer & {
-  /** Last payloads sent, so unchanged state is not resent. */
-  lastState: string;
-  lastTask: string;
+type Peer = PartyPeer & {
   /** Which revealed pages this socket already has (`book:index`), for game `sentGame`. */
   sentGame: number;
   sent: Set<string>;
@@ -29,50 +27,25 @@ const { wss, listen } = createGameServer({
   bg: '#fff8e7',
   fg: '#1f2440',
   maxPayload: MAX_PAYLOAD_BYTES,
-  health: () => ({ phase: game.phase, players: game.players.size, bots: game.botCount(), capacity: MAX_PLAYERS }),
+  health: partyHealth(game, MAX_PLAYERS),
 });
 
 const send: (ws: WebSocket, msg: ServerMessage) => void = sendJson;
 
 function handle(ws: WebSocket, peer: Peer, msg: ClientMessage): void {
   if (msg.type === 'join') {
-    if (peer.id) game.drop(peer.id); // one identity per socket
-    const joined = game.join(msg.name, msg.token, msg.watch);
-    if (!joined) {
-      peer.id = null;
-      send(ws, { type: 'full' });
-      return;
-    }
-    reclaimSeat(peers, peer, joined.id);
-    peer.id = joined.id;
-    peer.lastState = peer.lastTask = '';
-    peer.sentGame = -1;
-    send(ws, { type: 'welcome', selfId: joined.id, token: joined.token });
+    handleJoin(game, ws, peers, peer, msg, {
+      onJoined: (p) => {
+        p.lastTask = '';
+        p.sentGame = -1;
+      },
+    });
     return;
   }
 
   const id = peer.id;
   if (!id) return; // must join first
   switch (msg.type) {
-    case 'rename':
-      game.rename(id, msg.name);
-      break;
-    case 'watch':
-      game.watch(id, msg.on);
-      break;
-    case 'leave':
-      game.drop(id);
-      peer.id = null;
-      break;
-    case 'addBot':
-      game.addBot(id);
-      break;
-    case 'removeBot':
-      game.removeBot(id);
-      break;
-    case 'start':
-      game.start(id);
-      break;
     case 'settings':
       game.configure(id, msg.order);
       break;
@@ -100,46 +73,28 @@ function handle(ws: WebSocket, peer: Peer, msg: ClientMessage): void {
     case 'heart':
       game.heart(id, msg.book, msg.page);
       break;
-    case 'again':
-      game.again(id);
-      break;
-    case 'abort':
-      game.abort(id);
-      break;
+    default:
+      // tele's "leave" is a drop: the seat is kept for a reconnect
+      handleLobby(game, peer, msg, { leaveIsDrop: true });
   }
 }
 
 /** Push whatever changed to every joined socket: newly revealed pages, then the task, then the state. */
-function sync(): void {
-  const visible = game.visiblePages();
-  for (const [ws, peer] of peers) {
-    if (!peer.id || ws.readyState !== WebSocket.OPEN) continue;
+const sync = makeSync(game, peers, {
+  prepare: () => game.visiblePages(),
+  beforePeer: (ws, peer, pages) => {
     if (peer.sentGame !== game.gameNo) {
       peer.sentGame = game.gameNo;
       peer.sent.clear();
     }
-    const fresh = visible.filter((ref) => !peer.sent.has(`${ref.book}:${ref.index}`));
+    const fresh = pages.filter((ref) => !peer.sent.has(`${ref.book}:${ref.index}`));
     if (fresh.length) {
       for (const ref of fresh) peer.sent.add(`${ref.book}:${ref.index}`);
       send(ws, { type: 'pages', game: game.gameNo, pages: fresh });
     }
-    const task = JSON.stringify(game.taskFor(peer.id));
-    if (task !== peer.lastTask) {
-      peer.lastTask = task;
-      sendEnvelope(ws, 'task', task);
-    }
-    const state = JSON.stringify(game.viewFor(peer.id));
-    if (state !== peer.lastState) {
-      peer.lastState = state;
-      sendEnvelope(ws, 'state', state);
-    }
-  }
-  scheduleBots();
-  watchAbandoned();
-}
-
-// An abandoned table (everyone closed the tab) must not strand the next visitor in a dead game.
-const watchAbandoned = abandonWatch(game);
+  },
+  after: () => scheduleBots(),
+});
 
 // Bots hand their pages in one at a time after a short "thinking" pause.
 let botTimer: ReturnType<typeof setTimeout> | null = null;
