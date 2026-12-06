@@ -1,46 +1,17 @@
 // WebSocket smoke test against a running server: join, roster, bots, a forced
 // round, inputs, and disconnect cleanup. Usage: node scripts/smoke.mjs [ws-url]
-import WebSocket from 'ws';
+import { check, connectUntil, sleep } from '@tggame/base/smoke';
 
 const URL = process.argv[2] ?? process.env.WS_URL ?? 'ws://localhost:8091';
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-function connect(name) {
-  return new Promise((resolve, reject) => {
-    const ws = new WebSocket(URL);
-    const c = { ws, welcome: null, last: null, fx: [], maxScroll: 0, send: (m) => ws.send(JSON.stringify(m)) };
-    ws.on('open', () => c.send({ type: 'join', name }));
-    ws.on('message', (raw) => {
-      const msg = JSON.parse(raw.toString());
-      if (msg.type === 'welcome') c.welcome = msg;
-      if (msg.type === 'snapshot') {
-        c.last = msg;
-        c.fx.push(...msg.fx);
-        c.maxScroll = Math.max(c.maxScroll, msg.scrollX);
-      }
-    });
-    ws.on('error', reject);
-    const deadline = Date.now() + 5000;
-    (function poll() {
-      // a snapshot sent before the join was handled carries no selfId yet
-      if (c.welcome && c.last && c.last.selfId === c.welcome.selfId) return resolve(c);
-      if (Date.now() > deadline) return reject(new Error('timeout waiting for welcome + snapshot'));
-      setTimeout(poll, 20);
-    })();
-  });
-}
+// the screen has to follow the bots, so remember how far right it ever got
+const onSnapshot = (c, msg) => {
+  if (msg.type === 'snapshot') c.maxScroll = Math.max(c.maxScroll ?? 0, msg.scrollX);
+};
 
-function check(cond, msg) {
-  if (!cond) {
-    console.error('SMOKE FAIL:', msg);
-    process.exit(1);
-  }
-  console.log('ok -', msg);
-}
-
-const a = await connect('Alice');
+const a = await connectUntil(URL, 'Alice', { onMessage: onSnapshot });
 check(a.last.selfId === a.welcome.selfId, 'snapshot carries our selfId');
-const b = await connect('Bob');
+const b = await connectUntil(URL, 'Bob');
 await sleep(150);
 check(a.last.players.map((p) => p.name).join() === 'Alice,Bob', 'roster shows both players');
 
