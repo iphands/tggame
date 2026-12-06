@@ -39,11 +39,13 @@ export async function until(what, cond, ms = 5000) {
 /**
  * Opens a client that joins (with an optional seat `token`) and remembers the essentials: `id`,
  * `token`, `state` and `task`. Everything else the protocol carries goes to `onMessage(c, m)`,
- * which is also where a game's own tracking lives (shouts, canvas, pages, a raw log).
+ * which is also where a game's own tracking lives (shouts, canvas, pages, a raw log); `init(c)`
+ * seeds that tracking before the first message can arrive.
  * `ready` resolves once the socket is open and the join is away, and rejects on a socket error.
  */
-export function openClient(url, name, { token, onMessage } = {}) {
+export function openClient(url, name, { token, init, onMessage } = {}) {
   const c = { name, ws: new WebSocket(url), id: '', token: null, state: null, task: null };
+  init?.(c);
   c.send = (m) => c.ws.readyState === 1 && c.ws.send(JSON.stringify(m));
   c.ws.on('open', () => c.send({ type: 'join', name, token }));
   c.ws.on('message', (raw) => {
