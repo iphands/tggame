@@ -7,6 +7,7 @@ import {
   FLAG_GREASE,
   FLAG_HEAVY,
   FLAG_OVER,
+  OUT_VARIANTS,
   OVER_DASH,
   POWERS,
   RING_R,
@@ -68,7 +69,21 @@ describe('knockouts', () => {
     expect(b.alive).toBe(false);
     expect(stats.get('a')!.kos).toBe(1);
     expect(stats.get('b')!.falls).toBe(1);
-    expect(w.fx).toContainEqual(['ko', 'b']);
+    const ko = w.fx.find((f) => f[0] === 'ko');
+    expect(ko).toBeDefined();
+    expect(ko![1]).toBe('b');
+    expect(OUT_VARIANTS).toContain(ko![2]); // and it says which way it went out
+  });
+
+  it('picks the same way out of the ring for a given seed', () => {
+    const kos = (seed: number): string => {
+      const { w } = arena(['a', 'b', 'c']);
+      for (const id of ['a', 'b']) place(w, id, w.cx + RING_R + 40, w.cy + (id === 'a' ? 40 : -40));
+      place(w, 'c', w.cx, w.cy);
+      steps(w, TICK_MS * 2, seeded(seed), true);
+      return JSON.stringify(w.fx.filter((f) => f[0] === 'ko'));
+    };
+    expect(kos(9)).toBe(kos(9));
   });
 
   it('a fall with no recent bump is nobody\'s doing', () => {

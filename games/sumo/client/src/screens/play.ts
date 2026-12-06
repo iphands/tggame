@@ -8,6 +8,7 @@ import { AIM_LEASH, ARENA, BODY_R, DASH_CD_MS, FLAG_FEATHER, FLAG_GREASE, FLAG_H
 import { applyDash, bodyRadius, dashMult, stepBody } from '../../../shared/src/sim';
 import { EARTH, POWER_NAMES, drawArena, drawBody, drawPower } from '../art';
 import { buzz, sfx } from '../audio';
+import { makeOut, outFrame, type OutInstance } from '../outs';
 import { countdownLeft, live, type LiveEvent } from '../live';
 import { noteEvent, predictBody, type SentEvent } from '../predict';
 import { isSeated, player, send, store } from '../store';
@@ -16,7 +17,8 @@ import { pips, type Screen } from './index';
 type BodyView = { id: string; x: number; y: number; r: number; flags: number; fdx: number; fdy: number };
 type Spark = { x: number; y: number; vx: number; vy: number; at: number; color: string };
 type Float = { x: number; y: number; at: number; text: string };
-type Fall = { x: number; y: number; at: number; color: string };
+/** A body that went out, playing the sequence the server picked for it. */
+type Out = { inst: OutInstance; x: number; y: number; dir: { x: number; y: number }; at: number; color: string; mine: boolean };
 
 /** The drawn body jumps to the forecast when it is this far from it (a shove, a new round). */
 const SNAP_UNITS = 160;
@@ -62,7 +64,7 @@ export function playScreen(): Screen {
   const pulses = new Map<string, number>();
   const sparks: Spark[] = [];
   const floats: Float[] = [];
-  const falls: Fall[] = [];
+  const outs: Out[] = [];
   const sentEvents: SentEvent[] = [];
   let raf = 0;
   let last = performance.now();
@@ -99,7 +101,8 @@ export function playScreen(): Screen {
         sparks.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, at: performance.now(), color: colorOf(Math.random() < 0.5 ? e.a : e.b) });
       }
     } else if (e.kind === 'ko') {
-      falls.push({ x: e.x, y: e.y, at: performance.now(), color: colorOf(e.id) });
+      // the server picked which way this fall goes out, so every client draws the same one
+      outs.push({ inst: makeOut(e.variant), x: e.x, y: e.y, dir: { x: e.x - ARENA / 2, y: e.y - ARENA / 2 }, at: performance.now(), color: colorOf(e.id), mine: mine(e.id) });
       sfx.ko(mine(e.id));
       if (mine(e.id)) {
         buzz(150);
@@ -218,6 +221,17 @@ export function playScreen(): Screen {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = EARTH;
     ctx.fillRect(0, 0, cw, ch);
+    // the camera jolts when something lands
+    let shx = 0;
+    let shy = 0;
+    for (const o of outs) {
+      const s = o.inst.shake(now - o.at);
+      if (s) {
+        shx += s.x;
+        shy += s.y;
+      }
+    }
+    ctx.translate(shx, shy);
     ctx.translate(cw / 2, ch / 2);
     ctx.scale(scale, scale);
     ctx.translate(-view.x, -view.y);
@@ -244,17 +258,16 @@ export function playScreen(): Screen {
       else drawBody(ctx, o.x, o.y, o.r, colorOf(o.id), o.flags, o.fdx, o.fdy, now, p);
     }
 
-    // the ones that went out: shrinking and fading, over a puff of dust
-    for (let i = falls.length - 1; i >= 0; i--) {
-      const f = falls[i];
-      const t = (now - f.at) / 650;
-      if (t >= 1) {
-        falls.splice(i, 1);
+    // the ones that went out: each plays its own two seconds, in the frame where it went out
+    for (let i = outs.length - 1; i >= 0; i--) {
+      const o = outs[i];
+      const t = now - o.at;
+      if (t > o.inst.dur + 250) {
+        outs.splice(i, 1);
         continue;
       }
-      ctx.globalAlpha = 1 - t;
-      drawBody(ctx, f.x, f.y + t * 30, BODY_R * (1 - 0.6 * t), f.color, 0, 0, 1, now, 0);
-      ctx.globalAlpha = 1;
+      o.inst.sound(t, o.mine);
+      o.inst.draw(ctx, outFrame(o.x, o.y, o.dir, BODY_R), t, o.color);
     }
 
     for (let i = sparks.length - 1; i >= 0; i--) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COUNTDOWN_MS, MAX_ROUND_MS, RING_R, ROUND_END_MS, ROUNDS_TO_WIN, TICK_MS } from '../shared/src/constants';
+import { COUNTDOWN_MS, KO_BEAT_MS, MAX_ROUND_MS, RING_R, ROUND_END_MS, ROUNDS_TO_WIN, TICK_MS } from '../shared/src/constants';
 import { join, run, started, table } from './helpers';
 
 /** Put a body past the rim and let one tick decide it. */
@@ -11,6 +11,11 @@ function out(g: { world: import('../server/src/world').World | null }, id: strin
   b.ax = b.x;
   b.ay = b.y;
   run(g, TICK_MS * 2);
+}
+
+/** Step through the beat the round waits out while the last fall is being drawn. */
+function beat(g: Parameters<typeof run>[0]): void {
+  run(g, KO_BEAT_MS + TICK_MS * 2);
 }
 
 describe('the match', () => {
@@ -36,6 +41,7 @@ describe('the match', () => {
     out(g, ids[0]);
     expect(g.phase).toBe('play'); // two still in: the round goes on
     out(g, ids[1]);
+    beat(g);
     expect(g.phase).toBe('roundover');
     expect(g.roundResult!.winner).toBe(ids[2]);
     expect(g.wins.get(ids[2])).toBe(1);
@@ -45,11 +51,22 @@ describe('the match', () => {
     expect(g.world!.bodies.length).toBe(3); // everybody is back in
   });
 
+  it('the round waits out its beat before it is called over', () => {
+    const { g, ids } = started(2);
+    out(g, ids[1]);
+    expect(g.phase).toBe('play'); // the fall is being drawn, not called over yet
+    run(g, KO_BEAT_MS - TICK_MS * 3);
+    expect(g.phase).toBe('play');
+    run(g, TICK_MS * 3);
+    expect(g.phase).toBe('roundover');
+  });
+
   it('three round wins take the match', () => {
     const { g, ids } = started(2);
     for (let r = 0; r < ROUNDS_TO_WIN; r++) {
       if (r > 0) run(g, COUNTDOWN_MS + TICK_MS); // through the next countdown
       out(g, ids[1]);
+      beat(g);
       expect(g.phase).toBe('roundover');
       expect(g.roundResult!.winner).toBe(ids[0]);
       run(g, ROUND_END_MS + TICK_MS);
@@ -71,6 +88,7 @@ describe('the match', () => {
       b.ay = b.y;
     }
     run(g, TICK_MS * 2);
+    beat(g);
     expect(g.phase).toBe('roundover');
     expect(g.roundResult!.winner).toBe('');
     expect(g.wins.size).toBe(0);
@@ -99,6 +117,7 @@ describe('the match', () => {
     const late = join(g, 'Late');
     expect(g.players.get(late.id)!.spectator).toBe(true);
     out(g, ids[1]);
+    beat(g);
     expect(g.phase).toBe('roundover');
     run(g, ROUND_END_MS + TICK_MS);
     expect(g.phase).toBe('countdown');
@@ -145,6 +164,7 @@ describe('the match', () => {
   it('tells each screen who has won what', () => {
     const { g, ids } = started(2);
     out(g, ids[1]);
+    beat(g);
     const view = g.viewFor(ids[0]);
     expect(view.round).toBe(1);
     expect(view.players.map((p) => p.wins)).toEqual([1, 0]);

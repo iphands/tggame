@@ -4,7 +4,9 @@ import { saved } from './store';
 
 const audio = createAudio(saved);
 export const { isMuted, setMuted, unlockAudio, buzz } = audio;
-const { tone, noise, cues } = audio;
+/** The out-of-bounds animations sound their own beats, so they reach for the synth directly. */
+export const { tone, noise } = audio;
+const { cues } = audio;
 
 let lastThud = 0;
 

@@ -2,6 +2,8 @@
 import { ARENA, FLAG_FEATHER, FLAG_GREASE, FLAG_HEAVY, FLAG_OVER, MIN_RING_R, RING_R } from '../../shared/src/constants';
 
 export const INK = '#1f2440';
+export const PAPER = '#fff6e8';
+export const SUN = '#ffd23f';
 export const EARTH = '#8f4a2a';
 export const CLAY_HI = '#eec48d';
 export const CLAY_LO = '#d3a468';
@@ -10,7 +12,7 @@ export const HOT = '#e04a2f';
 export const POWER_NAMES = ['Heavy', 'Grease', 'Overcharge', 'Feather'];
 
 /** `hex` darkened (k < 1) or lightened (k > 1). */
-function shade(hex: string, k: number): string {
+export function shade(hex: string, k: number): string {
   const n = parseInt(hex.slice(1), 16);
   const ch = (shift: number): number => Math.round(Math.min(255, Math.max(0, ((n >> shift) & 255) * k)));
   return `rgb(${ch(16)},${ch(8)},${ch(0)})`;
@@ -94,20 +96,43 @@ function pearPath(ctx: CanvasRenderingContext2D, r: number): void {
   ctx.closePath();
 }
 
+/** The face on the head: `calm` is the game's own, the rest are for the bit where it goes out. */
+export type OutFace = 'calm' | 'stern' | 'wow' | 'shock' | 'dizzy' | 'ko' | 'bye' | 'serene';
+
+/** What an out-of-bounds animation wants doing to the body beyond where it is and which way it looks. */
+export type BodyPose = {
+  rot?: number;
+  sx?: number;
+  sy?: number;
+  face?: OutFace;
+  /** a waddle cycle while it walks (0..1) */
+  run?: number;
+  /** limbs flailing while it tumbles (0..1) */
+  flail?: number;
+  alpha?: number;
+  /** false when the animation draws its own ground shadow for a body in the air */
+  shadow?: boolean;
+};
+
 /**
  * One body: a squat pear-shaped rikishi — wide belly, mawashi, head sunk into the shoulders,
  * stubby legs — turned a little toward where it heads. `pulse` (0..1) is a hit flash;
- * `fdx,fdy` is the direction it faces.
+ * `fdx,fdy` is the direction it faces; `pose` is what an out-of-bounds animation adds.
  */
-export function drawBody(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string, flags: number, fdx: number, fdy: number, now: number, pulse: number): void {
+export function drawBody(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string, flags: number, fdx: number, fdy: number, now: number, pulse: number, pose?: BodyPose): void {
   const d = Math.hypot(fdx, fdy);
   const ux = d > 0.01 ? fdx / d : 0;
   const uy = d > 0.01 ? fdy / d : -1;
   const px = -uy; // perpendicular to the heading, for laying the face across it
   const py = ux;
   const PI2 = Math.PI * 2;
+  const run = pose?.run ?? 0;
+  const flail = pose?.flail ?? 0;
   ctx.save();
+  if (pose?.alpha !== undefined) ctx.globalAlpha *= pose.alpha;
   ctx.translate(x, y);
+  if (pose?.rot) ctx.rotate(pose.rot);
+  ctx.scale(pose?.sx ?? 1, pose?.sy ?? 1);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
 
@@ -115,26 +140,34 @@ export function drawBody(ctx: CanvasRenderingContext2D, x: number, y: number, r:
   const fine = r * 0.13;
 
   // ground shadow under the stubby feet
-  ctx.beginPath();
-  ctx.ellipse(0, r * 1.02, r * 0.8, r * 0.16, 0, 0, PI2);
-  ctx.fillStyle = 'rgba(31,36,64,.22)';
-  ctx.fill();
-
-  // stubby legs
-  for (const s of [-1, 1]) {
+  if (pose?.shadow !== false) {
     ctx.beginPath();
-    ctx.roundRect(s * r * 0.35 - r * 0.18, r * 0.74, r * 0.36, r * 0.3, r * 0.12);
+    ctx.ellipse(0, r * 1.02, r * 0.8, r * 0.16, 0, 0, PI2);
+    ctx.fillStyle = 'rgba(31,36,64,.22)';
+    ctx.fill();
+  }
+
+  // stubby legs: a waddle while it walks, a flail while it tumbles
+  const swing = run * 0.5 * Math.sin(now / 50) + flail * 0.9 * Math.sin(now / 38);
+  for (const s of [-1, 1]) {
+    ctx.save();
+    ctx.translate(s * r * 0.35, r * 0.74);
+    ctx.rotate(swing * s + flail * 0.5 * Math.sin(now / 45 + s));
+    ctx.beginPath();
+    ctx.roundRect(-r * 0.18, 0, r * 0.36, r * 0.3, r * 0.12);
     ctx.fillStyle = shade(color, 0.85);
     ctx.fill();
     ctx.lineWidth = fine;
     ctx.strokeStyle = INK;
     ctx.stroke();
+    ctx.restore();
   }
 
-  // arm nubs at the sides
+  // arm nubs at the sides, up in the air when it is falling
+  const lift = flail * r * 0.5 * Math.sin(now / 40);
   for (const s of [-1, 1]) {
     ctx.beginPath();
-    ctx.arc(s * r * 0.72, -r * 0.08, r * 0.18, 0, PI2);
+    ctx.arc(s * r * 0.72, -r * 0.08 - lift * s, r * 0.18, 0, PI2);
     ctx.fillStyle = color;
     ctx.fill();
     ctx.lineWidth = fine;
@@ -180,29 +213,7 @@ export function drawBody(ctx: CanvasRenderingContext2D, x: number, y: number, r:
   ctx.strokeStyle = INK;
   ctx.stroke();
 
-  // face, looking where it heads
-  const fx = hx + ux * r * 0.08;
-  const fy = hy + uy * r * 0.08;
-  ctx.fillStyle = INK;
-  for (const s of [-1, 1]) {
-    ctx.beginPath();
-    ctx.arc(fx + px * s * r * 0.16, fy + py * s * r * 0.16, r * 0.07, 0, PI2);
-    ctx.fill();
-  }
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = r * 0.1;
-  for (const s of [-1, 1]) {
-    const ex = fx + px * s * r * 0.16;
-    const ey = fy + py * s * r * 0.16;
-    ctx.beginPath();
-    ctx.moveTo(ex - r * 0.12, ey - r * 0.12);
-    ctx.quadraticCurveTo(ex, ey - r * 0.2, ex + r * 0.12, ey - r * 0.12);
-    ctx.stroke();
-  }
-  ctx.beginPath();
-  ctx.ellipse(fx, hy + r * 0.2, r * 0.08, r * 0.05, 0, 0, PI2);
-  ctx.fillStyle = INK;
-  ctx.fill();
+  drawFace(ctx, r, hx, hy, ux, uy, px, py, pose?.face ?? 'calm', now);
 
   drawFlags(ctx, r, flags, now);
 
@@ -215,6 +226,143 @@ export function drawBody(ctx: CanvasRenderingContext2D, x: number, y: number, r:
     ctx.stroke();
   }
   ctx.restore();
+}
+
+/**
+ * The face on the head, laid across the heading. `calm` is the game's own; the rest belong to the
+ * out-of-bounds animations, which need a body that can be shocked, dizzy or long gone.
+ */
+function drawFace(ctx: CanvasRenderingContext2D, r: number, hx: number, hy: number, ux: number, uy: number, px: number, py: number, kind: OutFace, now: number): void {
+  const fx = hx + ux * r * 0.08;
+  const fy = hy + uy * r * 0.08;
+  const ex = r * 0.16;
+  const ey = r * 0.07;
+  const PI2 = Math.PI * 2;
+  ctx.lineCap = 'round';
+  const dot = (x: number, y: number, rr: number): void => {
+    ctx.beginPath();
+    ctx.arc(x, y, rr, 0, PI2);
+    ctx.fillStyle = INK;
+    ctx.fill();
+  };
+  const brow = (x: number, y: number, tilt: number): void => {
+    ctx.beginPath();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = r * 0.1;
+    ctx.moveTo(x - r * 0.12, y - tilt);
+    ctx.lineTo(x + r * 0.12, y + tilt);
+    ctx.stroke();
+  };
+  const spiral = (x: number, y: number, rr: number): void => {
+    ctx.beginPath();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = r * 0.07;
+    for (let a = 0; a < PI2 * 2.1; a += 0.25) {
+      const q = (a / (PI2 * 2.1)) * rr;
+      const xx = x + Math.cos(a + now / 200) * q;
+      const yy = y + Math.sin(a + now / 200) * q;
+      if (a === 0) ctx.moveTo(xx, yy);
+      else ctx.lineTo(xx, yy);
+    }
+    ctx.stroke();
+  };
+  const shut = (x: number, y: number): void => {
+    ctx.beginPath();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = r * 0.09;
+    ctx.arc(x, y + r * 0.05, r * 0.13, Math.PI * 0.15, Math.PI * 0.85);
+    ctx.stroke();
+  };
+
+  if (kind === 'wow' || kind === 'shock') {
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(fx + px * s * ex, fy + py * s * ex, ey * 1.5, 0, PI2);
+      ctx.fillStyle = '#fff6e8';
+      ctx.fill();
+      ctx.lineWidth = r * 0.06;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      dot(fx + px * s * ex + ux * ey * 0.4, fy + py * s * ex + uy * ey * 0.4, ey * 0.62);
+    }
+    ctx.beginPath();
+    ctx.ellipse(fx + ux * r * 0.16, hy + r * 0.2, r * 0.11, r * 0.14, 0, 0, PI2);
+    ctx.fillStyle = INK;
+    ctx.fill();
+    return;
+  }
+  if (kind === 'dizzy' || kind === 'ko') {
+    for (const s of [-1, 1]) spiral(fx + px * s * ex, fy + py * s * ex, r * 0.13);
+    ctx.beginPath();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = r * 0.08;
+    ctx.moveTo(fx - r * 0.12, hy + r * 0.2);
+    ctx.quadraticCurveTo(fx - r * 0.04, hy + r * 0.14, fx, hy + r * 0.2);
+    ctx.quadraticCurveTo(fx + r * 0.06, hy + r * 0.26, fx + r * 0.14, hy + r * 0.2);
+    ctx.stroke();
+    if (kind === 'ko') {
+      ctx.beginPath();
+      ctx.ellipse(fx + r * 0.02, hy + r * 0.3, r * 0.09, r * 0.13, 0.2, 0, PI2);
+      ctx.fillStyle = '#ff5d73';
+      ctx.fill();
+      ctx.lineWidth = r * 0.05;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+    }
+    return;
+  }
+  if (kind === 'bye') {
+    ctx.beginPath();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = r * 0.09;
+    ctx.arc(fx + px * ex, fy + py * ex + r * 0.05, r * 0.13, Math.PI * 1.15, Math.PI * 1.85);
+    ctx.stroke();
+    shut(fx - px * ex, fy - py * ex);
+    ctx.beginPath();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = r * 0.09;
+    ctx.arc(fx + ux * r * 0.06, hy + r * 0.14, r * 0.14, 0.25, Math.PI - 0.25);
+    ctx.stroke();
+    return;
+  }
+  if (kind === 'serene') {
+    for (const s of [-1, 1]) shut(fx + px * s * ex, fy + py * s * ex);
+    ctx.beginPath();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = r * 0.08;
+    ctx.moveTo(fx - r * 0.09, hy + r * 0.22);
+    ctx.lineTo(fx + r * 0.09, hy + r * 0.22);
+    ctx.stroke();
+    return;
+  }
+  if (kind === 'stern') {
+    for (const s of [-1, 1]) dot(fx + px * s * ex, fy + py * s * ex, ey);
+    brow(fx + px * ex + ux * r * 0.02, fy + py * ex - r * 0.16, -r * 0.07);
+    brow(fx - px * ex - ux * r * 0.02, fy - py * ex - r * 0.16, r * 0.07);
+    ctx.beginPath();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = r * 0.09;
+    ctx.moveTo(fx - r * 0.1, hy + r * 0.22);
+    ctx.lineTo(fx + r * 0.1, hy + r * 0.18);
+    ctx.stroke();
+    return;
+  }
+  // calm: the game's own face
+  for (const s of [-1, 1]) {
+    dot(fx + px * s * ex, fy + py * s * ex, ey);
+    const bx = fx + px * s * ex;
+    const by = fy + py * s * ex;
+    ctx.beginPath();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = r * 0.1;
+    ctx.moveTo(bx - r * 0.12, by - r * 0.12);
+    ctx.quadraticCurveTo(bx, by - r * 0.2, bx + r * 0.12, by - r * 0.12);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.ellipse(fx, hy + r * 0.2, r * 0.08, r * 0.05, 0, 0, PI2);
+  ctx.fillStyle = INK;
+  ctx.fill();
 }
 
 /** Rings round a body for whatever it is carrying. */

@@ -1,16 +1,18 @@
 import type { BodySnap, PowerSnap, StateView } from './types.js';
+import type { OutVariant } from './constants.js';
 import { LOBBY_NO_ARGS, isLobbyMessage, type LobbyMessage } from '@tggame/base/party/protocol';
 
 /**
  * Things that happened since the last snapshot:
- * - `['ko', body]` a body fell out of the ring
+ * - `['ko', body, variant]` a body fell out of the ring, and which way it went out (the server
+ *   picks it, so every client draws the same fall)
  * - `['hit', a, b, speed]` two bodies bumped at this closing speed
  * - `['dash', body]` a body lunged
  * - `['spawn', power, kind, x, y]` a power-up appeared on the ring
  * - `['grab', power, body, kind]` a body picked that power-up up
  */
 export type Fx =
-  | ['ko', string]
+  | ['ko', string, OutVariant]
   | ['hit', string, string, number]
   | ['dash', string]
   | ['spawn', number, number, number, number]

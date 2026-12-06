@@ -19,6 +19,7 @@ loop come from `slurp/` and `lightbike/`. Shared code is imported from `@tggame/
 | `client/src/screens/play.ts` | canvas, camera, own-body prediction, HUD, the frame loop |
 | `client/src/predict.ts` | our body carried forward from a snapshot through the aims and dashes sent since |
 | `client/src/art.ts` | ring, bodies and power-ups: all drawn in code |
+| `client/src/outs.ts` | the four ways a body goes out of the ring, and how each one is drawn |
 
 ## Rules that must hold
 
@@ -39,6 +40,11 @@ loop come from `slurp/` and `lightbike/`. Shared code is imported from `@tggame/
   Change the physics in `sim.ts` only, and both sides move with it.
 - **A fall is credited to the last body that bumped it** (`pusher`/`pushedAt`, `PUSH_MEMORY_MS`),
   so a shove lands even when the victim slides out a moment later.
+- **The server picks the fall, the client draws it.** `World.fallOut` chooses an `OutVariant` from the
+  injected RNG and puts it on the `ko` event, so every client draws the same way out; the client never
+  rolls its own. The sequences run `OUT_MS` on the client's clock, in a frame at the point the body went
+  out (`client/src/outs.ts`). The round waits `KO_BEAT_MS` after the last body falls before it is called
+  over, so the fall is actually seen; the ring keeps stepping during the beat.
 - **Bots play by the rules.** They steer and dash like anyone, keep off the rim when they can, and
   each carries a small fixed angle (from its id) so two head-on charges glance off instead of
   deadlocking in a small ring.
@@ -63,7 +69,7 @@ loop come from `slurp/` and `lightbike/`. Shared code is imported from `@tggame/
 
 ```sh
 npm run build && PORT=8199 npx tsx server/src/index.ts   # serves the built client too
-node scripts/smoke.mjs ws://localhost:8199 3             # 3 socket players and a bot, one match
+node scripts/smoke.mjs ws://localhost:8199 3             # 3 socket players and a bot, through one round
 # or with hot reload: npx vite --port 5199, then open http://localhost:5199/?ws=ws://localhost:8199
 ```
 

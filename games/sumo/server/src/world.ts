@@ -12,6 +12,7 @@ import {
   FLAG_OVER,
   HIT_SPEED,
   MAX_POWERS,
+  OUT_VARIANTS,
   POWER_EVERY_MS,
   POWER_MS,
   POWER_R,
@@ -163,7 +164,7 @@ export class World {
     this.powers = this.powers.filter((p) => Math.hypot(p.x - this.cx, p.y - this.cy) <= ringR);
     this.spawnPowers(rng, ringR);
     this.grabPowers();
-    this.fallOut(ringR);
+    this.fallOut(rng, ringR);
   }
 
   /** During the countdown the rim is a wall: slide along it rather than fall. */
@@ -221,7 +222,7 @@ export class World {
     }
   }
 
-  private fallOut(ringR: number): void {
+  private fallOut(rng: Rng, ringR: number): void {
     for (const b of this.bodies) {
       if (!b.alive) continue;
       if (!offRing(b.x, b.y, this.cx, this.cy, ringR, FALL_MARGIN)) continue;
@@ -233,7 +234,8 @@ export class World {
         const pusher = this.stats.get(b.pusher);
         if (pusher) pusher.kos++;
       }
-      this.fx.push(['ko', b.id]);
+      // which way it goes out is picked here, so every client draws the same fall
+      this.fx.push(['ko', b.id, OUT_VARIANTS[Math.floor(rng() * OUT_VARIANTS.length)]]);
     }
   }
 

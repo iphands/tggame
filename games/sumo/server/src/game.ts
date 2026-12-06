@@ -5,6 +5,7 @@
 import {
   BOT_THINK_MS,
   COUNTDOWN_MS,
+  KO_BEAT_MS,
   MAX_PLAYERS,
   MAX_ROUND_MS,
   MIN_PLAYERS,
@@ -49,6 +50,8 @@ export class Game extends Roster<Player> {
   /** Left of the countdown, or of the pause between rounds. */
   private phaseLeftMs = 0;
   private botThinkMs = 0;
+  /** Left of the beat after the last body fell, while its fall is being drawn. */
+  private koBeatMs = 0;
   /** Set when somebody has taken the match; the finale follows the round announcement. */
   private champion = '';
 
@@ -142,7 +145,11 @@ export class Game extends Roster<Player> {
       this.autopilot(world, true);
       world.step(this.rng, true);
       if (world.t >= MAX_ROUND_MS) this.endRound(world, true);
-      else if (world.aliveCount <= 1) this.endRound(world, false);
+      else if (world.aliveCount <= 1) {
+        // the last body is down: let its fall be seen before the round is called over
+        this.koBeatMs -= TICK_MS;
+        if (this.koBeatMs <= 0) this.endRound(world, false);
+      } else this.koBeatMs = KO_BEAT_MS;
     } else if (this.phase === 'roundover') {
       this.phaseLeftMs -= TICK_MS;
       if (this.phaseLeftMs <= 0) {
@@ -174,6 +181,7 @@ export class Game extends Roster<Player> {
     this.phase = 'countdown';
     this.phaseLeftMs = COUNTDOWN_MS;
     this.botThinkMs = 0;
+    this.koBeatMs = KO_BEAT_MS;
   }
 
   /**

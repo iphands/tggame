@@ -4,6 +4,7 @@
  * it; the play screen reads it every frame.
  */
 import { SnapshotBuffer } from '@tggame/base/client/interp';
+import type { OutVariant } from '../../shared/src/constants';
 import type { SnapMessage } from '../../shared/src/protocol';
 import type { BodySnap } from '../../shared/src/types';
 
@@ -14,7 +15,7 @@ export type PowerView = { id: number; kind: number; x: number; y: number; tx: nu
 
 /** Something the play screen may want to react to with sound or sparkle. */
 export type LiveEvent =
-  | { kind: 'ko'; id: string; x: number; y: number }
+  | { kind: 'ko'; id: string; x: number; y: number; variant: OutVariant }
   | { kind: 'hit'; a: string; b: string; speed: number; x: number; y: number }
   | { kind: 'dash'; id: string; x: number; y: number }
   | { kind: 'spawn'; power: PowerView }
@@ -59,7 +60,7 @@ export function onSnap(msg: SnapMessage): void {
     const at = (id: string): { x: number; y: number } => live.seen.get(id) ?? { x: 0, y: 0 };
     if (fx[0] === 'ko') {
       const p = at(fx[1]);
-      live.onEvent?.({ kind: 'ko', id: fx[1], x: p.x, y: p.y });
+      live.onEvent?.({ kind: 'ko', id: fx[1], x: p.x, y: p.y, variant: fx[2] });
     } else if (fx[0] === 'hit') {
       const a = at(fx[1]);
       const b = at(fx[2]);

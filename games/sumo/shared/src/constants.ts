@@ -86,6 +86,19 @@ export const FLAG_GREASE = 2;
 export const FLAG_OVER = 4;
 export const FLAG_FEATHER = 8;
 
+// ---- going out
+
+/** The ways a body can go out of the ring, in the order the server may pick. The client draws them. */
+export const OUT_VARIANTS = ['cartwheel', 'pop', 'noodle', 'flop'] as const;
+export type OutVariant = (typeof OUT_VARIANTS)[number];
+/** How long one of them lasts, on the client's own clock. */
+export const OUT_MS = 2000;
+/**
+ * The round waits this long after the last body falls before it is called over, so the fall can be
+ * seen. A beat, not a phase: the ring keeps running while it counts.
+ */
+export const KO_BEAT_MS = 2200;
+
 // ---- the match
 
 export const COUNTDOWN_MS = 2400;
