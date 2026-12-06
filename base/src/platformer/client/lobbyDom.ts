@@ -1,4 +1,5 @@
 /** A platformer's DOM overlay: join screen, lobby panels, in-game buttons, connection pill. */
+import { gameNightLink } from '../../client/gameNight.js';
 import { askName } from '../../client/rename.js';
 import { getItem, setItem } from '../../client/storage.js';
 import { applyTextEdit } from '../../client/textedit.js';
@@ -53,12 +54,15 @@ function escapeHtml(s: string): string {
 /** Builds the overlay's functions around the game's store. Nothing is touched until `initLobbyDom`. */
 export function platformerLobby<Snap extends LobbySnapshot>(deps: LobbyDeps<Snap>) {
   const { store } = deps;
+  // the chip back to the Game Night shelf, when this page is served under it
+  const shelf = gameNightLink();
 
   function showScreen(screen: Screen): void {
     $('join')?.classList.toggle('hidden', screen !== 'join');
     $('lobby')?.classList.toggle('hidden', screen !== 'lobby');
     $('game-buttons')?.classList.toggle('hidden', screen === 'join');
     $('game-buttons')?.classList.toggle('in-game', screen === 'game');
+    shelf?.el.classList.toggle('hidden', screen === 'game');
     if (screen !== 'game') openMenu(false);
     syncRestartButton(screen === 'game');
     syncMuteButton();
@@ -202,6 +206,20 @@ export function platformerLobby<Snap extends LobbySnapshot>(deps: LobbyDeps<Snap
       setMuted(!isMuted());
       syncMuteButton();
     });
+
+    // and the way back to the Game Night shelf, when there is one
+    if (shelf) {
+      ($('ui') ?? document.body).append(shelf.el);
+      shelf.el.addEventListener('click', () => {
+        // the seat is forgotten first: whatever the socket does with the leave, the token is gone
+        try {
+          sessionStorage.removeItem(prefKey('seat'));
+        } catch {
+          /* private mode: the seat lasts as long as the page */
+        }
+        if (store.joined) store.client?.send({ type: 'leave' });
+      });
+    }
 
     // Enter starts the round from the lobby
     window.addEventListener('keydown', (e) => {
