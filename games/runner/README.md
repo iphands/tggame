@@ -114,6 +114,9 @@ uses ports 8090/5173, so both games can run side by side.)
   (⚡ marks the quickest), the penalty, and the total, plus lives lost and
   how much box and gate damage each runner dealt. Wins are kept for the whole session, and the leader wears
   a 👑.
+- **Best times.** The best total time on each course is kept on the server
+  between restarts and shown in the course picker and on the results screen.
+  `RECORDS_FILE` says where its JSON file lives.
 
 ### Moves
 
@@ -178,54 +181,60 @@ round. Each is about 13,000 px long with two gates.
 ## Architecture
 
 ```
-shared/src/constants.ts   ALL gameplay tuning (PHYS, COMBAT, RUN, BOX, MATCH, ITEMS, ARENA, colors, bot names)
-shared/src/levels.ts      course types, LEVELS, platformPos(), safeSpots()
-shared/src/courses.ts     the five hand-built courses + the cursor builder they're written with
-shared/src/types.ts       snapshot entity types (players, projectiles, crates, fx, feed, results)
-shared/src/protocol.ts    client/server messages + isClientMessage()
-server/src/index.ts       HTTP (static client, /health) + WebSocket + 60 Hz loop / 30 Hz broadcast (the shared `servePlatformer`)
-server/src/sim/game.ts    Game: roster, lobby → starting → playing → ended, lives, finish, ranking, snapshot
-server/src/sim/scroll.ts  the scrolling screen: base pace, leader drag, gate hold, gate health
-server/src/sim/physics.ts movement, jumps, one-way landing, solid box sides, screen/gate walls
-server/src/sim/boxes.ts   damage to boxes (and stack collapse) and gates
-server/src/sim/combat.ts  shoves, stomp, guns, projectiles vs boxes and gates, explosions
-server/src/sim/items.ts   crate spawning ahead of the pack, falling, pickup, item effects
-server/src/sim/platforms.ts moving + crumbling platforms, box plats, landing test
-server/src/sim/bots.ts    bot brains (run, jump, shoot what's in the way)
-client/src/main.ts        bootstrap: Phaser game, join flow, touch wiring (the shared `startPlatformer`)
-client/src/net.ts         WebSocket client (reconnect, input de-dupe, origin-aware URL)
-client/src/interp.ts      snapshot buffer + server-clock sync for smooth interpolation
-client/src/store.ts       shared client state + fx queue
-client/src/lobby.ts       DOM: join screen, lobby panels, in-game buttons
-client/src/controls.ts    touch buttons + keyboard/touch merge
-client/src/audio.ts       WebAudio synthesized sound effects
-client/src/art/           procedural pixel-art runners, items, boxes, gates, themed backdrops + platforms
-client/src/view/          LevelView (course pieces near the screen), FighterView, Hud, Particles
-client/src/fullscreen.ts  Fullscreen API + standalone (home-screen) detection
-client/public/            web app manifest (icons are generated into icons/)
-client/src/scenes/        Boot → Lobby (live course preview) → Arena (+ Hud overlay scene)
-tests/                    vitest suites (tests/sim/* drive the Game directly)
-tests/fixtures/arenas.ts  small static worlds (the brawler's arenas) for physics and combat tests
+shared/src/constants.ts    ALL gameplay tuning (PHYS, COMBAT, RUN, BOX, MATCH, ITEMS, ARENA, colors, bot names)
+shared/src/levels.ts       course types, LEVELS, platformPos(), safeSpots()
+shared/src/courses.ts      the five hand-built courses + the cursor builder they're written with
+shared/src/types.ts        snapshot entity types (players, projectiles, crates, fx, feed, results, records)
+shared/src/protocol.ts     client/server messages + isClientMessage()
+shared/src/sim/model.ts    internal Player/Plat/Projectile/Crate/World types + reset helpers
+shared/src/sim/scroll.ts   the scrolling screen: base pace, leader drag, gate hold, gate health
+shared/src/sim/physics.ts  movement, jumps, one-way landing, solid box sides, screen/gate walls
+shared/src/sim/platforms.ts moving + crumbling platforms, box plats, landing test
+server/src/index.ts        HTTP (static client, /health) + WebSocket + 60 Hz loop / 30 Hz broadcast (the shared `servePlatformer`)
+server/src/sim/game.ts     Game: roster, lobby → starting → playing → ended, lives, finish, ranking, snapshot
+server/src/sim/boxes.ts    damage to boxes (and stack collapse) and gates
+server/src/sim/combat.ts   shoves, stomp, guns, projectiles vs boxes and gates, explosions
+server/src/sim/items.ts    crate spawning ahead of the pack, falling, pickup, item effects
+server/src/sim/bots.ts     bot brains (run, jump, shoot what's in the way)
+server/src/records.ts      the best time per course, kept in a JSON file between restarts
+client/src/main.ts         bootstrap: Phaser game, join flow, touch wiring (the shared `startPlatformer`)
+client/src/net.ts          this game's WebSocket URL and client type (the socket itself is base's)
+client/src/predict.ts      our own runner and the screen's scroll carried ahead of the snapshots
+client/src/store.ts        shared client state + fx queue
+client/src/lobby.ts        DOM: join screen, lobby panels, in-game buttons (the shared workings)
+client/src/art/sprites.ts  course furniture; fighter, item and common textures are shared
+client/src/view/           LevelView (course pieces near the screen), FighterView, Hud, Particles
+client/public/             web app manifest (icons are generated into icons/)
+client/src/scenes/         Boot → Lobby (live course preview) → Arena (+ Hud overlay scene)
+tests/                     vitest suites (tests/sim/* drive the Game directly)
+tests/fixtures/arenas.ts   small static worlds (the brawler's arenas) for physics and combat tests
 ```
+
+The platformer's shared server, client, art, controls, audio, interpolation and fullscreen pieces
+live in `@tggame/base`; see `../../base/README.md`.
 
 ### Netcode
 
 The server is authoritative. It runs the simulation in **fixed 60 Hz ticks**,
 which makes it deterministic for a given seed and inputs. Every 2 ticks it
 broadcasts a snapshot (30 Hz). Clients send held-button state when it
-changes, plus one-shot actions (`shoot`, `drop`).
+changes, plus one-shot actions (`shoot`, `drop`); those commands carry the
+server tick they are for, so a late one is done where the client did it.
 
 The course itself is not sent: client and server share the level data, and
 platform motion is a pure function of sim time. A snapshot only carries what
 changes: the screen scroll, crumbling platforms that aren't solid, boxes near
 the screen that are damaged or broken, and the standing gate's health.
 
-Clients draw about 75 ms behind the server clock and interpolate between
-snapshots by **server sim time**, so network jitter doesn't cause stutter.
-The screen scroll is interpolated the same way. One-shot effects (hits,
-explosions, boxes breaking…) are queued and played when the
-render clock reaches them, so sounds and particles line up with what's on
-screen.
+Your own runner and the screen's scroll are predicted with the same code the
+server runs: they are carried forward from the newest snapshot through the
+commands sent since. Other runners are drawn about 75 ms behind the server
+clock and interpolated between snapshots by **server sim time**, so network
+jitter doesn't cause stutter. Hits, shoves, deaths and respawns are not
+predicted: the simulation takes the server's word at once and only the
+drawing eases across. One-shot effects (hits, explosions, boxes breaking…)
+are queued and played when the render clock reaches them, so sounds and
+particles line up with what's on screen.
 
 ### Protocol (JSON, one message per WebSocket frame)
 
@@ -233,20 +242,22 @@ Client → server:
 
 | Message | Payload | Notes |
 | --- | --- | --- |
-| `join` | `name?` | Letters, digits, space, `-` and `_`; max 16 chars; de-duplicated |
-| `input` | `left`, `right`, `jump` | Held state; sent on change |
-| `shoot` / `drop` | — | One-shot actions; the server enforces cooldowns |
+| `join` | `name?`, `token?`, `watch?` | Sit down, reclaim a dropped seat, or join as a watching screen |
+| `input` | `left`, `right`, `jump`, `seq?`, `tick?` | Held state; sent on change and stamped for prediction |
+| `shoot` / `drop` | `seq?`, `tick?` | One-shot actions; stamped so both sides do them on the same tick |
+| `rename` | `name` | Change your name |
 | `restart` | — | Start a fresh round now (lobby START, ↻) |
 | `addBot` / `removeBot` | — | Manage bots |
 | `pickLevel` | `dir: 1 \| -1` | Change the next course (lobby / results only) |
 | `leave` | — | Leave the game |
 
-Server → client: `welcome` (`selfId`, `capacity`), `full` (the game has 16
-humans), and `snapshot`. A snapshot carries the phase, timers, current and
-next course, the round counter, `scrollX`, players (lives, place, finish
-time), crumble states, box damage, the gate, projectiles, crates, one-shot
-`fx`, the `feed` and the final `results`. See `shared/src/protocol.ts` for
-the full shape.
+Server → client: `welcome` (`selfId`, `token`, `capacity`, `serverTimeMs`),
+`renamed` (`id`, `name`), `full` (the game has 16 humans), `records` (the
+best time per course) and `snapshot`. A snapshot carries the phase, timers,
+current and next course, the round counter, `scrollX`, players (lives, place,
+finish time), crumble states, box damage, the gate, projectiles, crates,
+one-shot `fx`, the `feed` and the final `results`. See
+`shared/src/protocol.ts` for the full shape.
 
 ## Deploying
 
@@ -258,6 +269,7 @@ different server, add `?ws=ws://host:port` to the URL.
 
 - `PORT`: listen port (default `8091`)
 - `STATIC_DIR`: built client directory (default `client/dist`)
+- `RECORDS_FILE`: where the best times are kept (default `records.json`, relative to the server's working directory)
 - `GET /health` returns `{ ok, phase, players, bots }`
 
 ## License
