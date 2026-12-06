@@ -34,7 +34,7 @@ node scripts/smoke.mjs ws://localhost:8192    # needs an empty lobby
 | `shared/src/protocol.ts` | message unions + `isClientMessage` |
 | `shared/src/types.ts` | `Stroke`, `Page`, `Task`, `StateView` |
 | `server/src/game.ts` | the whole game as a pure state machine |
-| `server/src/index.ts` | HTTP static server, WebSocket, `sync()`, bot and abandon timers |
+| `server/src/index.ts` | the `serveParty` wiring, `sync()`, bot timers |
 | `server/src/bots.ts` | Doodlebot doodles and guesses |
 | `client/src/main.ts` | this game's messages, its header and its words, handed to base's `partyShell` (join flow, connection, screen switching) |
 | `client/src/screens/` | one module per screen; `index.ts` maps state → screen key |
@@ -48,7 +48,8 @@ node scripts/smoke.mjs ws://localhost:8192    # needs an empty lobby
   exposes exactly one. `viewFor` never contains page content. `visiblePages` is empty until the
   reveal. If you add a field to `StateView`, extend `tests/views.test.ts`.
 - **`Game` is pure.** No sockets, timers, `Date.now()` or bare `Math.random()` in `game.ts`; it takes
-  an injected RNG so tests are deterministic. Timers (bot pacing, abandon reset) live in `index.ts`.
+  an injected RNG so tests are deterministic. Timers (bot pacing) live in `index.ts`; the abandon
+  reset is inside base's `makeSync`.
 - **Never trust a client.** Every drawing goes through `sanitizeDrawing`, every string through
   `sanitizeName` / `sanitizeGuess`; host-only actions check `hostId()` in `Game`.
 - **Send on change.** `sync()` runs after every handled message and resends a socket's state or task
@@ -63,7 +64,7 @@ node scripts/smoke.mjs ws://localhost:8192    # needs an empty lobby
 
 1. Add it to `ClientMessage` and `isClientMessage` in `shared/src/protocol.ts` (+ a case in `tests/protocol.test.ts`).
 2. Add a method on `Game` that validates phase, seat and authority itself.
-3. Dispatch it in `handle()` in `server/src/index.ts`.
+3. Dispatch it in the `own` handler in `server/src/index.ts`.
 4. Send it from the client with `send()` from `client/src/store.ts`.
 5. Document it in the README protocol table.
 
