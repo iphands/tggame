@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   ACCEL,
+  BLAST_MAX,
+  CHARGE_REF,
   DASH_IMPULSE,
   FALL_MARGIN,
   FRICTION,
@@ -11,14 +13,31 @@ import {
   GREASE_FRICTION,
   HEAVY_MASS,
   HEAVY_SCALE,
+  KNOCKBACK_RULE,
   MAX_SPEED,
   MIN_RING_R,
   OVER_DASH,
+  RESTITUTION,
   RING_R,
   TICK_MS,
   ringRadius,
 } from '../shared/src/constants';
-import { applyDash, bodyRadius, collideBodies, dashMult, offRing, startPos, stepBody, tuning } from '../shared/src/sim';
+import {
+  applyDash,
+  applyShove,
+  bodyRadius,
+  centreShare,
+  chargeShare,
+  collideBodies,
+  dashMult,
+  knockMasses,
+  offRing,
+  restitutionOf,
+  startPos,
+  stepBody,
+  tuning,
+  type Ring,
+} from '../shared/src/sim';
 
 const body = (x = 0, y = 0, vx = 0, vy = 0) => ({ x, y, vx, vy, ax: x, ay: y });
 
@@ -122,6 +141,104 @@ describe('collisions', () => {
     const y = body(40, 0);
     collideBodies(x, y, 30, 30, 1, 1, 0.35);
     expect(y.x - x.x).toBeCloseTo(60, 6);
+  });
+});
+
+describe('knockback', () => {
+  /** A ring small enough that a body can hold its middle while its rival is at the rim, and still touch. */
+  const ring: Ring = { cx: 0, cy: 0, r: 120 };
+  const at = (x: number, vx = 0) => body(x, 0, vx, 0);
+
+  it('measures the middle and the charge', () => {
+    expect(centreShare(0, 0, ring)).toBe(1);
+    expect(centreShare(ring.r, 0, ring)).toBeCloseTo(0, 6);
+    expect(centreShare(ring.r * 3, 0, ring)).toBe(0); // past the rim: nothing left to give
+    expect(chargeShare(300, 0, 1, 0)).toBeCloseTo(0.5, 6);
+    expect(chargeShare(0, CHARGE_REF, 1, 0)).toBe(0); // sliding past: no charge at all
+    expect(chargeShare(-CHARGE_REF, 0, 1, 0)).toBe(0); // heading away
+  });
+
+  it('classic weighs nothing', () => {
+    expect(knockMasses('classic', at(0, 400), at(90), ring)).toEqual({ a: 1, b: 1 });
+    expect(restitutionOf('classic')).toBe(RESTITUTION);
+  });
+
+  it('middle: the body nearer the rim is the one that flies', () => {
+    // a holds the middle and drives out; b is out towards the rim
+    expect(knockMasses('middle', at(0, 400), at(90), ring)).toEqual({ a: 1 + KNOCKBACK_RULE.middle.anchor, b: 1 });
+    // and only the difference counts: a little nearer the middle is worth a little
+    const gap = 1 - 110 / ring.r; // how much more planted a is than b, out at the rim
+    const near = knockMasses('middle', at(110), at(ring.r), ring);
+    expect(near.a).toBeCloseTo(1 + (KNOCKBACK_RULE.middle.anchor * gap) / KNOCKBACK_RULE.middle.edge, 6);
+    expect(near.b).toBe(1);
+    const bump = (mode: 'classic' | 'middle'): { kept: number; flung: number } => {
+      const a = at(0, 400);
+      const b = at(90, 0);
+      const m = knockMasses(mode, a, b, ring);
+      collideBodies(a, b, 60, 60, m.a, m.b, restitutionOf(mode));
+      return { kept: a.vx, flung: b.vx };
+    };
+    const plain = bump('classic');
+    const held = bump('middle');
+    expect(held.kept).toBeGreaterThan(plain.kept); // the middle one is pushed back less
+    expect(held.flung).toBeGreaterThan(plain.flung); // and the outer one is flung harder
+  });
+
+  it('momentum: the charger wins the exchange', () => {
+    expect(knockMasses('momentum', at(0, CHARGE_REF), at(90), ring)).toEqual({ a: 1 + KNOCKBACK_RULE.momentum.anchor, b: 1 });
+    // only driving *into* the other counts: sliding past at speed is worth nothing
+    expect(knockMasses('momentum', body(0, 0, 0, CHARGE_REF), at(90), ring)).toEqual({ a: 1, b: 1 });
+    // and two rivals equally quick, head on, have no edge over each other
+    expect(knockMasses('momentum', at(0, CHARGE_REF), at(90, -CHARGE_REF), ring)).toEqual({ a: 1, b: 1 });
+    const a = at(0, 800);
+    const b = at(90, 0);
+    const m = knockMasses('momentum', a, b, ring);
+    collideBodies(a, b, 60, 60, m.a, m.b, restitutionOf('momentum'));
+    // the charger keeps most of its speed and leaves the other going faster than a plain bump would
+    expect(a.vx).toBeGreaterThan(800 * 0.4);
+    const plain = at(0, 800);
+    const other = at(90, 0);
+    collideBodies(plain, other, 60, 60, 1, 1, RESTITUTION);
+    expect(b.vx).toBeGreaterThan(other.vx);
+  });
+
+  it('sumo rule: the middle counts for more than speed', () => {
+    // one holds the middle and sits still; the other is at the rim and drives at full charge
+    const m = knockMasses('sumo', at(0), at(ring.r, -CHARGE_REF), ring);
+    expect(m.a).toBeGreaterThan(m.b);
+    // a holds 0.6 of the middle, b holds 0.4 of a charge: the difference is the edge
+    expect(m.a).toBeCloseTo(1 + (KNOCKBACK_RULE.sumo.anchor * (0.6 - 0.4)) / KNOCKBACK_RULE.sumo.edge, 6);
+    expect(m.b).toBe(1);
+    // two bodies that hold nothing weigh nothing extra
+    expect(knockMasses('sumo', at(ring.r), at(-ring.r), ring)).toEqual({ a: 1, b: 1 });
+  });
+
+  it('blast: an equal shove, only on a hard hit, and never past the cap', () => {
+    const a = at(0, 300);
+    const b = at(90, -300); // closing at 600
+    applyShove('blast', a, b, 600);
+    expect(a.vx).toBeCloseTo(0, 6);
+    expect(b.vx).toBeCloseTo(0, 6);
+    expect(a.vx + b.vx).toBeCloseTo(0, 6); // equal and opposite: no momentum invented
+    const soft = at(0, 100);
+    const softB = at(90, -100);
+    applyShove('blast', soft, softB, 100); // below BLAST_MIN
+    expect(soft.vx).toBe(100);
+    expect(softB.vx).toBe(-100);
+    applyShove('classic', soft, softB, 900); // and no other mode shoves at all
+    expect(soft.vx).toBe(100);
+    const hard = at(0, 0);
+    const hardB = at(90, 0);
+    applyShove('blast', hard, hardB, 5000);
+    expect(Math.abs(hard.vx)).toBeCloseTo(BLAST_MAX, 6);
+    expect(Math.abs(hardB.vx)).toBeCloseTo(BLAST_MAX, 6);
+  });
+
+  it('gives each mode its springiness', () => {
+    expect(restitutionOf('middle')).toBeLessThan(RESTITUTION); // a thud, not a bounce
+    expect(restitutionOf('momentum')).toBeGreaterThan(RESTITUTION); // a lively exchange
+    expect(restitutionOf('sumo')).toBe(RESTITUTION);
+    expect(restitutionOf('blast')).toBe(RESTITUTION);
   });
 });
 

@@ -4,8 +4,11 @@
  */
 import {
   ACCEL,
+  BLAST_MAX,
+  BLAST_MIN,
   BODY_MASS,
   BODY_R,
+  CHARGE_REF,
   DASH_IMPULSE,
   FEATHER_MASS,
   FEATHER_SCALE,
@@ -18,8 +21,10 @@ import {
   GREASE_FRICTION,
   HEAVY_MASS,
   HEAVY_SCALE,
+  KNOCKBACK_RULE,
   MAX_SPEED,
   OVER_DASH,
+  type Knockback,
 } from './constants.js';
 
 /** Everything the physics reads about a body: where it is, how it moves, where it heads. */
@@ -114,6 +119,69 @@ export function collideBodies(a: BodyState, b: BodyState, ra: number, rb: number
 /** True when a body's centre has gone past the rim of a ring: it is falling. */
 export const offRing = (x: number, y: number, cx: number, cy: number, r: number, margin: number): boolean =>
   Math.hypot(x - cx, y - cy) > r + margin;
+
+// ---- knockback: how a bump is shared out, per the mode the host picked
+
+/** The ring as the knockback rules see it: where its middle is, and how big it is right now. */
+export type Ring = { cx: number; cy: number; r: number };
+
+const clamp01 = (n: number): number => (n < 0 ? 0 : n > 1 ? 1 : n);
+
+/** How planted a body is: 1 at the middle of the ring, 0 at the rim or beyond. */
+export function centreShare(x: number, y: number, ring: Ring): number {
+  return ring.r > 0 ? clamp01(1 - Math.hypot(x - ring.cx, y - ring.cy) / ring.r) : 0;
+}
+
+/** How hard a body drives along `nx,ny` — towards the other body — over `ref`: 0 to 1. */
+export function chargeShare(vx: number, vy: number, nx: number, ny: number, ref: number = CHARGE_REF): number {
+  return ref > 0 ? clamp01((vx * nx + vy * ny) / ref) : 0;
+}
+
+/** How springy a mode's bumps are. */
+export const restitutionOf = (mode: Knockback): number => KNOCKBACK_RULE[mode].restitution;
+
+/**
+ * The mass multiplier each body brings to an exchange, for a mode. An advantage is worth mass: the
+ * body holding the better one is heavier, so the same bump shoves the other harder and pushes it
+ * back less. Only the *difference* counts — two bodies equally planted, or equally quick, trade the
+ * usual bump — and Classic has no advantage to weigh at all.
+ */
+export function knockMasses(mode: Knockback, a: BodyState, b: BodyState, ring: Ring): { a: number; b: number } {
+  const rule = KNOCKBACK_RULE[mode];
+  const weight = rule.centre + rule.charge;
+  if (!rule.anchor || !rule.edge || !weight) return { a: 1, b: 1 };
+  // the line from a to b: a charges along it, b charges against it
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const d = Math.hypot(dx, dy);
+  const nx = d > 0.001 ? dx / d : 1;
+  const ny = d > 0.001 ? dy / d : 0;
+  // what each body holds, 0 to 1: how planted it is, and how hard it drives into the other
+  const holds = (o: BodyState, sign: number): number =>
+    (rule.centre * centreShare(o.x, o.y, ring) + rule.charge * chargeShare(o.vx, o.vy, nx * sign, ny * sign)) / weight;
+  const edge = (holds(a, 1) - holds(b, -1)) / rule.edge;
+  return { a: 1 + rule.anchor * clamp01(edge), b: 1 + rule.anchor * clamp01(-edge) };
+}
+
+/**
+ * A mode's extra shove, once two bodies have met: `speed` is what `collideBodies` handed back (the
+ * closing speed, so 0 when they were only resting against each other). Blast turns a hard hit into
+ * a small explosion — equal and opposite, and capped, so no bump can invent momentum.
+ */
+export function applyShove(mode: Knockback, a: BodyState, b: BodyState, speed: number): void {
+  const rule = KNOCKBACK_RULE[mode];
+  if (!rule.shove || speed < BLAST_MIN) return;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const d = Math.hypot(dx, dy);
+  const nx = d > 0.001 ? dx / d : 1;
+  const ny = d > 0.001 ? dy / d : 0;
+  const k = Math.min(BLAST_MAX, rule.shove * speed);
+  a.vx -= k * nx;
+  a.vy -= k * ny;
+  b.vx += k * nx;
+  b.vy += k * ny;
+}
 
 /** Where body `i` of `n` starts: evenly spread on a ring inside the real one, facing in. */
 export function startPos(i: number, n: number, cx: number, cy: number, ringR: number): { x: number; y: number } {
