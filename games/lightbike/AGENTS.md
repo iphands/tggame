@@ -16,7 +16,7 @@ rules.
 | `server/src/world.ts` | one round: what riding means (points, events), who is out and when, the rim |
 | `server/src/bots.ts` | `pilot()` and the flood fill `room()`; also rides a dropped human's bike |
 | `server/src/game.ts` | `Game extends Roster`: phases, rounds, scoring, views, snapshots |
-| `server/src/index.ts` | sockets, `sync()` for state, the tick loop and `broadcast()` for snapshots |
+| `server/src/index.ts` | the `serveParty` wiring (own messages, the busy list), the tick loop and `broadcast()` for snapshots |
 | `client/src/predict.ts` | `Predictor`: where everything is drawn, replayed from the newest snapshot every frame; pure |
 | `client/src/grid.ts` | the floor's cells, worked out from the lines; the same as the server's own |
 | `client/src/lead.ts` | how far ahead our own bike rides, and the clock it rides by |
@@ -76,8 +76,8 @@ rules.
 
 1. Add it to `ClientMessage` and `isClientMessage` in `shared/src/protocol.ts`.
 2. Add a method on `Game` that checks who and which phase.
-3. Dispatch it in `handle()` in `server/src/index.ts`. If it is sent many times a second, add it
-   to the messages that skip `sync()`.
+3. Dispatch it in the `own` handler in `server/src/index.ts`. If it is sent many times a second,
+   add it to the `busy` list that skips `sync()`.
 4. Send it from the client with `send()`.
 5. Test it in `tests/protocol.test.ts` and `tests/game.test.ts`.
 
