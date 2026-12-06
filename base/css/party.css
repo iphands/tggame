@@ -517,6 +517,41 @@ input[type='text']::placeholder {
   filter: brightness(1.04);
 }
 
+/* ---- the DEBUG switch */
+
+/* The switch beside the shelf chip: the same corner on the join screen, the header row once the
+   lobby is up (`in-header`, which the shell and drawbynum arrange). On, it says so. */
+.debug-toggle {
+  position: fixed;
+  left: 10px;
+  top: calc(max(10px, env(safe-area-inset-top)) + 2.9em);
+  z-index: 25;
+  padding: 4px 12px;
+  font-family: inherit;
+  font-size: 0.8em;
+  color: var(--ink);
+  background: var(--paper);
+  border: var(--line);
+  border-radius: 14px 11px 15px 10px / 10px 15px 11px 14px;
+  box-shadow: 2px 3px 0 var(--ink);
+  cursor: pointer;
+}
+
+/* the header row instead of the corner */
+.debug-toggle.in-header {
+  position: static;
+  flex: none;
+}
+
+/* on: the log is being kept, and it shows */
+.debug-toggle.on {
+  background: #ffd23f;
+}
+
+.debug-toggle:hover {
+  filter: brightness(1.04);
+}
+
 /* ---- what base's fx.ts puts on the page */
 .confetti {
   position: fixed;

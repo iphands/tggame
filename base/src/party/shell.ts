@@ -8,6 +8,7 @@
  * message passes through this file on its way to the game.
  */
 import { gameNightLink } from '../client/gameNight.js';
+import { debugToggle } from '../client/debugToggle.js';
 import { blockTouchZoom } from '../client/noZoom.js';
 import { SocketClient, type ConnectionStatus } from '../client/net.js';
 import { askName } from '../client/rename.js';
@@ -86,6 +87,8 @@ export function partyShell<C extends { type: string }, S extends { type: string 
   let current: { key: string; screen: Screen } | null = null;
   // the chip back to the Game Night shelf, when this page is served under it
   const shelf = gameNightLink();
+  // the DEBUG switch beside it, when there is a shelf (its endpoint lives on the shelf's server)
+  const debug = debugToggle();
   const topEl = document.getElementById('top');
 
   // ---- connection
@@ -126,18 +129,29 @@ export function partyShell<C extends { type: string }, S extends { type: string 
     gameEl.hidden = !s;
     $('connecting').hidden = !!s || !client;
     document.body.dataset.phase = s?.phase ?? 'join';
-    // the chip lives on the join and lobby screens only: a corner chip on the join screen, and the
-    // first item in the header once the lobby is up
+    // the chip and the DEBUG switch live on the join and lobby screens only: a corner pair on the
+    // join screen, and the first items in the header once the lobby is up
     if (shelf) {
       const lobby = s?.phase === 'lobby';
-      if (lobby && topEl) {
-        if (shelf.el.parentElement !== topEl) topEl.prepend(shelf.el);
+      const spot = lobby && topEl ? topEl : null;
+      if (spot) {
+        if (shelf.el.parentElement !== spot) spot.prepend(shelf.el);
         shelf.el.classList.add('in-header');
       } else {
         if (shelf.el.parentElement !== document.body) document.body.append(shelf.el);
         shelf.el.classList.remove('in-header');
       }
       shelf.el.hidden = !!s && !lobby;
+      if (debug) {
+        if (spot) {
+          if (debug.el.parentElement !== spot) spot.insertBefore(debug.el, shelf.el.nextSibling);
+          debug.el.classList.add('in-header');
+        } else {
+          if (debug.el.parentElement !== document.body) document.body.append(debug.el);
+          debug.el.classList.remove('in-header');
+        }
+        debug.el.hidden = shelf.el.hidden;
+      }
     }
     if (!s) {
       current?.screen.destroy?.();

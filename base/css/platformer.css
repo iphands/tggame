@@ -452,6 +452,36 @@ body.touch-mode .desktop-only {
   filter: brightness(1.18);
 }
 
+/* The DEBUG switch under the chip: the same corner of the stage, and it says when it is on. */
+.debug-toggle {
+  position: absolute;
+  left: 1.2%;
+  top: calc(1.4% + 3.6em);
+  z-index: 3;
+  padding: calc(var(--u) * 0.4) calc(var(--u) * 1);
+  font-family: inherit;
+  font-size: calc(var(--u) * 1.1);
+  font-weight: bold;
+  letter-spacing: 0.04em;
+  color: var(--text);
+  background: linear-gradient(#3a2a66, #271a48);
+  border: 2px solid #56428a;
+  border-radius: calc(var(--u) * 0.9);
+  cursor: pointer;
+  /* the overlay it sits in lets clicks through to the game underneath */
+  pointer-events: auto;
+}
+
+.debug-toggle.on {
+  color: #fff;
+  background: linear-gradient(#8a6a12, #6b5000);
+  border-color: #d8a90c;
+}
+
+.debug-toggle:hover {
+  filter: brightness(1.18);
+}
+
 /* ---------------------------------------------------------------- in-game chrome */
 
 .conn {
