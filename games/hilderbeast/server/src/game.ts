@@ -27,7 +27,7 @@ import { MAPS } from '../../shared/src/maps.js';
 import type { SnapMessage } from '../../shared/src/protocol.js';
 import { sees } from '../../shared/src/sim.js';
 import type { BodySnap, Fx, Mode, Phase, PlayerView, ResultView, SelfSnap, Settings, Side, StateView } from '../../shared/src/types.js';
-import { Roster, shuffle, type Joined, type Seated } from '@tggame/base/party/roster';
+import { Roster, seatView, shuffle, type Joined, type Seated } from '@tggame/base/party/roster';
 import { BOT_NAMES, Bots } from './bots.js';
 import { World, type Body, type Rng } from './world.js';
 import { pick } from '@tggame/base/shared/rng';
@@ -376,7 +376,7 @@ export class Game extends Roster<Player> {
   // ---- what goes over the wire
 
   viewFor(id: string): StateView {
-    const players: PlayerView[] = [...this.players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, bot: p.bot, connected: p.connected, spectator: p.spectator, watcher: p.watcher }));
+    const players: PlayerView[] = [...this.players.values()].map(seatView);
     const world = this.world;
     const sides: Record<string, Side> = {};
     if (world) for (const b of world.bodies) sides[b.id] = b.out ? 'x' : b.ghost ? 'g' : b.role === 'beast' ? 'b' : 'c';
