@@ -35,7 +35,7 @@ node scripts/smoke.mjs ws://localhost:8193    # needs an empty lobby
 | `shared/src/protocol.ts` | message unions + `isClientMessage` |
 | `shared/src/types.ts` | `Stroke`, `StateView`, `ChatLine`, … |
 | `server/src/game.ts` | the whole game as a pure state machine |
-| `server/src/index.ts` | HTTP static server, WebSocket, `sync()`, the tick and abandon timers |
+| `server/src/index.ts` | the `serveParty` wiring, `sync()`, the tick timer |
 | `server/src/bots.ts` | Guessbot names and wrong guesses |
 | `client/src/main.ts` | this game's messages, its header and its words, handed to base's `partyShell` (join flow, connection, screen switching) |
 | `client/src/screens/` | `lobby`, `play` (the whole game is one screen), `finale`; `index.ts` maps state → screen key |
@@ -71,7 +71,7 @@ node scripts/smoke.mjs ws://localhost:8193    # needs an empty lobby
 
 1. Add it to `ClientMessage` and `isClientMessage` in `shared/src/protocol.ts` (+ a case in `tests/protocol.test.ts`).
 2. Add a method on `Game` that validates phase, seat and authority itself.
-3. Dispatch it in `handle()` in `server/src/index.ts`.
+3. Dispatch it in the `own` handler in `server/src/index.ts`.
 4. Send it from the client with `send()` from `client/src/store.ts`.
 5. Document it in the README protocol table.
 
