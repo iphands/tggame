@@ -246,6 +246,30 @@ body {
   }
 }
 
+/* ---- the thumb stick (from Hilderbeast): it appears under the thumb and pushes the body */
+
+.stick {
+  position: absolute;
+  width: 110px;
+  height: 110px;
+  margin: -55px 0 0 -55px;
+  border: 3px solid rgba(255, 246, 232, 0.5);
+  border-radius: 50%;
+  background: rgba(31, 36, 64, 0.3);
+  pointer-events: none;
+}
+.stick i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border-radius: 50%;
+  background: rgba(255, 246, 232, 0.85);
+  border: 2px solid var(--ink);
+}
+
 @keyframes count-in {
   from {
     scale: 1.8;

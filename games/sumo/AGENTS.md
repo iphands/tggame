@@ -20,6 +20,7 @@ loop come from `slurp/` and `lightbike/`. Shared code is imported from `@tggame/
 | `client/src/predict.ts` | our body carried forward from a snapshot through the aims and dashes sent since |
 | `client/src/art.ts` | ring, bodies and power-ups: all drawn in code |
 | `client/src/outs.ts` | the four ways a body goes out of the ring, and how each one is drawn |
+| `client/src/input.ts` | keys and the thumb stick (Hilderbeast's), read as one set of controls |
 
 ## Rules that must hold
 
@@ -38,6 +39,10 @@ loop come from `slurp/` and `lightbike/`. Shared code is imported from `@tggame/
   newest snapshot through the aims and dashes sent since, with the very `stepBody()`/`applyDash()`
   the server runs. Nothing is pulled toward a snapshot beyond a short ease; a big gap is a cut.
   Change the physics in `sim.ts` only, and both sides move with it.
+- **The movement control is Hilderbeast's thumb stick.** `client/src/input.ts` shows the stick under
+  the thumb, cuts it to a direction and lets go stop the body. Sumo's body answers an aim *point*, so
+  the stick turns its direction into one (`pos + dir * AIM_LEASH`); keys (WASD/arrows) and a desktop
+  mouse steer the same way. The protocol still carries `aim`, never a direction.
 - **A fall is credited to the last body that bumped it** (`pusher`/`pushedAt`, `PUSH_MEMORY_MS`),
   so a shove lands even when the victim slides out a moment later.
 - **The server picks the fall, the client draws it.** `World.fallOut` chooses an `OutVariant` from the
