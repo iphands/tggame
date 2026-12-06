@@ -77,7 +77,7 @@ uses ports 8090/5173, so both games can run side by side.)
 ### The rules
 
 - **The screen scrolls.** It creeps forward on its own, and the leader drags
-  it faster once they pass about two thirds of the way across. It never
+  it faster once they pass about 60% of the way across. It never
   moves back. The right edge is a wall: nobody outruns the screen.
 - **You lose a life** by falling into a pit or by being caught by the left
   edge of the screen (the red glow). You get **8 lives**. After 1.3 s you drop
@@ -144,7 +144,7 @@ Walk into one to open it.
 | **☢ Railgun** | *Rare.* 2 shots. A short charge, then a beam that pierces every runner and box in line and stops at steel or the gate | 15 |
 | **Shield** | 6 s of immunity to shoves | |
 | **Speed shoes** | 8 s of running 30% faster (lost with a life) | |
-| **Extra life** | +1 life (never more than 3) | |
+| **Extra life** | +1 life (never more than the starting 8) | |
 
 Explosions shove everyone nearby, including whoever fired them.
 
