@@ -47,4 +47,5 @@ pointer event or per socket message may live here when it does the same work it 
 
 Where sharing would need a hook in the middle of a tick or a frame, the code stays in its game.
 That is why the physics step (`stepPlayer`), combat, bots, each predictor's replay, the drawing
-pad's pointer handling, each game's `sync()` and its snapshot body are still per game.
+pad's pointer handling, and each game's push hooks (what each socket is shown) and its snapshot
+body are still per game.
