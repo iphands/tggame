@@ -71,6 +71,11 @@ loop come from `slurp/` and `lightbike/`. Shared code is imported from `@tggame/
   `BOT_EDGE_MARGIN`, clamped to `BOT_EDGE_SHARE` of the ring so a closing ring still leaves them
   somewhere safe to charge from), and each carries a small fixed angle (from its id) so two head-on
   charges glance off instead of deadlocking in a small ring.
+- **A human joining mid-match beats a bot to a seat.** The newcomer watches the round on, and
+  `promote` seats them for the next one with no knockouts yet; when every seat is taken, `makeRoom`
+  shoves the last bot out — body and all — so the seat is the newcomer's. If that leaves one body in
+  the ring the round is decided on the spot, like a player leaving. A watcher never evicts anyone,
+  and a full table of humans keeps every seat: the newcomer waits it out, watching.
 - **No round lasts for ever, and no round needs a clock.** The ring closes after `GRACE_MS` down to
   `MIN_RING_R`, which sits under `CRUSH_RING_R`: below that two bodies can no longer both fit inside
   it, so `collideBodies` forces them together and one of them has to fall. That is what decides

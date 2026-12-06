@@ -44,8 +44,9 @@ Phones on the same Wi-Fi join at `http://<your-ip>:5182`.
   seconds each; what you carry shows under the ring.
 - **Rounds and match.** One round each time until somebody has 3 round wins; that player is the
   champion. Between rounds you see who took it and how close everyone is.
-- **Players.** Late arrivals watch and get a body on the next round. A player who drops off keeps
-  the seat (their body steers itself meanwhile) and can come straight back.
+- **Players.** Late arrivals watch one round and get a body on the next: when every seat is taken,
+  the last Rival is shoved out to make room for them. A player who drops off keeps the seat (their
+  body steers itself meanwhile) and can come straight back.
 - **Host.** The first player picks up to 8 in the ring, adds Rivals (bots), picks the knockback
   rule and whether the table gets bumpers, and starts the match.
 
