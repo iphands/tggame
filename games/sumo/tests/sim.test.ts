@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   ACCEL,
   BLAST_MAX,
+  BODY_R,
   CHARGE_REF,
+  CRUSH_RING_R,
   DASH_IMPULSE,
   FALL_MARGIN,
   FRICTION,
@@ -10,15 +12,18 @@ import {
   FLAG_GREASE,
   FLAG_HEAVY,
   FLAG_OVER,
+  GRACE_MS,
   GREASE_FRICTION,
   HEAVY_MASS,
   HEAVY_SCALE,
   KNOCKBACK_RULE,
+  MAX_ROUND_MS,
   MAX_SPEED,
   MIN_RING_R,
   OVER_DASH,
   RESTITUTION,
   RING_R,
+  SHRINK_RATE,
   TICK_MS,
   ringRadius,
 } from '../shared/src/constants';
@@ -216,9 +221,10 @@ describe('knockback', () => {
   it('blast: an equal shove, only on a hard hit, and never past the cap', () => {
     const a = at(0, 300);
     const b = at(90, -300); // closing at 600
+    const k = Math.min(BLAST_MAX, KNOCKBACK_RULE.blast.shove * 600);
     applyShove('blast', a, b, 600);
-    expect(a.vx).toBeCloseTo(0, 6);
-    expect(b.vx).toBeCloseTo(0, 6);
+    expect(a.vx).toBeCloseTo(300 - k, 6);
+    expect(b.vx).toBeCloseTo(-300 + k, 6);
     expect(a.vx + b.vx).toBeCloseTo(0, 6); // equal and opposite: no momentum invented
     const soft = at(0, 100);
     const softB = at(90, -100);
@@ -245,8 +251,8 @@ describe('knockback', () => {
 describe('the ring', () => {
   it('holds still through the grace, then closes to a stop', () => {
     expect(ringRadius(0)).toBe(RING_R);
-    expect(ringRadius(15_000)).toBe(RING_R);
-    expect(ringRadius(20_000)).toBeLessThan(RING_R);
+    expect(ringRadius(GRACE_MS)).toBe(RING_R);
+    expect(ringRadius(GRACE_MS + 5000)).toBeLessThan(RING_R);
     expect(ringRadius(10 * 60_000)).toBe(MIN_RING_R);
     // never grows back
     let prev = ringRadius(0);
@@ -255,6 +261,23 @@ describe('the ring', () => {
       expect(r).toBeLessThanOrEqual(prev + 1e-9);
       prev = r;
     }
+  });
+
+  it('closes to its floor soon enough to decide a round on its own', () => {
+    const closedAt = GRACE_MS + ((RING_R - MIN_RING_R) * 1000) / SHRINK_RATE;
+    expect(ringRadius(closedAt)).toBe(MIN_RING_R);
+    // the guard sits far out past it, so the guard can never be what decides a round
+    expect(closedAt * 3).toBeLessThan(MAX_ROUND_MS);
+  });
+
+  it('cannot hold two bodies once it is under the crush radius', () => {
+    // the whole reason MIN_RING_R is where it is. Under CRUSH_RING_R two bodies can no longer both
+    // fit inside the ring without overlapping, so collideBodies forces them apart and one falls:
+    // there is nothing left for a clock to wait for.
+    expect(MIN_RING_R).toBeLessThan(CRUSH_RING_R);
+    expect(CRUSH_RING_R).toBeCloseTo(BODY_R * HEAVY_SCALE - FALL_MARGIN, 6);
+    // concretely, at the floor: two centres inside the ring are nearer together than two bodies are
+    expect(2 * (MIN_RING_R + FALL_MARGIN)).toBeLessThan(2 * BODY_R);
   });
 
   it('falls past the rim, by the margin', () => {

@@ -18,9 +18,13 @@ export const RING_R = 430;
 /** The ring holds this long before it starts to close in. */
 export const GRACE_MS = 15_000;
 /** Once it closes, this many world units per second. */
-export const SHRINK_RATE = 8;
-/** The ring stops closing at this radius. */
-export const MIN_RING_R = 240;
+export const SHRINK_RATE = 10;
+/**
+ * The ring stops closing at this radius, and that is what decides every round: below it two bodies
+ * can no longer both fit inside it, so `collideBodies` forces them apart and one of them has to
+ * fall. See `CRUSH_RING_R` — `MIN_RING_R` must stay under it or a standoff becomes immortal.
+ */
+export const MIN_RING_R = 40;
 /** A body's centre this far past the rim and it is falling. */
 export const FALL_MARGIN = 10;
 
@@ -62,8 +66,8 @@ export const DEFAULT_KNOCKBACK: Knockback = 'classic';
 export const CHARGE_REF = 600;
 /** A hit closing at least this hard (units/s) is worth a blast. */
 export const BLAST_MIN = HIT_SPEED;
-/** The most extra speed one blast may add to a body. */
-export const BLAST_MAX = 420;
+/** The most extra speed one blast may add to a body: past this a stall would teleport the drawn body. */
+export const BLAST_MAX = 240;
 
 /**
  * One row per mode, and the whole of a mode's idea:
@@ -81,7 +85,7 @@ export const KNOCKBACK_RULE: Record<Knockback, { centre: number; charge: number;
   middle: { centre: 1, charge: 0, edge: 0.2, anchor: 1.2, restitution: 0.3, shove: 0 },
   momentum: { centre: 0, charge: 1, edge: 0.4, anchor: 1.2, restitution: 0.45, shove: 0 },
   sumo: { centre: 0.6, charge: 0.4, edge: 0.25, anchor: 1.3, restitution: RESTITUTION, shove: 0 },
-  blast: { centre: 0, charge: 0, edge: 0, anchor: 0, restitution: RESTITUTION, shove: 0.5 },
+  blast: { centre: 0, charge: 0, edge: 0, anchor: 0, restitution: RESTITUTION, shove: 0.35 },
 };
 
 /** What the host's button says. */
@@ -137,6 +141,20 @@ export const FLAG_GREASE = 2;
 export const FLAG_OVER = 4;
 export const FLAG_FEATHER = 8;
 
+// ---- why the ring can decide a round on its own
+
+/**
+ * The radius at which the ring stops being able to hold two bodies: past it, any two centres inside
+ * the ring are closer together than two bodies can be, so they overlap, get pushed apart, and at
+ * least one of them lands outside the rim. Two Heavies are the worst case — the biggest radii, and
+ * equal masses, so the push leaves them symmetric at `BODY_R * HEAVY_SCALE` from the middle.
+ *
+ * `MIN_RING_R` sits under this, which is what lets the ring decide every round without a clock:
+ * once it closes this far there is nothing left to wait for. It is a backstop rather than the usual
+ * path — a round is normally decided while the ring is still much larger.
+ */
+export const CRUSH_RING_R = BODY_R * HEAVY_SCALE - FALL_MARGIN;
+
 // ---- going out
 
 /** The ways a body can go out of the ring, in the order the server may pick. The client draws them. */
@@ -158,17 +176,23 @@ export const ROUND_END_MS = 3000;
 /** First to this many round wins takes the match. */
 export const ROUNDS_TO_WIN = 3;
 /**
- * A round lasts at most this long: then whoever is holding the middle of the ring wins it. The
- * ring alone should decide most rounds; this is the backstop so none can stall for ever.
+ * A crash-guard, not a rule. The ring closes to `MIN_RING_R`, which is under `CRUSH_RING_R`, so
+ * from there on bodies cannot both fit and somebody falls: no round can last for ever, and this is
+ * never reached in play (the ring is at the floor 54s in; the longest round measured is 53s). It is
+ * here only so that a future change to the ring cannot hang a round — and then whoever holds the
+ * middle takes it, as before.
  */
-export const MAX_ROUND_MS = 60_000;
+export const MAX_ROUND_MS = 180_000;
 
 // ---- bots
 
 /** A bot picks a new plan this often. */
 export const BOT_THINK_MS = 220;
-/** Bots keep this far from the rim when they can help it. */
+/** Bots keep this far from the rim when they can help it… */
 export const BOT_EDGE_MARGIN = 80;
+/** …but never more than this share of the ring: a ring closing past `BOT_EDGE_MARGIN` would
+ * otherwise leave every spot "unsafe", and the bots would stop charging and pile into the middle. */
+export const BOT_EDGE_SHARE = 0.4;
 
 /** Rim colours handed to players in join order. */
 export const PLAYER_COLORS = ['#ffd23f', '#ff5d73', '#7bdff2', '#b8f2a6', '#ffb26b', '#cdb4ff', '#f7a072', '#9be7c4'] as const;
