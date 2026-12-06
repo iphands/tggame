@@ -4,6 +4,14 @@
  */
 import {
   ARENA,
+  BUMPER_EVERY_MS,
+  BUMPER_FIRST_MS,
+  BUMPER_KICK,
+  BUMPER_MIN_POP,
+  BUMPER_R,
+  BUMPER_RIM_MARGIN,
+  BUMPER_RESTITUTION,
+  BUMPER_SPACING,
   DASH_CD_MS,
   DEFAULT_KNOCKBACK,
   FALL_MARGIN,
@@ -31,6 +39,7 @@ import {
   applyShove,
   bodyRadius,
   collideBodies,
+  collideBumper,
   dashMult,
   knockMasses,
   offRing,
@@ -41,7 +50,7 @@ import {
   type BodyState,
   type Ring,
 } from '../../shared/src/sim.js';
-import type { Fx, PlayerStats, PowerSnap } from '../../shared/src/types.js';
+import type { BumperSnap, Fx, PlayerStats, PowerSnap } from '../../shared/src/types.js';
 
 export type Body = BodyState & {
   id: string;
@@ -57,6 +66,15 @@ export type Body = BodyState & {
 
 export type PowerUp = { id: number; kind: number; x: number; y: number };
 
+/** A pinball bumper standing on the ring: fixed where it dropped, firing whatever touches it. */
+export type Bumper = { id: number; x: number; y: number };
+
+/** Whether this round's table gets bumpers, and how many it may hold at once. */
+export type BumperPlan = { on: boolean; max: number };
+
+/** The plain ring, the way it has always been. */
+export const NO_BUMPERS: BumperPlan = { on: false, max: 0 };
+
 const DT_S = TICK_MS / 1000;
 const round1 = (n: number): number => Math.round(n * 10) / 10;
 
@@ -67,15 +85,20 @@ export class World {
   t = 0;
   readonly bodies: Body[] = [];
   powers: PowerUp[] = [];
+  bumpers: Bumper[] = [];
   fx: Fx[] = [];
   private nextPower = 0;
   private nextPowerId = 1;
+  private nextBumper = BUMPER_FIRST_MS;
+  private nextBumperId = 1;
 
   constructor(
     ids: readonly string[],
     private readonly stats: Map<string, PlayerStats>,
     /** How bumps are shared out: the mode the host picked in the lobby. */
     readonly knockback: Knockback = DEFAULT_KNOCKBACK,
+    /** Whether the table gets bumpers this round, and how many: worked out from the host's pick. */
+    readonly bumperPlan: BumperPlan = NO_BUMPERS,
   ) {
     ids.forEach((id, i) => {
       const p = startPos(i, ids.length, this.cx, this.cy, ringRadius(0));
@@ -180,11 +203,22 @@ export class World {
       }
     }
 
+    // bodies meet bumpers: the table fires whoever arrives fast enough. A pop is not a bump — it
+    // never touches `pusher`, so the credit for a fall stays with the last body that earned it
+    for (const b of alive) {
+      for (const p of this.bumpers) {
+        const pop = collideBumper(b, p.x, p.y, BUMPER_R, bodyRadius(this.flagsOf(b)), BUMPER_RESTITUTION, BUMPER_KICK, BUMPER_MIN_POP);
+        if (pop > 0) this.fx.push(['bumperHit', p.id, b.id, Math.round(pop)]);
+      }
+    }
+
     if (!live) return;
 
     // the closing ring abandons whatever lies outside it
     this.powers = this.powers.filter((p) => Math.hypot(p.x - this.cx, p.y - this.cy) <= ringR);
+    this.bumpers = this.bumpers.filter((p) => Math.hypot(p.x - this.cx, p.y - this.cy) <= ringR);
     this.spawnPowers(rng, ringR);
+    this.spawnBumpers(rng, ringR);
     this.grabPowers();
     this.fallOut(rng, ringR);
   }
@@ -224,6 +258,33 @@ export class World {
       const power = { id: this.nextPowerId++, kind, x: round1(x), y: round1(y) };
       this.powers.push(power);
       this.fx.push(['spawn', power.id, kind, power.x, power.y]);
+      return;
+    }
+  }
+
+  /**
+   * Drop another bumper once the ring has started to close: never before, and never past the
+   * round's share. It must sit wholly on the clay — clear of the straw, of the bodies, of the
+   * bumpers already standing and of any power-up lying about — or the slot waits for the next one.
+   */
+  private spawnBumpers(rng: Rng, ringR: number): void {
+    if (!this.bumperPlan.on || this.t < this.nextBumper || this.bumpers.length >= this.bumperPlan.max) return;
+    this.nextBumper = this.t + BUMPER_EVERY_MS;
+    const reach = ringR - BUMPER_R - BUMPER_RIM_MARGIN;
+    if (reach <= 0) return; // the ring has closed too far to fit one; the next slot may yet
+    for (let attempt = 0; attempt < 30; attempt++) {
+      const a = rng() * Math.PI * 2;
+      const r = Math.sqrt(rng()) * reach;
+      const x = this.cx + Math.cos(a) * r;
+      const y = this.cy + Math.sin(a) * r;
+      const clear = (px: number, py: number): boolean =>
+        this.bodies.every((b) => !b.alive || Math.hypot(b.x - px, b.y - py) > BUMPER_SPACING) &&
+        this.bumpers.every((p) => Math.hypot(p.x - px, p.y - py) > BUMPER_SPACING) &&
+        this.powers.every((p) => Math.hypot(p.x - px, p.y - py) > BUMPER_R + POWER_R);
+      if (!clear(x, y)) continue;
+      const bumper = { id: this.nextBumperId++, x: round1(x), y: round1(y) };
+      this.bumpers.push(bumper);
+      this.fx.push(['bumperSpawn', bumper.id, bumper.x, bumper.y]);
       return;
     }
   }
@@ -272,6 +333,11 @@ export class World {
 
   powerList(): PowerSnap[] {
     return this.powers.map((p) => [p.id, p.kind, p.x, p.y]);
+  }
+
+  /** Every bumper still standing on the ring: `[id, x, y]`. */
+  bumperList(): BumperSnap[] {
+    return this.bumpers.map((p) => [p.id, p.x, p.y]);
   }
 
   drainFx(): Fx[] {

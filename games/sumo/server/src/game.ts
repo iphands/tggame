@@ -297,6 +297,7 @@ export class Game extends Roster<Player> {
       ringR: Math.round(world.ringR * 10) / 10,
       bodies: world.bodyList(),
       powers: world.powerList(),
+      bumpers: world.bumperList(),
       fx: world.drainFx(),
     };
   }

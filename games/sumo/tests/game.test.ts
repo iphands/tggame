@@ -191,6 +191,12 @@ describe('the match', () => {
     };
     expect(runMatch()).toBe(runMatch());
   });
+
+  it('carries the bumpers standing on the ring', () => {
+    const { g } = started(2);
+    // none until the ring starts to close, and the round is only beginning
+    expect(g.snapshot()!.bumpers).toEqual([]);
+  });
 });
 
 describe('the knockback rule', () => {

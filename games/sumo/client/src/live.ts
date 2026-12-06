@@ -1,5 +1,5 @@
 /**
- * The ring as it is right now: bodies, powers and the countdown, fed by `snap` messages.
+ * The ring as it is right now: bodies, powers, bumpers and the countdown, fed by `snap` messages.
  * Kept apart from the party store because it changes 30 times a second and nothing re-renders on
  * it; the play screen reads it every frame.
  */
@@ -13,13 +13,18 @@ type BodyFrame = { simTimeMs: number; bodies: BodySnap[] };
 /** A power-up lying on the ring, as the page knows it. */
 export type PowerView = { id: number; kind: number; x: number; y: number; tx: number; ty: number; at: number };
 
+/** A pinball bumper standing on the ring, as the page knows it: fixed where it dropped. */
+export type BumperView = { id: number; x: number; y: number; at: number };
+
 /** Something the play screen may want to react to with sound or sparkle. */
 export type LiveEvent =
   | { kind: 'ko'; id: string; x: number; y: number; variant: OutVariant }
   | { kind: 'hit'; a: string; b: string; speed: number; x: number; y: number }
   | { kind: 'dash'; id: string; x: number; y: number }
   | { kind: 'spawn'; power: PowerView }
-  | { kind: 'grab'; id: string; power: number; x: number; y: number };
+  | { kind: 'grab'; id: string; power: number; x: number; y: number }
+  | { kind: 'bumperSpawn'; id: number; x: number; y: number }
+  | { kind: 'bumperHit'; id: number; body: string; speed: number; x: number; y: number };
 
 export const live = {
   round: 0,
@@ -29,6 +34,7 @@ export const live = {
   cd: 0,
   stampedAt: 0,
   powers: new Map<number, PowerView>(),
+  bumpers: new Map<number, BumperView>(),
   /** Where every body was in the newest snapshot (one that fell keeps its last spot). */
   seen: new Map<string, { x: number; y: number }>(),
   onEvent: null as ((e: LiveEvent) => void) | null,
@@ -56,6 +62,13 @@ export function onSnap(msg: SnapMessage): void {
   }
   for (const id of [...live.powers.keys()]) if (!here.has(id)) live.powers.delete(id);
 
+  // the bumpers on the ring: static while they stand, so the list only says which are still there
+  const standing = new Set(msg.bumpers.map((b) => b[0]));
+  for (const b of msg.bumpers) {
+    if (!live.bumpers.has(b[0])) live.bumpers.set(b[0], { id: b[0], x: b[1], y: b[2], at: now });
+  }
+  for (const id of [...live.bumpers.keys()]) if (!standing.has(id)) live.bumpers.delete(id);
+
   for (const fx of msg.fx) {
     const at = (id: string): { x: number; y: number } => live.seen.get(id) ?? { x: 0, y: 0 };
     if (fx[0] === 'ko') {
@@ -74,6 +87,11 @@ export function onSnap(msg: SnapMessage): void {
         v.at = now;
         live.onEvent?.({ kind: 'spawn', power: v });
       }
+    } else if (fx[0] === 'bumperSpawn') {
+      live.onEvent?.({ kind: 'bumperSpawn', id: fx[1], x: fx[2], y: fx[3] });
+    } else if (fx[0] === 'bumperHit') {
+      const b = live.bumpers.get(fx[1]);
+      live.onEvent?.({ kind: 'bumperHit', id: fx[1], body: fx[2], speed: fx[3], x: b ? b.x : 0, y: b ? b.y : 0 });
     } else {
       // grabbed: the power is already off the list, the body kept it
       const p = at(fx[2]);
@@ -87,6 +105,7 @@ export function clearLive(): void {
   live.round = 0;
   live.ringR = 0;
   live.powers.clear();
+  live.bumpers.clear();
   live.seen.clear();
   live.buffer.clear();
 }

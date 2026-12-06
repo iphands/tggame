@@ -78,3 +78,5 @@ export type StateView = {
 export type BodySnap = [string, number, number, number, number, number, number, number, number];
 /** `[id, kind, x, y]`: a power-up lying on the ring, `kind` an index into `POWERS`. */
 export type PowerSnap = [number, number, number, number];
+/** `[id, x, y]`: a pinball bumper standing on the ring. Fixed where it dropped; its size is one constant. */
+export type BumperSnap = [number, number, number];

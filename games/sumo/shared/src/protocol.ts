@@ -1,4 +1,4 @@
-import type { BodySnap, PowerSnap, StateView } from './types.js';
+import type { BodySnap, BumperSnap, PowerSnap, StateView } from './types.js';
 import { KNOCKBACKS, type Knockback, type OutVariant } from './constants.js';
 import { LOBBY_NO_ARGS, isLobbyMessage, type LobbyMessage } from '@tggame/base/party/protocol';
 
@@ -10,13 +10,17 @@ import { LOBBY_NO_ARGS, isLobbyMessage, type LobbyMessage } from '@tggame/base/p
  * - `['dash', body]` a body lunged
  * - `['spawn', power, kind, x, y]` a power-up appeared on the ring
  * - `['grab', power, body, kind]` a body picked that power-up up
+ * - `['bumperSpawn', bumper, x, y]` a bumper dropped onto the ring
+ * - `['bumperHit', bumper, body, speed]` a body met a bumper and was fired at this closing speed
  */
 export type Fx =
   | ['ko', string, OutVariant]
   | ['hit', string, string, number]
   | ['dash', string]
   | ['spawn', number, number, number, number]
-  | ['grab', number, string, number];
+  | ['grab', number, string, number]
+  | ['bumperSpawn', number, number, number]
+  | ['bumperHit', number, string, number];
 
 // ---- client → server
 
@@ -46,6 +50,8 @@ export type SnapMessage = {
   bodies: BodySnap[];
   /** Power-ups lying on the ring. */
   powers: PowerSnap[];
+  /** Bumpers standing on the ring. */
+  bumpers: BumperSnap[];
   fx: Fx[];
 };
 

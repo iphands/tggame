@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
   ARENA,
+  BUMPER_BASE,
+  BUMPER_EVERY_MS,
+  BUMPER_FIRST_MS,
+  BUMPER_SPACING,
   DASH_CD_MS,
   DASH_IMPULSE,
+  DEFAULT_KNOCKBACK,
   FLAG_FEATHER,
   FLAG_GREASE,
   FLAG_HEAVY,
   FLAG_OVER,
+  GRACE_MS,
   OUT_VARIANTS,
   OVER_DASH,
   POWERS,
@@ -14,6 +20,7 @@ import {
   TICK_MS,
   type Knockback,
 } from '../shared/src/constants';
+import { World } from '../server/src/world';
 import { arena, place, seeded, steps } from './helpers';
 
 describe('dashing', () => {
@@ -259,5 +266,95 @@ describe('knockback modes', () => {
     const sumo = bump('sumo', 0, 120);
     expect(sumo.kept).toBeGreaterThan(plain.kept);
     expect(sumo.flung).toBeGreaterThan(plain.flung);
+  });
+});
+
+describe('bumpers', () => {
+  /** A ring that gets bumpers: the host's pick, handed to every round of the match. */
+  function ring(ids: string[], max = BUMPER_BASE): { w: World } {
+    const stats = new Map(ids.map((id) => [id, { id, kos: 0, falls: 0, powers: 0 }]));
+    return { w: new World(ids, stats, DEFAULT_KNOCKBACK, { on: true, max }) };
+  }
+
+  it('nothing drops before the ring starts to close', () => {
+    const { w } = ring(['a']);
+    steps(w, GRACE_MS - TICK_MS * 2, seeded(3), true);
+    expect(w.bumpers.length).toBe(0);
+    steps(w, TICK_MS * 3, seeded(3), true);
+    expect(w.bumpers.length).toBe(1);
+    const p = w.bumpers[0];
+    expect(w.fx).toContainEqual(['bumperSpawn', p.id, p.x, p.y]);
+  });
+
+  it('drops one every while, and never past the round\'s share', () => {
+    const { w } = ring(['a'], 2);
+    steps(w, BUMPER_FIRST_MS + BUMPER_EVERY_MS * 3, seeded(5), true);
+    expect(w.bumpers.length).toBeLessThanOrEqual(2);
+    for (let i = 0; i < w.bumpers.length; i++) {
+      const p = w.bumpers[i];
+      // standing on the clay, inside the ring as it is now, and clear of the others
+      expect(Math.hypot(p.x - w.cx, p.y - w.cy)).toBeLessThanOrEqual(w.ringR);
+      for (let j = i + 1; j < w.bumpers.length; j++) {
+        const q = w.bumpers[j];
+        expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeGreaterThan(BUMPER_SPACING);
+      }
+    }
+  });
+
+  it('fires a body that drives into it', () => {
+    const { w } = ring(['a']);
+    w.bumpers.push({ id: 99, x: w.cx + 200, y: w.cy }); // laid by hand, well inside the ring
+    place(w, 'a', w.cx + 310, w.cy, -400, 0); // driving into it
+    steps(w, TICK_MS, seeded(9), false); // not live: no spawning, no falling
+    expect(w.body('a')!.vx).toBeGreaterThan(500); // fired back out, away from the bumper
+    expect(w.fx).toContainEqual(['bumperHit', 99, 'a', expect.any(Number)]);
+  });
+
+  it('a pop does not steal the credit: the last body that bumped still owns the fall', () => {
+    const stats = new Map([['a', { id: 'a', kos: 0, falls: 0, powers: 0 }], ['b', { id: 'b', kos: 0, falls: 0, powers: 0 }]]);
+    const w = new World(['a', 'b'], stats, DEFAULT_KNOCKBACK, { on: true, max: BUMPER_BASE });
+    w.bumpers.push({ id: 99, x: w.cx + 330, y: w.cy });
+    place(w, 'a', w.cx + 420, w.cy, -400, 0); // one bump from the rim, driving into the bumper
+    const a = w.body('a')!;
+    a.pusher = 'b';
+    a.pushedAt = w.t;
+    steps(w, TICK_MS * 2, seeded(9), true);
+    expect(a.alive).toBe(false);
+    expect(stats.get('b')!.kos).toBe(1);
+  });
+
+  it('a pop of its own is nobody\'s doing', () => {
+    const { w } = ring(['a']);
+    w.bumpers.push({ id: 99, x: w.cx + 330, y: w.cy });
+    place(w, 'a', w.cx + 420, w.cy, -400, 0);
+    steps(w, TICK_MS * 2, seeded(9), true);
+    expect(w.body('a')!.alive).toBe(false);
+    expect(w.body('a')!.pusher).toBe('');
+  });
+
+  it('the closing ring abandons bumpers outside it', () => {
+    const { w } = ring(['a']);
+    steps(w, BUMPER_FIRST_MS + TICK_MS * 2, seeded(3), true); // one has dropped
+    expect(w.bumpers.length).toBe(1);
+    const moved = w.bumpers[0];
+    moved.x = w.cx + 300; // out where the ring reaches by 28 s in
+    moved.y = w.cy;
+    steps(w, 20_000, seeded(3), true);
+    expect(w.bumpers.find((p) => p.id === moved.id)).toBeUndefined();
+  });
+
+  it('lays the same bumpers for a given seed', () => {
+    const lay = (seed: number): string => {
+      const { w } = ring(['a']);
+      steps(w, BUMPER_FIRST_MS + BUMPER_EVERY_MS * 2 + TICK_MS * 2, seeded(seed), true);
+      return JSON.stringify(w.bumpers);
+    };
+    expect(lay(5)).toBe(lay(5));
+  });
+
+  it('a plain ring has none, whatever the clock says', () => {
+    const { w } = arena(['a']); // the default plan: no bumpers
+    steps(w, BUMPER_FIRST_MS + BUMPER_EVERY_MS * 2, seeded(3), true);
+    expect(w.bumpers.length).toBe(0);
   });
 });
