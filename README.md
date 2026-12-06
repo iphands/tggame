@@ -5,7 +5,9 @@
 Browser games for phones and laptops. Nine are party or arena games you play together on the same
 Wi-Fi; Draw by Number is a single-player colouring game that stays on your device. Everyone opens
 one address on their own phone or laptop, picks a game, and plays. No accounts, no app to download,
-no matchmaking — the landing page lists everything and each game lives at `/play/<name>/`.
+no matchmaking — the landing page lists everything and each game lives at `/play/<name>/`. In every
+multiplayer game a spare screen can watch instead of play: **Just watch** on the join screen, or
+`?watch=1` on the game's address. It takes no seat.
 
 ```sh
 ./build   # every game → one image
@@ -45,26 +47,31 @@ run `npm install` once, here or in any project.
 ./run              # http://localhost:8081
 ```
 
-Only port 8081 leaves the container. The landing page is at `/` and each game at
-`/play/<name>/`, WebSockets included, where `<name>` is its directory under `games/`; the games'
-own ports stay inside.
+Only port 8081 leaves the container. The landing page is at `/` and each game with a valid
+`game.json` at `/play/<name>/`, WebSockets included, where `<name>` is its directory under `games/`;
+the games' own ports stay inside.
 
 - `./build` caches per project: dependencies install once, `base/` builds once, and after a
   change to one game only that game is rebuilt (a change to `base/` rebuilds the games). The
   Dockerfile is generated from the projects it finds (`main/` plus everything under `games/`
-  with a `package.json`); `./build --print` shows it.
+  with a `package.json` and a lowercase `[a-z0-9_-]` directory name); `./build --print` shows it.
 - `PORT=9000 ./run` publishes another port.
 - `./run -d` runs in the background; stop it with `docker stop tggame` or `podman stop tggame`.
 - `./create` makes a lasting container named `tggame` on port 8082 without starting it
   (`PORT=…`, `NAME=…` to change); start it with `docker start tggame` or `podman start tggame`.
   Run it again after `./build` and it replaces the old container, starting the new one if the
-  old one was running.
+  old one was running. `./run` uses the same default name, so give one of them another name with
+  `NAME=…` if both should run at once.
 - `./publish` pushes the built image to Docker Hub as `iphands/tggame`. Tags name the kind of
   machine it was built on: `latest-arm64` or `latest-x64`, plus the commit (`<commit>-arm64` or
-  `<commit>-x64`). `latest` is whichever was pushed last. Log in first.
+  `<commit>-x64`). `latest` is whichever was pushed last. `TAG=…` replaces the commit and
+  `REPO=…` the destination. Log in first.
 - `nginx/tggame.conf` is the nginx site that puts the container on the internet under HTTPS. It
-  must pass WebSocket upgrades through, or the landing page loads but no game can be joined.
+  must pass WebSocket upgrades through, or the landing page loads but no game can be joined. The
+  shipped site is for `play.ahands.org` and proxies to the `./create` container's default port
+  8082; change its server name, certificates and `proxy_pass` for another machine.
 - The scripts use `docker` when it is installed and `podman` otherwise (`ENGINE=podman` to choose).
+  `IMAGE=…` gives the built image another name for `build`, `run`, `create` and `publish`.
 
 ## Working without a container
 
@@ -83,7 +90,8 @@ cd main && npm run all            # after a build: every game plus the landing p
 
 Each game's own README has its rules, controls and development commands. See `main/README.md`,
 which explains how a new game gets onto the landing page: registering one needs nothing else, as
-long as it lives under `games/`, has a `game.json` and a cover, and uses the next free port.
+long as it lives under `games/`, has a `package.json`, a `game.json` and a cover, and uses the next
+free port.
 
 ## Testing the multiplayer games
 
