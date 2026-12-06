@@ -15,7 +15,7 @@ Read `README.md` for the rules.
 | `server/src/course.ts` | how much food and where; `foodCounts` guarantees the course can be cleared |
 | `server/src/game.ts` | `Game extends Roster`: phases, courses, clock, stars, stats, views, snapshots |
 | `server/src/bots.ts` | `botAim`; also steers a human's hole while they are disconnected |
-| `server/src/index.ts` | sockets, `sync()` for state, the tick loop and `broadcast()` for snapshots |
+| `server/src/index.ts` | the `serveParty` wiring (own messages, the busy list), the tick loop and `broadcast()` for snapshots |
 | `client/src/live.ts` | the table as the client knows it, fed by `course` and `snap`; not in the store |
 | `client/src/screens/play.ts` | canvas, camera, own-hole prediction, HUD, the frame loop |
 | `client/src/predict.ts` | our hole carried forward from a snapshot through the aims sent since (a slow line) |
@@ -46,7 +46,7 @@ Read `README.md` for the rules.
 
 1. Add it to `ClientMessage` and `isClientMessage` in `shared/src/protocol.ts`.
 2. Add a method on `Game` that checks who and which phase.
-3. Dispatch it in `handle()` in `server/src/index.ts`.
+3. Dispatch it in the `own` handler in `server/src/index.ts`.
 4. Send it from the client with `send()`.
 5. Test it in `tests/protocol.test.ts` and `tests/game.test.ts`.
 

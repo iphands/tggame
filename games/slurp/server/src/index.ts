@@ -1,12 +1,10 @@
 /** WebSocket entrypoint (the HTTP side is shared), plus the fixed-rate game loop. */
 import { WebSocket } from 'ws';
-import { createGameServer } from '@tggame/base/server/http';
-import { fixedLoop } from '@tggame/base/server/loop';
-import { pump } from '@tggame/base/server/peers';
-import { handleJoin, handleLobby, makeSync, partyHealth, type PartyPeer } from '@tggame/base/party/server';
+import { makeSync, type PartyPeer } from '@tggame/base/party/server';
+import { realtimeLoop, serveParty } from '@tggame/base/party/serve';
 import { Game } from './game.js';
-import { isClientMessage, type ClientMessage } from '../../shared/src/protocol.js';
-import { MAX_PLAYERS, MAX_PAYLOAD_BYTES, SNAP_EVERY_TICKS } from '../../shared/src/constants.js';
+import { isClientMessage } from '../../shared/src/protocol.js';
+import { MAX_PLAYERS, MAX_PAYLOAD_BYTES } from '../../shared/src/constants.js';
 
 const PORT = Number(process.env.PORT ?? 8095);
 /** Max messages a socket may send per second before extras are dropped. */
@@ -20,63 +18,37 @@ type Peer = PartyPeer & {
 const game = new Game();
 const peers = new Map<WebSocket, Peer>();
 
-const { wss, listen } = createGameServer({
-  title: 'Slurp',
-  port: PORT,
-  devPort: 5178,
-  bg: '#4f9d4a',
-  fg: '#fffaf0',
-  maxPayload: MAX_PAYLOAD_BYTES,
-  health: partyHealth(game, MAX_PLAYERS),
-});
-
-function handle(ws: WebSocket, peer: Peer, msg: ClientMessage): void {
-  if (msg.type === 'join') {
-    handleJoin(game, ws, peers, peer, msg, { onJoined: (p) => void (p.courseSeq = -1) });
-    return;
-  }
-
-  const id = peer.id;
-  if (!id) return; // must join first
-  switch (msg.type) {
-    case 'aim':
-      game.aim(id, msg.x, msg.y);
-      break;
-    case 'use':
-      game.use(id);
-      break;
-    case 'settings':
-      game.configure(id, msg.difficulty, msg.finale);
-      break;
-    default:
-      handleLobby(game, peer, msg);
-  }
-}
-
 /** Send each joined socket the game state, if it changed. */
 const sync = makeSync(game, peers);
 
-pump<ClientMessage, Peer>(wss, {
+serveParty({
+  server: { title: 'Slurp', port: PORT, devPort: 5178, bg: '#4f9d4a', fg: '#fffaf0', maxPayload: MAX_PAYLOAD_BYTES },
+  capacity: MAX_PLAYERS,
+  game,
   peers,
+  sync,
   budgetPerSec: MSG_BUDGET_PER_SEC,
   isMessage: isClientMessage,
   open: () => ({ lastState: '', courseSeq: -1 }),
-  message: (ws, peer, msg) => {
-    handle(ws, peer, msg);
-    if (msg.type !== 'aim') sync();
+  onJoined: (p) => void (p.courseSeq = -1),
+  own: (id, msg) => {
+    switch (msg.type) {
+      case 'aim':
+        game.aim(id, msg.x, msg.y);
+        break;
+      case 'use':
+        game.use(id);
+        break;
+      case 'settings':
+        game.configure(id, msg.difficulty, msg.finale);
+        break;
+    }
   },
-  closed: (peer) => {
-    if (peer.id) game.drop(peer.id);
-    sync();
-  },
+  // aiming changes nothing the state carries
+  busy: (msg) => msg.type === 'aim',
 });
 
-listen();
-
 // -------------------------------------------------------------- game loop
-
-let lastSnapTick = 0;
-let lastPhase = `${game.phase}:${game.courseSeq}`;
 
 /** The table (to sockets that do not have it yet), then one snapshot, serialised once for everybody. */
 function broadcast(): void {
@@ -92,17 +64,4 @@ function broadcast(): void {
   }
 }
 
-fixedLoop(
-  (dtMs) => game.step(dtMs),
-  () => {
-    const phase = `${game.phase}:${game.courseSeq}`;
-    if (phase !== lastPhase) {
-      lastPhase = phase;
-      sync();
-    }
-    if (game.live && game.tick - lastSnapTick >= SNAP_EVERY_TICKS) {
-      lastSnapTick = game.tick;
-      broadcast();
-    }
-  },
-);
+realtimeLoop(game, (dtMs) => game.step(dtMs), () => `${game.phase}:${game.courseSeq}`, sync, broadcast);
