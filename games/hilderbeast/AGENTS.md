@@ -16,7 +16,7 @@ loop come from `slurp/`. Shared code is imported from `@tggame/base`. Read `READ
 | `server/src/world.ts` | one round: bodies, boosts, pills, catches by touch, Beast doors, chores, exits |
 | `server/src/game.ts` | `Game extends Roster`: lobby, modes, who wins, views, per-player snapshots |
 | `server/src/bots.ts`, `path.ts` | bots for both sides; also drive a human's body while they are disconnected |
-| `server/src/index.ts` | sockets, `sync()` for state, the tick loop and `broadcast()` for snapshots |
+| `server/src/index.ts` | the `serveParty` wiring (own messages, the busy list), the tick loop and `broadcast()` for snapshots |
 | `client/src/live.ts` | the round as the client knows it, fed by `snap`; not in the store |
 | `client/src/predict.ts` | our own body replayed from the newest snapshot through the controls sent since; pure |
 | `client/src/screens/play.ts` | canvas, camera, the dark, HUD, minimap, the frame loop |
@@ -103,7 +103,7 @@ loop come from `slurp/`. Shared code is imported from `@tggame/base`. Read `READ
 
 1. Add it to `ClientMessage` and `isClientMessage` in `shared/src/protocol.ts`.
 2. Add a method on `Game` that checks who and which phase.
-3. Dispatch it in `handle()` in `server/src/index.ts`.
+3. Dispatch it in the `own` handler in `server/src/index.ts`.
 4. Send it from the client with `send()`.
 5. Test it in `tests/protocol.test.ts` and `tests/game.test.ts`.
 
