@@ -18,7 +18,6 @@ loop come from `slurp/` and `lightbike/`. Shared code is imported from `@tggame/
 | `client/src/live.ts` | the ring as the client knows it, fed by `snap`; not in the store |
 | `client/src/screens/play.ts` | canvas, camera, own-body prediction, HUD, the frame loop |
 | `client/src/predict.ts` | our body carried forward from a snapshot through the aims and dashes sent since |
-| `client/src/input.ts` | mouse, finger drag and keys to an aim point |
 | `client/src/art.ts` | ring, bodies and power-ups: all drawn in code |
 
 ## Rules that must hold

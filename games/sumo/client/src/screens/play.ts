@@ -3,11 +3,11 @@ import { clock as netClock } from '@tggame/base/client/clock';
 import { h } from '@tggame/base/client/dom';
 import { lerp } from '@tggame/base/client/interp';
 import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
-import { ARENA, BODY_R, DASH_CD_MS, FLAG_FEATHER, FLAG_GREASE, FLAG_HEAVY, FLAG_OVER, RING_R, ROUNDS_TO_WIN } from '../../../shared/src/constants';
+import { createSteer, type SteerView } from '@tggame/base/client/steer';
+import { AIM_LEASH, ARENA, BODY_R, DASH_CD_MS, FLAG_FEATHER, FLAG_GREASE, FLAG_HEAVY, FLAG_OVER, RING_R, ROUNDS_TO_WIN } from '../../../shared/src/constants';
 import { applyDash, bodyRadius, dashMult, stepBody } from '../../../shared/src/sim';
 import { EARTH, POWER_NAMES, drawArena, drawBody, drawPower } from '../art';
 import { buzz, sfx } from '../audio';
-import { createInput, type View } from '../input';
 import { countdownLeft, live, type LiveEvent } from '../live';
 import { noteEvent, predictBody, type SentEvent } from '../predict';
 import { isSeated, player, send, store } from '../store';
@@ -52,8 +52,8 @@ export function playScreen(): Screen {
   const hud = h('div', { class: 'hud' }, team, roundLabel, alive, count, effects, dashBtn, watching);
   const el = h('section', { class: 'screen play' }, canvas, hud);
 
-  const input = createInput(el);
-  const view: View = { x: ARENA / 2, y: ARENA / 2, scale: 1, cw: 1, ch: 1 };
+  const input = createSteer(el, { leash: AIM_LEASH });
+  const view: SteerView = { x: ARENA / 2, y: ARENA / 2, scale: 1, cw: 1, ch: 1 };
   /** Our own body, moved here ahead of the server so it answers the finger at once. */
   const self = { x: 0, y: 0, vx: 0, vy: 0, r: BODY_R, ready: false };
   const lastAim = { x: 0, y: 0 };
