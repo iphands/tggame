@@ -3,7 +3,9 @@ import { clock as netClock } from '@tggame/base/client/clock';
 import { h } from '@tggame/base/client/dom';
 import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
 import { lerp } from '@tggame/base/client/interp';
+import { createSteer, type SteerView } from '@tggame/base/client/steer';
 import {
+  AIM_LEASH,
   EAT_INSET,
   EXTRAS,
   FLAG_GRAVITY,
@@ -20,7 +22,6 @@ import {
 import { canEat, massForRadius, massForTier, moveHole, tiersEdible } from '../../../shared/src/sim';
 import { GRASS, POWER_NAMES, TIER_NAMES, drawBlanket, drawFood, drawHole, foodSprites } from '../art';
 import { buzz, sfx } from '../audio';
-import { createInput, type View } from '../input';
 import { clockLeft, countdownLeft, guessEat, live, settleGuesses, type FoodView, type LiveEvent } from '../live';
 import { noteAim, predictHole, type SentAim } from '../predict';
 import { isSeated, player, send, store } from '../store';
@@ -74,8 +75,8 @@ export function playScreen(): Screen {
   const hud = h('div', { class: 'hud' }, team, clock, left, count, effects, grow, use, watching);
   const el = h('section', { class: 'screen play' }, canvas, hud);
 
-  const input = createInput(el);
-  const view: View = { x: 0, y: 0, scale: 1, cw: 1, ch: 1 };
+  const input = createSteer(el, { leash: AIM_LEASH });
+  const view: SteerView = { x: 0, y: 0, scale: 1, cw: 1, ch: 1 };
   /** Our own hole, moved here ahead of the server so it answers the finger at once. */
   const self = { x: 0, y: 0, ax: 0, ay: 0, r: 0, ready: false };
   const pulses = new Map<string, number>();
@@ -607,6 +608,11 @@ export function playScreen(): Screen {
       watching.hidden = isSeated();
       watching.textContent = player(store.state?.selfId)?.watcher ? 'Watching' : 'Watching. You get a hole on the next course.';
       teamAt = 0;
+    },
+    visible(on: boolean) {
+      // a hidden tab is not a player: let go of the keys, and start again from the hole
+      if (on) input.reset();
+      else input.release();
     },
     destroy() {
       cancelAnimationFrame(raf);
