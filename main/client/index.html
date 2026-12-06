@@ -34,6 +34,7 @@
          where the game bundle does not. Plus two polyfills for APIs that engine may lack. -->
     <script>
       (function () {
+        var LOG = 'page-error-log';
         var errs = [];
         function banner() {
           var el = document.getElementById('page-error');
@@ -49,10 +50,27 @@
           }
           return el;
         }
+        // the log lives in the tab, so an error too quick to read is still there after a reload
+        function loadLog() {
+          try {
+            var raw = sessionStorage.getItem(LOG);
+            if (raw) errs = raw.split('\n');
+          } catch (e) {
+            /* private mode: forget as we go */
+          }
+        }
+        function saveLog() {
+          try {
+            sessionStorage.setItem(LOG, errs.join('\n'));
+          } catch (e) {
+            /* private mode: forget as we go */
+          }
+        }
         function report(text) {
           console.error(text);
           errs.push(text);
-          if (errs.length > 4) errs.shift();
+          if (errs.length > 6) errs = errs.slice(-6);
+          saveLog();
           banner().textContent = errs.join('\n');
         }
         // capture, so a module that fails to load or parse is reported too
@@ -74,6 +92,8 @@
           var r = e.reason;
           report('promise: ' + ((r && r.message) || r || 'unknown'));
         });
+        loadLog();
+        if (errs.length) banner().textContent = errs.join('\n');
         if (!Array.prototype.flat) {
           Array.prototype.flat = function () {
             return Array.prototype.concat.apply([], this);
