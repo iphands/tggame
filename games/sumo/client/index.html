@@ -61,7 +61,7 @@
          where the game bundle does not. Plus two polyfills for APIs that engine may lack. -->
     <script>
       (function () {
-        var shown = 0;
+        var errs = [];
         function banner() {
           var el = document.getElementById('page-error');
           if (!el) {
@@ -78,15 +78,23 @@
         }
         function report(text) {
           console.error(text);
-          shown += 1;
-          banner().textContent = (shown > 1 ? shown + ' errors so far. Latest: ' : '') + text;
+          errs.push(text);
+          if (errs.length > 4) errs.shift();
+          banner().textContent = errs.join('\n');
         }
         // capture, so a module that fails to load or parse is reported too
         var onError = function (e) {
           var t = e.target;
-          if (t && t !== window && t.tagName && t.tagName !== 'SCRIPT') return; // a missing picture, not a broken page
+          if (t && t !== window) {
+            // a resource that would not load: say which one
+            if (t.tagName === 'SCRIPT' || t.tagName === 'LINK') report('failed to load: ' + (t.src || t.href || '?'));
+            return;
+          }
+          var msg = e.message || (e.error && e.error.message) || '';
           var where = e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : '';
-          report((e.message || 'script error') + where);
+          if (!msg) msg = 'error with no message from this browser';
+          if (msg === 'Script error.') msg += ' (the browser hid the detail)';
+          report(msg + where);
         };
         window.addEventListener('error', onError, true);
         window.addEventListener('unhandledrejection', function (e) {
