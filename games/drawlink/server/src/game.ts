@@ -24,7 +24,7 @@ import { awardAt, hintAt } from '../../shared/src/round.js';
 import { WORDS } from '../../shared/src/words.js';
 import type { InkEvent } from '../../shared/src/protocol.js';
 import type { ChatLine, Drawing, Phase, PlayerView, ResultView, Settings, StateView, Task } from '../../shared/src/types.js';
-import { Roster, shuffle, type Joined, type Seated } from '@tggame/base/party/roster';
+import { Roster, seatView, shuffle, type Joined, type Seated } from '@tggame/base/party/roster';
 import { BOT_NAMES, botGuess, type Rng } from './bots.js';
 import { randRange } from '@tggame/base/shared/rng';
 
@@ -388,13 +388,7 @@ export class Game extends Roster<Player> {
   viewFor(id: string): StateView {
     const playing = this.phase === 'draw' || this.phase === 'between';
     const players: PlayerView[] = [...this.players.values()].map((p) => ({
-      id: p.id,
-      name: p.name,
-      color: p.color,
-      bot: p.bot,
-      connected: p.connected,
-      spectator: p.spectator,
-      watcher: p.watcher,
+      ...seatView(p),
       score: p.score,
       boots: this.boots.get(p.id)?.size ?? 0,
     }));

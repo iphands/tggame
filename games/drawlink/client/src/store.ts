@@ -6,7 +6,7 @@ import { serverNow } from '@tggame/base/client/clock';
 import { savedBits } from '@tggame/base/client/storage';
 
 /** Everything the client knows. Screens read this and re-render when `main.ts` says so. */
-export const { store, wire, send, refresh, player, me, nameOf, isHost } = partyStore<StateView, PlayerView, Task, ClientMessage>()({
+export const { store, wire, send, refresh, player, me, nameOf, isHost, isSeated } = partyStore<StateView, PlayerView, Task, ClientMessage>()({
   /** The shared page of turn `turn`. The pad draws on this very list. */
   canvas: { turn: -1, strokes: [] as Drawing },
   chat: [] as ChatLine[],
@@ -16,7 +16,6 @@ export const { store, wire, send, refresh, player, me, nameOf, isHost } = partyS
   whisperTo: null as string | null,
 });
 
-export const isSeated = (): boolean => !!me() && !me()!.spectator;
 /** Is this player holding the pen in a running round? */
 export const amDrawing = (): boolean => !!store.state && store.state.phase === 'draw' && store.state.round?.drawerId === store.state.selfId;
 /** The server's idea of now, from the socket's ping/pong pairs. */
