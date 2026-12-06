@@ -1,6 +1,8 @@
 /** A round being ridden: one canvas for the floor, a few floating labels over it, one frame loop. */
+import { fitDpr } from '@tggame/base/client/canvas';
 import { clock } from '@tggame/base/client/clock';
 import { h, reducedMotion } from '@tggame/base/client/dom';
+import { createFpsLine } from '@tggame/base/client/fps';
 import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
 import { BUST_COST, ERASE_FADE_MS, FLAG_BOOST, FLAG_BUST, FLAG_SLIP } from '../../../shared/src/constants';
 import { DX, DY } from '../../../shared/src/sim';
@@ -50,6 +52,7 @@ export function playScreen(): Screen {
   const calmMotion = reducedMotion();
   let raf = 0;
   let last = performance.now();
+  const fpsLine = createFpsLine();
   /** The floor as last worked out (`predict.ts`): where every bike and line is drawn. */
   let shown: Frame | null = null;
   let shakeUntil = 0;
@@ -467,10 +470,10 @@ export function playScreen(): Screen {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
     const cw = el.clientWidth;
     const ch = el.clientHeight;
     if (!cw || !ch) return;
+    const dpr = fitDpr(cw, ch);
     if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
       canvas.width = Math.round(cw * dpr);
       canvas.height = Math.round(ch * dpr);
@@ -480,6 +483,7 @@ export function playScreen(): Screen {
     shown = live.frame(now, clock.rtt);
     if (netMeterShown()) {
       const n = live.net;
+      setNetExtra('fps', fpsLine(dt * 1000));
       setNetExtra('lead', `${n.leadMs.toFixed(0)} ms · put back ${n.corrections}× (last ${n.lastCells.toFixed(1)}, worst ${n.worstCells.toFixed(1)} cells)`);
     }
     skidding(now);
