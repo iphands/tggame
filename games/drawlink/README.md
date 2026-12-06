@@ -71,7 +71,7 @@ and never takes a seat, in this game or the next. `?watch=0` undoes it. The watc
 
 ```
 shared/src/   rules shared by both sides: scoring and hints, ink validation, protocol, words
-server/src/   index.ts (HTTP + WebSocket, per-player sync, the clock)  game.ts (pure state machine)  bots.ts
+server/src/   index.ts (serveParty wiring, per-player sync, the clock)  game.ts (pure state machine)  bots.ts
 client/       index.html, styles.css, src/ (vanilla TypeScript, DOM + 2D canvas, no framework)
 tests/        vitest unit tests        scripts/  icon generator, smoke test
 ```
@@ -84,8 +84,8 @@ tests/        vitest unit tests        scripts/  icon generator, smoke test
   stores and relays them. Anyone arriving mid-turn (or a drawer who got out of step) is sent the
   whole canvas.
 - **Bucket fills** are one-point strokes with `f: 1`. Every client works the flood out on a copy of
-  the page at one pixel per page unit (`client/src/fill.ts`) and stamps the result at its own
-  scale, so a fill covers the same area on a phone as on a monitor.
+  the page at one pixel per page unit (`@tggame/base/party/draw/fill`) and stamps the result at its
+  own scale, so a fill covers the same area on a phone as on a monitor.
 - **The server keeps time.** `Game` has no clock: every action and a 4 Hz tick pass in `now`.
   Clients learn the server's clock on `welcome` and run the countdown locally from `startedAt`.
 - **No assets in git.** Icons are generated (`scripts/make-icons.mjs`), sounds are synthesized, fonts

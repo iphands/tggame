@@ -70,7 +70,7 @@ and never takes a seat, in this game or the next. `?watch=0` undoes it. The watc
 
 ```
 shared/src/   rules shared by both sides: rotation, drawing validation, protocol, words, awards
-server/src/   index.ts (HTTP + WebSocket, per-player sync)  game.ts (pure state machine)  bots.ts
+server/src/   index.ts (serveParty wiring, per-player sync, bot pacing)  game.ts (pure state machine)  bots.ts
 client/       index.html, styles.css, src/ (vanilla TypeScript, DOM + 2D canvas, no framework)
 tests/        vitest unit tests        scripts/  icon generator, smoke test
 ```
