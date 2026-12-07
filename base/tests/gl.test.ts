@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { ShelfPacker } from '../src/client/gl/atlas';
 import { QUAD_FLOATS, clipTransform, writeQuad } from '../src/client/gl/batch';
+import { softwareRenderer } from '../src/client/gl/context';
 import { Mat2d } from '../src/client/gl/mat';
+import { glAnswer } from '../src/client/gl/pref';
 
 describe('clipTransform', () => {
   const to = (t: number[], x: number, y: number): [number, number] => [x * t[0] + t[2], y * t[1] + t[3]];
@@ -105,5 +107,37 @@ describe('Mat2d', () => {
     b.identity();
     expect([b.x(1, 2), b.y(1, 2)]).toEqual([1, 2]);
     expect(a.x(0, 0)).toBeCloseTo(5);
+  });
+});
+
+describe('glAnswer', () => {
+  it('goes by the default on a screen that has never said', () => {
+    expect(glAnswer(null, null, true)).toBe(true);
+    expect(glAnswer(null, null, false)).toBe(false);
+  });
+
+  it('remembers a no as well as a yes, whatever the default', () => {
+    expect(glAnswer('0', null, true)).toBe(false);
+    expect(glAnswer('1', null, false)).toBe(true);
+  });
+
+  it('takes the address over what is remembered', () => {
+    expect(glAnswer('0', '1', false)).toBe(true);
+    expect(glAnswer('1', '0', true)).toBe(false);
+    expect(glAnswer(null, 'force', false)).toBe(true);
+  });
+});
+
+describe('softwareRenderer', () => {
+  it('knows the CPU pretending to be a GPU by its name', () => {
+    expect(softwareRenderer('ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)')).toBe(true);
+    expect(softwareRenderer('llvmpipe (LLVM 15.0.7, 256 bits)')).toBe(true);
+    expect(softwareRenderer('Microsoft Basic Render Driver')).toBe(true);
+  });
+
+  it('lets a real one through, and one that will not say', () => {
+    expect(softwareRenderer('Mali-450 MP')).toBe(false);
+    expect(softwareRenderer('ANGLE (Apple, Apple M1, OpenGL 4.1)')).toBe(false);
+    expect(softwareRenderer(' WebKit WebGL')).toBe(false);
   });
 });
