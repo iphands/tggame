@@ -129,10 +129,17 @@ export function playScreen(): Screen {
   let last = performance.now();
   const fpsLine = createFpsLine();
   const dynRes = createDynRes();
+  /** Frames since the last heartbeat with a catch showing over the house, and the time between them. */
+  const under = { n: 0, ms: 0 };
+  /** The house has been drawn once under the catch showing now: it stands still, and is not drawn again till the catch goes. */
+  let drawnUnder = false;
   /** The heartbeat the log catcher reads while the DEBUG switch is on: frames, pixels, step, line. */
   const trace = createTrace(() => {
     const baked = renderer.baked();
-    return { canvas: `${renderer.canvas.width}×${renderer.canvas.height} ${renderer.info()}${baked ? ` · ${baked}` : ''}`, tier: dynRes.tier() };
+    // the frames a catch was showing over, apart: its picture is the page's own, not the house's
+    const caught = under.n ? ` · catch ${Math.round((1000 * under.n) / under.ms)} fps` : '';
+    under.n = under.ms = 0;
+    return { canvas: `${renderer.canvas.width}×${renderer.canvas.height} ${renderer.info()}${baked ? ` · ${baked}` : ''}${caught}`, tier: dynRes.tier() };
   });
   let camReady = false;
   let shownSecond = -1;
@@ -752,7 +759,16 @@ export function playScreen(): Screen {
     else if (stillMs > 0) stoodStill = true;
     else if (stoodStill) endCutscene();
     aimCamera(dt);
-    draw(scene(now, dt));
+    const sc = scene(now, dt);
+    // a catch holds the round still and its picture covers the house: the house under it is drawn
+    // once and left, so a slow screen spends its frames on the catch
+    const covered = cutsceneOn();
+    if (covered && rawMs > 0 && rawMs < 2000) {
+      under.n += 1;
+      under.ms += rawMs;
+    }
+    if (!covered || !drawnUnder) draw(sc);
+    drawnUnder = covered;
     if (netMeterShown()) setNetExtra('draw', renderer.info());
     labels(now);
     // how long all of that took us: the heartbeat sets it beside the gap between frames, and the rest is the browser's

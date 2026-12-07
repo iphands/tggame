@@ -129,6 +129,8 @@ if the page said it could not draw; `SHOT=file.png` takes a picture. On a real s
 (DEBUG on) says the longest
 texture the GPU allows, the draw calls, how the gaps between frames were shared out, and how long our
 own frame took (`js`): what is left of the gap is the browser's and the screen's, not ours to mend.
+While a catch is showing, the house under it is drawn once and left (the round stands still), and
+the heartbeat says the frame rate under the catch apart (`catch … fps`): that picture is the page's own.
 `?bare` hides everything laid over the canvas, to tell what those layers cost a slow screen.
 
 `npm test && npm run typecheck` must pass. For a live check use private ports, never 8097 or

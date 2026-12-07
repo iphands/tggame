@@ -326,7 +326,8 @@ input[type='text'] {
   justify-content: center;
   gap: 2%;
   width: min(96vw, 720px);
-  /* dimmed a little once she has her say, so the words stand out and the bite still shows behind them */
+  /* dimmed a little once she has her say, so the words stand out and the bite still shows behind them
+     (by opacity, not a filter: a filter is done again every frame over the moving picture, and a slow screen feels it) */
   animation: cs-dim 0.3s var(--at) ease-out both;
 }
 .cs-beast,
@@ -431,7 +432,7 @@ input[type='text'] {
 }
 @keyframes cs-dim {
   to {
-    filter: brightness(0.7);
+    opacity: 0.7;
   }
 }
 @keyframes cs-in {
