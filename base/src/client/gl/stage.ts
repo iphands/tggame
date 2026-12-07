@@ -115,8 +115,10 @@ export type Stage = {
    * fade round it). With `of`, it is filled from that sprite instead of a flat colour, tinted:
    * the sprite's middle at the circle's, and `span` world units of the circle to the sprite's
    * half-width. That is how a gradient that belongs to one radius fills a disc of another.
+   * With `a0` and `a1`, only the slice between those angles (its two straight sides are hard: they
+   * are for laying against something).
    */
-  circle(x: number, y: number, r: number, color: string, alpha: number, of?: Sprite | null, span?: number): void;
+  circle(x: number, y: number, r: number, color: string, alpha: number, of?: Sprite | null, span?: number, a0?: number, a1?: number): void;
   /** A straight line `w` wide with soft sides and square ends, through `t` if given. */
   line(t: Mat2d | null, x0: number, y0: number, x1: number, y1: number, w: number, color: string, alpha: number): void;
   /** A ring (or from `a0` round to `a1`, an arc of one) `w` wide, with soft sides. */
@@ -386,7 +388,7 @@ export function theStage(anyGpu = false): Stage | null {
         s.at.u0, s.at.v0, s.at.u1, s.at.v1, alpha, alpha, alpha, alpha,
       );
     },
-    circle(x, y, r, color, alpha, of, span = r) {
+    circle(x, y, r, color, alpha, of, span = r, a0 = 0, a1 = Math.PI * 2) {
       const flatAt = of ? null : white();
       if ((!of && !flatAt) || r <= 0) return;
       const k = colorOf(color);
@@ -405,11 +407,13 @@ export function theStage(anyGpu = false): Stage | null {
       const half = 0.5 / px;
       const inn = Math.max(0, r - half);
       const out = r + half;
-      const n = Math.max(8, Math.ceil(Math.min(72, Math.max(14, r * px * 0.6))));
-      let c0 = 1;
-      let s0 = 0;
+      const turn = (a1 - a0) / (Math.PI * 2);
+      if (turn <= 0) return;
+      const n = Math.max(2, Math.ceil(Math.max(8, Math.min(72, Math.max(14, r * px * 0.6))) * turn));
+      let c0 = Math.cos(a0);
+      let s0 = Math.sin(a0);
       for (let i = 1; i <= n; i++) {
-        const at = (Math.PI * 2 * i) / n;
+        const at = a0 + ((a1 - a0) * i) / n;
         const c1 = Math.cos(at);
         const s1 = Math.sin(at);
         // the solid part: a triangle from the middle (its last corner twice)
