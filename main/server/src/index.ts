@@ -200,23 +200,26 @@ function serveHttp(req: http.IncomingMessage, res: http.ServerResponse): void {
     return;
   }
 
-  // Where pages post the errors they trap (the inline reporter in every index.html, and its DEBUG
-  // switch): one line each, to this process's log. In the container that log is `docker logs`,
-  // which is how a page far from a console — a TV, say — gets debugged.
+  // Where pages post what they trap and what they measure (the inline reporter in every index.html,
+  // the perf heartbeat, and the DEBUG switch behind both): one line each, to this process's log. In
+  // the container that log is `docker logs`, which is how a page far from a console — a TV, say —
+  // gets debugged and measured.
   if (req.method === 'POST' && route === '/__errors') {
     let body = '';
     req.on('data', (chunk: Buffer) => {
       if (body.length < 65536) body += chunk; // a page in a loop should not fill the disk
     });
     req.on('end', () => {
-      let entry: { page?: unknown; ua?: unknown; text?: unknown };
+      let entry: { page?: unknown; ua?: unknown; text?: unknown; kind?: unknown };
       try {
         entry = JSON.parse(body);
       } catch {
         entry = { text: body.slice(0, 2000) };
       }
       const flat = (v: unknown, max: number): string => String(v ?? '').replace(/\s+/g, ' ').slice(0, max);
-      console.log(`[page-error] ${flat(entry.text, 500)} | ${flat(entry.page, 200)} | ${flat(entry.ua, 120)}`);
+      // a trapped error and a perf heartbeat are different news: the log says which is which
+      const kind = entry.kind === 'trace' ? 'trace' : 'error';
+      console.log(`[page-${kind}] ${flat(entry.text, 500)} | ${flat(entry.page, 200)} | ${flat(entry.ua, 120)}`);
       res.writeHead(204, { 'cache-control': 'no-store' });
       res.end();
     });
