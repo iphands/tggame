@@ -106,8 +106,17 @@ export type Stage = {
   putTinted(s: Sprite | null, x: number, y: number, size: number, r: number, g: number, b: number, a: number): void;
   /** `s` stretched over `w` by `h` from the top left, all of it but the pixel of nothing round its edge, faded to `alpha`. */
   cover(s: Sprite | null, w: number, h: number, alpha: number): void;
-  /** A filled circle. */
+  /** `s` about `(x, y)`, `size` times its own size and turned by `turn` (radians), faded to `alpha`. */
+  putTurned(s: Sprite | null, x: number, y: number, size: number, turn: number, alpha?: number): void;
+  /** A small filled circle: one quad, from a little baked disc. Soft at the edge when drawn many times its size: for a big one use `circle`. */
   disc(x: number, y: number, r: number, color: string, alpha: number): void;
+  /**
+   * A filled circle of any size, sharp at the edge (it is built of triangles, with a pixel of
+   * fade round it). With `of`, it is filled from that sprite instead of a flat colour, tinted:
+   * the sprite's middle at the circle's, and `span` world units of the circle to the sprite's
+   * half-width. That is how a gradient that belongs to one radius fills a disc of another.
+   */
+  circle(x: number, y: number, r: number, color: string, alpha: number, of?: Sprite | null, span?: number): void;
   /** A straight line `w` wide with soft sides and square ends, through `t` if given. */
   line(t: Mat2d | null, x0: number, y0: number, x1: number, y1: number, w: number, color: string, alpha: number): void;
   /** A ring (or from `a0` round to `a1`, an arc of one) `w` wide, with soft sides. */
@@ -360,6 +369,62 @@ export function theStage(anyGpu = false): Stage | null {
       if (!s) return;
       const size = atlas.size;
       batch.quad4(0, 0, w, 0, w, h, 0, h, (s.at.x + 1) / size, (s.at.y + 1) / size, (s.at.x + s.at.w - 1) / size, (s.at.y + s.at.h - 1) / size, alpha, alpha, alpha, alpha);
+    },
+    putTurned(s, x, y, size, turn, alpha = 1) {
+      if (!s) return;
+      const cos = Math.cos(turn) * size;
+      const sin = Math.sin(turn) * size;
+      const x0 = s.x;
+      const y0 = s.y;
+      const x1 = s.x + s.w;
+      const y1 = s.y + s.h;
+      batch.quad4(
+        x + x0 * cos - y0 * sin, y + x0 * sin + y0 * cos,
+        x + x1 * cos - y0 * sin, y + x1 * sin + y0 * cos,
+        x + x1 * cos - y1 * sin, y + x1 * sin + y1 * cos,
+        x + x0 * cos - y1 * sin, y + x0 * sin + y1 * cos,
+        s.at.u0, s.at.v0, s.at.u1, s.at.v1, alpha, alpha, alpha, alpha,
+      );
+    },
+    circle(x, y, r, color, alpha, of, span = r) {
+      const flatAt = of ? null : white();
+      if ((!of && !flatAt) || r <= 0) return;
+      const k = colorOf(color);
+      const a = k[3] * alpha;
+      const cr = k[0] * a;
+      const cg = k[1] * a;
+      const cb = k[2] * a;
+      // where in the atlas a point `(dx, dy)` from the middle is found
+      const size = atlas.size;
+      const mu = of ? (of.at.x + of.at.w / 2) / size : flatAt![0];
+      const mv = of ? (of.at.y + of.at.h / 2) / size : flatAt![1];
+      // (the sprite's picture is its box less the pixel of nothing round it)
+      const ku = of ? (of.at.w / 2 - 1) / size / span : 0;
+      const kv = of ? (of.at.h / 2 - 1) / size / span : 0;
+      // half a pixel either side of the edge fades out
+      const half = 0.5 / px;
+      const inn = Math.max(0, r - half);
+      const out = r + half;
+      const n = Math.max(8, Math.ceil(Math.min(72, Math.max(14, r * px * 0.6))));
+      let c0 = 1;
+      let s0 = 0;
+      for (let i = 1; i <= n; i++) {
+        const at = (Math.PI * 2 * i) / n;
+        const c1 = Math.cos(at);
+        const s1 = Math.sin(at);
+        // the solid part: a triangle from the middle (its last corner twice)
+        batch.corner(x, y, mu, mv, cr, cg, cb, a);
+        batch.corner(x + c0 * inn, y + s0 * inn, mu + c0 * inn * ku, mv + s0 * inn * kv, cr, cg, cb, a);
+        batch.corner(x + c1 * inn, y + s1 * inn, mu + c1 * inn * ku, mv + s1 * inn * kv, cr, cg, cb, a);
+        batch.corner(x + c1 * inn, y + s1 * inn, mu + c1 * inn * ku, mv + s1 * inn * kv, cr, cg, cb, a);
+        // and the fade round it
+        batch.corner(x + c0 * inn, y + s0 * inn, mu + c0 * inn * ku, mv + s0 * inn * kv, cr, cg, cb, a);
+        batch.corner(x + c1 * inn, y + s1 * inn, mu + c1 * inn * ku, mv + s1 * inn * kv, cr, cg, cb, a);
+        batch.corner(x + c1 * out, y + s1 * out, mu + c1 * inn * ku, mv + s1 * inn * kv, 0, 0, 0, 0);
+        batch.corner(x + c0 * out, y + s0 * out, mu + c0 * inn * ku, mv + s0 * inn * kv, 0, 0, 0, 0);
+        c0 = c1;
+        s0 = s1;
+      }
     },
     disc(x, y, r, color, alpha) {
       const k = colorOf(color);
