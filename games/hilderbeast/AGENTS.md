@@ -19,14 +19,17 @@ loop come from `slurp/`. Shared code is imported from `@tggame/base`. Read `READ
 | `server/src/index.ts` | the `serveParty` wiring (own messages, the busy list), the tick loop and `broadcast()` for snapshots |
 | `client/src/live.ts` | the round as the client knows it, fed by `snap`; not in the store |
 | `client/src/predict.ts` | our own body replayed from the newest snapshot through the controls sent since; pure |
-| `client/src/screens/play.ts` | canvas, camera, the dark, HUD, minimap, the frame loop |
+| `client/src/screens/play.ts` | camera, HUD, minimap, the frame loop; `scene()` works out each frame as plain facts and does everything that changes with it |
+| `client/src/scene.ts` | what a frame is (`Scene`) and what draws one (`Renderer`); the few numbers both drawings share |
+| `client/src/render2d.ts` | the house on a 2D canvas: the usual drawing, and the fallback |
+| `client/src/sight.ts` | the outline of what is in sight, as a ring of rays; `inSight` for a drawing that cannot clip to it |
 | `client/src/input.ts` | keys, thumb stick and the two pads, read as one set of controls |
-| `client/src/art.ts` | house (floors, standing walls, traps), Cousins, Beasts, pills, doors, chores: all drawn in code |
+| `client/src/art.ts` | house (floors, standing walls, traps), Cousins, Beasts, pills, doors, chores: all drawn in code, each as parts (`cousinTorso`, `eyeWhite`…) put where a small pure function says (`cousinPose`, `pillStarAt`…) |
 | `client/src/dressing.ts` | how a map is dressed, worked out once from the map: each room's floor, rugs, windows, which wall faces show. No canvas, so it is tested |
 | `client/src/light.ts` | sight as light: the lamp we see by and the moonlight on the rest, multiplied over the picture |
 | `client/src/juice.ts` | dust, sparks and rings, and each body's hop and after-images |
-| `client/src/gl/renderer.ts` | the house drawn by the GPU instead, asked for with `?gl=1` (remembered; `?gl=0` to go back). A first cut, to be measured on a TV: the house as one texture, pills, bodies in one pose, names. Every look is still `art.ts`, baked once into a texture |
-| `client/src/label.ts` | a name as a picture, baked once: both drawings use it |
+| `client/src/gl/renderer.ts` | the house drawn by the GPU instead (WebGL 1, the kit in `base/src/client/gl/`): the lobby's switch or `?gl=1`, remembered. Bakes each part of `art.ts` once into an atlas and draws quads; the lamp is a small lightmap multiplied over the picture. `gl/fan.ts` is the sight outline as triangles, `gl/color.ts` reads a CSS colour |
+| `client/src/label.ts` | a name or a word as a picture, baked once: both drawings use it |
 | `mocks/` | pages for trying a look before it is built: open one straight from disk. Not built, served or tested |
 
 ## Rules that must hold
@@ -80,6 +83,18 @@ loop come from `slurp/`. Shared code is imported from `@tggame/base`. Read `READ
   bumps into them. The floor and the walls standing on it are each one cached picture
   (`housePicture`, `wallPicture`); only traps and bodies are drawn each frame. Everything that only adds motion (hops, dust, after-images, the camera's
   lean and thump) is off under `reducedMotion()`.
+- **Two drawings, one look.** `scene()` in `play.ts` is the only place a frame changes anything
+  (dust kicked up, a pill bursting, a noise forgotten); a `Renderer` only draws the `Scene` it is
+  handed. A new look goes in `art.ts` as a part and a pure function saying where it goes, and both
+  `render2d.ts` and `gl/renderer.ts` use those: never a shape, a colour or a motion written out in
+  one of them alone. The GPU's drawing cannot clip to the sight outline, so dust, sparks and motes
+  are dropped unless wholly inside it (`inSight`): never shown late. Its lamp fades a lightmap
+  pixel past the outline, as the 2D one's upscaled edge does. A sprite is never
+  held on to: ask the atlas for it by key each time it is drawn (baking one may empty the atlas).
+  The dark corners and the red edge are the page's in 2D (`styles.css`) and drawn in the frame in
+  WebGL (`VIGNETTE`, `DREAD` in `scene.ts`): keep the two in step. The minimap, the catch's picture
+  and the words of the HUD are the page's in both. Beast doors are not drawn by the GPU while
+  `PORTALS_ON` is off.
 - **Outside the house is nothing.** A wall square with no floor anywhere round it has no bars, is
   not drawn, and lights nothing on the minimap. `GameMap.zone` says which room each floor square
   is in (-1 for passages); floors are drawn and named by it.
@@ -111,8 +126,11 @@ loop come from `slurp/`. Shared code is imported from `@tggame/base`. Read `READ
 
 ## Testing
 
-`?gl=force` takes WebGL even where it is software (a headless Chrome, started without `--disable-gpu`
-and with `--enable-unsafe-swiftshader --use-angle=swiftshader`); plain `?gl=1` refuses that and draws in 2D.
+A change to how anything looks is checked in both drawings. `GL=1 node scripts/lagcheck.mjs …` plays
+the WebGL one (Chrome gets a software GPU and the page `?gl=force`, which takes WebGL even in software;
+plain `?gl=1` refuses that and draws in 2D) and fails if the page drew in 2D after all. `SHOT=file.png`
+takes a picture of either. On a real screen, the heartbeat (DEBUG on) says `gl` or `2d`, the longest
+texture the GPU allows, the draw calls, and how the gaps between frames were shared out.
 `?bare` hides everything laid over the canvas, to tell what those layers cost a slow screen.
 
 `npm test && npm run typecheck` must pass. For a live check use private ports, never 8097 or
