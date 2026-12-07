@@ -18,16 +18,16 @@
  * sight (`sight.ts`), multiplied over the picture. Dust and sparks cannot be clipped to that
  * outline here, so each is dropped whole unless all of it is inside (`inSight`): never shown late.
  *
- * There is one canvas and one context for the page, kept from round to round (a browser allows
- * only a handful of contexts, and an old one is slow to make them): each round's play screen
- * borrows it. What is baked for the players stays baked.
+ * The canvas, the atlas and the shapes with no picture (a line, a ring, a disc) are the page's
+ * stage (`base/src/client/gl/stage.ts`), kept from round to round and shared with nobody but the
+ * next round: what is baked for the players stays baked. What is here is the house's own.
  */
-import { createAtlas, type Atlas, type Region } from '@tggame/base/client/gl/atlas';
-import { clipTransform, createBatch, type Batch } from '@tggame/base/client/gl/batch';
-import { createGl, watchContext, type Gl } from '@tggame/base/client/gl/context';
+import { clipTransform } from '@tggame/base/client/gl/batch';
+import { colorOf } from '@tggame/base/client/gl/color';
 import { Mat2d } from '@tggame/base/client/gl/mat';
+import { about, theStage, type Box, type Sprite, type Stage } from '@tggame/base/client/gl/stage';
 import { createTarget, drawInto, sizeTarget, type Target } from '@tggame/base/client/gl/target';
-import { maxTexture, textureFrom } from '@tggame/base/client/gl/texture';
+import { textureFrom } from '@tggame/base/client/gl/texture';
 import { F_BEAST, F_BOOST, F_CONVERT, F_DASH, F_GHOST, F_HELD, F_SCARE_SHIFT, NOISE_SHOW_MS, SCARE_MAX, SIGHT_R, TILE } from '../../../shared/src/constants';
 import { SPIKES_UP, SPIKES_WARN, T_CREAK, T_GOO, T_SPIKE, spikesAt, type GameMap } from '../../../shared/src/map';
 import {
@@ -97,20 +97,14 @@ import {
   wallPicture,
 } from '../art';
 import { hilderSprite } from '../hilder';
-import { bakeLabel, bakeWord, type Label } from '../label';
+import { bakeLabel, bakeWord } from '../label';
 import { AMBIENT, LAMP_CORE, MOTE_ALPHA, MOTE_COUNT, MOTE_RGB, MOTE_SIZE, WARM_ALPHA, WARM_REACH, lampRadius, moteAt, type LampLook } from '../light';
 import { ALERT, DREAD, DREAD_EDGE, FLOAT, NOISE, VIGNETTE, alertAlpha, alertPop, bakedLine, noiseRingR, noiseRings, type Renderer, type Scene, type SceneBody } from '../scene';
 import { inSight } from '../sight';
-import { colorOf } from './color';
 import { fanInto } from './fan';
 
 type Ctx = CanvasRenderingContext2D;
-/** A sprite: where it is in the atlas, and the box it fills, in world units from the point it is drawn at. */
-type Sprite = { at: Region; x: number; y: number; w: number; h: number };
-type Box = { x0: number; y0: number; x1: number; y1: number };
-
 const R = COUSIN_R;
-const about = (rx: number, ry = rx): Box => ({ x0: -rx, y0: -ry, x1: rx, y1: ry });
 /** Room for each baked part, in world units from the point it is drawn about. */
 const BOX = {
   shadow: { x0: -R, y0: R * 0.45, x1: R, y1: R * 1.25 },
@@ -133,7 +127,6 @@ const BOX = {
   doorGlow: about(47),
   lantern: { x0: -5.5, y0: -10, x1: 5.5, y1: 6 },
   marker: about(11),
-  disc: about(6),
   glow: about(16),
 };
 /** How big the star is baked: as big as it ever twinkles. */
@@ -145,88 +138,46 @@ const GHOST_TURN_MS = 160 * Math.PI * 2;
 const RAMP = 256;
 /** The night outside the house (`NIGHT` in `art.ts`), as the GPU is told a colour. */
 const NIGHT_RGB = [12 / 255, 10 / 255, 20 / 255];
-/** A context that has been gone this long is not coming back in time to be worth waiting for. */
-const GIVE_UP_MS = 3000;
-
-/** What the page's one context holds. */
-type Core = {
-  canvas: HTMLCanvasElement;
-  gl: Gl;
-  batch: Batch;
-  atlas: Atlas;
+/** What of the house's own is on the GPU, beside the page's stage: kept from round to round like it. */
+type Own = {
   /** The lightmap: the lamp painted small, then laid over the whole picture. */
   light: Target;
-  /** The longest side of a texture here. */
-  longest: number;
-  /** When the context was taken away, or 0 while we have it. */
-  lostAt: number;
-  sprites: Map<string, Sprite | null>;
-  /** Pixels to the world unit the sprites in the atlas were baked at. */
-  bakedK: number;
-  /** Less than 1 once the atlas has been too small for a frame's sprites: they are baked that much smaller. */
-  squeeze: number;
   /** The house last drawn, as one picture: its map, its texture, and how sharp. */
   house: { map: GameMap; tex: WebGLTexture; k: number } | null;
 };
 
-/** The page's context: not yet asked for, or not to be had (null), or there. */
-let core: Core | null | undefined;
+/** Not yet asked for, or not to be had (null), or there. */
+let own: Own | null | undefined;
 
-/** Everything the context holds: made at the start, and again when a lost context comes back. */
-function fill(c: Core): void {
-  c.batch = createBatch(c.gl, 4096);
-  c.longest = maxTexture(c.gl);
-  c.atlas = createAtlas(c.gl, Math.min(2048, c.longest));
-  const light = createTarget(c.gl, 4, 4);
-  if (!light) throw new Error('no render target');
-  c.light = light;
-  c.sprites.clear();
-  c.bakedK = 0;
-  c.house = null;
-  // One small draw now, into the lightmap. Many a driver only really builds a program at the first
-  // draw call that uses it, and that wait belongs here (the lobby, usually), not in a round's first frame.
-  drawInto(c.gl, c.light);
-  c.batch.begin(clipTransform(1, 0, 0, 4, 4));
-  c.batch.texture(c.atlas.texture());
-  c.batch.quad4(0, 0, 4, 0, 4, 4, 0, 4, 0, 0, 1, 1, 0, 0, 0, 0);
-  c.batch.flush();
-  c.batch.calls();
-  drawInto(c.gl, null);
-}
-
-function theCore(anyGpu: boolean): Core | null {
-  if (core !== undefined) return core;
-  const canvas = document.createElement('canvas');
-  const gl = createGl(canvas, anyGpu);
-  if (!gl) return (core = null);
-  const made = { canvas, gl, lostAt: 0, sprites: new Map(), squeeze: 1 } as Core;
-  try {
-    fill(made);
-  } catch {
-    // a GPU that will not build the one small program, or draw into a texture, is no GPU to draw a game on
-    return (core = null);
+/** The page's stage and the house's own things on it, or null where the GPU cannot draw the house. */
+function theHouse(anyGpu: boolean): { st: Stage; c: Own } | null {
+  const st = theStage(anyGpu);
+  if (!st) return null;
+  if (own === undefined) {
+    /** Made at the start, and again when a lost context comes back. */
+    const make = (): void => {
+      const light = createTarget(st.gl, 4, 4);
+      if (!light) throw new Error('no render target');
+      if (own) {
+        own.light = light;
+        own.house = null;
+      } else own = { light, house: null };
+    };
+    try {
+      make();
+      st.onRefill(make);
+    } catch {
+      // a GPU that will not draw into a texture is no GPU to light a house with
+      own = null;
+    }
   }
-  watchContext(
-    canvas,
-    () => {
-      made.lostAt = performance.now();
-    },
-    () => {
-      try {
-        fill(made);
-        made.lostAt = 0;
-      } catch {
-        /* still lost: whoever is drawing gives up on it in a moment and draws in 2D */
-      }
-    },
-  );
-  return (core = made);
+  return own ? { st, c: own } : null;
 }
 
 /** Can this screen draw with the GPU at all? (Asking makes the page's context, which is then kept.) */
 export function glCan(anyGpu = false): boolean {
-  const made = theCore(anyGpu);
-  return !!made && !made.lostAt;
+  const got = theHouse(anyGpu);
+  return !!got && !got.st.lost();
 }
 
 /**
@@ -234,14 +185,13 @@ export function glCan(anyGpu = false): boolean {
  * `anyGpu` takes a context even from a browser that draws WebGL in software.
  */
 export function createGlRenderer(map: GameMap, anyGpu = false): Renderer | null {
-  const made = theCore(anyGpu);
-  if (!made || made.lostAt) return null;
-  const c: Core = made;
-  const { gl, canvas, sprites } = c;
-  let resets = 0;
+  const got = theHouse(anyGpu);
+  if (!got || got.st.lost()) return null;
+  const { st, c } = got;
+  const { gl, canvas, sprite, word, put, putThrough, putTinted, cover, disc, line, ring } = st;
   let calls = 0;
-  /** What has been baked since the heartbeat last asked: ms on the house, and how many sprites in how many ms. */
-  const bakes = { house: 0, n: 0, small: 0 };
+  /** How long the house took to bake, since the heartbeat last asked. */
+  let houseMs = 0;
   /** The frame being drawn. */
   let sc: Scene;
   /** The transform everything of one body is drawn through (it is bigger on a screen that shows the whole house), and one for a part of it. */
@@ -259,7 +209,7 @@ export function createGlRenderer(map: GameMap, anyGpu = false): Renderer | null 
    * for the GPU to fill, and none of them blended.
    */
   function house(px: number): WebGLTexture {
-    const want = Math.min(floorSharp(map, px), c.longest / Math.max(map.w, map.h));
+    const want = Math.min(floorSharp(map, px), st.longest / Math.max(map.w, map.h));
     const had = c.house;
     if (had && had.map === map && want <= had.k && want >= had.k * 0.5) return had.tex;
     if (had) gl.deleteTexture(had.tex);
@@ -274,76 +224,10 @@ export function createGlRenderer(map: GameMap, anyGpu = false): Renderer | null 
     // the GPU has it now, and a house is megabytes
     pic.width = pic.height = walls.width = walls.height = 0;
     c.house = { map, tex, k: want };
-    bakes.house += performance.now() - t0;
+    houseMs += performance.now() - t0;
     return tex;
   }
 
-  // ---- the atlas
-  //
-  // A sprite is asked for by its key every time it is drawn, and never held on to: baking one may
-  // fill the atlas, which then starts again, and everything in it has a new place.
-
-  /** Start the atlas afresh: everything in it is baked again as it is next wanted. */
-  function clearAtlas(): void {
-    c.atlas.reset();
-    sprites.clear();
-    resets += 1;
-  }
-
-  /** Put a small picture in the atlas, to be drawn with its top left `(x, y)` from its point. Null if there is no room even in an empty one. */
-  function keep(key: string, pic: HTMLCanvasElement, x: number, y: number, k: number): Sprite | null {
-    const { atlas, batch } = c;
-    let at = atlas.add(key, pic);
-    if (!at) {
-      // full: draw what is waiting from the old one, then start again
-      batch.flush();
-      clearAtlas();
-      batch.texture(atlas.texture());
-      at = atlas.add(key, pic);
-    }
-    const s = at ? { at, x, y, w: pic.width / k, h: pic.height / k } : null;
-    sprites.set(key, s);
-    return s;
-  }
-
-  /**
-   * The sprite under `key`: `paint` draws it about the origin, inside `box`, the first time it is
-   * asked for. Baked as sharp as the atlas is, or `k` pixels to the world unit for something soft
-   * that needs no more.
-   */
-  function sprite(key: string, box: Box, paint: (g: Ctx) => void, k = c.bakedK): Sprite | null {
-    const had = sprites.get(key);
-    if (had !== undefined) return had;
-    const t0 = performance.now();
-    const pic = document.createElement('canvas');
-    // a pixel of nothing all round, so the picture's edge is soft and never its neighbour's
-    pic.width = Math.ceil((box.x1 - box.x0) * k) + 2;
-    pic.height = Math.ceil((box.y1 - box.y0) * k) + 2;
-    const g = pic.getContext('2d')!;
-    g.setTransform(k, 0, 0, k, 1 - box.x0 * k, 1 - box.y0 * k);
-    paint(g);
-    const s = keep(key, pic, box.x0 - 1 / k, box.y0 - 1 / k, k);
-    bakes.n += 1;
-    bakes.small += performance.now() - t0;
-    return s;
-  }
-
-  /** A picture baked elsewhere (a word), kept under `key`. */
-  function word(key: string, bake: () => Label): Sprite | null {
-    const had = sprites.get(key);
-    if (had !== undefined) return had;
-    const t0 = performance.now();
-    const l = bake();
-    const s = keep(key, l.c, -l.c.width / (2 * l.kb), -l.base, l.kb);
-    bakes.n += 1;
-    bakes.small += performance.now() - t0;
-    return s;
-  }
-
-  const white = (g: Ctx, w: number, h: number): void => {
-    g.fillStyle = '#fff';
-    g.fillRect(0, 0, w, h);
-  };
   const faint = (alpha: number, paint: (g: Ctx) => void) => (g: Ctx): void => {
     g.globalAlpha = alpha;
     paint(g);
@@ -391,176 +275,59 @@ export function createGlRenderer(map: GameMap, anyGpu = false): Renderer | null 
   // Each of these is a part of `art.ts`, baked once. Every one looks for what is already baked
   // before anything else, so that drawing a sprite the thousandth time makes nothing new.
   const S = {
-    /** A few solid white pixels: anything flat is drawn from the middle of them, tinted. */
-    white: () => sprites.get('white') ?? sprite('white', { x0: 0, y0: 0, x1: 4, y1: 4 }, (g) => white(g, 4, 4), 1),
-    /** White with a soft top and bottom edge (the pixel of nothing above and below): a line drawn across it has soft sides. */
-    soft: () => sprites.get('soft') ?? sprite('soft', { x0: 0, y0: 0, x1: 4, y1: 6 }, (g) => white(g, 4, 6), 1),
-    disc: () =>
-      sprites.get('disc') ??
-      sprite('disc', BOX.disc, (g) => {
-        g.fillStyle = '#fff';
-        g.beginPath();
-        g.arc(0, 0, BOX.disc.x1, 0, Math.PI * 2);
-        g.fill();
-      }),
-    glow: () => sprites.get('glow') ?? sprite('glow', BOX.glow, (g) => glow(g, 0, 0, BOX.glow.x1, '255,255,255', 1), 2),
-    shadow: () => sprites.get('shadow') ?? sprite('shadow', BOX.shadow, (g) => shadow(g, 0, 0, R)),
-    torso: (color: string) => sprites.get(K.torso(color)) ?? sprite(K.torso(color), BOX.torso, (g) => cousinTorso(g, R, color)),
-    eyeWhite: () => sprites.get('eyeW') ?? sprite('eyeW', BOX.eyeWhite, (g) => eyeWhite(g, 0, 0, R)),
-    eyePupil: () => sprites.get('eyeP') ?? sprite('eyeP', BOX.eyePupil, (g) => eyePupil(g, 0, 0, R)),
-    mouth: () => sprites.get('mouth') ?? sprite('mouth', BOX.mouth, (g) => cousinMouth(g, R)),
-    sweat: () => sprites.get('sweat') ?? sprite('sweat', BOX.sweat, (g) => sweatDrop(g, 0, 0, R)),
+    glow: () => st.had('glow') ?? sprite('glow', BOX.glow, (g) => glow(g, 0, 0, BOX.glow.x1, '255,255,255', 1), 2),
+    shadow: () => st.had('shadow') ?? sprite('shadow', BOX.shadow, (g) => shadow(g, 0, 0, R)),
+    torso: (color: string) => st.had(K.torso(color)) ?? sprite(K.torso(color), BOX.torso, (g) => cousinTorso(g, R, color)),
+    eyeWhite: () => st.had('eyeW') ?? sprite('eyeW', BOX.eyeWhite, (g) => eyeWhite(g, 0, 0, R)),
+    eyePupil: () => st.had('eyeP') ?? sprite('eyeP', BOX.eyePupil, (g) => eyePupil(g, 0, 0, R)),
+    mouth: () => st.had('mouth') ?? sprite('mouth', BOX.mouth, (g) => cousinMouth(g, R)),
+    sweat: () => st.had('sweat') ?? sprite('sweat', BOX.sweat, (g) => sweatDrop(g, 0, 0, R)),
     /** Hilder, standing with her feet at the origin. Not kept until her picture has loaded. */
     hilder: (color: string, angry: boolean) => {
       const key = K.hilder[angry ? 1 : 0](color);
-      return sprites.get(key) ?? (hilderSprite(color, angry) ? sprite(key, BOX.hilder, (g) => void hilderPicture(g, color, angry)) : null);
+      return st.had(key) ?? (hilderSprite(color, angry) ? sprite(key, BOX.hilder, (g) => void hilderPicture(g, color, angry)) : null);
     },
-    sheet: (frame: number) => sprites.get(K.sheet[frame]) ?? sprite(K.sheet[frame], BOX.sheet, faint(GHOST_ALPHA, (g) => ghostSheet(g, R, (frame / GHOST_FRAMES) * GHOST_TURN_MS))),
-    bobble: (color: string) => sprites.get(K.bobble(color)) ?? sprite(K.bobble(color), BOX.bobble, faint(GHOST_ALPHA, (g) => ghostBobble(g, R, color))),
-    ghostEye: () => sprites.get('gEye') ?? sprite('gEye', BOX.ghostEye, faint(GHOST_ALPHA, (g) => ghostEye(g, 0, 0, R))),
-    ghostMouth: () => sprites.get('gMouth') ?? sprite('gMouth', BOX.ghostMouth, faint(GHOST_ALPHA, (g) => ghostMouth(g, 0, 0, R))),
-    pill: (there: boolean) => sprites.get(there ? 'pill|1' : 'pill|0') ?? sprite(there ? 'pill|1' : 'pill|0', BOX.pill, (g) => drawPill(g, 0, 0, 0, there)),
-    star: () => sprites.get('star') ?? sprite('star', BOX.star, (g) => pillStar(g, 0, 0, STAR_R)),
-    goo: () => sprites.get('goo') ?? sprite('goo', BOX.square, (g) => gooPool(g, 0, 0)),
-    spikes: (state: number) => sprites.get(K.spikes[state]) ?? sprite(K.spikes[state], BOX.square, (g) => drawSpikes(g, 0, 0, state)),
-    creak: () => sprites.get('creak') ?? sprite('creak', BOX.square, (g) => drawCreak(g, 0, 0)),
+    sheet: (frame: number) => st.had(K.sheet[frame]) ?? sprite(K.sheet[frame], BOX.sheet, faint(GHOST_ALPHA, (g) => ghostSheet(g, R, (frame / GHOST_FRAMES) * GHOST_TURN_MS))),
+    bobble: (color: string) => st.had(K.bobble(color)) ?? sprite(K.bobble(color), BOX.bobble, faint(GHOST_ALPHA, (g) => ghostBobble(g, R, color))),
+    ghostEye: () => st.had('gEye') ?? sprite('gEye', BOX.ghostEye, faint(GHOST_ALPHA, (g) => ghostEye(g, 0, 0, R))),
+    ghostMouth: () => st.had('gMouth') ?? sprite('gMouth', BOX.ghostMouth, faint(GHOST_ALPHA, (g) => ghostMouth(g, 0, 0, R))),
+    pill: (there: boolean) => st.had(there ? 'pill|1' : 'pill|0') ?? sprite(there ? 'pill|1' : 'pill|0', BOX.pill, (g) => drawPill(g, 0, 0, 0, there)),
+    star: () => st.had('star') ?? sprite('star', BOX.star, (g) => pillStar(g, 0, 0, STAR_R)),
+    goo: () => st.had('goo') ?? sprite('goo', BOX.square, (g) => gooPool(g, 0, 0)),
+    spikes: (state: number) => st.had(K.spikes[state]) ?? sprite(K.spikes[state], BOX.square, (g) => drawSpikes(g, 0, 0, state)),
+    creak: () => st.had('creak') ?? sprite('creak', BOX.square, (g) => drawCreak(g, 0, 0)),
     task: (done: boolean) =>
-      sprites.get(done ? 'task|1' : 'task|0') ??
+      st.had(done ? 'task|1' : 'task|0') ??
       sprite(done ? 'task|1' : 'task|0', BOX.task, (g) => {
         taskBox(g, done);
         if (!done) taskTrack(g);
       }),
-    handle: () => sprites.get('handle') ?? sprite('handle', BOX.handle, (g) => taskHandle(g, 0)),
-    door: (open: boolean) => sprites.get(open ? 'door|1' : 'door|0') ?? sprite(open ? 'door|1' : 'door|0', BOX.door, (g) => exitDoor(g, open)),
-    doorGlow: () => sprites.get('doorGlow') ?? sprite('doorGlow', BOX.doorGlow, (g) => exitGlow(g, 1)),
-    lantern: () => sprites.get('lantern') ?? sprite('lantern', BOX.lantern, (g) => lanternBody(g, 0, 0)),
+    handle: () => st.had('handle') ?? sprite('handle', BOX.handle, (g) => taskHandle(g, 0)),
+    door: (open: boolean) => st.had(open ? 'door|1' : 'door|0') ?? sprite(open ? 'door|1' : 'door|0', BOX.door, (g) => exitDoor(g, open)),
+    doorGlow: () => st.had('doorGlow') ?? sprite('doorGlow', BOX.doorGlow, (g) => exitGlow(g, 1)),
+    lantern: () => st.had('lantern') ?? sprite('lantern', BOX.lantern, (g) => lanternBody(g, 0, 0)),
     marker: (color: string, beast: boolean) => {
       const key = K.marker[beast ? 1 : 0](color);
-      return sprites.get(key) ?? sprite(key, BOX.marker, faint(MARKER_ALPHA, (g) => drawMarker(g, 0, 0, color, beast)));
+      return st.had(key) ?? sprite(key, BOX.marker, faint(MARKER_ALPHA, (g) => drawMarker(g, 0, 0, color, beast)));
     },
-    name: (text: string) => sprites.get(K.name(text)) ?? word(K.name(text), () => bakeLabel(text, '#f4ecd8', sc.view.want, sc.dpr * sc.view.want)),
-    word: (text: string, px: number, ink: number, color: string) => word(`word|${text}|${px}|${color}`, () => bakeWord(text, px, ink, color, c.bakedK)),
+    name: (text: string) => st.had(K.name(text)) ?? word(K.name(text), () => bakeLabel(text, '#f4ecd8', sc.view.want, sc.dpr * sc.view.want)),
+    word: (text: string, px: number, ink: number, color: string) => word(`word|${text}|${px}|${color}`, () => bakeWord(text, px, ink, color, st.k)),
     /** The dark the corners of the screen fall away into, and the red that closes in when a Beast is near. */
-    vignette: () => sprites.get('vignette') ?? sprite('vignette', VEIL_BOX, veil(VIGNETTE), 1),
-    dread: () => sprites.get('dread') ?? sprite('dread', VEIL_BOX, veil(DREAD), 1),
+    vignette: () => st.had('vignette') ?? sprite('vignette', VEIL_BOX, veil(VIGNETTE), 1),
+    dread: () => st.had('dread') ?? sprite('dread', VEIL_BOX, veil(DREAD), 1),
     /** A lamp's colours from its middle (left) to as far as it shines (right). Its own gradient starts a little way out from the middle. */
     lampRamp: (look: LampLook) =>
       sprite(`ramp|${look.warm}`, RAMP_BOX, ramp([[0, look.stops[0][1]], ...look.stops.map(([at, color]): [number, string] => [(LAMP_CORE + at * (SIGHT_R - LAMP_CORE)) / SIGHT_R, color])]), 1),
     /** The warmth a lamp adds: strongest at its middle, gone by `WARM_REACH` of the way out. */
-    warmRamp: () => sprites.get('ramp|warm') ?? sprite('ramp|warm', RAMP_BOX, ramp([[0, 'rgba(255,255,255,1)'], [WARM_REACH, 'rgba(255,255,255,0)']]), 1),
+    warmRamp: () => st.had('ramp|warm') ?? sprite('ramp|warm', RAMP_BOX, ramp([[0, 'rgba(255,255,255,1)'], [WARM_REACH, 'rgba(255,255,255,0)']]), 1),
   };
 
-  // ---- putting things on the screen
-
-  /** `s` upright at `(x, y)`, `size` times its own size, faded to `alpha`. */
-  function put(s: Sprite | null, x: number, y: number, size = 1, alpha = 1): void {
-    if (s) c.batch.sprite(s.at, x + s.x * size, y + s.y * size, s.w * size, s.h * size, alpha);
-  }
-
-  /** `s` at `(x, y)` as `t` has it: turned, squashed, scaled. */
-  function putThrough(t: Mat2d, s: Sprite | null, x: number, y: number, alpha = 1): void {
-    if (!s) return;
-    const x0 = x + s.x;
-    const y0 = y + s.y;
-    const x1 = x0 + s.w;
-    const y1 = y0 + s.h;
-    c.batch.quad4(t.x(x0, y0), t.y(x0, y0), t.x(x1, y0), t.y(x1, y0), t.x(x1, y1), t.y(x1, y1), t.x(x0, y1), t.y(x0, y1), s.at.u0, s.at.v0, s.at.u1, s.at.v1, alpha, alpha, alpha, alpha);
-  }
-
-  /** `s` upright at `(x, y)`, multiplied by a colour that is already premultiplied (alpha 0 adds its light to what is there). */
-  function putTinted(s: Sprite | null, x: number, y: number, size: number, r: number, g: number, b: number, a: number): void {
-    if (!s) return;
-    const x0 = x + s.x * size;
-    const y0 = y + s.y * size;
-    const x1 = x0 + s.w * size;
-    const y1 = y0 + s.h * size;
-    c.batch.quad4(x0, y0, x1, y0, x1, y1, x0, y1, s.at.u0, s.at.v0, s.at.u1, s.at.v1, r, g, b, a);
-  }
-
-  /** `s` (a veil) stretched over `w` by `h` from the top left, faded to `alpha`. */
-  function cover(s: Sprite | null, w: number, h: number, alpha: number): void {
-    if (!s) return;
-    const size = c.atlas.size;
-    // (all of it but the pixel of nothing round its edge)
-    c.batch.quad4(0, 0, w, 0, w, h, 0, h, (s.at.x + 1) / size, (s.at.y + 1) / size, (s.at.x + s.at.w - 1) / size, (s.at.y + s.at.h - 1) / size, alpha, alpha, alpha, alpha);
-  }
-
-  /** A filled circle. */
-  function disc(x: number, y: number, r: number, color: string, alpha: number): void {
-    const k = colorOf(color);
-    const a = k[3] * alpha;
-    putTinted(S.disc(), x, y, r / BOX.disc.x1, k[0] * a, k[1] * a, k[2] * a, a);
-  }
+  // ---- putting things on the screen (the shapes themselves are the stage's)
 
   /** A soft round light added to what is there: `glow()` under `lighter`. */
   function addGlow(x: number, y: number, r: number, rgb: string, a: number): void {
     const k = colorOf(rgb);
     putTinted(S.glow(), x, y, r / BOX.glow.x1, k[0] * a, k[1] * a, k[2] * a, 0);
-  }
-
-  /** A straight line `w` wide with soft sides and square ends, through `t` if given. */
-  function line(t: Mat2d | null, x0: number, y0: number, x1: number, y1: number, w: number, color: string, alpha: number): void {
-    const s = S.soft();
-    if (!s) return;
-    if (t) {
-      const ax = t.x(x0, y0);
-      const ay = t.y(x0, y0);
-      const bx = t.x(x1, y1);
-      const by = t.y(x1, y1);
-      x0 = ax;
-      y0 = ay;
-      x1 = bx;
-      y1 = by;
-      w *= t.size();
-    }
-    const len = Math.hypot(x1 - x0, y1 - y0) || 1;
-    // the picture's soft edges are a seventh of it each: that much wider, and the line is `w` between their middles
-    const h = (w * 7) / 12 / len;
-    const nx = -(y1 - y0) * h;
-    const ny = (x1 - x0) * h;
-    const k = colorOf(color);
-    const a = k[3] * alpha;
-    const size = c.atlas.size;
-    const u = (s.at.x + s.at.w / 2) / size;
-    c.batch.quad4(x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny, u, (s.at.y + 0.5) / size, u, (s.at.y + s.at.h - 0.5) / size, k[0] * a, k[1] * a, k[2] * a, a);
-  }
-
-  /** A ring (or from `a0` round to `a1`, an arc of one) `w` wide, with soft sides. */
-  function ring(x: number, y: number, r: number, w: number, color: string, alpha: number, a0 = 0, a1 = Math.PI * 2): void {
-    const s = S.soft();
-    if (!s || a1 <= a0) return;
-    const k = colorOf(color);
-    const a = k[3] * alpha;
-    const size = c.atlas.size;
-    const u = (s.at.x + s.at.w / 2) / size;
-    const v0 = (s.at.y + 0.5) / size;
-    const v1 = (s.at.y + s.at.h - 0.5) / size;
-    const out = r + (w * 7) / 12;
-    const inn = Math.max(0, r - (w * 7) / 12);
-    // enough pieces that it looks round at the size it is on the screen
-    const turn = (a1 - a0) / (Math.PI * 2);
-    const n = Math.max(3, Math.ceil(Math.min(64, Math.max(14, r * sc.dpr * sc.view.scale * 0.6)) * turn));
-    let cos0 = Math.cos(a0);
-    let sin0 = Math.sin(a0);
-    for (let i = 1; i <= n; i++) {
-      const at = a0 + ((a1 - a0) * i) / n;
-      const cos1 = Math.cos(at);
-      const sin1 = Math.sin(at);
-      c.batch.quad4(x + cos0 * out, y + sin0 * out, x + cos1 * out, y + sin1 * out, x + cos1 * inn, y + sin1 * inn, x + cos0 * inn, y + sin0 * inn, u, v0, u, v1, k[0] * a, k[1] * a, k[2] * a, a);
-      cos0 = cos1;
-      sin0 = sin1;
-    }
-  }
-
-  /** A flat four-cornered shape (corners in `q`, x then y of each, in order round it). */
-  function flat(q: number[], color: string): void {
-    const s = S.white();
-    if (!s) return;
-    const k = colorOf(color);
-    const size = c.atlas.size;
-    const u = (s.at.x + s.at.w / 2) / size;
-    const v = (s.at.y + s.at.h / 2) / size;
-    c.batch.quad4(q[0], q[1], q[2], q[3], q[4], q[5], q[6], q[7], u, v, u, v, k[0] * k[3], k[1] * k[3], k[2] * k[3], k[3]);
   }
 
   /**
@@ -571,9 +338,9 @@ export function createGlRenderer(map: GameMap, anyGpu = false): Renderer | null 
    */
   function fan(strip: Sprite | null, reach: number, soft: number, r: number, g: number, b: number, a: number): void {
     if (!strip) return;
-    const size = c.atlas.size;
+    const size = st.atlas.size;
     // (inside the pixel of nothing at each end, and along the middle of its two rows)
-    fanInto(c.batch, sc.eye.x, sc.eye.y, sc.rays, reach, soft, (strip.at.x + 1.5) / size, (strip.at.x + strip.at.w - 1.5) / size, (strip.at.y + strip.at.h / 2) / size, r, g, b, a);
+    fanInto(st.batch, sc.eye.x, sc.eye.y, sc.rays, reach, soft, (strip.at.x + 1.5) / size, (strip.at.x + strip.at.w - 1.5) / size, (strip.at.y + strip.at.h / 2) / size, r, g, b, a);
   }
 
   // ---- the things in the house
@@ -742,7 +509,7 @@ export function createGlRenderer(map: GameMap, anyGpu = false): Renderer | null 
    * added. Done before anything goes to the screen (see `target.ts`).
    */
   function paintLight(): void {
-    const { batch } = c;
+    const batch = st.batch;
     const { view, now, lively, trim } = sc;
     const { small, w, h } = lightSize();
     sizeTarget(gl, c.light, w, h);
@@ -752,13 +519,13 @@ export function createGlRenderer(map: GameMap, anyGpu = false): Renderer | null 
     gl.clear(gl.COLOR_BUFFER_BIT);
     const k = small * view.scale;
     batch.begin(clipTransform(k, small * (view.cw / 2 + view.sx) - view.x * k, small * (view.ch / 2 + view.sy) - view.y * k, w, h));
-    batch.texture(c.atlas.texture());
+    batch.texture(st.atlas.texture());
     // (a pixel of the lightmap of softness at the cut: it is drawn four times as big)
     fan(S.lampRamp(sc.lamp), lampRadius(SIGHT_R, now, lively && trim), 1 / k, 1, 1, 1, 1);
     for (const e of sc.glows) addGlow(e.x, e.y, e.r, e.rgb, e.a);
     // the dark corners of the screen are a dimming like any other: in the lightmap they cost nothing
     batch.begin(clipTransform(1, 0, 0, w, h));
-    batch.texture(c.atlas.texture());
+    batch.texture(st.atlas.texture());
     cover(S.vignette(), view.cw * small, view.ch * small, 1);
     batch.flush();
     drawInto(gl, null);
@@ -766,7 +533,7 @@ export function createGlRenderer(map: GameMap, anyGpu = false): Renderer | null 
 
   /** Lay the lightmap over the picture, then the warmth of the lamp itself and the dust in its light. */
   function layLight(world: [number, number, number, number]): void {
-    const { batch } = c;
+    const batch = st.batch;
     const { dpr, eye, now, lively, trim } = sc;
     const { small, w, h } = lightSize();
     batch.begin(clipTransform(1, 0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight));
@@ -778,18 +545,17 @@ export function createGlRenderer(map: GameMap, anyGpu = false): Renderer | null 
     batch.quad4(0, 0, qw, 0, qw, qh, 0, qh, 0, 1, 1, 0, 1, 1, 1, 1);
     batch.multiply(false);
     batch.begin(world);
-    batch.texture(c.atlas.texture());
+    batch.texture(st.atlas.texture());
     // the warmth and the dust are the first to go when the machine is struggling
     if (!trim) return;
     const warm = colorOf(sc.lamp.warm);
     fan(S.warmRamp(), lampRadius(SIGHT_R, now, lively), 1 / (dpr * sc.view.scale), warm[0] * WARM_ALPHA, warm[1] * WARM_ALPHA, warm[2] * WARM_ALPHA, 0);
     if (!lively) return;
-    const dot = S.white();
+    const dot = st.white();
     if (!dot) return;
     const mote = colorOf(MOTE_RGB);
-    const size = c.atlas.size;
-    const u = (dot.at.x + dot.at.w / 2) / size;
-    const v = (dot.at.y + dot.at.h / 2) / size;
+    const u = dot[0];
+    const v = dot[1];
     for (let i = 0; i < MOTE_COUNT; i++) {
       moteAt(i, now, eye.x, eye.y, SIGHT_R, spot);
       const a = spot[2] * MOTE_ALPHA;
@@ -803,19 +569,18 @@ export function createGlRenderer(map: GameMap, anyGpu = false): Renderer | null 
    * a struggling machine goes without) and, when a Beast is near, the red closing in.
    */
   function veils(w: number, h: number): void {
-    const { batch } = c;
+    const batch = st.batch;
     const corners = !sc.lit && sc.trim;
     if (!corners && sc.dread <= 0) return;
     batch.begin(clipTransform(1, 0, 0, w, h));
-    batch.texture(c.atlas.texture());
+    batch.texture(st.atlas.texture());
     if (corners) cover(S.vignette(), w, h, 1);
     if (sc.dread <= 0) return;
     cover(S.dread(), w, h, sc.dread);
-    const dot = S.white();
+    const dot = st.white();
     if (!dot) return;
-    const size = c.atlas.size;
-    const u = (dot.at.x + dot.at.w / 2) / size;
-    const v = (dot.at.y + dot.at.h / 2) / size;
+    const u = dot[0];
+    const v = dot[1];
     const k = colorOf(DREAD_EDGE.rgb);
     const a = DREAD_EDGE.a * sc.dread;
     const d = DREAD_EDGE.reach * sc.dpr;
@@ -835,22 +600,23 @@ export function createGlRenderer(map: GameMap, anyGpu = false): Renderer | null 
   return {
     kind: 'gl',
     canvas,
-    alive: () => !c.lostAt || performance.now() - c.lostAt < GIVE_UP_MS,
-    info: () => `gl max${c.longest} ${calls} draws`,
+    alive: () => st.alive(),
+    info: () => `gl max${st.longest} ${calls} draws`,
     baked() {
-      const line = bakedLine(bakes.house, bakes.n, bakes.small);
-      bakes.house = bakes.n = bakes.small = 0;
+      const small = st.baked();
+      const line = bakedLine(houseMs, small.n, small.ms);
+      houseMs = 0;
       return line;
     },
     stale() {
       if (c.house && !gl.isContextLost()) gl.deleteTexture(c.house.tex);
       c.house = null;
-      c.bakedK = 0;
+      st.stale();
     },
     draw(scene) {
-      if (c.lostAt || gl.isContextLost()) return;
+      if (st.lost()) return;
       sc = scene;
-      const { batch } = c;
+      const batch = st.batch;
       const { view, dpr, now, lit, eye } = sc;
       const w = gl.drawingBufferWidth;
       const h = gl.drawingBufferHeight;
@@ -858,12 +624,7 @@ export function createGlRenderer(map: GameMap, anyGpu = false): Renderer | null 
       const px = view.want * dpr;
 
       // the sprites are baked as sharp as the biggest thing drawn from them is on this screen
-      const want = Math.min(4, Math.ceil(px * sc.big * 4) / 4) * c.squeeze;
-      if (want > c.bakedK || want < c.bakedK * 0.5) {
-        c.bakedK = want;
-        clearAtlas();
-      }
-      resets = 0;
+      st.frame(Math.min(4, Math.ceil(px * sc.big * 4) / 4), dpr * view.scale);
 
       if (lit) paintLight();
 
@@ -877,13 +638,13 @@ export function createGlRenderer(map: GameMap, anyGpu = false): Renderer | null 
       batch.texture(house(px));
       batch.quad4(0, 0, map.w, 0, map.w, map.h, 0, map.h, 0, 0, 1, 1, 1, 1, 1, 1);
       batch.blend(true);
-      batch.texture(c.atlas.texture());
+      batch.texture(st.atlas.texture());
 
       traps();
       chores();
       pills();
       // everybody but us throws a shadow away from our light
-      if (lit) for (const b of sc.shown) if (!b.self && !(b.flags & F_GHOST)) flat(castShadowQuad(eye.x, eye.y, b.x, b.y, (b.flags & F_BEAST) !== 0, scratch), 'rgba(0,0,0,0.3)');
+      if (lit) for (const b of sc.shown) if (!b.self && !(b.flags & F_GHOST)) st.flat(castShadowQuad(eye.x, eye.y, b.x, b.y, (b.flags & F_BEAST) !== 0, scratch), 'rgba(0,0,0,0.3)');
       for (const b of sc.shown) body(b);
       parts();
 
@@ -913,13 +674,7 @@ export function createGlRenderer(map: GameMap, anyGpu = false): Renderer | null 
       }
       veils(w, h);
 
-      batch.flush();
-      // the atlas filled more than once in a frame: it cannot hold them all this sharp, so they are baked smaller
-      if (resets > 1) {
-        c.squeeze *= 0.75;
-        c.bakedK = 0;
-      }
-      calls = batch.calls();
+      calls = st.end();
     },
   };
 }

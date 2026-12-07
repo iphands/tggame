@@ -3,10 +3,10 @@
  * webfont glyph is the most expensive thing an old engine does (a TV software-paints every glyph
  * path every frame), so each word is rasterised once at the camera's sharpness and kept.
  */
+import type { Label } from '@tggame/base/client/label';
 import { INK } from './art';
 
-/** The picture, how far down it the baseline is (world units), and the pixels to the world unit it was baked at. */
-export type Label = { c: HTMLCanvasElement; base: number; kb: number };
+export type { Label };
 
 /**
  * `text` in `color`, for a camera at `scale` (CSS pixels to the world unit), baked `kb` pixels to

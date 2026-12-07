@@ -1,25 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Batch } from '@tggame/base/client/gl/batch';
 import { SIGHT_R } from '../shared/src/constants';
-import { colorOf } from '../client/src/gl/color';
 import { fanInto } from '../client/src/gl/fan';
 import { bakedLine } from '../client/src/scene';
 import { COS, RAYS, SIN, sightReach } from '../client/src/sight';
-
-describe('colorOf', () => {
-  it('reads the ways the art writes a colour', () => {
-    expect(colorOf('#ff8000')).toEqual([1, 128 / 255, 0, 1]);
-    expect(colorOf('#fff')).toEqual([1, 1, 1, 1]);
-    expect(colorOf('255,210,63')).toEqual([1, 210 / 255, 63 / 255, 1]);
-    expect(colorOf('rgba(0,0,0,0.3)')).toEqual([0, 0, 0, 0.3]);
-    expect(colorOf('rgb(12, 10, 20)')).toEqual([12 / 255, 10 / 255, 20 / 255, 1]);
-  });
-
-  it('is white for what it cannot read, and the same array for the same colour', () => {
-    expect(colorOf('tomato')).toEqual([1, 1, 1, 1]);
-    expect(colorOf('#123456')).toBe(colorOf('#123456'));
-  });
-});
 
 describe('fanInto', () => {
   /** A batch that only writes down the corners it is given. */

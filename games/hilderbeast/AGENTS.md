@@ -28,7 +28,7 @@ loop come from `slurp/`. Shared code is imported from `@tggame/base`. Read `READ
 | `client/src/dressing.ts` | how a map is dressed, worked out once from the map: each room's floor, rugs, windows, which wall faces show. No canvas, so it is tested |
 | `client/src/light.ts` | sight as light: the lamp we see by and the moonlight on the rest, multiplied over the picture |
 | `client/src/juice.ts` | dust, sparks and rings, and each body's hop and after-images |
-| `client/src/gl/renderer.ts` | the house drawn by the GPU (WebGL 1, the kit in `base/src/client/gl/`): what every screen gets where it can, unless it said no with the lobby's switch or `?gl=0`, remembered. No WebGL, a context lost for good, or a draw that throws, and the round goes on in 2D. Bakes each part of `art.ts` once into an atlas and draws quads; the lamp is a small lightmap multiplied over the picture. `gl/fan.ts` is the sight outline as triangles, `gl/color.ts` reads a CSS colour |
+| `client/src/gl/renderer.ts` | the house drawn by the GPU (WebGL 1, the kit in `base/src/client/gl/`): what every screen gets where it can, unless it said no with the lobby's switch or `?gl=0`, remembered. No WebGL, a context lost for good, or a draw that throws, and the round goes on in 2D. Bakes each part of `art.ts` once into an atlas and draws quads; the lamp is a small lightmap multiplied over the picture. The canvas, the atlas and the plain shapes are base's `gl/stage.ts`; what is here is the house's own. `gl/fan.ts` is the sight outline as triangles |
 | `client/src/label.ts` | a name or a word as a picture, baked once: both drawings use it |
 | `mocks/` | pages for trying a look before it is built: open one straight from disk. Not built, served or tested |
 

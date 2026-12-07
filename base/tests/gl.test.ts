@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { ShelfPacker } from '../src/client/gl/atlas';
 import { QUAD_FLOATS, clipTransform, writeQuad } from '../src/client/gl/batch';
+import { colorOf } from '../src/client/gl/color';
 import { softwareRenderer } from '../src/client/gl/context';
 import { Mat2d } from '../src/client/gl/mat';
 import { glAnswer } from '../src/client/gl/pref';
+import { dashes } from '../src/client/gl/stage';
 
 describe('clipTransform', () => {
   const to = (t: number[], x: number, y: number): [number, number] => [x * t[0] + t[2], y * t[1] + t[3]];
@@ -139,5 +141,47 @@ describe('softwareRenderer', () => {
     expect(softwareRenderer('Mali-450 MP')).toBe(false);
     expect(softwareRenderer('ANGLE (Apple, Apple M1, OpenGL 4.1)')).toBe(false);
     expect(softwareRenderer(' WebKit WebGL')).toBe(false);
+  });
+});
+
+describe('colorOf', () => {
+  it('reads the ways the art writes a colour', () => {
+    expect(colorOf('#ff8000')).toEqual([1, 128 / 255, 0, 1]);
+    expect(colorOf('#fff')).toEqual([1, 1, 1, 1]);
+    expect(colorOf('255,210,63')).toEqual([1, 210 / 255, 63 / 255, 1]);
+    expect(colorOf('rgba(0,0,0,0.3)')).toEqual([0, 0, 0, 0.3]);
+    expect(colorOf('rgb(12, 10, 20)')).toEqual([12 / 255, 10 / 255, 20 / 255, 1]);
+  });
+
+  it('is white for what it cannot read, and the same array for the same colour', () => {
+    expect(colorOf('tomato')).toEqual([1, 1, 1, 1]);
+    expect(colorOf('#123456')).toBe(colorOf('#123456'));
+  });
+});
+
+describe('dashes', () => {
+  const total = (a: number[]): number => a.reduce((sum, v, i) => sum + (i % 2 ? v : -v), 0);
+
+  it('lays dashes and gaps round a ring, starting with a dash', () => {
+    // a ring 8 long round (r = 4/π): dashes of 1 with gaps of 1 are four dashes, half of it
+    const r = 4 / Math.PI;
+    const a = dashes(r, 0, Math.PI * 2, 1, 1, 0);
+    expect(a.length).toBe(8);
+    expect(a[0]).toBeCloseTo(0, 9);
+    expect(a[1] * r).toBeCloseTo(1, 9);
+    expect(total(a) * r).toBeCloseTo(4, 9);
+  });
+
+  it('slides the pattern along, and keeps what it covers', () => {
+    const r = 4 / Math.PI;
+    const a = dashes(r, 0, Math.PI * 2, 1, 1, 0.5);
+    // a dash is cut by the start of the ring: its two halves are at either end
+    expect(a[0]).toBeCloseTo(0, 9);
+    expect(a[1] * r).toBeCloseTo(0.5, 9);
+    expect(total(a) * r).toBeCloseTo(4, 9);
+  });
+
+  it('has nothing to say for a pattern of no length', () => {
+    expect(dashes(10, 0, 6, 0, 0, 0)).toEqual([]);
   });
 });
