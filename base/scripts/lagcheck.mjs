@@ -18,7 +18,8 @@
 // binary), SHOT=file.png (a picture a few seconds in), VERBOSE=1 (what the page shows, once a
 // second), TMPDIR (where Chrome's throwaway profile goes), GL=1 (the page's WebGL drawing: Chrome
 // is given a software GPU instead of none and the page `&gl=force`, and the run fails if the play
-// screen was not marked `gl`, which is how a game says the GPU drew it).
+// screen was not marked `gl`, which is how a game says the GPU drew it; without it the page is
+// told `&gl=0`, and the run fails if it was).
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -56,7 +57,8 @@ export async function lagcheck({ name, defaultAddress, look, tapGapMs = 180, pol
   const maxPerMin = Number(process.env.MAX_PER_MIN ?? 6);
   const port = 9300 + Math.floor(Math.random() * 600);
   const gl = !!process.env.GL;
-  const url = address + (address.includes('?') ? '&' : '?') + 'debug' + (gl ? '&gl=force' : '');
+  // (the page is told which drawing to use either way: left to itself it takes WebGL where it can)
+  const url = address + (address.includes('?') ? '&' : '?') + 'debug' + (gl ? '&gl=force' : '&gl=0');
 
   const profile = mkdtempSync(path.join(process.env.TMPDIR ?? tmpdir(), 'lagcheck-'));
   const chrome = spawn(
@@ -199,7 +201,7 @@ export async function lagcheck({ name, defaultAddress, look, tapGapMs = 180, pol
       seen = s;
       rounds.add(s.round);
       if (s.riding) ridingMs += now - last;
-      if (gl && s.riding && !drawnByGl && now - lastAsked > 1000) {
+      if (s.riding && !drawnByGl && now - lastAsked > 1000) {
         lastAsked = now;
         drawnByGl = await page.js(`!!document.querySelector('.screen.play.gl')`);
       }
@@ -230,12 +232,13 @@ export async function lagcheck({ name, defaultAddress, look, tapGapMs = 180, pol
     await quit(2);
   }
   const perMin = ridingMs > 0 ? seen.put / (ridingMs / 60000) : 0;
-  const totals = { address, ridingSeconds: Math.round(ridingMs / 1000), rounds: rounds.size, taps, putRight: seen.put, perMinute: Number(perMin.toFixed(1)), ...(gl ? { drawnBy: drawnByGl ? 'gl' : '2d' } : {}) };
+  const totals = { address, ridingSeconds: Math.round(ridingMs / 1000), rounds: rounds.size, taps, putRight: seen.put, perMinute: Number(perMin.toFixed(1)), drawnBy: drawnByGl ? 'gl' : '2d' };
   console.log(JSON.stringify({ ...totals, net: seen.net ?? null }, null, 1));
   let result = { ok: perMin <= maxPerMin, why: `put right ${perMin.toFixed(1)} times a minute (limit ${maxPerMin})` };
   if (verdict) result = verdict(seen, { ...totals, maxPerMin });
   if (ridingMs <= minRidingMs) result = { ok: false, why: 'hardly played at all' };
   else if (gl && !drawnByGl) result = { ok: false, why: 'asked for WebGL, but the page drew in 2D' };
+  else if (!gl && drawnByGl) result = { ok: false, why: 'asked for the 2D drawing, but the page drew with WebGL' };
   console.log(result.ok ? 'OK' : `FAILED: ${result.why}`);
   await quit(result.ok ? 0 : 1);
 }
