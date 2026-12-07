@@ -496,8 +496,9 @@ export function playScreen(): Screen {
       if (labelCache.size > 120) labelCache.delete(labelCache.keys().next().value!);
       labelCache.set(key, spr);
     }
-    // blitted at its baked device pixels: the baseline lands on y, the word centred on x
-    ctx.drawImage(spr.c, x - spr.c.width / (2 * k), y - (spr.base * spr.kb) / k);
+    // blitted at its baked device pixels: the baseline lands on y, the word centred on x.
+    // (The size is said outright: the canvas is drawing in world units here, and a picture given no size takes its pixels for those.)
+    ctx.drawImage(spr.c, x - spr.c.width / (2 * k), y - (spr.base * spr.kb) / k, spr.c.width / k, spr.c.height / k);
   }
 
   /** This frame's shake of the camera, which dies away. */
