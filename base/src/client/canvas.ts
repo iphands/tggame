@@ -4,22 +4,77 @@
  * a desktop maximised on one) would clear and repaint 8.3 million pixels a frame on hardware that
  * chokes on exactly that. Under the budget the browser scales the picture up instead — flat-colour
  * art does not notice from across the room — and the paint underneath is a fraction of it.
+ *
+ * The budget alone cannot know what a device can afford, so `createDynRes` steps it: a screen
+ * starts at the full budget and the picture shrinks while frames stay slow and grows back once
+ * they are comfortably fast. A desktop never steps (its frames are fast); a weak TV ends up at a
+ * smaller canvas than a desktop without either being told.
  */
 
-/** Backing-store pixels a canvas may hold: 1920×1080 worth. */
+/** Backing-store pixels a canvas may hold at the top step: 1920×1080 worth. */
 export const PIXEL_BUDGET = 1920 * 1080;
 
-/** Never below half: a huge window stays a picture, not a postage stamp. */
-const MIN_SCALE = 0.5;
+/** The steps a dynamic picture goes through, biggest first: 1080p's, 720p's and 540p's worth. */
+const TIERS = [PIXEL_BUDGET, 1280 * 720, 960 * 540];
+
+/** The step rules: frames slower than this (under 25 fps) are slow, faster than this (over 50) fast. */
+const SLOW_MS = 40;
+const FAST_MS = 20;
+/** Slow for this long in a row and the picture shrinks; fast for this long and it grows back. */
+const DOWN_FOR_MS = 1500;
+const UP_FOR_MS = 6000;
 
 /**
  * The dpr to size a `cw`×`ch` CSS-pixel canvas at: the device's own, capped at `cap` (drawing
- * boards ask for more than games do), or less when that many backing pixels would spill the
- * budget. Call it with the same size the canvas is being sized at, and again wherever the
- * drawing sets its transform, so the two always agree.
+ * boards ask for more than games do), or less when that many backing pixels would spill `budget`.
+ * Call it with the same size the canvas is being sized at, and again wherever the drawing sets
+ * its transform, so the two always agree.
  */
-export function fitDpr(cw: number, ch: number, cap = 2): number {
+export function fitDpr(cw: number, ch: number, cap = 2, budget = PIXEL_BUDGET): number {
   const raw = Math.min(cap, typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1);
-  const room = Math.sqrt(PIXEL_BUDGET / (cw * ch));
-  return Math.min(raw, Math.max(MIN_SCALE, room));
+  const room = Math.sqrt(budget / (cw * ch));
+  return Math.min(raw, room);
+}
+
+export type DynRes = {
+  /** Feed it every frame's raw duration in ms, before asking for the dpr. */
+  sample: (dtMs: number) => void;
+  /** The dpr for a `cw`×`ch` canvas at the step the frame times have earned. */
+  dpr: (cw: number, ch: number, cap?: number) => number;
+};
+
+/** A dynamic-resolution budget for one screen: see the note at the top of this file. */
+export function createDynRes(): DynRes {
+  let tier = 0;
+  let ms = 0; // the smoothed frame time, for the rules below and nothing else
+  let slowFor = 0; // ms of slow frames in a row
+  let fastFor = 0; // ms of fast frames in a row
+  return {
+    sample(dtMs: number): void {
+      if (dtMs <= 0 || dtMs >= 2000) return; // a stall or a hidden tab is not a frame rate
+      ms = ms ? ms + (dtMs - ms) * 0.05 : dtMs;
+      if (ms > SLOW_MS) {
+        fastFor = 0;
+        slowFor += dtMs;
+        if (slowFor >= DOWN_FOR_MS && tier < TIERS.length - 1) {
+          tier += 1;
+          slowFor = 0;
+        }
+      } else if (ms < FAST_MS) {
+        slowFor = 0;
+        fastFor += dtMs;
+        if (fastFor >= UP_FOR_MS && tier > 0) {
+          tier -= 1;
+          fastFor = 0;
+        }
+      } else {
+        // in between: neither complaint nor praise, and neither counter runs
+        slowFor = 0;
+        fastFor = 0;
+      }
+    },
+    dpr(cw: number, ch: number, cap = 2): number {
+      return fitDpr(cw, ch, cap, TIERS[tier]);
+    },
+  };
 }
