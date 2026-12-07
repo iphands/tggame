@@ -138,6 +138,13 @@ export function playScreen(): Screen {
   /** Where each frame's milliseconds go: timed per phase in `draw`, averaged over the beat and reset by it. */
   const ph = { floor: 0, traps: 0, walls: 0, rays: 0, bodies: 0, juice: 0, lamp: 0 };
   let phN = 0;
+  /** The whole frame loop's milliseconds, the `draw` inside it, and how many frames were lit: the
+   * beat reports these too, so the log can tell our JS from the browser's paint, and tell a dark
+   * house (no lamp, no rays) from a fast one. */
+  let jsMs = 0;
+  let drawMs = 0;
+  let litN = 0;
+  let frameN = 0;
   /** The heartbeat the log catcher reads while the DEBUG switch is on: frames, pixels, step, line, and where the ms went. */
   const trace = createTrace(() => {
     const n = Math.max(1, phN);
@@ -148,6 +155,12 @@ export function playScreen(): Screen {
       ph[k] = 0;
     }
     phN = 0;
+    const f = Math.max(1, frameN);
+    parts.push(`js ${(jsMs / f).toFixed(0)}`, `draw ${(drawMs / f).toFixed(0)}`, `lit ${litN > 0 ? 1 : 0}`);
+    jsMs = 0;
+    drawMs = 0;
+    litN = 0;
+    frameN = 0;
     return { canvas: `${canvas.width}×${canvas.height}`, tier: dynRes.tier(), phases: parts.join(' · ') };
   });
   let camReady = false;
@@ -602,6 +615,7 @@ export function playScreen(): Screen {
     const me = bodies.find((b) => b.id === s.selfId);
     // a ghost sees the whole house: the dark is for the living
     const lit = self.ready && !!me && !(me.flags & F_GHOST);
+    if (lit) litN++;
     if (lit) {
       pt = performance.now();
       castRays();
@@ -939,11 +953,16 @@ export function playScreen(): Screen {
     const rawMs = now - last;
     const dt = Math.min(0.1, rawMs / 1000);
     last = now;
+    frameN++;
+    const t0 = performance.now();
     dynRes.sample(rawMs);
     trace.feed(rawMs);
     const cw = el.clientWidth;
     const ch = el.clientHeight;
-    if (!cw || !ch || !store.state) return;
+    if (!cw || !ch || !store.state) {
+      jsMs += performance.now() - t0;
+      return;
+    }
     const dpr = dynRes.dpr(cw, ch);
     if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
       canvas.width = Math.round(cw * dpr);
@@ -964,8 +983,11 @@ export function playScreen(): Screen {
     else if (stillMs > 0) stoodStill = true;
     else if (stoodStill) endCutscene();
     aimCamera(dt);
+    const td = performance.now();
     draw(now, dt);
+    drawMs += performance.now() - td;
     labels(now);
+    jsMs += performance.now() - t0;
   }
   raf = requestAnimationFrame(frame);
 
