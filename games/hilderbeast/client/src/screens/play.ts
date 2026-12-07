@@ -3,6 +3,7 @@ import { createDynRes } from '@tggame/base/client/canvas';
 import { clock as netClock } from '@tggame/base/client/clock';
 import { h, reducedMotion } from '@tggame/base/client/dom';
 import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
+import { createTrace } from '@tggame/base/client/trace';
 import { lerp } from '@tggame/base/client/interp';
 import { createFpsLine } from '@tggame/base/client/fps';
 import {
@@ -130,6 +131,8 @@ export function playScreen(): Screen {
   let last = performance.now();
   const fpsLine = createFpsLine();
   const dynRes = createDynRes();
+  /** The heartbeat the log catcher reads while the DEBUG switch is on: frames, pixels, step, line. */
+  const trace = createTrace(() => ({ canvas: `${canvas.width}×${canvas.height}`, tier: dynRes.tier() }));
   let camReady = false;
   let shownSecond = -1;
   let shownCount = -1;
@@ -885,6 +888,7 @@ export function playScreen(): Screen {
     const dt = Math.min(0.1, rawMs / 1000);
     last = now;
     dynRes.sample(rawMs);
+    trace.feed(rawMs);
     const cw = el.clientWidth;
     const ch = el.clientHeight;
     if (!cw || !ch || !store.state) return;
@@ -930,6 +934,7 @@ export function playScreen(): Screen {
     },
     destroy() {
       cancelAnimationFrame(raf);
+      trace.stop();
       document.fonts?.removeEventListener('loadingdone', floorStale);
       endCutscene();
       input.destroy();

@@ -4,6 +4,7 @@ import { clock } from '@tggame/base/client/clock';
 import { h, reducedMotion } from '@tggame/base/client/dom';
 import { createFpsLine } from '@tggame/base/client/fps';
 import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
+import { createTrace } from '@tggame/base/client/trace';
 import { BUST_COST, ERASE_FADE_MS, FLAG_BOOST, FLAG_BUST, FLAG_SLIP } from '../../../shared/src/constants';
 import { DX, DY } from '../../../shared/src/sim';
 import type { How } from '../../../shared/src/types';
@@ -54,6 +55,8 @@ export function playScreen(): Screen {
   let last = performance.now();
   const fpsLine = createFpsLine();
   const dynRes = createDynRes();
+  /** The heartbeat the log catcher reads while the DEBUG switch is on: frames, pixels, step, line. */
+  const trace = createTrace(() => ({ canvas: `${canvas.width}×${canvas.height}`, tier: dynRes.tier() }));
   /** The floor as last worked out (`predict.ts`): where every bike and line is drawn. */
   let shown: Frame | null = null;
   let shakeUntil = 0;
@@ -473,6 +476,7 @@ export function playScreen(): Screen {
     const dt = Math.min(0.1, rawMs / 1000);
     last = now;
     dynRes.sample(rawMs);
+    trace.feed(rawMs);
     const cw = el.clientWidth;
     const ch = el.clientHeight;
     if (!cw || !ch) return;
@@ -505,6 +509,7 @@ export function playScreen(): Screen {
     },
     destroy() {
       cancelAnimationFrame(raf);
+      trace.stop();
       clearTimeout(goTimer);
       input.destroy();
       if (live.onEvent === onEvent) live.onEvent = null;

@@ -4,6 +4,7 @@ import { clock as netClock } from '@tggame/base/client/clock';
 import { h } from '@tggame/base/client/dom';
 import { createFpsLine } from '@tggame/base/client/fps';
 import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
+import { createTrace } from '@tggame/base/client/trace';
 import { lerp } from '@tggame/base/client/interp';
 import { createSteer, type SteerView } from '@tggame/base/client/steer';
 import {
@@ -90,6 +91,8 @@ export function playScreen(): Screen {
   let last = performance.now();
   const fpsLine = createFpsLine();
   const dynRes = createDynRes();
+  /** The heartbeat the log catcher reads while the DEBUG switch is on: frames, pixels, step, line. */
+  const trace = createTrace(() => ({ canvas: `${canvas.width}×${canvas.height}`, tier: dynRes.tier() }));
   let lastAimAt = 0;
   /** The aims sent lately: the hole is carried forward through them from each snapshot. */
   const sentAims: SentAim[] = [];
@@ -590,6 +593,7 @@ export function playScreen(): Screen {
     const dt = Math.min(0.1, rawMs / 1000);
     last = now;
     dynRes.sample(rawMs);
+    trace.feed(rawMs);
     const cw = el.clientWidth;
     const ch = el.clientHeight;
     if (!cw || !ch) return;
@@ -624,6 +628,7 @@ export function playScreen(): Screen {
     },
     destroy() {
       cancelAnimationFrame(raf);
+      trace.stop();
       window.removeEventListener('keydown', onKey);
       clearTimeout(goTimer);
       input.destroy();

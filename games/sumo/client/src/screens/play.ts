@@ -6,6 +6,7 @@ import { lerp } from '@tggame/base/client/interp';
 import { frameGuard } from '@tggame/base/client/frame';
 import { createFpsLine } from '@tggame/base/client/fps';
 import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
+import { createTrace } from '@tggame/base/client/trace';
 import { AIM_LEASH, ARENA, BODY_R, BUMPER_R, DASH_CD_MS, FLAG_FEATHER, FLAG_GREASE, FLAG_HEAVY, FLAG_OVER, KNOCKBACK_LABEL, PRINT_FADE_MS, PRINT_STEP_UNITS, PUFF_COOLDOWN_MS, PUFF_FADE_MS, PUFF_MIN_SPEED, RING_R, ROUNDS_TO_WIN } from '../../../shared/src/constants';
 import { applyDash, bodyRadius, dashMult, stepBody } from '../../../shared/src/sim';
 import { EARTH, POWER_NAMES, PAPER, SUN, drawArena, drawBody, drawBumper, drawPower, drawPrints, drawSelfRim, type Print, type Puff } from '../art';
@@ -82,6 +83,8 @@ export function playScreen(): Screen {
   let last = performance.now();
   const fpsLine = createFpsLine();
   const dynRes = createDynRes();
+  /** The heartbeat the log catcher reads while the DEBUG switch is on: frames, pixels, step, line. */
+  const trace = createTrace(() => ({ canvas: `${canvas.width}×${canvas.height}`, tier: dynRes.tier() }));
   let lastAimAt = 0;
   let sentX = Infinity;
   let sentY = Infinity;
@@ -502,6 +505,7 @@ export function playScreen(): Screen {
     const dt = Math.min(0.1, rawMs / 1000);
     last = now;
     dynRes.sample(rawMs);
+    trace.feed(rawMs);
     const cw = el.clientWidth;
     const ch = el.clientHeight;
     if (!cw || !ch) return;
@@ -577,6 +581,7 @@ export function playScreen(): Screen {
     },
     destroy() {
       cancelAnimationFrame(raf);
+      trace.stop();
       window.removeEventListener('keydown', onKey);
       clearTimeout(goTimer);
       input.destroy();
