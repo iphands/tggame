@@ -456,16 +456,51 @@ export function playScreen(): Screen {
     return floorPic;
   }
 
-  function label(text: string, x: number, y: number, color: string): void {
+  /**
+   * Name labels, baked once and blitted after: a stroked webfont glyph per label per frame is the
+   * most expensive thing an old engine does — a TV software-paints every glyph path every frame —
+   * so each word is rasterised once at the camera's current sharpness instead. The key carries the
+   * colour and the sharpness quantised, so the cache is as small as the table is, and a camera
+   * that zooms re-bakes only when it crosses a bucket.
+   */
+  const labelCache = new Map<string, { c: HTMLCanvasElement; base: number; kb: number }>();
+
+  function bakeLabel(text: string, color: string, kb: number): { c: HTMLCanvasElement; base: number; kb: number } {
     // never smaller than 13 pixels on the screen, however far out the camera is (a TV shows the whole house)
-    ctx.font = `${Math.max(12, 13 / view.scale).toFixed(1)}px "Patrick Hand", sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'alphabetic';
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = INK;
-    ctx.strokeText(text, x, y);
-    ctx.fillStyle = color;
-    ctx.fillText(text, x, y);
+    const fs = Math.max(12, 13 / view.scale); // world units, the size a label always was
+    const font = `${fs.toFixed(1)}px "Patrick Hand", sans-serif`;
+    const c = document.createElement('canvas');
+    const g = c.getContext('2d')!;
+    g.font = font;
+    const w = g.measureText(text).width;
+    const pad = 3; // world units: the stroke spills half its width, and a hair besides
+    const base = pad + fs * 1.2; // room above the baseline for ascenders
+    c.width = Math.max(1, Math.ceil((w + pad * 2) * kb));
+    c.height = Math.max(1, Math.ceil((base + fs * 0.55 + pad) * kb));
+    g.setTransform(kb, 0, 0, kb, 0, 0);
+    g.font = font; // sizing the canvas cleared it
+    g.textAlign = 'center';
+    g.textBaseline = 'alphabetic';
+    g.lineWidth = 3;
+    g.lineJoin = 'round';
+    g.strokeStyle = INK;
+    g.strokeText(text, (w + pad * 2) / 2, base);
+    g.fillStyle = color;
+    g.fillText(text, (w + pad * 2) / 2, base);
+    return { c, base, kb };
+  }
+
+  function label(text: string, x: number, y: number, color: string, dpr: number): void {
+    const k = dpr * view.scale; // device pixels per world unit, right now
+    const key = `${text}|${color}|${Math.round(k * 8) / 8}`;
+    let spr = labelCache.get(key);
+    if (!spr) {
+      spr = bakeLabel(text, color, k);
+      if (labelCache.size > 120) labelCache.delete(labelCache.keys().next().value!);
+      labelCache.set(key, spr);
+    }
+    // blitted at its baked device pixels: the baseline lands on y, the word centred on x
+    ctx.drawImage(spr.c, x - spr.c.width / (2 * k), y - (spr.base * spr.kb) / k);
   }
 
   function draw(now: number, dt: number): void {
@@ -474,6 +509,8 @@ export function playScreen(): Screen {
     const s = store.state!;
     /** The extra motion, for everyone who has not asked for less. */
     const lively = !reducedMotion();
+    /** And less still when the machine had to step its picture down: the decoration goes, the rules and the walking do not. */
+    const trim = !dynRes.slow();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = NIGHT;
     ctx.fillRect(0, 0, cw, ch);
@@ -510,10 +547,10 @@ export function playScreen(): Screen {
     }
     MAP.pills.forEach((p, i) => {
       const there = ((live.pills >> i) & 1) === 1;
-      if (there && lively && inView(p.x, p.y, 40)) drawPillGlow(ctx, p.x, p.y, now, i);
+      if (there && lively && trim && inView(p.x, p.y, 40)) drawPillGlow(ctx, p.x, p.y, now, i);
       drawPill(ctx, p.x, p.y, now, there);
       // a pill that was there a frame ago and is not now was taken: it bursts
-      if (!there && pillsWas >= 0 && (pillsWas >> i) & 1 && lively) juice.burst(p.x, p.y);
+      if (!there && pillsWas >= 0 && (pillsWas >> i) & 1 && lively && trim) juice.burst(p.x, p.y);
     });
     pillsWas = live.pills;
 
@@ -529,7 +566,7 @@ export function playScreen(): Screen {
     const big = self.ready ? 1 : WATCH_SCALE;
 
     // the little things: spikes spark as they come up, the goo bubbles
-    if (lively) {
+    if (lively && trim) {
       if (Math.abs(timeMs - timeWas) < 500) {
         for (const [c, r] of spikeSquares) {
           const sx = (c + 0.5) * TILE;
@@ -553,7 +590,7 @@ export function playScreen(): Screen {
     const body = (b: BodyView): void => {
       const beast = (b.flags & F_BEAST) !== 0;
       const wades = !beast && !(b.flags & F_GHOST) && kindAt(MAP, b.x, b.y) === T_GOO;
-      const trail = juice.follow(b.id, b.x, b.y, b.facing, b.flags, now, wades, lively && !(b.flags & F_GHOST));
+      const trail = juice.follow(b.id, b.x, b.y, b.facing, b.flags, now, wades, lively && trim && !(b.flags & F_GHOST));
       const color = colorOf(b.id);
       if (big !== 1) {
         ctx.save();
@@ -562,7 +599,7 @@ export function playScreen(): Screen {
         ctx.translate(-b.x, -b.y);
       }
       // at a boost or a dash: where they were a moment ago, fading
-      if (lively && b.flags & (F_BOOST | F_DASH)) {
+      if (lively && trim && b.flags & (F_BOOST | F_DASH)) {
         for (let k = 4; k >= 1; k--) {
           const was = trail.was[trail.was.length - 1 - k * 2];
           if (!was) continue;
@@ -575,7 +612,7 @@ export function playScreen(): Screen {
       // the lamp we see by: a Cousin carries one, a Beast has her ears
       if (lit && b.id === s.selfId && !(b.flags & (F_BEAST | F_CONVERT))) drawLantern(ctx, b.x, b.y, b.facing, now);
       if (big !== 1) ctx.restore();
-      if (b.id !== s.selfId) label(nameOf(b.id), b.x, b.y - 26 * big - (beast ? 14 * big : 0), '#f4ecd8');
+      if (b.id !== s.selfId) label(nameOf(b.id), b.x, b.y - 26 * big - (beast ? 14 * big : 0), '#f4ecd8', dpr);
     };
     shown.forEach(body);
 
@@ -597,7 +634,7 @@ export function playScreen(): Screen {
       for (const m of moons) if (inView(m.x, m.y, 80)) glows.push({ x: m.x, y: m.y, r: 78, rgb: '70,95,160', a: 0.85 });
       // a Beast in sight is given away by her ears
       for (const b of shown) if (b.flags & F_BEAST && !(b.flags & F_CONVERT) && b.id !== s.selfId) glows.push({ x: b.x, y: b.y - 58, r: 74, rgb: '80,170,110', a: 0.7 });
-      lamp(ctx, { cw, ch, dpr, aim, path: sightPath, x: self.x, y: self.y, r: SIGHT_R, look: me.flags & F_BEAST ? BEAST_LAMP : COUSIN_LAMP, glows, motes: lively, now });
+      lamp(ctx, { cw, ch, dpr, aim, path: sightPath, x: self.x, y: self.y, r: SIGHT_R, look: me.flags & F_BEAST ? BEAST_LAMP : COUSIN_LAMP, glows, motes: lively && trim, warm: trim, small: trim ? 0.25 : 0.125, now });
       aim(ctx, dpr);
       for (const b of unseen) {
         ctx.globalAlpha = 0.8;
@@ -614,7 +651,7 @@ export function playScreen(): Screen {
         } else ctx.arc(b.x, b.y, 7, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-        label(nameOf(b.id), b.x, b.y - 13, '#f4ecd8');
+        label(nameOf(b.id), b.x, b.y - 13, '#f4ecd8', dpr);
         ctx.globalAlpha = 1;
       }
     }

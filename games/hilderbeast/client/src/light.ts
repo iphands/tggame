@@ -30,9 +30,6 @@ export const BEAST_LAMP: LampLook = {
   ambient: AMBIENT,
 };
 
-/** The light is painted at a quarter of the size of the screen. */
-const SMALL = 0.25;
-
 export type LampShot = {
   /** The screen, in CSS pixels, and how many real pixels to each. */
   cw: number;
@@ -50,6 +47,10 @@ export type LampShot = {
   glows: Glow[];
   /** Dust in the lamplight. Left out for those who asked for less motion. */
   motes: boolean;
+  /** The warm glow over the lamp and the dust in it, clipped to the sight: the first pass to cut when the machine is struggling. */
+  warm: boolean;
+  /** What fraction of the screen the lamp's own canvas is painted at: a quarter normally, an eighth when struggling. */
+  small: number;
   now: number;
 };
 
@@ -64,8 +65,8 @@ export function createLamp(): (ctx: Ctx, shot: LampShot) => void {
   const canvas = document.createElement('canvas');
   const l = canvas.getContext('2d')!;
   return (ctx, s) => {
-    const w = Math.ceil(s.cw * SMALL);
-    const h = Math.ceil(s.ch * SMALL);
+    const w = Math.ceil(s.cw * s.small);
+    const h = Math.ceil(s.ch * s.small);
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
@@ -74,7 +75,7 @@ export function createLamp(): (ctx: Ctx, shot: LampShot) => void {
     l.globalCompositeOperation = 'source-over';
     l.fillStyle = s.look.ambient;
     l.fillRect(0, 0, w, h);
-    s.aim(l, SMALL);
+    s.aim(l, s.small);
     // the lamp flickers a little
     const r = s.r * (s.motes ? 1 + 0.02 * Math.sin(s.now / 90) + 0.015 * Math.sin(s.now / 37) : 1);
     l.save();
@@ -92,25 +93,27 @@ export function createLamp(): (ctx: Ctx, shot: LampShot) => void {
     ctx.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
     ctx.globalCompositeOperation = 'multiply';
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(canvas, 0, 0, w / SMALL, h / SMALL);
-    // the warmth of the lamp itself, and the dust in its light
-    s.aim(ctx, s.dpr);
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.save();
-    ctx.beginPath();
-    s.path(ctx);
-    ctx.clip();
-    glow(ctx, s.x, s.y, r * 0.72, s.look.warm, 0.17);
-    if (s.motes) {
-      ctx.fillStyle = 'rgba(255,236,190,0.5)';
-      for (const m of MOTES) {
-        const a = m.a + (s.now / 9000) * m.s;
-        const d = m.d + Math.sin(s.now / 2300 + m.p) * 18;
-        ctx.globalAlpha = (0.25 + 0.75 * Math.abs(Math.sin(s.now / 1300 + m.p))) * Math.max(0, Math.min(1, 1.15 - d / (s.r * 0.8)));
-        ctx.fillRect(s.x + Math.cos(a) * d, s.y + Math.sin(a) * d * 0.8 + Math.sin(s.now / 1700 + m.p) * 6, 1.8, 1.8);
+    ctx.drawImage(canvas, 0, 0, w / s.small, h / s.small);
+    // the warmth of the lamp itself, and the dust in its light — the first pass to cut when the machine is struggling
+    if (s.warm) {
+      s.aim(ctx, s.dpr);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.save();
+      ctx.beginPath();
+      s.path(ctx);
+      ctx.clip();
+      glow(ctx, s.x, s.y, r * 0.72, s.look.warm, 0.17);
+      if (s.motes) {
+        ctx.fillStyle = 'rgba(255,236,190,0.5)';
+        for (const m of MOTES) {
+          const a = m.a + (s.now / 9000) * m.s;
+          const d = m.d + Math.sin(s.now / 2300 + m.p) * 18;
+          ctx.globalAlpha = (0.25 + 0.75 * Math.abs(Math.sin(s.now / 1300 + m.p))) * Math.max(0, Math.min(1, 1.15 - d / (s.r * 0.8)));
+          ctx.fillRect(s.x + Math.cos(a) * d, s.y + Math.sin(a) * d * 0.8 + Math.sin(s.now / 1700 + m.p) * 6, 1.8, 1.8);
+        }
       }
+      ctx.restore();
     }
-    ctx.restore();
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
   };
