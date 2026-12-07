@@ -7,7 +7,8 @@
 import { F_BEAST, F_BOOST, F_DASH } from '../../shared/src/constants';
 
 type Ctx = CanvasRenderingContext2D;
-type Part = { kind: 'dust' | 'goo' | 'spark' | 'ring'; x: number; y: number; vx: number; vy: number; t: number; life: number; size: number; color: string };
+/** One of the little things: what it is, where, how fast, how far through its `life` (seconds), how big, what colour (none for dust). */
+export type Part = { kind: 'dust' | 'goo' | 'spark' | 'ring'; x: number; y: number; vx: number; vy: number; t: number; life: number; size: number; color: string };
 export type Was = { x: number; y: number; facing: number; flags: number };
 export type Trail = {
   x: number;
@@ -37,6 +38,9 @@ export function createJuice() {
   }
 
   return {
+    /** Every one of them, for whoever draws them. */
+    parts: parts as readonly Part[],
+
     /**
      * Note where a body is this frame. Kicks up dust behind it as it goes (drops of goo, in goo),
      * more of it at a boost or a dash. `dusty` is false for those who asked for less motion.
@@ -109,39 +113,39 @@ export function createJuice() {
       // a body not seen for a while is forgotten, so it does not hop out of the dark with an old trail
       for (const [id, tr] of trails) if (now - tr.seenAt > 500) trails.delete(id);
     },
-
-    /** Draw them, in world units. The caller clips to what is in sight first. */
-    draw(c: Ctx): void {
-      for (const p of parts) {
-        const t = p.t / p.life;
-        c.globalAlpha = 1 - t;
-        if (p.kind === 'dust') {
-          c.globalAlpha = 0.4 * (1 - t);
-          c.fillStyle = '#e8dcc8';
-          c.beginPath();
-          c.arc(p.x, p.y, p.size * (0.7 + t * 1.3), 0, Math.PI * 2);
-          c.fill();
-        } else if (p.kind === 'goo') {
-          c.fillStyle = p.color;
-          c.beginPath();
-          c.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-          c.fill();
-        } else if (p.kind === 'spark') {
-          c.strokeStyle = p.color;
-          c.lineWidth = p.size;
-          c.beginPath();
-          c.moveTo(p.x, p.y);
-          c.lineTo(p.x - p.vx * 0.06, p.y - p.vy * 0.06);
-          c.stroke();
-        } else {
-          c.strokeStyle = p.color;
-          c.lineWidth = 2.5 * (1 - t) + 0.5;
-          c.beginPath();
-          c.arc(p.x, p.y, p.size * (0.4 + t * 2.2), 0, Math.PI * 2);
-          c.stroke();
-        }
-      }
-      c.globalAlpha = 1;
-    },
   };
+}
+
+/** Draw the little things, in world units. The caller clips to what is in sight first. */
+export function paintParts(c: Ctx, parts: readonly Part[]): void {
+  for (const p of parts) {
+    const t = p.t / p.life;
+    c.globalAlpha = 1 - t;
+    if (p.kind === 'dust') {
+      c.globalAlpha = 0.4 * (1 - t);
+      c.fillStyle = '#e8dcc8';
+      c.beginPath();
+      c.arc(p.x, p.y, p.size * (0.7 + t * 1.3), 0, Math.PI * 2);
+      c.fill();
+    } else if (p.kind === 'goo') {
+      c.fillStyle = p.color;
+      c.beginPath();
+      c.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      c.fill();
+    } else if (p.kind === 'spark') {
+      c.strokeStyle = p.color;
+      c.lineWidth = p.size;
+      c.beginPath();
+      c.moveTo(p.x, p.y);
+      c.lineTo(p.x - p.vx * 0.06, p.y - p.vy * 0.06);
+      c.stroke();
+    } else {
+      c.strokeStyle = p.color;
+      c.lineWidth = 2.5 * (1 - t) + 0.5;
+      c.beginPath();
+      c.arc(p.x, p.y, p.size * (0.4 + t * 2.2), 0, Math.PI * 2);
+      c.stroke();
+    }
+  }
+  c.globalAlpha = 1;
 }

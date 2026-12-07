@@ -24,35 +24,7 @@ import type { GameMap } from '../../../shared/src/map';
 import { WALL_MARGIN, drawBody, drawPill, floorSharp, housePicture, wallPicture } from '../art';
 import { hilderSprite } from '../hilder';
 import { bakeLabel } from '../label';
-
-/** The camera, as `screens/play.ts` keeps it: where it looks, CSS pixels to the world unit, the screen, this frame's shake. */
-export type GlView = { x: number; y: number; scale: number; want: number; cw: number; ch: number; sx: number; sy: number };
-/** Somebody to draw. `name` is empty for our own body, which wears none. */
-export type GlBody = { x: number; y: number; flags: number; facing: number; color: string; name: string };
-/** One frame. */
-export type GlShot = {
-  view: GlView;
-  dpr: number;
-  /** How much larger everybody is drawn: more than 1 on a screen that shows the whole house. */
-  big: number;
-  /** Everybody in the house, furthest up the screen first. */
-  bodies: GlBody[];
-  /** Which pills are there, a bit each. */
-  pills: number;
-  now: number;
-};
-
-export type GlRenderer = {
-  /** The canvas it draws on: the page's one WebGL canvas, lent to this round. */
-  canvas: HTMLCanvasElement;
-  draw: (shot: GlShot) => void;
-  /** The house's picture is out of date (a font arrived): bake it again. */
-  floorStale: () => void;
-  /** A word about the GPU for the heartbeat: the longest texture it allows. */
-  info: () => string;
-  /** Draw calls in the last frame, for the net graph. */
-  calls: () => number;
-};
+import type { Renderer, Scene, SceneBody } from '../scene';
 
 /** A sprite: where it is in the atlas, and the box it fills, in world units from the point it is drawn at. */
 type Sprite = { at: Region; x: number; y: number; w: number; h: number };
@@ -131,7 +103,7 @@ function theCore(anyGpu: boolean): Core | null {
  * The renderer for a round on `map`, or null where WebGL is not to be had: draw in 2D then.
  * `anyGpu` takes a context even from a browser that draws WebGL in software.
  */
-export function createGlRenderer(map: GameMap, anyGpu = false): GlRenderer | null {
+export function createGlRenderer(map: GameMap, anyGpu = false): Renderer | null {
   const c = theCore(anyGpu);
   if (!c) return null;
   const { gl, canvas, sprites } = c;
@@ -205,7 +177,7 @@ export function createGlRenderer(map: GameMap, anyGpu = false): GlRenderer | nul
     c!.batch.sprite(s.at, x + s.x * size, y + s.y * size, s.w * size, s.h * size, alpha);
   }
 
-  function body(b: GlBody, shot: GlShot): void {
+  function body(b: SceneBody, shot: Scene): void {
     const face = ((Math.round(b.facing / ((Math.PI * 2) / FACINGS)) % FACINGS) + FACINGS) % FACINGS;
     const facing = (face * Math.PI * 2) / FACINGS;
     let s: Sprite | null;
@@ -225,8 +197,8 @@ export function createGlRenderer(map: GameMap, anyGpu = false): GlRenderer | nul
     if (s) put(s, b.x, b.y, shot.big, alpha);
   }
 
-  function name(b: GlBody, shot: GlShot): void {
-    if (!b.name) return;
+  function name(b: SceneBody, shot: Scene): void {
+    if (b.self) return;
     const key = `n|${b.name}`;
     let s = sprites.get(key);
     if (s === undefined) {
@@ -239,7 +211,9 @@ export function createGlRenderer(map: GameMap, anyGpu = false): GlRenderer | nul
   }
 
   return {
+    kind: 'gl',
     canvas,
+    alive: () => true,
     draw(shot) {
       if (c.lost || gl.isContextLost()) return;
       const { batch, atlas } = c;
@@ -274,8 +248,8 @@ export function createGlRenderer(map: GameMap, anyGpu = false): GlRenderer | nul
           put(pill, p.x, p.y + (there ? Math.sin(shot.now / 300 + p.x) * 2 : 0), 1, there ? 1 : 0.18);
         });
       }
-      for (const b of shot.bodies) body(b, shot);
-      for (const b of shot.bodies) name(b, shot);
+      for (const b of shot.shown) body(b, shot);
+      for (const b of shot.shown) name(b, shot);
       batch.flush();
       // the atlas filled more than once in a frame: it cannot hold them all this sharp, so they are baked smaller
       if (resets > 1) {
@@ -284,11 +258,11 @@ export function createGlRenderer(map: GameMap, anyGpu = false): GlRenderer | nul
       }
       calls = batch.calls();
     },
-    floorStale() {
+    stale() {
       if (c.house && !gl.isContextLost()) gl.deleteTexture(c.house.tex);
       c.house = null;
+      c.bakedK = 0;
     },
-    info: () => `max${c.longest}`,
-    calls: () => calls,
+    info: () => `gl max${c.longest} ${calls} draws`,
   };
 }
