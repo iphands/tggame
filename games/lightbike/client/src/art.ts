@@ -10,6 +10,12 @@ const DANGER = '#ff3d6e';
 
 /** The floor, its grid and its blocks, with `ring` cells of closed-in rim. `k` is pixels per cell. */
 export function drawFloor(c: CanvasRenderingContext2D, w: number, h: number, blocks: readonly Rect[], ring: number, k: number, x0: number, y0: number, x1: number, y1: number): void {
+  drawGround(c, w, h, blocks, k, x0, y0, x1, y1);
+  drawRim(c, w, h, ring, k);
+}
+
+/** What of the floor never changes in a round: the floor itself, its grid and its blocks. */
+export function drawGround(c: CanvasRenderingContext2D, w: number, h: number, blocks: readonly Rect[], k: number, x0: number, y0: number, x1: number, y1: number): void {
   c.fillStyle = FLOOR;
   c.fillRect(0, 0, w, h);
   // fewer grid lines when the cells are small
@@ -38,17 +44,95 @@ export function drawFloor(c: CanvasRenderingContext2D, w: number, h: number, blo
     c.strokeStyle = EDGE;
     c.strokeRect(bx, by, bw, bh);
   }
+}
+
+/** The part of the floor the rim has swallowed (`ring` cells of it), and the edge of what is left. */
+export const RIM_FILL = 'rgba(255, 61, 110, 0.2)';
+export const rimColor = (ring: number): string => (ring > 0 ? DANGER : EDGE);
+export const rimWidth = (k: number): number => Math.max(3 / k, 0.22);
+
+export function drawRim(c: CanvasRenderingContext2D, w: number, h: number, ring: number, k: number): void {
   if (ring > 0) {
-    // the part of the floor the rim has swallowed
-    c.fillStyle = 'rgba(255, 61, 110, 0.2)';
+    c.fillStyle = RIM_FILL;
     c.fillRect(0, 0, w, ring);
     c.fillRect(0, h - ring, w, ring);
     c.fillRect(0, ring, ring, h - ring * 2);
     c.fillRect(w - ring, ring, ring, h - ring * 2);
   }
-  c.lineWidth = Math.max(3 * px, 0.22);
-  c.strokeStyle = ring > 0 ? DANGER : EDGE;
+  c.lineWidth = rimWidth(k);
+  c.strokeStyle = rimColor(ring);
   c.strokeRect(ring, ring, w - ring * 2, h - ring * 2);
+}
+
+/** Room round the floor in its picture, in cells: a block on the very edge has a line round it. */
+export const GROUND_MARGIN = 1;
+
+/**
+ * The ground as one picture with no holes in it, `k` pixels to the cell (which is also how fine
+ * its grid is drawn), the floor's own corner `GROUND_MARGIN` cells in from the picture's. It
+ * never changes in a round, so a drawing that keeps pictures draws it once.
+ */
+export function groundPicture(w: number, h: number, blocks: readonly Rect[], k: number, sharp: number): HTMLCanvasElement {
+  const pic = document.createElement('canvas');
+  pic.width = Math.ceil((w + GROUND_MARGIN * 2) * k * sharp);
+  pic.height = Math.ceil((h + GROUND_MARGIN * 2) * k * sharp);
+  const c = pic.getContext('2d')!;
+  c.fillStyle = VOID;
+  c.fillRect(0, 0, pic.width, pic.height);
+  c.setTransform(k * sharp, 0, 0, k * sharp, GROUND_MARGIN * k * sharp, GROUND_MARGIN * k * sharp);
+  drawGround(c, w, h, blocks, k, 0, 0, w, h);
+  return pic;
+}
+
+/** The three strokes of a line of light, widest first: how wide (cells, for `k` pixels to the cell), which colour (null: the rider's), how strong. */
+export const lineStrokes = (k: number): { w: number; color: string | null; alpha: number }[] => [
+  { w: Math.max(0.95, 5 / k), color: null, alpha: 0.22 },
+  { w: Math.max(0.4, 2.4 / k), color: null, alpha: 1 },
+  { w: Math.max(0.1, 0.8 / k), color: '#fff', alpha: 0.75 },
+];
+/** And the two of the way ahead of a rival. */
+export const aheadStrokes = (k: number): { w: number; alpha: number }[] => [
+  { w: Math.max(0.95, 5 / k), alpha: 0.14 },
+  { w: Math.max(0.3, 1.6 / k), alpha: 0.45 },
+];
+/** Is there any way ahead worth drawing, from a bike at (x, y) through `corners` to (tx, ty)? */
+export const aheadShown = (x: number, y: number, corners: readonly number[], tx: number, ty: number): boolean => !(Math.abs(tx - x) + Math.abs(ty - y) < 0.05 && !corners.length);
+
+/** A bike is drawn in units of this many cells: never smaller than a thumb can follow. */
+export const bikeSize = (k: number): number => Math.max(1, 12 / k);
+/** The parts of a bike, in those units, facing right. */
+export const BIKE = {
+  body: [0.85, 0, 0.15, -0.44, -0.75, -0.44, -0.75, 0.44, 0.15, 0.44],
+  line: 0.2,
+  /** The headlight: a wedge of white fading out ahead. */
+  beam: { x0: 0.4, x1: 5, half: 1.5, alpha: 0.22 },
+  /** The buster's ring of dashes, and the ring that marks our own bike while the count runs. */
+  bust: { r: 1.25, w: 0.12, dash: 0.35, gap: 0.25 },
+  mine: { r: 1.7, swell: 0.25, w: 0.1 },
+  /** The streaks either side of a bike that is slipping along a wall. */
+  slip: { side: 0.62, from: -0.2, to: -0.9, w: 0.08, color: 'rgba(255,255,255,0.6)' },
+};
+export const flameLength = (t: number): number => 1.1 + 0.5 * Math.sin(t / 28);
+export const bustAlpha = (t: number): number => 0.45 + 0.25 * Math.sin(t / 40);
+/** The buster's dashes creep round: how far, in cells. */
+export const bustOffset = (t: number): number => -t / 90;
+export const mineAlpha = (t: number): number => 0.5 + 0.4 * Math.sin(t / 160);
+export const mineR = (t: number): number => BIKE.mine.r + BIKE.mine.swell * Math.sin(t / 160);
+export const slipSlide = (t: number): number => ((t / 60) % 1) * 0.5;
+
+/** The body of a bike about the origin, facing right, in its own units: white, edged in its rider's colour. */
+export function bikeBody(c: CanvasRenderingContext2D, color: string): void {
+  const b = BIKE.body;
+  c.beginPath();
+  c.moveTo(b[0], b[1]);
+  for (let i = 2; i < b.length; i += 2) c.lineTo(b[i], b[i + 1]);
+  c.closePath();
+  c.fillStyle = '#fff';
+  c.fill();
+  c.lineJoin = 'round';
+  c.lineWidth = BIKE.line;
+  c.strokeStyle = color;
+  c.stroke();
 }
 
 /**
@@ -63,17 +147,12 @@ export function drawLine(c: CanvasRenderingContext2D, pts: readonly number[], hx
   c.lineTo(hx, hy);
   c.lineJoin = 'round';
   c.lineCap = 'round';
-  c.strokeStyle = color;
-  c.globalAlpha = alpha * 0.22;
-  c.lineWidth = Math.max(0.95, 5 / k);
-  c.stroke();
-  c.globalAlpha = alpha;
-  c.lineWidth = Math.max(0.4, 2.4 / k);
-  c.stroke();
-  c.globalAlpha = alpha * 0.75;
-  c.strokeStyle = '#fff';
-  c.lineWidth = Math.max(0.1, 0.8 / k);
-  c.stroke();
+  for (const stroke of lineStrokes(k)) {
+    c.strokeStyle = stroke.color ?? color;
+    c.globalAlpha = alpha * stroke.alpha;
+    c.lineWidth = stroke.w;
+    c.stroke();
+  }
   c.globalAlpha = 1;
 }
 
@@ -83,7 +162,7 @@ export function drawLine(c: CanvasRenderingContext2D, pts: readonly number[], hx
  * it is a guess: a rider who turns takes it with them.
  */
 export function drawAhead(c: CanvasRenderingContext2D, x: number, y: number, corners: readonly number[], tx: number, ty: number, color: string, k: number): void {
-  if (Math.abs(tx - x) + Math.abs(ty - y) < 0.05 && !corners.length) return;
+  if (!aheadShown(x, y, corners, tx, ty)) return;
   c.beginPath();
   c.moveTo(x, y);
   for (let i = 0; i < corners.length; i += 2) c.lineTo(corners[i] + 0.5, corners[i + 1] + 0.5);
@@ -91,12 +170,11 @@ export function drawAhead(c: CanvasRenderingContext2D, x: number, y: number, cor
   c.lineJoin = 'round';
   c.lineCap = 'butt';
   c.strokeStyle = color;
-  c.globalAlpha = 0.14;
-  c.lineWidth = Math.max(0.95, 5 / k);
-  c.stroke();
-  c.globalAlpha = 0.45;
-  c.lineWidth = Math.max(0.3, 1.6 / k);
-  c.stroke();
+  for (const stroke of aheadStrokes(k)) {
+    c.globalAlpha = stroke.alpha;
+    c.lineWidth = stroke.w;
+    c.stroke();
+  }
   c.globalAlpha = 1;
 }
 
@@ -104,72 +182,62 @@ export type BikeLook = { boost?: boolean; bust?: boolean; slip?: boolean; mine?:
 
 /** A bike at (x, y) facing `dir`, never smaller than a thumb can follow. */
 export function drawBike(c: CanvasRenderingContext2D, x: number, y: number, dir: number, color: string, k: number, look: BikeLook = {}): void {
-  const s = Math.max(1, 12 / k);
+  const s = bikeSize(k);
   const t = look.t ?? 0;
   c.save();
   c.translate(x, y);
   c.rotate((dir * Math.PI) / 2);
+  // (from here on, in the bike's own units)
+  c.scale(s, s);
   // headlight
-  const beam = c.createLinearGradient(0, 0, 5 * s, 0);
-  beam.addColorStop(0, 'rgba(255,255,255,0.22)');
-  beam.addColorStop(1, 'rgba(255,255,255,0)');
-  c.fillStyle = beam;
+  const { beam, bust, mine, slip } = BIKE;
+  const light = c.createLinearGradient(0, 0, beam.x1, 0);
+  light.addColorStop(0, `rgba(255,255,255,${beam.alpha})`);
+  light.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = light;
   c.beginPath();
-  c.moveTo(0.4 * s, 0);
-  c.lineTo(5 * s, -1.5 * s);
-  c.lineTo(5 * s, 1.5 * s);
+  c.moveTo(beam.x0, 0);
+  c.lineTo(beam.x1, -beam.half);
+  c.lineTo(beam.x1, beam.half);
   c.fill();
   if (look.boost) {
-    const f = 1.1 + 0.5 * Math.sin(t / 28);
     c.fillStyle = '#fff';
     c.beginPath();
-    c.moveTo(-0.7 * s, -0.3 * s);
-    c.lineTo((-0.7 - f) * s, 0);
-    c.lineTo(-0.7 * s, 0.3 * s);
+    c.moveTo(-0.7, -0.3);
+    c.lineTo(-0.7 - flameLength(t), 0);
+    c.lineTo(-0.7, 0.3);
     c.fill();
   }
   if (look.slip) {
-    c.strokeStyle = 'rgba(255,255,255,0.6)';
-    c.lineWidth = 0.08 * s;
+    c.strokeStyle = slip.color;
+    c.lineWidth = slip.w;
     c.beginPath();
-    for (const side of [-0.62, 0.62]) {
-      const o = ((t / 60) % 1) * 0.5;
-      c.moveTo((-0.2 - o) * s, side * s);
-      c.lineTo((-0.9 - o) * s, side * s);
+    for (const side of [-slip.side, slip.side]) {
+      const o = slipSlide(t);
+      c.moveTo(slip.from - o, side);
+      c.lineTo(slip.to - o, side);
     }
     c.stroke();
   }
-  if (look.bust) c.globalAlpha = 0.45 + 0.25 * Math.sin(t / 40);
-  c.beginPath();
-  c.moveTo(0.85 * s, 0);
-  c.lineTo(0.15 * s, -0.44 * s);
-  c.lineTo(-0.75 * s, -0.44 * s);
-  c.lineTo(-0.75 * s, 0.44 * s);
-  c.lineTo(0.15 * s, 0.44 * s);
-  c.closePath();
-  c.fillStyle = '#fff';
-  c.fill();
-  c.lineJoin = 'round';
-  c.lineWidth = 0.2 * s;
-  c.strokeStyle = color;
-  c.stroke();
+  if (look.bust) c.globalAlpha = bustAlpha(t);
+  bikeBody(c, color);
   c.globalAlpha = 1;
   if (look.bust) {
-    c.setLineDash([0.35 * s, 0.25 * s]);
-    c.lineDashOffset = -t / 90;
-    c.lineWidth = 0.12 * s;
+    c.setLineDash([bust.dash, bust.gap]);
+    c.lineDashOffset = bustOffset(t) / s;
+    c.lineWidth = bust.w;
     c.strokeStyle = '#fff';
     c.beginPath();
-    c.arc(0, 0, 1.25 * s, 0, Math.PI * 2);
+    c.arc(0, 0, bust.r, 0, Math.PI * 2);
     c.stroke();
     c.setLineDash([]);
   }
   if (look.mine) {
-    c.lineWidth = 0.1 * s;
+    c.lineWidth = mine.w;
     c.strokeStyle = color;
-    c.globalAlpha = 0.5 + 0.4 * Math.sin(t / 160);
+    c.globalAlpha = mineAlpha(t);
     c.beginPath();
-    c.arc(0, 0, (1.7 + 0.25 * Math.sin(t / 160)) * s, 0, Math.PI * 2);
+    c.arc(0, 0, mineR(t), 0, Math.PI * 2);
     c.stroke();
     c.globalAlpha = 1;
   }

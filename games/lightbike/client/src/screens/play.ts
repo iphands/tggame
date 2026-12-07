@@ -4,27 +4,37 @@ import { clock } from '@tggame/base/client/clock';
 import { h, reducedMotion } from '@tggame/base/client/dom';
 import { createFpsLine } from '@tggame/base/client/fps';
 import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
+import { pickDrawing } from '@tggame/base/client/gl/pick';
 import { createTrace } from '@tggame/base/client/trace';
 import { BUST_COST, ERASE_FADE_MS, FLAG_BOOST, FLAG_BUST, FLAG_SLIP } from '../../../shared/src/constants';
 import { DX, DY } from '../../../shared/src/sim';
 import type { How } from '../../../shared/src/types';
-import { VOID, drawAhead, drawBike, drawFloor, drawLine } from '../art';
 import { buzz, sfx } from '../audio';
 import { createInput } from '../input';
 import { live, type Drawn, type FloorEvent, type Frame } from '../live';
-import { isSeated, player, send, store, swipes } from '../store';
+import { createGlRenderer } from '../gl/renderer';
+import { createRenderer2d, drawMap, mapSize } from '../render2d';
+import { floorX, floorY, type MapLine, type Renderer, type Scene, type SceneBike, type SceneLine, type Spark, type View } from '../scene';
+import { glWanted, isSeated, player, send, store, swipes } from '../store';
 import type { Screen } from './index';
-
-type Spark = { x: number; y: number; vx: number; vy: number; at: number; life: number; color: string };
 
 /** Cells are never drawn smaller than this; on a small screen the camera follows the bike instead. */
 const MIN_CELL_PX = 9;
+/** The little map, where it has a canvas of its own (under the GPU's drawing), is drawn again this often. */
+const MAP_EVERY_MS = 100;
 
 const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
+/** No points: a line that is over has none beyond its sure ones. */
+const NONE: readonly number[] = [];
 
 export function playScreen(): Screen {
-  const canvas = h('canvas');
-  const ctx = canvas.getContext('2d')!;
+  // the GPU draws the floor where it was asked to and can; everybody else gets the 2D drawing
+  // (`drawing.now` is whichever is drawing: it changes to the 2D one if the GPU lets the page down)
+  const drawing = pickDrawing<Scene, Renderer>(glWanted.on(), () => createGlRenderer(glWanted.force), createRenderer2d);
+  /** The little map of the whole floor, for the GPU's drawing: the 2D one draws its own into its picture. */
+  const mapPic = h('canvas');
+  const mapBox = h('div', { class: 'minimap', hidden: true }, mapPic);
+  let mapAt = 0;
   const board = h('div', { class: 'board' });
   const feed = h('div', { class: 'feed' });
   const count = h('div', { class: 'count' });
@@ -39,16 +49,17 @@ export function playScreen(): Screen {
   const nameSteer = (): void => void (steer.textContent = swipes.get() ? 'Steering: swipe' : 'Steering: tap left / right');
   nameSteer();
   const hud = h('div', { class: 'hud' }, h('div', { class: 'corner' }, board, feed), steer, count, alarm, status, bar, boostBtn, bustBtn);
-  const el = h('section', { class: 'screen play' }, canvas, hud);
+  const el = h('section', { class: 'screen play' }, drawing.now.canvas, mapBox, hud);
+  drawing.attach(el);
 
   /**
    * The camera, in cells as they lie on the screen. On a tall screen the (wide) floor is shown
    * turned a quarter turn clockwise (`turned`), so a phone held upright sees as much of it as it can.
    */
-  const view = { x: 0, y: 0, k: MIN_CELL_PX, cw: 1, ch: 1, follow: false, ready: false, turned: false };
+  const view: View = { x: 0, y: 0, k: MIN_CELL_PX, cw: 1, ch: 1, follow: false, ready: false, turned: false };
   /** Where a spot on the floor lies on the screen, in cells. */
-  const sx = (wx: number, wy: number): number => (view.turned ? live.h - wy : wx);
-  const sy = (wx: number, wy: number): number => (view.turned ? wx : wy);
+  const sx = (wx: number, wy: number): number => floorX({ view, h: live.h }, wx, wy);
+  const sy = (wx: number, wy: number): number => floorY({ view }, wx, wy);
   const sparks: Spark[] = [];
   const calmMotion = reducedMotion();
   let raf = 0;
@@ -56,7 +67,7 @@ export function playScreen(): Screen {
   const fpsLine = createFpsLine();
   const dynRes = createDynRes();
   /** The heartbeat the log catcher reads while the DEBUG switch is on: frames, pixels, step, line. */
-  const trace = createTrace(() => ({ canvas: `${canvas.width}×${canvas.height}`, tier: dynRes.tier() }));
+  const trace = createTrace(() => ({ canvas: `${drawing.now.canvas.width}×${drawing.now.canvas.height} ${drawing.now.info()}`, tier: dynRes.tier() }));
   /** The floor as last worked out (`predict.ts`): where every bike and line is drawn. */
   let shown: Frame | null = null;
   let shakeUntil = 0;
@@ -252,75 +263,54 @@ export function playScreen(): Screen {
     view.ready = true;
   }
 
-  // ---- drawing
+  // ---- the frame, as plain facts
 
-  function draw(now: number, dt: number): void {
+  /**
+   * This frame as plain facts, for whichever drawing draws it (`scene.ts`). Everything that
+   * changes with a frame happens here and nowhere else: the shake of a crash, sparks flying and
+   * dying. A renderer only draws what it is handed.
+   */
+  function scene(now: number, dt: number, dpr: number): Scene {
     const { cw, ch, k } = view;
-    const dpr = canvas.width / cw;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = VOID;
-    ctx.fillRect(0, 0, cw, ch);
-    if (live.seq < 0) return;
-
     let jx = 0;
     let jy = 0;
     if (now < shakeUntil) {
       jx = (Math.random() - 0.5) * shakeBy;
       jy = (Math.random() - 0.5) * shakeBy;
     }
-    const ox = cw / 2 - view.x * k + jx;
-    const oy = ch / 2 - view.y * k + jy;
-    if (view.turned) {
-      ctx.setTransform(0, dpr * k, -dpr * k, 0, dpr * (ox + live.h * k), dpr * oy);
-      drawFloor(ctx, live.w, live.h, live.blocks, live.ring, k, -oy / k, live.h - (cw - ox) / k, (ch - oy) / k, live.h + ox / k);
-    } else {
-      ctx.setTransform(dpr * k, 0, 0, dpr * k, dpr * ox, dpr * oy);
-      drawFloor(ctx, live.w, live.h, live.blocks, live.ring, k, -ox / k, -oy / k, (cw - ox) / k, (ch - oy) / k);
-    }
-
     const me = selfId();
     const riding = shown?.bikes ?? [];
     const counting = !!shown && live.countdown(shown.tipMs) > 0;
-    // the lines of whoever is out, then the lines being ridden, with the way ahead of the others
+    // the lines of whoever is out, fading
+    const dead: SceneLine[] = [];
     for (const l of live.lines.values()) {
       if (!l.dead) continue;
       const alpha = 0.5 * (l.goneAt ? 1 - (now - l.goneAt) / ERASE_FADE_MS : 1);
-      if (alpha > 0) drawLine(ctx, l.pts, l.pts[l.pts.length - 2] + 0.5, l.pts[l.pts.length - 1] + 0.5, colorOf(l.id), k, alpha);
+      if (alpha > 0) dead.push({ pts: l.pts, more: NONE, hx: l.pts[l.pts.length - 2] + 0.5, hy: l.pts[l.pts.length - 1] + 0.5, color: colorOf(l.id), alpha });
     }
-    for (const b of riding) {
-      if (b.ahead) drawAhead(ctx, b.x, b.y, b.ahead, b.tipX, b.tipY, colorOf(b.id), k);
-      drawLine(ctx, b.pts, b.x, b.y, colorOf(b.id), k, 1, b.more);
-    }
-    for (const b of riding) {
-      drawBike(ctx, b.x, b.y, b.dir, colorOf(b.id), k, {
+    const bikes = riding.map((b): SceneBike => {
+      const color = colorOf(b.id);
+      return {
+        x: b.x,
+        y: b.y,
+        dir: b.dir,
+        color,
         boost: !!(b.flags & FLAG_BOOST),
         bust: !!(b.flags & FLAG_BUST),
         slip: !!(b.flags & FLAG_SLIP),
         mine: b.mine && counting,
-        t: now,
-      });
-    }
-
-    // what is left of our skid, round the bike, while it stands at something
-    const me0 = shown?.me;
-    if (me0?.held && store.state?.phase === 'play') {
-      const r = Math.max(1.5, 16 / k);
-      ctx.lineWidth = Math.max(0.3, 3 / k);
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
-      ctx.beginPath();
-      ctx.arc(me0.x, me0.y, r, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.strokeStyle = me0.skid > 0.35 ? '#fff' : '#ff3d6e';
-      ctx.beginPath();
-      ctx.arc(me0.x, me0.y, r, -Math.PI / 2, -Math.PI / 2 + me0.skid * Math.PI * 2);
-      ctx.stroke();
-    }
-
-    // sparks
+        label: b.mine ? (counting ? '▼ YOU' : '') : (player(b.id)?.name ?? ''),
+        labelColor: b.mine ? '#fff' : color,
+        labelAlpha: b.mine ? 1 : 0.85,
+        line: { pts: b.pts, more: b.more, hx: b.x, hy: b.y, color, alpha: 1 },
+        ahead: b.ahead,
+        tipX: b.tipX,
+        tipY: b.tipY,
+      };
+    });
     for (let i = sparks.length - 1; i >= 0; i--) {
       const s = sparks[i];
-      const age = (now - s.at) / s.life;
-      if (age >= 1) {
+      if ((now - s.at) / s.life >= 1) {
         sparks.splice(i, 1);
         continue;
       }
@@ -328,79 +318,67 @@ export function playScreen(): Screen {
       s.y += s.vy * dt;
       s.vx *= 0.94;
       s.vy *= 0.94;
-      const size = Math.max(0.3, 3 / k) * (1 - age);
-      ctx.globalAlpha = 1 - age;
-      ctx.fillStyle = s.color;
-      ctx.fillRect(s.x - size / 2, s.y - size / 2, size, size);
     }
-    ctx.globalAlpha = 1;
-
-    // names over the bikes, and everything else that is measured in pixels
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.font = '600 12px "Trebuchet MS", "Segoe UI", system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    for (const b of riding) {
-      const label = b.mine ? (counting ? '▼ YOU' : '') : (player(b.id)?.name ?? '');
-      if (!label) continue;
-      ctx.fillStyle = b.mine ? '#fff' : colorOf(b.id);
-      ctx.globalAlpha = b.mine ? 1 : 0.85;
-      ctx.fillText(label, ox + sx(b.x, b.y) * k, oy + sy(b.x, b.y) * k - Math.max(k, 12) * 1.5);
-    }
-    ctx.globalAlpha = 1;
-    if (view.follow) drawMap(me);
-    if (now < flashUntil) {
-      ctx.fillStyle = `rgba(255, 255, 255, ${0.5 * ((flashUntil - now) / 260)})`;
-      ctx.fillRect(0, 0, cw, ch);
-    }
-  }
-
-  /** The whole floor, small, when the screen only shows part of it. */
-  function drawMap(me: string): void {
-    const fw = view.turned ? live.h : live.w;
-    const fh = view.turned ? live.w : live.h;
-    const m = Math.min(Math.min(150, view.cw * 0.34) / fw, 150 / fh);
-    const mw = fw * m;
-    const mh = fh * m;
-    const mx = view.cw - mw - 8;
-    const my = 8;
-    const px = (wx: number, wy: number): number => mx + sx(wx, wy) * m;
-    const py = (wx: number, wy: number): number => my + sy(wx, wy) * m;
-    ctx.fillStyle = 'rgba(7, 4, 26, 0.8)';
-    ctx.fillRect(mx, my, mw, mh);
-    ctx.fillStyle = 'rgba(124, 108, 255, 0.45)';
-    for (const [bx, by, bw, bh] of live.blocks) {
-      const x0 = px(bx, by + (view.turned ? bh : 0));
-      ctx.fillRect(x0, py(bx, by), (view.turned ? bh : bw) * m, (view.turned ? bw : bh) * m);
-    }
-    ctx.lineJoin = 'round';
-    for (const l of live.lines.values()) {
-      if (l.goneAt) continue;
-      const b = l.dead ? null : drawnOf(l.id);
-      if (!l.dead && !b) continue;
-      const pts = b ? [...l.pts, ...b.more] : l.pts;
-      ctx.beginPath();
-      ctx.moveTo(px(pts[0] + 0.5, pts[1] + 0.5), py(pts[0] + 0.5, pts[1] + 0.5));
-      for (let i = 2; i < pts.length; i += 2) ctx.lineTo(px(pts[i] + 0.5, pts[i + 1] + 0.5), py(pts[i] + 0.5, pts[i + 1] + 0.5));
-      const hx = b ? px(b.x, b.y) : 0;
-      const hy = b ? py(b.x, b.y) : 0;
-      if (b) ctx.lineTo(hx, hy);
-      ctx.strokeStyle = colorOf(l.id);
-      ctx.globalAlpha = l.dead ? 0.4 : 1;
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-      if (b) {
-        ctx.fillStyle = l.id === me ? '#fff' : colorOf(l.id);
-        ctx.fillRect(hx - 2, hy - 2, 4, 4);
+    // the whole floor, small, when the screen only shows part of it
+    let map: MapLine[] | null = null;
+    if (view.follow) {
+      map = [];
+      for (const l of live.lines.values()) {
+        if (l.goneAt) continue;
+        const b = l.dead ? null : drawnOf(l.id);
+        if (!l.dead && !b) continue;
+        const pts: number[] = [];
+        for (const v of l.pts) pts.push(v + 0.5);
+        if (b) {
+          for (const v of b.more) pts.push(v + 0.5);
+          pts.push(b.x, b.y);
+        }
+        map.push({ pts, head: !!b, color: colorOf(l.id), headColor: l.id === me ? '#fff' : colorOf(l.id), dead: l.dead });
       }
     }
-    ctx.globalAlpha = 1;
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = live.ring > 0 ? '#ff3d6e' : '#7c6cff';
-    ctx.strokeRect(mx + live.ring * m, my + live.ring * m, mw - live.ring * 2 * m, mh - live.ring * 2 * m);
-    // what the screen is showing
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(mx + (view.x - view.cw / view.k / 2) * m, my + (view.y - view.ch / view.k / 2) * m, (view.cw / view.k) * m, (view.ch / view.k) * m);
+    const me0 = shown?.me;
+    return {
+      now,
+      view,
+      dpr,
+      started: live.seq >= 0,
+      w: live.w,
+      h: live.h,
+      blocks: live.blocks,
+      ring: live.ring,
+      ox: cw / 2 - view.x * k + jx,
+      oy: ch / 2 - view.y * k + jy,
+      dead,
+      bikes,
+      skid: me0?.held && store.state?.phase === 'play' ? { x: me0.x, y: me0.y, left: me0.skid } : null,
+      sparks,
+      flash: now < flashUntil ? 0.5 * ((flashUntil - now) / 260) : 0,
+      map,
+    };
+  }
+
+  /** The little map over the corner of the GPU's picture: shown only while the camera follows, and drawn a few times a second. */
+  function miniMap(sc: Scene, now: number): void {
+    const want = drawing.now.kind === 'gl' && sc.started && !!sc.map;
+    if (mapBox.hidden === want) mapBox.hidden = !want;
+    if (!want || now - mapAt < MAP_EVERY_MS) return;
+    mapAt = now;
+    const { mw, mh } = mapSize(sc);
+    const k = Math.min(2, window.devicePixelRatio || 1);
+    // (room for the edge's line, half of which is outside it)
+    const pad = 2;
+    const pw = Math.round((mw + pad * 2) * k);
+    const ph = Math.round((mh + pad * 2) * k);
+    if (mapPic.width !== pw || mapPic.height !== ph) {
+      mapPic.width = pw;
+      mapPic.height = ph;
+      mapPic.style.width = `${mw + pad * 2}px`;
+      mapPic.style.height = `${mh + pad * 2}px`;
+    }
+    const m = mapPic.getContext('2d')!;
+    m.setTransform(k, 0, 0, k, 0, 0);
+    m.clearRect(0, 0, mw + pad * 2, mh + pad * 2);
+    drawMap(m, sc, pad, pad);
   }
 
   // ---- labels
@@ -481,6 +459,7 @@ export function playScreen(): Screen {
     const ch = el.clientHeight;
     if (!cw || !ch) return;
     const dpr = dynRes.dpr(cw, ch);
+    const canvas = drawing.now.canvas;
     if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
       canvas.width = Math.round(cw * dpr);
       canvas.height = Math.round(ch * dpr);
@@ -496,7 +475,11 @@ export function playScreen(): Screen {
     }
     skidding(now);
     aimCamera(dt);
-    draw(now, dt);
+    // (by the canvas's own pixels, as it was sized just now)
+    const sc = scene(now, dt, canvas.width / cw);
+    drawing.draw(sc);
+    if (netMeterShown()) setNetExtra('draw', drawing.now.info());
+    miniMap(sc, now);
     labels(now);
   }
   raf = requestAnimationFrame(frame);

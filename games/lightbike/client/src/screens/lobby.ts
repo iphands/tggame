@@ -2,7 +2,8 @@ import { LENGTHS, MAX_PLAYERS, MIN_PLAYERS, PACES, TARGETS } from '../../../shar
 import type { Settings } from '../../../shared/src/types';
 import { sfx } from '../audio';
 import { h } from '@tggame/base/client/dom';
-import { isHost, nameOf, send, store, watching } from '../store';
+import { glCan } from '../gl/renderer';
+import { glWanted, isHost, nameOf, send, store, watching } from '../store';
 import { lobbyKit } from '@tggame/base/party/lobby';
 import type { Screen } from './index';
 
@@ -15,7 +16,7 @@ const TOYS: { key: 'boost' | 'bust' | 'slip' | 'erase'; label: string; blurb: st
 ];
 
 export function lobbyScreen(): Screen {
-  const kit = lobbyKit({ send, watching, pop: sfx.pop, startLabel: 'Lights out', botLabel: 'Bikebot', minPlayers: MIN_PLAYERS, maxPlayers: MAX_PLAYERS, tilt: 3 });
+  const kit = lobbyKit({ send, watching, pop: sfx.pop, startLabel: 'Lights out', botLabel: 'Bikebot', minPlayers: MIN_PLAYERS, maxPlayers: MAX_PLAYERS, tilt: 3, gl: { pref: glWanted, can: glCan } });
   const { notes, status, start, hostRow, share } = kit;
 
   const paceBtns = PACES.map((pace) => h('button', { class: 'btn small', type: 'button', onclick: () => send({ type: 'settings', pace }) }, pace));
@@ -35,7 +36,7 @@ export function lobbyScreen(): Screen {
   const el = h(
     'section',
     { class: 'screen lobby' },
-    h('div', { class: 'sheet' }, h('h2', null, "Who's riding?"), notes, status, settings, summary, hostRow, start, kit.tv, share),
+    h('div', { class: 'sheet' }, h('h2', null, "Who's riding?"), notes, status, settings, summary, hostRow, start, kit.tv, kit.gl, share),
     h(
       'ol',
       { class: 'howto' },
