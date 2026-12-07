@@ -123,8 +123,6 @@ export function createBatch(gl: Gl, maxQuads = 2048): Batch {
   const uTex = gl.getUniformLocation(program, 'u_tex');
   const data = new Float32Array(cap * QUAD_FLOATS);
   const vbo = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
-  gl.bufferData(gl.ARRAY_BUFFER, data.byteLength, gl.DYNAMIC_DRAW);
   const indices = new Uint16Array(cap * 6);
   for (let q = 0; q < cap; q++) indices.set([q * 4, q * 4 + 1, q * 4 + 2, q * 4, q * 4 + 2, q * 4 + 3], q * 6);
   const ibo = gl.createBuffer();
@@ -143,7 +141,10 @@ export function createBatch(gl: Gl, maxQuads = 2048): Batch {
       return;
     }
     gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, data.subarray(0, at));
+    // A new store for the corners every time, never the last one written over. A phone's GPU, or a
+    // TV's, draws nothing until the frame is over: the corners of every draw call so far are still
+    // wanted, and writing over them makes it stop and copy them (or draw what it has) first.
+    gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, at), gl.STREAM_DRAW);
     gl.drawElements(gl.TRIANGLES, (at / QUAD_FLOATS) * 6, gl.UNSIGNED_SHORT, 0);
     calls += 1;
     at = 0;
