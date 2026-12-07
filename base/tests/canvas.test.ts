@@ -97,6 +97,17 @@ describe('createDynRes', () => {
     expect(res.slow()).toBe(false);
   });
 
+  it('does not take a hitch for a slow machine', () => {
+    const res = createDynRes();
+    for (let i = 0; i < 60; i++) res.sample(22);
+    // a picture baked: one frame of over a second, and then as before
+    res.sample(1200);
+    for (let i = 0; i < 120; i++) res.sample(22);
+    res.sample(700);
+    for (let i = 0; i < 120; i++) res.sample(22);
+    expect(res.tier()).toBe(0);
+  });
+
   it('holds where frames are middling', () => {
     const res = createDynRes();
     for (let i = 0; i < 200; i++) res.sample(30); // 33 fps: neither complaint nor praise

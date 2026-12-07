@@ -23,6 +23,13 @@ const FAST_MS = 20;
 /** Slow for this long in a row and the picture shrinks; fast for this long and it grows back. */
 const DOWN_FOR_MS = 1500;
 const UP_FOR_MS = 6000;
+/**
+ * No one frame counts for more than this. A hitch (a picture baked, a font arriving) is one long
+ * frame, not a slow machine: taken whole, half a second of it reads as a second and a half of slow
+ * frames and costs the screen a step it never gets back. A machine that really is this slow still
+ * steps down, a little later.
+ */
+const HITCH_MS = 100;
 
 /**
  * The dpr to size a `cw`×`ch` CSS-pixel canvas at: the device's own, capped at `cap` (drawing
@@ -56,6 +63,7 @@ export function createDynRes(): DynRes {
   return {
     sample(dtMs: number): void {
       if (dtMs <= 0 || dtMs >= 2000) return; // a stall or a hidden tab is not a frame rate
+      dtMs = Math.min(dtMs, HITCH_MS);
       ms = ms ? ms + (dtMs - ms) * 0.05 : dtMs;
       if (ms > SLOW_MS) {
         fastFor = 0;
