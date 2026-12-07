@@ -10,19 +10,15 @@
 export type Gl = WebGLRenderingContext;
 
 /**
- * The context of `canvas`, or null where there is none to be had (the caller then draws in 2D, on
- * another canvas: one that has been asked for WebGL can never give a 2D context after).
+ * The context of `canvas`, or null where there is none to be had (the screen then cannot show the
+ * game, and says so).
  *
  * Opaque, so the browser has nothing to blend the page through; no multisampling, which a weak GPU
  * pays for on every pixel (edges are softened in the textures instead); no depth or stencil, which
  * a flat picture has no use for; and nothing kept between frames, so presenting is a swap and
- * never a copy.
- *
- * WebGL drawn in software is refused, unless `anyGpu`: it is slower than the 2D canvas it would
- * replace. The browser is asked to say no itself, and where it hands one over all the same (some
- * do) the renderer's own name gives it away. (A headless test browser has nothing else, and asks for it.)
+ * never a copy. WebGL drawn in software is taken too: the games have no other drawing.
  */
-export function createGl(canvas: HTMLCanvasElement, anyGpu = false): Gl | null {
+export function createGl(canvas: HTMLCanvasElement): Gl | null {
   const attrs: WebGLContextAttributes = {
     alpha: false,
     antialias: false,
@@ -30,29 +26,12 @@ export function createGl(canvas: HTMLCanvasElement, anyGpu = false): Gl | null {
     stencil: false,
     premultipliedAlpha: true,
     preserveDrawingBuffer: false,
-    failIfMajorPerformanceCaveat: !anyGpu,
   };
   try {
-    const gl = (canvas.getContext('webgl', attrs) ?? canvas.getContext('experimental-webgl', attrs)) as Gl | null;
-    if (gl && !anyGpu && softwareRenderer(rendererOf(gl))) {
-      releaseGl(gl);
-      return null;
-    }
-    return gl;
+    return (canvas.getContext('webgl', attrs) ?? canvas.getContext('experimental-webgl', attrs)) as Gl | null;
   } catch {
     return null;
   }
-}
-
-/** What the context says draws for it: the real name where the browser will tell, the polite one otherwise. */
-function rendererOf(gl: Gl): string {
-  const told = gl.getExtension('WEBGL_debug_renderer_info');
-  return `${told ? String(gl.getParameter(told.UNMASKED_RENDERER_WEBGL)) : ''} ${String(gl.getParameter(gl.RENDERER))}`;
-}
-
-/** Is a renderer of this name the CPU pretending to be a GPU? (SwiftShader, Mesa's llvmpipe and softpipe, Windows' basic one.) */
-export function softwareRenderer(name: string): boolean {
-  return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
 }
 
 /** Fragment shaders start with this: the best precision the GPU has (some have no `highp` there). */

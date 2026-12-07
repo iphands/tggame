@@ -1,5 +1,6 @@
 /** The parts of a lobby every party game has: who is in, the host's buttons, where friends join. */
 import { h, tilt } from '../client/dom.js';
+import { NO_GL } from '../client/gl/guard.js';
 import { glSwitch } from './glSwitch.js';
 import { watchRow } from './watchRow.js';
 
@@ -22,8 +23,11 @@ export type LobbyKitOptions = {
   emptySeats?: boolean;
   /** How far a name note may lean, in degrees. */
   tilt?: number;
-  /** For a game with a WebGL drawing: its `glPref`, and whether this screen can draw that way. Gives `gl`, the switch. */
-  gl?: { pref: { on(): boolean; force: boolean; set(next: boolean): void }; can: (anyGpu: boolean) => boolean };
+  /**
+   * For a game drawn with WebGL: whether this screen can (asking makes the page's context and
+   * shader here, in the lobby, and not in the round's first frame). Gives `gl`.
+   */
+  gl?: { pref: { on(): boolean; force: boolean; set(next: boolean): void }; can: (anyGpu: boolean) => boolean } | { can: () => boolean };
 };
 
 /** A name note: the player's name with what they are (you, host, bot). */
@@ -59,8 +63,8 @@ export function lobbyKit(opts: LobbyKitOptions) {
     share,
     /** The "Watching: …" line and the button to watch or play. */
     tv: tv.els,
-    /** This screen's switch between WebGL and 2D drawing, in a game that has both (else null). */
-    gl: opts.gl ? glSwitch(opts.gl.pref, opts.gl.can, pop) : null,
+    /** In a game drawn with WebGL, a warning on a screen that has none (else null). */
+    gl: !opts.gl ? null : 'pref' in opts.gl ? glSwitch(opts.gl.pref, opts.gl.can, pop) : opts.gl.can() ? null : h('p', { class: 'lobby-gl' }, NO_GL),
     /** `host`: this screen is the host. `online`: its socket is connected. */
     update<P extends Seat>(s: { players: P[]; selfId: string; hostId: string | null }, host: boolean, online: boolean): P[] {
       tv.update(s.players, s.selfId);

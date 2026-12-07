@@ -6,7 +6,7 @@
  * One canvas and one context for the page, kept from round to round: a browser allows only a
  * handful of contexts and an old one is slow to make them, so each round's play screen borrows
  * this (`theStage`) and what is baked for the players stays baked. A game's own renderer adds what
- * is the game's: its pictures (painted by its own `art.ts`, the same code its 2D drawing runs),
+ * is the game's: its pictures (painted by its own `art.ts` on small 2D canvases),
  * where they go, and any texture of its own (told to make them again by `onRefill`).
  *
  * A sprite is never held on to: ask for it by its key every time it is drawn. Baking one may fill
@@ -66,7 +66,7 @@ export type Stage = {
   readonly longest: number;
   /** Is the context gone just now? */
   lost(): boolean;
-  /** False once the context has been gone too long to wait for: draw some other way. */
+  /** False once the context has been gone too long to wait for (true again if it comes back after all). */
   alive(): boolean;
   /** `fn` is called whenever the context has come back: whatever of the game's own was on the GPU is gone and is made again. Throw if it cannot be. */
   onRefill(fn: () => void): void;
@@ -138,14 +138,11 @@ export type Stage = {
 /** The page's stage: not yet asked for, or not to be had (null), or there. */
 let made: Stage | null | undefined;
 
-/**
- * The page's stage, or null where WebGL is not to be had (draw in 2D then). Asking makes it, and
- * it is then kept. `anyGpu` takes a context even from a browser that draws WebGL in software.
- */
-export function theStage(anyGpu = false): Stage | null {
+/** The page's stage, or null where WebGL is not to be had. Asking makes it, and it is then kept. */
+export function theStage(): Stage | null {
   if (made !== undefined) return made;
   const canvas = document.createElement('canvas');
-  const gl = createGl(canvas, anyGpu);
+  const gl = createGl(canvas);
   if (!gl) return (made = null);
 
   let batch!: Batch;
@@ -199,7 +196,7 @@ export function theStage(anyGpu = false): Stage | null {
         fill();
         lostAt = 0;
       } catch {
-        /* still lost: whoever is drawing gives up on it in a moment and draws in 2D */
+        /* still lost: in a moment the screen says so (`guard.ts`) */
       }
     },
   );

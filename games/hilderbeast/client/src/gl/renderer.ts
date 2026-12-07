@@ -151,7 +151,7 @@ let own: Own | null | undefined;
 
 /** The page's stage and the house's own things on it, or null where the GPU cannot draw the house. */
 function theHouse(anyGpu: boolean): { st: Stage; c: Own } | null {
-  const st = theStage(anyGpu);
+  const st = theStage();
   if (!st) return null;
   if (own === undefined) {
     /** Made at the start, and again when a lost context comes back. */

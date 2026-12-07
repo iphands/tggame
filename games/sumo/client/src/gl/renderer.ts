@@ -42,7 +42,7 @@ let watched = false;
 
 /** Can this screen draw with the GPU at all? (Asking makes the page's context, which is then kept.) */
 export function glCan(anyGpu = false): boolean {
-  const st = theStage(anyGpu);
+  const st = theStage();
   return !!st && !st.lost();
 }
 
@@ -51,7 +51,7 @@ type Tile = { x: number; y: number; side: number; wx: number; wy: number; half: 
 
 /** The renderer, or null where WebGL is not to be had: draw in 2D then. `anyGpu` takes a context even from a browser that draws WebGL in software. */
 export function createGlRenderer(anyGpu = false): Renderer | null {
-  const got = theStage(anyGpu);
+  const got = theStage();
   if (!got || got.lost()) return null;
   const st = got;
   const { gl, canvas } = st;

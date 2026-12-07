@@ -11,3 +11,26 @@
   height: 100%;
   display: block;
 }
+
+/* the GPU let the page down, or there is none: said over the middle of the screen (`client/gl/guard.ts`) */
+.gl-notice {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  max-width: min(30em, 90vw);
+  margin: 0;
+  padding: 1em 1.4em;
+  border-radius: 12px;
+  background: rgba(10, 8, 20, 0.85);
+  color: #fff;
+  text-align: center;
+  font-size: 1.2em;
+  z-index: 40;
+}
+.gl-notice[hidden] {
+  display: none;
+}
+.lobby-gl {
+  color: var(--danger, #c0392b);
+  font-weight: bold;
+}
