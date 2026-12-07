@@ -135,34 +135,8 @@ export function playScreen(): Screen {
   let last = performance.now();
   const fpsLine = createFpsLine();
   const dynRes = createDynRes();
-  /** Where each frame's milliseconds go: timed per phase in `draw`, averaged over the beat and reset by it. */
-  const ph = { floor: 0, traps: 0, walls: 0, rays: 0, bodies: 0, juice: 0, lamp: 0 };
-  let phN = 0;
-  /** The whole frame loop's milliseconds, the `draw` inside it, and how many frames were lit: the
-   * beat reports these too, so the log can tell our JS from the browser's paint, and tell a dark
-   * house (no lamp, no rays) from a fast one. */
-  let jsMs = 0;
-  let drawMs = 0;
-  let litN = 0;
-  let frameN = 0;
-  /** The heartbeat the log catcher reads while the DEBUG switch is on: frames, pixels, step, line, and where the ms went. */
-  const trace = createTrace(() => {
-    const n = Math.max(1, phN);
-    const parts: string[] = [];
-    for (const k of Object.keys(ph) as (keyof typeof ph)[]) {
-      const ms = ph[k] / n;
-      if (ms >= 1) parts.push(`${k} ${ms.toFixed(0)}`);
-      ph[k] = 0;
-    }
-    phN = 0;
-    const f = Math.max(1, frameN);
-    parts.push(`js ${(jsMs / f).toFixed(0)}`, `draw ${(drawMs / f).toFixed(0)}`, `lit ${litN > 0 ? 1 : 0}`);
-    jsMs = 0;
-    drawMs = 0;
-    litN = 0;
-    frameN = 0;
-    return { canvas: `${canvas.width}×${canvas.height}`, tier: dynRes.tier(), phases: parts.join(' · ') };
-  });
+  /** The heartbeat the log catcher reads while the DEBUG switch is on: frames, pixels, step, line. */
+  const trace = createTrace(() => ({ canvas: `${canvas.width}×${canvas.height}`, tier: dynRes.tier() }));
   let camReady = false;
   let shownSecond = -1;
   let shownCount = -1;
@@ -574,21 +548,10 @@ export function playScreen(): Screen {
     const inView = (x: number, y: number, pad: number): boolean => x > x0 - pad && x < x1 + pad && y > y0 - pad && y < y1 + pad;
     // how far into the round we are: the spikes go by it, here just as on the server
     const timeMs = roundMs;
-    let pt = performance.now();
-    phN++;
-    const mark = (k: keyof typeof ph): void => {
-      ph[k] += performance.now() - pt;
-    };
-    pt = performance.now();
     ctx.drawImage(floor(dpr), 0, 0, MAP.w, MAP.h);
-    mark('floor');
-    pt = performance.now();
     drawTraps(ctx, MAP, x0, y0, x1, y1, timeMs, now);
-    mark('traps');
-    pt = performance.now();
     const wp = walls(dpr);
     ctx.drawImage(wp, -WALL_MARGIN, -WALL_MARGIN, wp.width / wallK, wp.height / wallK);
-    mark('walls');
 
     (PORTALS_ON ? MAP.portals : []).forEach((p, i) => {
       if (flares[i] > 0) flares[i] = Math.max(0, flares[i] - dt * 1.6);
@@ -615,12 +578,7 @@ export function playScreen(): Screen {
     const me = bodies.find((b) => b.id === s.selfId);
     // a ghost sees the whole house: the dark is for the living
     const lit = self.ready && !!me && !(me.flags & F_GHOST);
-    if (lit) litN++;
-    if (lit) {
-      pt = performance.now();
-      castRays();
-      mark('rays');
-    }
+    if (lit) castRays();
     const sorted = bodies.filter((b) => !(b.flags & (F_PORTAL | F_OUT))).sort((a, b) => a.y - b.y);
     // our own side is always sent, wall or no wall: those out of sight are drawn over the dark, as markers
     const unseen = lit ? sorted.filter((b) => b.id !== s.selfId && !sees(MAP, self.x, self.y, b.x, b.y, SIGHT_R * 0.9)) : [];
@@ -677,12 +635,9 @@ export function playScreen(): Screen {
       if (big !== 1) ctx.restore();
       if (b.id !== s.selfId) label(nameOf(b.id), b.x, b.y - 26 * big - (beast ? 14 * big : 0), '#f4ecd8', dpr);
     };
-    pt = performance.now();
     shown.forEach(body);
-    mark('bodies');
 
     // dust, drops and sparks: only what is in sight, or a Beast round the corner would give herself away
-    pt = performance.now();
     ctx.save();
     if (lit) {
       ctx.beginPath();
@@ -691,7 +646,6 @@ export function playScreen(): Screen {
     }
     juice.draw(ctx);
     ctx.restore();
-    mark('juice');
 
     // the dark: we see by our own light, as far as our eyes reach and no further; the rest is moonlight
     if (lit) {
@@ -701,9 +655,7 @@ export function playScreen(): Screen {
       for (const m of moons) if (inView(m.x, m.y, 80)) glows.push({ x: m.x, y: m.y, r: 78, rgb: '70,95,160', a: 0.85 });
       // a Beast in sight is given away by her ears
       for (const b of shown) if (b.flags & F_BEAST && !(b.flags & F_CONVERT) && b.id !== s.selfId) glows.push({ x: b.x, y: b.y - 58, r: 74, rgb: '80,170,110', a: 0.7 });
-      pt = performance.now();
       lamp(ctx, { cw, ch, dpr, aim, path: sightPath, x: self.x, y: self.y, r: SIGHT_R, look: me.flags & F_BEAST ? BEAST_LAMP : COUSIN_LAMP, glows, motes: lively && trim, warm: trim, small: trim ? 0.25 : 0.125, now });
-      mark('lamp');
       aim(ctx, dpr);
       for (const b of unseen) {
         ctx.globalAlpha = 0.8;
@@ -953,16 +905,11 @@ export function playScreen(): Screen {
     const rawMs = now - last;
     const dt = Math.min(0.1, rawMs / 1000);
     last = now;
-    frameN++;
-    const t0 = performance.now();
     dynRes.sample(rawMs);
     trace.feed(rawMs);
     const cw = el.clientWidth;
     const ch = el.clientHeight;
-    if (!cw || !ch || !store.state) {
-      jsMs += performance.now() - t0;
-      return;
-    }
+    if (!cw || !ch || !store.state) return;
     const dpr = dynRes.dpr(cw, ch);
     if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
       canvas.width = Math.round(cw * dpr);
@@ -983,11 +930,8 @@ export function playScreen(): Screen {
     else if (stillMs > 0) stoodStill = true;
     else if (stoodStill) endCutscene();
     aimCamera(dt);
-    const td = performance.now();
     draw(now, dt);
-    drawMs += performance.now() - td;
     labels(now);
-    jsMs += performance.now() - t0;
   }
   raf = requestAnimationFrame(frame);
 
