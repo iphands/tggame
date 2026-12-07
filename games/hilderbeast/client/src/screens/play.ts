@@ -1,5 +1,5 @@
 /** A round being played: one canvas for the house, a few floating labels over it, one frame loop. */
-import { fitDpr } from '@tggame/base/client/canvas';
+import { createDynRes } from '@tggame/base/client/canvas';
 import { clock as netClock } from '@tggame/base/client/clock';
 import { h, reducedMotion } from '@tggame/base/client/dom';
 import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
@@ -129,6 +129,7 @@ export function playScreen(): Screen {
   let raf = 0;
   let last = performance.now();
   const fpsLine = createFpsLine();
+  const dynRes = createDynRes();
   let camReady = false;
   let shownSecond = -1;
   let shownCount = -1;
@@ -469,7 +470,7 @@ export function playScreen(): Screen {
 
   function draw(now: number, dt: number): void {
     const { cw, ch, scale } = view;
-    const dpr = fitDpr(cw, ch);
+    const dpr = dynRes.dpr(cw, ch);
     const s = store.state!;
     /** The extra motion, for everyone who has not asked for less. */
     const lively = !reducedMotion();
@@ -846,13 +847,15 @@ export function playScreen(): Screen {
     const rawMs = now - last;
     const dt = Math.min(0.1, rawMs / 1000);
     last = now;
+    dynRes.sample(rawMs);
     const cw = el.clientWidth;
     const ch = el.clientHeight;
     if (!cw || !ch || !store.state) return;
-    const dpr = fitDpr(cw, ch);
+    const dpr = dynRes.dpr(cw, ch);
     if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
       canvas.width = Math.round(cw * dpr);
       canvas.height = Math.round(ch * dpr);
+      setNetExtra('canvas', `${canvas.width}×${canvas.height}`);
     }
     view.cw = cw;
     view.ch = ch;
