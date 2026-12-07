@@ -41,6 +41,8 @@ export type DynRes = {
   sample: (dtMs: number) => void;
   /** The dpr for a `cw`×`ch` canvas at the step the frame times have earned. */
   dpr: (cw: number, ch: number, cap?: number) => number;
+  /** True once the picture has had to step down: the machine is struggling, and decoration is what to cut. */
+  slow: () => boolean;
 };
 
 /** A dynamic-resolution budget for one screen: see the note at the top of this file. */
@@ -75,6 +77,9 @@ export function createDynRes(): DynRes {
     },
     dpr(cw: number, ch: number, cap = 2): number {
       return fitDpr(cw, ch, cap, TIERS[tier]);
+    },
+    slow(): boolean {
+      return tier > 0;
     },
   };
 }

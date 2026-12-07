@@ -53,10 +53,17 @@ describe('createDynRes', () => {
   const at = (tier: number): number => Math.sqrt(TIERS[tier] / (TV.w * TV.h));
   const TIERS = [PIXEL_BUDGET, 1280 * 720, 960 * 540];
 
-  it('starts at the full budget', () => {
+  it('starts at the full budget and says the machine is keeping up', () => {
     const res = createDynRes();
     expect(res.dpr(TV.w, TV.h)).toBeCloseTo(at(0), 6);
     expect(res.dpr(1920, 1080)).toBe(1);
+    expect(res.slow()).toBe(false);
+  });
+
+  it('says slow once the picture has stepped down', () => {
+    const res = createDynRes();
+    for (let i = 0; i < 20; i++) res.sample(100);
+    expect(res.slow()).toBe(true);
   });
 
   it('steps the picture down while frames stay slow', () => {
@@ -75,6 +82,10 @@ describe('createDynRes', () => {
     expect(res.dpr(TV.w, TV.h)).toBeCloseTo(at(2), 6);
     for (let i = 0; i < 500; i++) res.sample(16); // six seconds of it: one step back up
     expect(res.dpr(TV.w, TV.h)).toBeCloseTo(at(1), 6);
+    expect(res.slow()).toBe(true); // a step back is still a step down
+    for (let i = 0; i < 500; i++) res.sample(16); // and back to the top
+    expect(res.dpr(TV.w, TV.h)).toBeCloseTo(at(0), 6);
+    expect(res.slow()).toBe(false);
   });
 
   it('holds where frames are middling', () => {
