@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ShelfPacker } from '../src/client/gl/atlas';
 import { QUAD_FLOATS, clipTransform, writeQuad } from '../src/client/gl/batch';
+import { Mat2d } from '../src/client/gl/mat';
 
 describe('clipTransform', () => {
   const to = (t: number[], x: number, y: number): [number, number] => [x * t[0] + t[2], y * t[1] + t[3]];
@@ -71,5 +72,38 @@ describe('ShelfPacker', () => {
     expect(n).toBe(4);
     p.reset();
     expect(p.place(20, 20)).toEqual({ x: 2, y: 2 });
+  });
+});
+
+describe('Mat2d', () => {
+  it('means what a canvas means by translate, scale and rotate, in the same order', () => {
+    // squashed about its feet and leaning, as a hopping body is drawn
+    const m = new Mat2d().translate(100, 50).translate(0, 15).scale(1.07, 1 / 1.07).rotate(0.09).translate(0, -15);
+    // the same by hand: the innermost is done to the point first
+    let [x, y] = [3, -4];
+    y -= 15;
+    [x, y] = [x * Math.cos(0.09) - y * Math.sin(0.09), x * Math.sin(0.09) + y * Math.cos(0.09)];
+    [x, y] = [x * 1.07, y / 1.07];
+    y += 15;
+    [x, y] = [x + 100, y + 50];
+    expect(m.x(3, -4)).toBeCloseTo(x);
+    expect(m.y(3, -4)).toBeCloseTo(y);
+  });
+
+  it('scales about a point', () => {
+    const m = new Mat2d().translate(10, 20).scale(2.2, 2.2).translate(-10, -20);
+    expect(m.x(10, 20)).toBeCloseTo(10);
+    expect(m.y(10, 20)).toBeCloseTo(20);
+    expect(m.x(11, 20)).toBeCloseTo(12.2);
+    expect(m.size()).toBeCloseTo(2.2);
+  });
+
+  it('copies and starts again', () => {
+    const a = new Mat2d().translate(5, 6).rotate(1);
+    const b = new Mat2d().copy(a);
+    expect(b.x(1, 2)).toBeCloseTo(a.x(1, 2));
+    b.identity();
+    expect([b.x(1, 2), b.y(1, 2)]).toEqual([1, 2]);
+    expect(a.x(0, 0)).toBeCloseTo(5);
   });
 });

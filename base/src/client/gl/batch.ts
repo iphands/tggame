@@ -89,6 +89,12 @@ export type Batch = {
     u0: number, v0: number, u1: number, v1: number,
     r: number, g: number, b: number, a: number,
   ) => void;
+  /**
+   * One corner of a quad, for a shape whose corners do not share a colour or sit square in the
+   * texture: call it four times, in the order `quad4` takes its corners. (A triangle is a quad
+   * with its last corner on its first.)
+   */
+  corner: (x: number, y: number, u: number, v: number, r: number, g: number, b: number, a: number) => void;
   /** A sprite upright in the box `x, y, w, h`, faded to `alpha`. */
   sprite: (s: Region, x: number, y: number, w: number, h: number, alpha?: number) => void;
   /**
@@ -97,6 +103,11 @@ export type Batch = {
    * and half the GPU's work on them.
    */
   blend: (on: boolean) => void;
+  /**
+   * Multiply what is there by what is drawn from now on (2D's `multiply`, for a picture with no
+   * holes over one with none: a lightmap over a scene), or go back to the usual blend.
+   */
+  multiply: (on: boolean) => void;
   /** Draw whatever is waiting. */
   flush: () => void;
   /** Draw calls made since the last time this was asked: for the net graph. */
@@ -124,6 +135,7 @@ export function createBatch(gl: Gl, maxQuads = 2048): Batch {
   let tex: WebGLTexture | null = null;
   let calls = 0;
   let blending = true;
+  let multiplying = false;
 
   const flush = (): void => {
     if (!at || !tex) {
@@ -143,6 +155,26 @@ export function createBatch(gl: Gl, maxQuads = 2048): Batch {
   };
 
   return {
+    corner(x, y, u, v, r, g, b, a) {
+      // (only ever at the start of a quad: one is never split over two draw calls)
+      if (at >= data.length) flush();
+      data[at] = x;
+      data[at + 1] = y;
+      data[at + 2] = u;
+      data[at + 3] = v;
+      data[at + 4] = r;
+      data[at + 5] = g;
+      data[at + 6] = b;
+      data[at + 7] = a;
+      at += VERTEX_FLOATS;
+    },
+    multiply(on) {
+      if (on === multiplying) return;
+      flush();
+      multiplying = on;
+      if (on) gl.blendFunc(gl.DST_COLOR, gl.ZERO);
+      else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    },
     begin(view) {
       flush();
       const stride = VERTEX_FLOATS * 4;
@@ -162,6 +194,7 @@ export function createBatch(gl: Gl, maxQuads = 2048): Batch {
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       blending = true;
+      multiplying = false;
     },
     blend(on) {
       if (on === blending) return;
