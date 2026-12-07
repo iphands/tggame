@@ -3,7 +3,9 @@ import { MAPS } from '../../../shared/src/maps';
 import { mapPicture } from '../art';
 import { sfx } from '../audio';
 import { h } from '@tggame/base/client/dom';
-import { isHost, nameOf, send, store, watching } from '../store';
+import { toast } from '@tggame/base/client/fx';
+import { glCan } from '../gl/renderer';
+import { glWanted, isHost, nameOf, send, store, watching } from '../store';
 import { lobbyKit } from '@tggame/base/party/lobby';
 import { MODE_NAMES, type Screen } from './index';
 
@@ -31,10 +33,24 @@ export function lobbyScreen(): Screen {
   const speedBtns = SPEEDS.map((sp, speed) => h('button', { class: 'btn small', type: 'button', onclick: () => send({ type: 'settings', speed }) }, sp.name));
   const settings = h('div', { class: 'settings' }, h('span', { class: 'setting' }, modeBtns), h('span', { class: 'setting' }, h('span', null, 'Speed'), speedBtns));
   const summary = h('p', { class: 'share' });
+  // this screen's own choice of how the house is drawn: by the GPU (smoother on a TV) or the usual way. Nobody else is told; it holds from the next round
+  const glBtn = h('button', { class: 'btn small', type: 'button', title: 'Draw the house with the graphics chip: smoother on a TV. Only this screen changes.' });
+  const showGl = (): void => {
+    glBtn.textContent = glWanted.on() ? 'WebGL drawing: on' : 'WebGL drawing: off';
+    glBtn.classList.toggle('primary', glWanted.on());
+  };
+  glBtn.addEventListener('click', () => {
+    sfx.pop();
+    const on = !glWanted.on();
+    if (on && !glCan(glWanted.force)) toast('This screen has no WebGL to draw with');
+    else glWanted.set(on);
+    showGl();
+  });
+  showGl();
   const el = h(
     'section',
     { class: 'screen lobby' },
-    h('div', { class: 'sheet spiral' }, h('h2', null, "Who's in the house?"), notes, status, settings, summary, mapRow, mapPic, hostRow, start, kit.tv, share),
+    h('div', { class: 'sheet spiral' }, h('h2', null, "Who's in the house?"), notes, status, settings, summary, mapRow, mapPic, hostRow, start, kit.tv, glBtn, share),
     h(
       'ol',
       { class: 'howto' },

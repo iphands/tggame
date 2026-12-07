@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import type { Batch } from '@tggame/base/client/gl/batch';
+import { SIGHT_R } from '../shared/src/constants';
+import { colorOf } from '../client/src/gl/color';
+import { fanInto } from '../client/src/gl/fan';
+import { COS, RAYS, SIN, sightReach } from '../client/src/sight';
+
+describe('colorOf', () => {
+  it('reads the ways the art writes a colour', () => {
+    expect(colorOf('#ff8000')).toEqual([1, 128 / 255, 0, 1]);
+    expect(colorOf('#fff')).toEqual([1, 1, 1, 1]);
+    expect(colorOf('255,210,63')).toEqual([1, 210 / 255, 63 / 255, 1]);
+    expect(colorOf('rgba(0,0,0,0.3)')).toEqual([0, 0, 0, 0.3]);
+    expect(colorOf('rgb(12, 10, 20)')).toEqual([12 / 255, 10 / 255, 20 / 255, 1]);
+  });
+
+  it('is white for what it cannot read, and the same array for the same colour', () => {
+    expect(colorOf('tomato')).toEqual([1, 1, 1, 1]);
+    expect(colorOf('#123456')).toBe(colorOf('#123456'));
+  });
+});
+
+describe('fanInto', () => {
+  /** A batch that only writes down the corners it is given. */
+  function catcher(): { batch: Batch; corners: number[][] } {
+    const corners: number[][] = [];
+    return { corners, batch: { corner: (...v: number[]) => void corners.push(v) } as unknown as Batch };
+  }
+  const rays = new Float32Array(RAYS);
+  for (let i = 0; i < RAYS; i++) rays[i] = i % 90 < 30 ? 60 : SIGHT_R;
+
+  it('lights nothing past the outline of what is in sight', () => {
+    const { batch, corners } = catcher();
+    fanInto(batch, 300, 200, rays, SIGHT_R, 0, 0.25, 0.75, 0.5, 1, 1, 1, 1);
+    // a triangle a ray, each written as a quad with its last corner on its first
+    expect(corners.length).toBe(RAYS * 4);
+    for (let i = 0; i < RAYS; i++) {
+      const [apex, a, b, back] = corners.slice(i * 4, i * 4 + 4);
+      expect(apex.slice(0, 2)).toEqual([300, 200]);
+      expect(back.slice(0, 2)).toEqual([300, 200]);
+      const prev = (i + RAYS - 1) % RAYS;
+      expect(a[0]).toBeCloseTo(300 + COS[prev] * sightReach(rays, prev), 3);
+      expect(b[0]).toBeCloseTo(300 + COS[i] * sightReach(rays, i), 3);
+      expect(b[1]).toBeCloseTo(200 + SIN[i] * sightReach(rays, i), 3);
+      expect(Math.hypot(b[0] - 300, b[1] - 200)).toBeLessThanOrEqual(sightReach(rays, i) + 1e-3);
+    }
+  });
+
+  it('runs along the strip of colour from where we stand to as far as the lamp shines, and no further', () => {
+    const { batch, corners } = catcher();
+    // a lamp that shines only half as far as the eye reaches
+    fanInto(batch, 0, 0, rays, SIGHT_R / 2, 0, 0.25, 0.75, 0.5, 1, 1, 1, 1);
+    for (const c of corners) {
+      expect(c[2]).toBeGreaterThanOrEqual(0.25);
+      expect(c[2]).toBeLessThanOrEqual(0.75 + 1e-6);
+      expect(c[3]).toBe(0.5);
+    }
+    expect(corners[0][2]).toBe(0.25);
+    // the open rays reach past the lamp: the end of the strip, not beyond it
+    expect(corners[40 * 4 + 2][2]).toBeCloseTo(0.75);
+    // a wall 60 away (and the light that spills into it) is part of the way along
+    const near = corners[10 * 4 + 2][2];
+    expect(near).toBeGreaterThan(0.25);
+    expect(near).toBeLessThan(0.75);
+  });
+
+  it('fades to nothing a little way past the outline when asked to be soft', () => {
+    const { batch, corners } = catcher();
+    fanInto(batch, 0, 0, rays, SIGHT_R, 4, 0, 1, 0.5, 0.2, 0.3, 0.4, 0);
+    expect(corners.length).toBe(RAYS * 8);
+    const [a, b, outB, outA] = corners.slice(4, 8);
+    expect(a.slice(4)).toEqual([0.2, 0.3, 0.4, 0]);
+    expect(outA.slice(4)).toEqual([0, 0, 0, 0]);
+    expect(outB.slice(4)).toEqual([0, 0, 0, 0]);
+    expect(Math.hypot(outB[0], outB[1]) - Math.hypot(b[0], b[1])).toBeCloseTo(4, 3);
+  });
+});
