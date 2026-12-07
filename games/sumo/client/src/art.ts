@@ -29,63 +29,93 @@ function mix(a: string, b: string, t: number): string {
 export const ringHeat = (ringR: number): number => Math.min(1, Math.max(0, (RING_R - ringR) / (RING_R - MIN_RING_R)));
 
 /**
+ * The ring this frame, as numbers: everything about it scales with `band` (a trim of fixed width
+ * would swamp a ring that has closed right in), the rim glows hotter as it closes, and once it has
+ * started to a dashed warning circles it. Both drawings go by these.
+ */
+export function arenaLook(now: number, ringR: number) {
+  const heat = ringHeat(ringR);
+  const band = Math.max(0.3, ringR / RING_R);
+  return {
+    cx: ARENA / 2,
+    cy: ARENA / 2,
+    band,
+    shadow: { dx: 8 * band, dy: 12 * band, r: ringR + 24 * band, color: 'rgba(40,10,4,.35)' },
+    rim: { r: ringR + 20 * band, color: mix(STRAW, HOT, heat), line: 5 },
+    clay: { r: ringR, line: 4 },
+    lines: { color: 'rgba(255,246,232,.8)', x: -55 * band, w: 110 * band, h: 7 * band, y: [-17 * band, 10 * band] },
+    warn: heat > 0 ? { r: ringR + (30 + 5 * Math.sin(now / 190)) * band, w: 4, color: `rgba(224,74,47,${0.45 + 0.3 * Math.sin(now / 150)})`, dash: 16, gap: 12, offset: -now / 40 } : null,
+  };
+}
+
+/** The clay of a ring of radius `r` about the origin: lighter a little above the middle. */
+export function clayFill(ctx: CanvasRenderingContext2D, r: number): CanvasGradient {
+  const g = ctx.createRadialGradient(0, -r * 0.25, r * 0.1, 0, 0, r);
+  g.addColorStop(0, CLAY_HI);
+  g.addColorStop(1, CLAY_LO);
+  return g;
+}
+
+/**
  * The ground, the straw rim and the clay: everything outside the ring is packed earth, and once
  * the ring starts to close the rim glows hotter and a dashed warning circles it.
  */
 export function drawArena(ctx: CanvasRenderingContext2D, now: number, ringR: number, x0: number, y0: number, x1: number, y1: number): void {
-  const cx = ARENA / 2;
-  const cy = ARENA / 2;
-  const heat = ringHeat(ringR);
-  // the trim scales with the ring: a band of fixed width would swamp one that has closed right in
-  const band = Math.max(0.3, ringR / RING_R);
+  const a = arenaLook(now, ringR);
+  const { cx, cy } = a;
 
   ctx.fillStyle = EARTH;
   ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
 
   // a shadow under the whole ring
   ctx.beginPath();
-  ctx.arc(cx + 8 * band, cy + 12 * band, ringR + 24 * band, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(40,10,4,.35)';
+  ctx.arc(cx + a.shadow.dx, cy + a.shadow.dy, a.shadow.r, 0, Math.PI * 2);
+  ctx.fillStyle = a.shadow.color;
   ctx.fill();
 
   // the straw rim, glowing as the ring closes
   ctx.beginPath();
-  ctx.arc(cx, cy, ringR + 20 * band, 0, Math.PI * 2);
-  ctx.fillStyle = mix(STRAW, HOT, heat);
+  ctx.arc(cx, cy, a.rim.r, 0, Math.PI * 2);
+  ctx.fillStyle = a.rim.color;
   ctx.fill();
-  ctx.lineWidth = 5;
+  ctx.lineWidth = a.rim.line;
   ctx.strokeStyle = INK;
   ctx.stroke();
 
   // the clay
-  const g = ctx.createRadialGradient(cx, cy - ringR * 0.25, ringR * 0.1, cx, cy, ringR);
-  g.addColorStop(0, CLAY_HI);
-  g.addColorStop(1, CLAY_LO);
+  ctx.save();
+  ctx.translate(cx, cy);
   ctx.beginPath();
-  ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
-  ctx.fillStyle = g;
+  ctx.arc(0, 0, a.clay.r, 0, Math.PI * 2);
+  ctx.fillStyle = clayFill(ctx, a.clay.r);
   ctx.fill();
-  ctx.lineWidth = 4;
+  ctx.restore();
+  ctx.beginPath();
+  ctx.arc(cx, cy, a.clay.r, 0, Math.PI * 2);
+  ctx.lineWidth = a.clay.line;
   ctx.strokeStyle = INK;
   ctx.stroke();
 
   // the starting lines
-  ctx.fillStyle = 'rgba(255,246,232,.8)';
-  ctx.fillRect(cx - 55 * band, cy - 17 * band, 110 * band, 7 * band);
-  ctx.fillRect(cx - 55 * band, cy + 10 * band, 110 * band, 7 * band);
+  ctx.fillStyle = a.lines.color;
+  for (const y of a.lines.y) ctx.fillRect(cx + a.lines.x, cy + y, a.lines.w, a.lines.h);
 
   // the closing warning
-  if (heat > 0) {
+  if (a.warn) {
     ctx.beginPath();
-    ctx.arc(cx, cy, ringR + (30 + 5 * Math.sin(now / 190)) * band, 0, Math.PI * 2);
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = `rgba(224,74,47,${0.45 + 0.3 * Math.sin(now / 150)})`;
-    ctx.setLineDash([16, 12]);
-    ctx.lineDashOffset = -now / 40;
+    ctx.arc(cx, cy, a.warn.r, 0, Math.PI * 2);
+    ctx.lineWidth = a.warn.w;
+    ctx.strokeStyle = a.warn.color;
+    ctx.setLineDash([a.warn.dash, a.warn.gap]);
+    ctx.lineDashOffset = a.warn.offset;
     ctx.stroke();
     ctx.setLineDash([]);
   }
 }
+
+/** A footprint's two half-widths and colour, how strong it starts; and the same for a puff of dust, which also rises and swells as it fades. */
+export const PRINT_LOOK = { rx: 13, ry: 7, color: shade(CLAY_LO, 0.72), alpha: 0.5 };
+export const PUFF_LOOK = { color: PAPER, alpha: 0.55, rise: 22, swell: 1.6 };
 
 /** One footprint pressed into the clay, and one dust puff: where, and when it was stamped. */
 export type Print = { x: number; y: number; at: number };
@@ -101,10 +131,10 @@ export function drawPrints(ctx: CanvasRenderingContext2D, prints: Print[], puffs
     const t = (now - p.at) / PRINT_FADE_MS;
     if (t >= 1) continue;
     ctx.save();
-    ctx.globalAlpha = (1 - t) * 0.5;
+    ctx.globalAlpha = (1 - t) * PRINT_LOOK.alpha;
     ctx.beginPath();
-    ctx.ellipse(p.x, p.y, 13, 7, 0, 0, PI2);
-    ctx.fillStyle = shade(CLAY_LO, 0.72);
+    ctx.ellipse(p.x, p.y, PRINT_LOOK.rx, PRINT_LOOK.ry, 0, 0, PI2);
+    ctx.fillStyle = PRINT_LOOK.color;
     ctx.fill();
     ctx.restore();
   }
@@ -112,10 +142,10 @@ export function drawPrints(ctx: CanvasRenderingContext2D, prints: Print[], puffs
     const t = (now - p.at) / PUFF_FADE_MS;
     if (t >= 1) continue;
     ctx.save();
-    ctx.globalAlpha = (1 - t) * 0.55;
+    ctx.globalAlpha = (1 - t) * PUFF_LOOK.alpha;
     ctx.beginPath();
-    ctx.arc(p.x, p.y - t * 22, p.r * (1 + t * 1.6), 0, PI2);
-    ctx.fillStyle = PAPER;
+    ctx.arc(p.x, p.y - t * PUFF_LOOK.rise, p.r * (1 + t * PUFF_LOOK.swell), 0, PI2);
+    ctx.fillStyle = PUFF_LOOK.color;
     ctx.fill();
     ctx.restore();
   }

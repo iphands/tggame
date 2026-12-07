@@ -6,21 +6,23 @@ import { lerp } from '@tggame/base/client/interp';
 import { frameGuard } from '@tggame/base/client/frame';
 import { createFpsLine } from '@tggame/base/client/fps';
 import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
+import { pickDrawing } from '@tggame/base/client/gl/pick';
 import { createTrace } from '@tggame/base/client/trace';
-import { AIM_LEASH, ARENA, BODY_R, BUMPER_R, DASH_CD_MS, FLAG_FEATHER, FLAG_GREASE, FLAG_HEAVY, FLAG_OVER, KNOCKBACK_LABEL, PRINT_FADE_MS, PRINT_STEP_UNITS, PUFF_COOLDOWN_MS, PUFF_FADE_MS, PUFF_MIN_SPEED, RING_R, ROUNDS_TO_WIN } from '../../../shared/src/constants';
+import { AIM_LEASH, ARENA, BODY_R, DASH_CD_MS, FLAG_FEATHER, FLAG_GREASE, FLAG_HEAVY, FLAG_OVER, KNOCKBACK_LABEL, PRINT_FADE_MS, PRINT_STEP_UNITS, PUFF_COOLDOWN_MS, PUFF_FADE_MS, PUFF_MIN_SPEED, RING_R, ROUNDS_TO_WIN } from '../../../shared/src/constants';
 import { applyDash, bodyRadius, dashMult, stepBody } from '../../../shared/src/sim';
-import { EARTH, POWER_NAMES, PAPER, SUN, drawArena, drawBody, drawBumper, drawPower, drawPrints, drawSelfRim, type Print, type Puff } from '../art';
+import { PAPER, POWER_NAMES, SUN, type Print, type Puff } from '../art';
 import { buzz, sfx } from '../audio';
 import { createInput, type AimView } from '../input';
 import { makeOut, outFrame, type OutInstance } from '../outs';
 import { countdownLeft, live, type LiveEvent } from '../live';
 import { noteEvent, predictBody, type SentEvent } from '../predict';
-import { isSeated, player, send, store } from '../store';
+import { createGlRenderer } from '../gl/renderer';
+import { createRenderer2d } from '../render2d';
+import { FLOAT_MS, SPARK_MS, type Float, type Renderer, type Scene, type SceneBody, type SceneBumper, type SceneOut, type ScenePower, type Spark } from '../scene';
+import { glWanted, isSeated, player, send, store } from '../store';
 import { pips, type Screen } from './index';
 
 type BodyView = { id: string; x: number; y: number; vx: number; vy: number; r: number; flags: number; fdx: number; fdy: number };
-type Spark = { x: number; y: number; vx: number; vy: number; at: number; color: string };
-type Float = { x: number; y: number; at: number; text: string };
 /** A body that went out, playing the sequence the server picked for it. */
 type Out = { inst: OutInstance; x: number; y: number; dir: { x: number; y: number }; at: number; color: string; mine: boolean };
 
@@ -34,8 +36,9 @@ const EDGE_VIEW = 70;
 const NEXT_ROUND_WAITING = "You're up next — you get a body when the next round starts.";
 
 export function playScreen(): Screen {
-  const canvas = h('canvas');
-  const ctx = canvas.getContext('2d')!;
+  // the GPU draws the ring where it was asked to and can; everybody else gets the 2D drawing
+  // (`drawing.now` is whichever is drawing: it changes to the 2D one if the GPU lets the page down)
+  const drawing = pickDrawing<Scene, Renderer>(glWanted.on(), () => createGlRenderer(glWanted.force), createRenderer2d);
   const team = h('div', { class: 'team' });
   const roundLabel = h('div', { class: 'roundlabel' });
   const alive = h('div', { class: 'alive' });
@@ -58,7 +61,8 @@ export function playScreen(): Screen {
   };
   window.addEventListener('keydown', onKey);
   const hud = h('div', { class: 'hud' }, team, roundLabel, alive, count, effects, dashBtn, watching);
-  const el = h('section', { class: 'screen play' }, canvas, hud);
+  const el = h('section', { class: 'screen play' }, drawing.now.canvas, hud);
+  drawing.attach(el);
 
   const input = createInput(el, { leash: AIM_LEASH });
   const view: AimView = { x: ARENA / 2, y: ARENA / 2, scale: 1, cw: 1, ch: 1 };
@@ -84,7 +88,17 @@ export function playScreen(): Screen {
   const fpsLine = createFpsLine();
   const dynRes = createDynRes();
   /** The heartbeat the log catcher reads while the DEBUG switch is on: frames, pixels, step, line. */
-  const trace = createTrace(() => ({ canvas: `${canvas.width}×${canvas.height}`, tier: dynRes.tier() }));
+  const trace = createTrace(() => ({ canvas: `${drawing.now.canvas.width}×${drawing.now.canvas.height} ${drawing.now.info()}`, tier: dynRes.tier() }));
+  /** Which of the hands the names and words are written in have arrived: a late one means they are baked again. */
+  const hands = (): string => ['Chewy', '"Patrick Hand"'].map((f) => (document.fonts?.check(`16px ${f}`) ? '1' : '0')).join('');
+  let handsWere = hands();
+  const fontsIn = (): void => {
+    const got = hands();
+    if (got === handsWere) return;
+    handsWere = got;
+    drawing.now.stale();
+  };
+  document.fonts?.addEventListener('loadingdone', fontsIn);
   let lastAimAt = 0;
   let sentX = Infinity;
   let sentY = Infinity;
@@ -285,12 +299,14 @@ export function playScreen(): Screen {
     if (puffs.length > 80) puffs.splice(0, puffs.length - 80);
   }
 
-  function draw(now: number, dt: number): void {
-    const { cw, ch, scale } = view;
-    const dpr = dynRes.dpr(cw, ch);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = EARTH;
-    ctx.fillRect(0, 0, cw, ch);
+  /**
+   * This frame as plain facts, for whichever drawing draws it (`scene.ts`). Everything that
+   * changes with a frame happens here and nowhere else: footprints are pressed, a flash fades, a
+   * power-up eases to where the server has it, a fall makes its noise, and what has had its time
+   * is let go of. A renderer only draws what it is handed.
+   */
+  function scene(now: number, dt: number): Scene {
+    const { cw, ch } = view;
     // the camera jolts when something lands
     let shx = 0;
     let shy = 0;
@@ -301,20 +317,11 @@ export function playScreen(): Screen {
         shy += s.y;
       }
     }
-    ctx.translate(shx, shy);
-    ctx.translate(cw / 2, ch / 2);
-    ctx.scale(scale, scale);
-    ctx.translate(-view.x, -view.y);
-    const x0 = view.x - cw / 2 / scale;
-    const x1 = view.x + cw / 2 / scale;
-    const y0 = view.y - ch / 2 / scale;
-    const y1 = view.y + ch / 2 / scale;
-    drawArena(ctx, now, live.ringR || RING_R, x0, y0, x1, y1);
     // the clay remembers: prints under every body's feet, dust off a hard drive
     stampClay(now);
-    drawPrints(ctx, prints, puffs, now);
 
     // the bumpers standing on the clay, each flashing when it fires
+    const bumpers: SceneBumper[] = [];
     for (const b of live.bumpers.values()) {
       const hitAt = bumperHits.get(b.id);
       let hitAge = -1;
@@ -322,35 +329,36 @@ export function playScreen(): Screen {
         if (now - hitAt > 320) bumperHits.delete(b.id);
         else hitAge = now - hitAt;
       }
-      drawBumper(ctx, b.x, b.y, BUMPER_R, now, now - b.at, hitAge);
+      bumpers.push({ x: b.x, y: b.y, age: now - b.at, hitAge });
     }
 
     // power-ups, each easing to where the server has it
     const ease = Math.min(1, dt * 22);
+    const powers: ScenePower[] = [];
     for (const p of live.powers.values()) {
       p.x += (p.tx - p.x) * ease;
       p.y += (p.ty - p.y) * ease;
-      drawPower(ctx, p.kind, p.x, p.y, now, now - p.at);
+      powers.push({ kind: p.kind, x: p.x, y: p.y, age: now - p.at });
     }
 
     // bodies: ours where the prediction has it, everyone else where the snapshots say.
     // Ours last, so a pile-up at the closing rim never buries the one you are.
     const id = selfId();
     const mine = self.ready ? bodies.find((o) => o.id === id) : undefined;
+    const shownBodies: SceneBody[] = [];
+    const pulseOf = (who: string): number => {
+      const p = pulses.get(who) ?? 0;
+      if (p > 0) pulses.set(who, Math.max(0, p - dt * 4));
+      return p;
+    };
     for (const o of bodies) {
       if (o === mine) continue;
-      const p = pulses.get(o.id) ?? 0;
-      if (p > 0) pulses.set(o.id, Math.max(0, p - dt * 4));
-      drawBody(ctx, o.x, o.y, o.r, colorOf(o.id), o.flags, o.fdx, o.fdy, now, p);
+      shownBodies.push({ x: o.x, y: o.y, r: o.r, color: colorOf(o.id), flags: o.flags, fdx: o.fdx, fdy: o.fdy, pulse: pulseOf(o.id), self: false, name: player(o.id)?.name ?? '' });
     }
-    if (mine) {
-      const p = pulses.get(id) ?? 0;
-      if (p > 0) pulses.set(id, Math.max(0, p - dt * 4));
-      drawBody(ctx, self.x, self.y, self.r, colorOf(id), selfFlags, lastAim.x - self.x, lastAim.y - self.y, now, p);
-      drawSelfRim(ctx, self.x, self.y, self.r, now);
-    }
+    if (mine) shownBodies.push({ x: self.x, y: self.y, r: self.r, color: colorOf(id), flags: selfFlags, fdx: lastAim.x - self.x, fdy: lastAim.y - self.y, pulse: pulseOf(id), self: true, name: '' });
 
     // the ones that went out: each plays its own two seconds, in the frame where it went out
+    const falling: SceneOut[] = [];
     for (let i = outs.length - 1; i >= 0; i--) {
       const o = outs[i];
       const t = now - o.at;
@@ -359,89 +367,12 @@ export function playScreen(): Screen {
         continue;
       }
       o.inst.sound(t, o.mine);
-      o.inst.draw(ctx, outFrame(o.x, o.y, o.dir, BODY_R), t, o.color);
+      falling.push({ inst: o.inst, frame: outFrame(o.x, o.y, o.dir, BODY_R), t, color: o.color });
     }
+    for (let i = sparks.length - 1; i >= 0; i--) if (now - sparks[i].at >= SPARK_MS) sparks.splice(i, 1);
+    for (let i = floats.length - 1; i >= 0; i--) if (now - floats[i].at >= FLOAT_MS) floats.splice(i, 1);
 
-    for (let i = sparks.length - 1; i >= 0; i--) {
-      const s = sparks[i];
-      const t = (now - s.at) / 380;
-      if (t >= 1) {
-        sparks.splice(i, 1);
-        continue;
-      }
-      ctx.globalAlpha = 1 - t;
-      ctx.beginPath();
-      ctx.arc(s.x + s.vx * t * 0.38, s.y + s.vy * t * 0.38, 3.2 * (1 - t) + 1, 0, Math.PI * 2);
-      ctx.fillStyle = s.color;
-      ctx.fill();
-      ctx.lineWidth = 1;
-      ctx.strokeStyle = '#1f2440';
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 1;
-
-    // everything below is drawn in screen pixels
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const sx = (x: number): number => (x - view.x) * scale + cw / 2;
-    const sy = (y: number): number => (y - view.y) * scale + ch / 2;
-    ctx.textAlign = 'center';
-    ctx.lineJoin = 'round';
-    ctx.font = "16px 'Patrick Hand', cursive";
-    for (const o of bodies) {
-      if (o.id === id && self.ready) continue;
-      const px = sx(o.x);
-      const py = sy(o.y);
-      const name = player(o.id)?.name ?? '';
-      const ty = py - o.r * scale - 9;
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = 'rgba(255,246,232,.9)';
-      ctx.strokeText(name, px, ty);
-      ctx.fillStyle = '#1f2440';
-      ctx.fillText(name, px, ty);
-    }
-    // and the small tag over your own body: the ring hides your name, so say it here instead
-    if (self.ready && bodies.some((o) => o.id === id)) {
-      const px = sx(self.x);
-      const a = sy(self.y) - self.r * scale - 26;
-      ctx.font = "bold 14px 'Patrick Hand', cursive";
-      const w = ctx.measureText('YOU').width + 18;
-      ctx.beginPath();
-      ctx.roundRect(px - w / 2, a - 13, w, 20, 10);
-      ctx.fillStyle = SUN;
-      ctx.fill();
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = '#1f2440';
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(px - 4.5, a + 7);
-      ctx.lineTo(px + 4.5, a + 7);
-      ctx.lineTo(px, a + 13);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#1f2440';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('YOU', px, a - 3);
-      ctx.textBaseline = 'alphabetic';
-    }
-    ctx.font = "26px 'Chewy', cursive";
-    for (let i = floats.length - 1; i >= 0; i--) {
-      const f = floats[i];
-      const t = (now - f.at) / 1100;
-      if (t >= 1) {
-        floats.splice(i, 1);
-        continue;
-      }
-      const px = Math.min(cw - 30, Math.max(30, sx(f.x)));
-      const py = Math.min(ch - 30, Math.max(60, sy(f.y))) - t * 40;
-      ctx.globalAlpha = 1 - t * t;
-      ctx.lineWidth = 5;
-      ctx.strokeStyle = '#1f2440';
-      ctx.strokeText(f.text, px, py);
-      ctx.fillStyle = '#ffd23f';
-      ctx.fillText(f.text, px, py);
-    }
-    ctx.globalAlpha = 1;
+    return { now, view, dpr: dynRes.dpr(cw, ch), shx, shy, ringR: live.ringR || RING_R, prints, puffs, bumpers, powers, bodies: shownBodies, outs: falling, sparks, floats };
   }
 
   function labels(now: number): void {
@@ -510,6 +441,7 @@ export function playScreen(): Screen {
     const ch = el.clientHeight;
     if (!cw || !ch) return;
     const dpr = dynRes.dpr(cw, ch);
+    const canvas = drawing.now.canvas;
     if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
       canvas.width = Math.round(cw * dpr);
       canvas.height = Math.round(ch * dpr);
@@ -522,7 +454,8 @@ export function playScreen(): Screen {
     view.scale = Math.min(cw, ch) / (2 * (RING_R + EDGE_VIEW));
     bodies = bodiesNow(now);
     steer(now, dt);
-    draw(now, dt);
+    drawing.draw(scene(now, dt));
+    if (netMeterShown()) setNetExtra('draw', drawing.now.info());
     labels(now);
   }
   const guarded = frameGuard(frame);
@@ -582,6 +515,7 @@ export function playScreen(): Screen {
     destroy() {
       cancelAnimationFrame(raf);
       trace.stop();
+      document.fonts?.removeEventListener('loadingdone', fontsIn);
       window.removeEventListener('keydown', onKey);
       clearTimeout(goTimer);
       input.destroy();

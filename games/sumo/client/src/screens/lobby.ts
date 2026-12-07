@@ -1,12 +1,13 @@
 import { KNOCKBACKS, KNOCKBACK_BLURB, KNOCKBACK_LABEL, MAX_PLAYERS, MIN_PLAYERS, ROUNDS_TO_WIN } from '../../../shared/src/constants';
 import { sfx } from '../audio';
 import { h } from '@tggame/base/client/dom';
-import { isHost, nameOf, send, store, watching } from '../store';
+import { glCan } from '../gl/renderer';
+import { glWanted, isHost, nameOf, send, store, watching } from '../store';
 import { lobbyKit } from '@tggame/base/party/lobby';
 import type { Screen } from './index';
 
 export function lobbyScreen(): Screen {
-  const kit = lobbyKit({ send, watching, pop: sfx.pop, startLabel: 'Start the match', botLabel: 'Rival', minPlayers: MIN_PLAYERS, maxPlayers: MAX_PLAYERS });
+  const kit = lobbyKit({ send, watching, pop: sfx.pop, startLabel: 'Start the match', botLabel: 'Rival', minPlayers: MIN_PLAYERS, maxPlayers: MAX_PLAYERS, gl: { pref: glWanted, can: glCan } });
   const { notes, status, start, hostRow, share } = kit;
 
   // how a bump is shared out: the host chooses, everybody else sees the choice
@@ -56,6 +57,7 @@ export function lobbyScreen(): Screen {
       hostRow,
       start,
       kit.tv,
+      kit.gl,
       share,
     ),
     h(

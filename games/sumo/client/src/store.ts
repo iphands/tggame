@@ -1,3 +1,4 @@
+import { glPref } from '@tggame/base/client/gl/pref';
 import type { ClientMessage } from '../../shared/src/protocol';
 import type { PlayerView, StateView } from '../../shared/src/types';
 import { watchPref } from '@tggame/base/client/watch';
@@ -12,3 +13,6 @@ export const saved = savedBits('sh');
 
 /** Is this screen only watching (a TV)? Remembered, and settable with `?watch=1`. */
 export const watching = watchPref('sh');
+
+/** Should the GPU draw the ring (`gl/renderer.ts`)? Only where this screen asked: the lobby's switch or `?gl=1`, remembered. */
+export const glWanted = glPref('sh');
