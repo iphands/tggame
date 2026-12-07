@@ -110,6 +110,8 @@ export type Stage = {
   putTurned(s: Sprite | null, x: number, y: number, size: number, turn: number, alpha?: number): void;
   /** A small filled circle: one quad, from a little baked disc. Soft at the edge when drawn many times its size: for a big one use `circle`. */
   disc(x: number, y: number, r: number, color: string, alpha: number): void;
+  /** A small filled oval, `rx` across and `ry` up and down from its middle: the little disc, stretched. */
+  oval(x: number, y: number, rx: number, ry: number, color: string, alpha: number): void;
   /**
    * A filled circle of any size, sharp at the edge (it is built of triangles, with a pixel of
    * fade round it). With `of`, it is filled from that sprite instead of a flat colour, tinted:
@@ -429,6 +431,16 @@ export function theStage(anyGpu = false): Stage | null {
         c0 = c1;
         s0 = s1;
       }
+    },
+    oval(x, y, rx, ry, color, alpha) {
+      const s = discSprite();
+      if (!s) return;
+      const k = colorOf(color);
+      const a = k[3] * alpha;
+      // (the sprite's box is the disc and the pixel of nothing round it)
+      const wx = (rx * s.w) / (DISC_R * 2);
+      const wy = (ry * s.h) / (DISC_R * 2);
+      batch.quad4(x - wx, y - wy, x + wx, y - wy, x + wx, y + wy, x - wx, y + wy, s.at.u0, s.at.v0, s.at.u1, s.at.v1, k[0] * a, k[1] * a, k[2] * a, a);
     },
     disc(x, y, r, color, alpha) {
       const k = colorOf(color);
