@@ -66,6 +66,15 @@ describe('createDynRes', () => {
     expect(res.slow()).toBe(true);
   });
 
+  it('names the step it is on', () => {
+    const res = createDynRes();
+    expect(res.tier()).toBe(0);
+    for (let i = 0; i < 20; i++) res.sample(100);
+    expect(res.tier()).toBe(1);
+    for (let i = 0; i < 200; i++) res.sample(100);
+    expect(res.tier()).toBe(2); // the bottom, and no further
+  });
+
   it('steps the picture down while frames stay slow', () => {
     const res = createDynRes();
     for (let i = 0; i < 20; i++) res.sample(100); // two seconds of 10 fps: one step

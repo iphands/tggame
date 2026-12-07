@@ -43,6 +43,8 @@ export type DynRes = {
   dpr: (cw: number, ch: number, cap?: number) => number;
   /** True once the picture has had to step down: the machine is struggling, and decoration is what to cut. */
   slow: () => boolean;
+  /** Which step the picture is on, 0 the biggest: for the log, so a step reads as a number. */
+  tier: () => number;
 };
 
 /** A dynamic-resolution budget for one screen: see the note at the top of this file. */
@@ -80,6 +82,9 @@ export function createDynRes(): DynRes {
     },
     slow(): boolean {
       return tier > 0;
+    },
+    tier(): number {
+      return tier;
     },
   };
 }
