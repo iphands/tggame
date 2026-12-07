@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { createTrace, gapsLine, traceLine } from '../src/client/trace.js';
+import { createTrace, gapsLine, jsLine, traceLine } from '../src/client/trace.js';
 
 describe('traceLine', () => {
   it('reads the frame rate, the picture and the line in one breath', () => {
@@ -25,6 +25,22 @@ describe('gapsLine', () => {
   it('goes into the heartbeat after the frame rate', () => {
     expect(traceLine({ fps: '25 fps · 40.0 ms', gaps: 'gaps ≤45:100%', canvas: '960×540', tier: 2, rtt: 0, jitter: 0 })).toBe(
       '25 fps · 40.0 ms · gaps ≤45:100% · canvas 960×540 · tier 2',
+    );
+  });
+});
+
+describe('jsLine', () => {
+  it('gives the mean of the frames and the longest of them', () => {
+    expect(jsLine(31, 10, 41.4)).toBe('js 3.1 ms, worst 41');
+  });
+
+  it('says nothing for a screen that does not time itself', () => {
+    expect(jsLine(0, 0, 0)).toBe('');
+  });
+
+  it('goes into the heartbeat between the frame rate and the gaps', () => {
+    expect(traceLine({ fps: '45 fps · 22.2 ms', js: 'js 3.1 ms, worst 41', gaps: 'gaps ≤25:67% ≤45:33%', canvas: '960×540', tier: 2, rtt: 0, jitter: 0 })).toBe(
+      '45 fps · 22.2 ms · js 3.1 ms, worst 41 · gaps ≤25:67% ≤45:33% · canvas 960×540 · tier 2',
     );
   });
 });
@@ -85,6 +101,18 @@ describe('createTrace', () => {
     vi.advanceTimersByTime(3000);
     expect(posts).toHaveLength(2);
     expect(posts[1].body).toContain('20 fps');
+    trace.stop();
+  });
+
+  it('carries how long the page took over its own frames, counted afresh each beat', () => {
+    const trace = createTrace(read);
+    trace.feed(20);
+    trace.work(2);
+    trace.work(6);
+    vi.advanceTimersByTime(3000);
+    expect(posts[0].body).toContain('js 4.0 ms, worst 6 · gaps');
+    vi.advanceTimersByTime(3000);
+    expect(posts[1].body).not.toContain('js ');
     trace.stop();
   });
 

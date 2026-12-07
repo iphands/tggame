@@ -28,9 +28,19 @@ function debugOn(): boolean {
 export type TraceRead = { canvas: string; tier: number };
 
 /** One heartbeat's words: the smoothed frame rate, then what the picture and the line look like. */
-export function traceLine(n: { fps: string; canvas: string; tier: number; rtt: number; jitter: number; gaps?: string }): string {
+export function traceLine(n: { fps: string; canvas: string; tier: number; rtt: number; jitter: number; gaps?: string; js?: string }): string {
   const net = n.rtt > 0 ? ` · rtt ${n.rtt.toFixed(0)} ± ${n.jitter.toFixed(0)} ms` : '';
-  return `${n.fps || '…'}${n.gaps ? ` · ${n.gaps}` : ''} · canvas ${n.canvas} · tier ${n.tier}${net}`;
+  return `${n.fps || '…'}${n.js ? ` · ${n.js}` : ''}${n.gaps ? ` · ${n.gaps}` : ''} · canvas ${n.canvas} · tier ${n.tier}${net}`;
+}
+
+/**
+ * How long the page's own code took over a frame since the last beat, as `js 3.1 ms, worst 41`:
+ * the mean of `n` frames that took `sum` ms between them, and the longest one. Set beside the gap
+ * between frames it says whose the rest is: a frame 22 ms apart with 3 of them ours is waiting on
+ * the browser and the screen, and no change to our code will hurry it.
+ */
+export function jsLine(sum: number, n: number, worst: number): string {
+  return n ? `js ${(sum / n).toFixed(1)} ms, worst ${worst.toFixed(0)}` : '';
 }
 
 /** Gaps between frames are sorted by these, in ms: up to one refresh of a 50 Hz screen, up to two, up to three, and longer. */
@@ -55,19 +65,23 @@ export function gapsLine(counts: number[]): string {
 /**
  * The heartbeat for one screen. `read` is asked at each beat for what only that screen knows (its
  * canvas and its picture step); the frame rate is fed per frame and the line is read off the
- * shared clock. `feed` takes the raw gap between frames, never a clamped dt.
+ * shared clock. `feed` takes the raw gap between frames, never a clamped dt. A screen that times
+ * its own frame tells `work` how long each took.
  */
-export function createTrace(read: () => TraceRead): { feed: (dtMs: number) => void; stop: () => void } {
+export function createTrace(read: () => TraceRead): { feed: (dtMs: number) => void; work: (ms: number) => void; stop: () => void } {
   const fps = createFpsLine();
   let lastFps = '';
   const gaps = GAP_EDGES.map(() => 0).concat(0);
+  const ours = { sum: 0, n: 0, worst: 0 };
   const beat = (): void => {
     const shared = gapsLine(gaps);
     gaps.fill(0);
+    const js = jsLine(ours.sum, ours.n, ours.worst);
+    ours.sum = ours.n = ours.worst = 0;
     // a hidden tab's frames mean nothing, and the switch may have gone off since the last beat
     if (!debugOn() || (typeof document !== 'undefined' && document.hidden)) return;
     const r = read();
-    post(traceLine({ fps: lastFps, gaps: shared, canvas: r.canvas, tier: r.tier, rtt: clock.rtt, jitter: clock.jitter }));
+    post(traceLine({ fps: lastFps, js, gaps: shared, canvas: r.canvas, tier: r.tier, rtt: clock.rtt, jitter: clock.jitter }));
   };
   const timer = setInterval(beat, BEAT_MS);
   return {
@@ -79,6 +93,11 @@ export function createTrace(read: () => TraceRead): { feed: (dtMs: number) => vo
         while (i < GAP_EDGES.length && dtMs > GAP_EDGES[i]) i++;
         gaps[i] += 1;
       }
+    },
+    work(ms: number): void {
+      ours.sum += ms;
+      ours.n += 1;
+      if (ms > ours.worst) ours.worst = ms;
     },
     stop(): void {
       clearInterval(timer);
