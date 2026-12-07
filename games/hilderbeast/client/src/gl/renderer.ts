@@ -98,7 +98,7 @@ import {
 import { hilderSprite } from '../hilder';
 import { bakeLabel, bakeWord, type Label } from '../label';
 import { AMBIENT, LAMP_CORE, MOTE_ALPHA, MOTE_COUNT, MOTE_RGB, MOTE_SIZE, WARM_ALPHA, WARM_REACH, lampRadius, moteAt, type LampLook } from '../light';
-import { ALERT, FLOAT, NOISE, alertAlpha, alertPop, noiseRingR, noiseRings, type Renderer, type Scene, type SceneBody } from '../scene';
+import { ALERT, DREAD, DREAD_EDGE, FLOAT, NOISE, VIGNETTE, alertAlpha, alertPop, noiseRingR, noiseRings, type Renderer, type Scene, type SceneBody } from '../scene';
 import { inSight } from '../sight';
 import { colorOf } from './color';
 import { fanInto } from './fan';
@@ -334,6 +334,15 @@ export function createGlRenderer(map: GameMap, anyGpu = false): Renderer | null 
     g.fillRect(-1, 0, RAMP + 2, 2);
   };
   const RAMP_BOX: Box = { x0: 0, y0: 0, x1: RAMP, y1: 2 };
+  /** A square of colour that runs from its middle out to its corners: stretched over the screen, it reaches the screen's. */
+  const VEIL = 128;
+  const VEIL_BOX: Box = { x0: 0, y0: 0, x1: VEIL, y1: VEIL };
+  const veil = (stops: [number, string][]) => (g: Ctx): void => {
+    const grad = g.createRadialGradient(VEIL / 2, VEIL / 2, 0, VEIL / 2, VEIL / 2, (VEIL / 2) * Math.SQRT2);
+    for (const [at, color] of stops) grad.addColorStop(at, color);
+    g.fillStyle = grad;
+    g.fillRect(-1, -1, VEIL + 2, VEIL + 2);
+  };
 
   // each of these is a part of `art.ts`, baked once
   const S = {
@@ -378,6 +387,9 @@ export function createGlRenderer(map: GameMap, anyGpu = false): Renderer | null 
     marker: (color: string, beast: boolean) => sprite(`marker|${color}|${beast ? 1 : 0}`, BOX.marker, faint(MARKER_ALPHA, (g) => drawMarker(g, 0, 0, color, beast))),
     name: (text: string) => word(`name|${text}`, () => bakeLabel(text, '#f4ecd8', sc.view.want, sc.dpr * sc.view.want)),
     word: (text: string, px: number, ink: number, color: string) => word(`word|${text}|${px}|${color}`, () => bakeWord(text, px, ink, color, c.bakedK)),
+    /** The dark the corners of the screen fall away into, and the red that closes in when a Beast is near. */
+    vignette: () => sprite('vignette', VEIL_BOX, veil(VIGNETTE), 1),
+    dread: () => sprite('dread', VEIL_BOX, veil(DREAD), 1),
     /** A lamp's colours from its middle (left) to as far as it shines (right). Its own gradient starts a little way out from the middle. */
     lampRamp: (look: LampLook) =>
       sprite(`ramp|${look.warm}`, RAMP_BOX, ramp([[0, look.stops[0][1]], ...look.stops.map(([at, color]): [number, string] => [(LAMP_CORE + at * (SIGHT_R - LAMP_CORE)) / SIGHT_R, color])]), 1),
@@ -410,6 +422,14 @@ export function createGlRenderer(map: GameMap, anyGpu = false): Renderer | null 
     const x1 = x0 + s.w * size;
     const y1 = y0 + s.h * size;
     c.batch.quad4(x0, y0, x1, y0, x1, y1, x0, y1, s.at.u0, s.at.v0, s.at.u1, s.at.v1, r, g, b, a);
+  }
+
+  /** `s` (a veil) stretched over `w` by `h` from the top left, faded to `alpha`. */
+  function cover(s: Sprite | null, w: number, h: number, alpha: number): void {
+    if (!s) return;
+    const size = c.atlas.size;
+    // (all of it but the pixel of nothing round its edge)
+    c.batch.quad4(0, 0, w, 0, w, h, 0, h, (s.at.x + 1) / size, (s.at.y + 1) / size, (s.at.x + s.at.w - 1) / size, (s.at.y + s.at.h - 1) / size, alpha, alpha, alpha, alpha);
   }
 
   /** A filled circle. */
@@ -679,6 +699,10 @@ export function createGlRenderer(map: GameMap, anyGpu = false): Renderer | null 
     // (a pixel of the lightmap of softness at the cut: it is drawn four times as big)
     fan(S.lampRamp(sc.lamp), lampRadius(SIGHT_R, now, lively && trim), 1 / k, 1, 1, 1, 1);
     for (const e of sc.glows) addGlow(e.x, e.y, e.r, e.rgb, e.a);
+    // the dark corners of the screen are a dimming like any other: in the lightmap they cost nothing
+    batch.begin(clipTransform(1, 0, 0, w, h));
+    batch.texture(c.atlas.texture());
+    cover(S.vignette(), view.cw * small, view.ch * small, 1);
     batch.flush();
     drawInto(gl, null);
   }
@@ -715,6 +739,40 @@ export function createGlRenderer(map: GameMap, anyGpu = false): Renderer | null 
       if (a <= 0 || !inSight(spot[0] + MOTE_SIZE / 2, spot[1] + MOTE_SIZE / 2, eye.x, eye.y, sc.rays, MOTE_SIZE)) continue;
       batch.quad4(spot[0], spot[1], spot[0] + MOTE_SIZE, spot[1], spot[0] + MOTE_SIZE, spot[1] + MOTE_SIZE, spot[0], spot[1] + MOTE_SIZE, u, v, u, v, mote[0] * a, mote[1] * a, mote[2] * a, 0);
     }
+  }
+
+  /**
+   * What lies over the whole screen: the dark corners (where there is no lightmap to carry them;
+   * a struggling machine goes without) and, when a Beast is near, the red closing in.
+   */
+  function veils(w: number, h: number): void {
+    const { batch } = c;
+    const corners = !sc.lit && sc.trim;
+    if (!corners && sc.dread <= 0) return;
+    batch.begin(clipTransform(1, 0, 0, w, h));
+    batch.texture(c.atlas.texture());
+    if (corners) cover(S.vignette(), w, h, 1);
+    if (sc.dread <= 0) return;
+    cover(S.dread(), w, h, sc.dread);
+    const dot = S.white();
+    if (!dot) return;
+    const size = c.atlas.size;
+    const u = (dot.at.x + dot.at.w / 2) / size;
+    const v = (dot.at.y + dot.at.h / 2) / size;
+    const k = colorOf(DREAD_EDGE.rgb);
+    const a = DREAD_EDGE.a * sc.dread;
+    const d = DREAD_EDGE.reach * sc.dpr;
+    /** A strip from the edge `(x0,y0)-(x1,y1)` in to `(x2,y2)-(x3,y3)`: red at the edge, nothing by the time it is in. */
+    const strip = (x0: number, y0: number, x1: number, y1: number, x2: number, y2: number, x3: number, y3: number): void => {
+      batch.corner(x0, y0, u, v, k[0] * a, k[1] * a, k[2] * a, a);
+      batch.corner(x1, y1, u, v, k[0] * a, k[1] * a, k[2] * a, a);
+      batch.corner(x2, y2, u, v, 0, 0, 0, 0);
+      batch.corner(x3, y3, u, v, 0, 0, 0, 0);
+    };
+    strip(0, 0, w, 0, w, d, 0, d);
+    strip(w, h, 0, h, 0, h - d, w, h - d);
+    strip(0, h, 0, 0, d, 0, d, h);
+    strip(w, 0, w, h, w - d, h, w - d, 0);
   }
 
   return {
@@ -791,6 +849,7 @@ export function createGlRenderer(map: GameMap, anyGpu = false): Renderer | null 
         const t = (now - f.at) / FLOAT.ms;
         put(S.word(f.text, FLOAT.px, FLOAT.ink, f.color ?? FLOAT.color), f.x, f.y - t * FLOAT.rise, 1, 1 - t);
       }
+      veils(w, h);
 
       batch.flush();
       // the atlas filled more than once in a frame: it cannot hold them all this sharp, so they are baked smaller

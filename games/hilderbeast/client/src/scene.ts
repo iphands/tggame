@@ -76,6 +76,8 @@ export type Scene = {
   /** What a Beast heard: rings that spread and fade. */
   noises: readonly { x: number; y: number; k: number; at: number }[];
   floats: readonly Float[];
+  /** How much of the red at the edges of the screen is showing, 0 to 1: a Beast is near. */
+  dread: number;
 };
 
 export interface Renderer {
@@ -105,3 +107,15 @@ export const NOISE = { rgb: '255,210,63', a: 0.9, w: 3 };
 /** How many rings a noise `k` loud has, and how far out ring `i` is this moment. */
 export const noiseRings = (k: number): number => Math.min(3, k + 1);
 export const noiseRingR = (now: number, i: number): number => 20 + ((now / 14 + i * 26) % 78);
+
+/**
+ * The two things laid over the whole screen, as `styles.css` has them (`.hud::before` and
+ * `.dread`): the 2D drawing leaves them to the page, the GPU's draws them itself so the browser
+ * has no full-screen layer to blend over the canvas. Keep the two in step.
+ *
+ * Each is a gradient from the middle of the screen out to its corners: `[how far out, colour]`.
+ */
+export const VIGNETTE: [number, string][] = [[0.55, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,0.4)']];
+export const DREAD: [number, string][] = [[0, 'rgba(190,20,40,0.12)'], [0.45, 'rgba(190,20,40,0.3)'], [1, 'rgba(150,0,20,0.78)']];
+/** And the red that closes in from the very edges (the page's inset shadow, near enough): its colour, how strong at the edge, how far in it reaches (CSS pixels). */
+export const DREAD_EDGE = { rgb: '120,0,15', a: 0.6, reach: 110 };

@@ -82,6 +82,8 @@ export function playScreen(): Screen {
   // the GPU draws the house where it was asked to (`?gl=1`) and can; everybody else gets the 2D drawing
   let renderer: Renderer = (glWanted.on() ? createGlRenderer(MAP, glWanted.force) : null) ?? createRenderer2d(MAP);
   let canvas = renderer.canvas;
+  /** Tell the page which drawing it is under: the GPU's draws the dark corners and the red edge itself (`styles.css`). */
+  const mark = (): void => void el.classList.toggle('gl', renderer.kind === 'gl');
   const clock = h('div', { class: 'clock' }, '');
   const sides = h('div', { class: 'sides' });
   const role = h('div', { class: 'role' });
@@ -101,6 +103,7 @@ export function playScreen(): Screen {
   const el = h('section', { class: 'screen play' }, canvas, hud);
   // `?bare`: the picture with nothing laid over it, to tell what the words and the edges cost a slow screen
   if (new URLSearchParams(location.search).has('bare')) el.classList.add('bare');
+  mark();
 
   const input = createInput(el, boostPad, actPad, () => pushControls(performance.now()));
   /** `want` is the scale the camera is easing to; `sx`, `sy` are this frame's shake, in CSS pixels. */
@@ -542,7 +545,7 @@ export function playScreen(): Screen {
       pills: live.pills, tasks, exits, portals, shown, unseen, parts: juice.parts,
       lit, eye: self, rays, lamp: me && me.flags & F_BEAST ? BEAST_LAMP : COUSIN_LAMP, glows,
       alert: lively && lit && since < 1 ? since : -1,
-      noises: live.noises, floats,
+      noises: live.noises, floats, dread: Math.max(0, shownDread) / 100,
     };
   }
 
@@ -745,6 +748,7 @@ export function playScreen(): Screen {
       renderer = createRenderer2d(MAP);
       canvas.replaceWith(renderer.canvas);
       canvas = renderer.canvas;
+      mark();
       return;
     }
     renderer.draw(scene(now, dt));

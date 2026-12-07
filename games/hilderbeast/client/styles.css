@@ -178,6 +178,11 @@ input[type='text'] {
 .screen.play.bare .hud {
   display: none;
 }
+/* where the GPU draws the house it draws the dark corners and the red edge too (`VIGNETTE`, `DREAD` in scene.ts), so the browser has no full-screen layer to blend over the canvas every frame */
+.screen.play.gl .hud::before,
+.screen.play.gl .dread {
+  display: none;
+}
 /* the corners of the screen fall away into the dark, so the eye stays on the middle */
 .hud::before {
   content: '';
