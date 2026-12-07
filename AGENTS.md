@@ -24,7 +24,8 @@ change that touches input, movement, timing or messages is judged at that distan
   the private server with `TRUST_CLIENT_PING=1`. Never set that where strangers play.
 - **The lag run** does that for you: `games/<game>/scripts/lagcheck.mjs` (lightbike, hilderbeast, sumo) plays
   the real page in a headless Chrome and fails on too many corrections. The shared part is
-  `@tggame/base/lagcheck`; a new game needs only a small driver.
+  `@tggame/base/lagcheck`; a new game needs only a small driver. `GL=1` in front of it plays the
+  page's WebGL drawing (hilderbeast has one), which a headless Chrome otherwise cannot.
 - Private servers only: `PORT=18xxx npx tsx server/src/index.ts`, with the client built to a
   scratch directory (`npx vite build --outDir <scratch>`, `STATIC_DIR=<scratch>`). Stop a test run
   with `./scripts/kill-test-leftovers.sh` (`-n` to see first): it finds the private test servers by

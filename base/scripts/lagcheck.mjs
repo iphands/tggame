@@ -16,7 +16,9 @@
 //
 // Environment: MAX_PER_MIN (corrections a minute of play allowed, default 6), CHROME (the
 // binary), SHOT=file.png (a picture a few seconds in), VERBOSE=1 (what the page shows, once a
-// second), TMPDIR (where Chrome's throwaway profile goes).
+// second), TMPDIR (where Chrome's throwaway profile goes), GL=1 (the page's WebGL drawing: Chrome
+// is given a software GPU instead of none and the page `&gl=force`, and the run fails if the play
+// screen was not marked `gl`, which is how a game says the GPU drew it).
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -53,13 +55,16 @@ export async function lagcheck({ name, defaultAddress, look, tapGapMs = 180, pol
   const bots = Number(process.argv[4] ?? 3);
   const maxPerMin = Number(process.env.MAX_PER_MIN ?? 6);
   const port = 9300 + Math.floor(Math.random() * 600);
-  const url = address + (address.includes('?') ? '&' : '?') + 'debug';
+  const gl = !!process.env.GL;
+  const url = address + (address.includes('?') ? '&' : '?') + 'debug' + (gl ? '&gl=force' : '');
 
   const profile = mkdtempSync(path.join(process.env.TMPDIR ?? tmpdir(), 'lagcheck-'));
   const chrome = spawn(
     process.env.CHROME ?? 'google-chrome-stable',
     [
-      '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--no-first-run', '--no-sandbox', '--disable-gpu', '--mute-audio',
+      '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--no-first-run', '--no-sandbox', '--mute-audio',
+      // no GPU at all, or (for a page that draws with WebGL) one in software: a headless Chrome has no other
+      ...(gl ? ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] : ['--disable-gpu']),
       '--window-size=1000,700', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', 'about:blank',
     ],
     { stdio: 'ignore' },
@@ -181,6 +186,8 @@ export async function lagcheck({ name, defaultAddress, look, tapGapMs = 180, pol
   let taps = 0;
   let shot = false;
   let seen = null;
+  let drawnByGl = false;
+  let lastAsked = 0;
   while (Date.now() - t0 < seconds * 1000) {
     const s = await page.js(look);
     const now = Date.now();
@@ -192,6 +199,10 @@ export async function lagcheck({ name, defaultAddress, look, tapGapMs = 180, pol
       seen = s;
       rounds.add(s.round);
       if (s.riding) ridingMs += now - last;
+      if (gl && s.riding && !drawnByGl && now - lastAsked > 1000) {
+        lastAsked = now;
+        drawnByGl = await page.js(`!!document.querySelector('.screen.play.gl')`);
+      }
       await page.hold(s.riding ? (s.hold ?? []) : []);
       if (s.riding && s.tap?.length && now - lastTap > tapGapMs) {
         lastTap = now;
@@ -219,11 +230,12 @@ export async function lagcheck({ name, defaultAddress, look, tapGapMs = 180, pol
     await quit(2);
   }
   const perMin = ridingMs > 0 ? seen.put / (ridingMs / 60000) : 0;
-  const totals = { address, ridingSeconds: Math.round(ridingMs / 1000), rounds: rounds.size, taps, putRight: seen.put, perMinute: Number(perMin.toFixed(1)) };
+  const totals = { address, ridingSeconds: Math.round(ridingMs / 1000), rounds: rounds.size, taps, putRight: seen.put, perMinute: Number(perMin.toFixed(1)), ...(gl ? { drawnBy: drawnByGl ? 'gl' : '2d' } : {}) };
   console.log(JSON.stringify({ ...totals, net: seen.net ?? null }, null, 1));
   let result = { ok: perMin <= maxPerMin, why: `put right ${perMin.toFixed(1)} times a minute (limit ${maxPerMin})` };
   if (verdict) result = verdict(seen, { ...totals, maxPerMin });
   if (ridingMs <= minRidingMs) result = { ok: false, why: 'hardly played at all' };
+  else if (gl && !drawnByGl) result = { ok: false, why: 'asked for WebGL, but the page drew in 2D' };
   console.log(result.ok ? 'OK' : `FAILED: ${result.why}`);
   await quit(result.ok ? 0 : 1);
 }
