@@ -47,7 +47,7 @@ import { edgeNow, live, pred, roundAt, stillAt } from '../live';
 import { SNAP_UNITS, type Drawn } from '../predict';
 import { DID_BOOST, DID_BURST, DID_CREAK, DID_DASH, DID_EMPTY } from '../../../shared/src/body';
 import { createRenderer2d } from '../render2d';
-import type { After, Float, Renderer, Scene, SceneBody } from '../scene';
+import { FLOAT, type After, type Float, type Renderer, type Scene, type SceneBody } from '../scene';
 import { RAYS, castSight } from '../sight';
 import { glWanted, isSeated, nameOf, player, send, store } from '../store';
 import type { Screen } from './index';
@@ -80,8 +80,8 @@ export function playScreen(): Screen {
   const firstExit = (store.state?.round?.exit ?? 0) % Math.max(1, MAP.exits.length);
   const exitSpots = MAP.exits.length ? [MAP.exits[firstExit], ...MAP.exits.filter((_, i) => i !== firstExit)] : [];
   // the GPU draws the house where it was asked to (`?gl=1`) and can; everybody else gets the 2D drawing
-  const renderer: Renderer = (glWanted.on() ? createGlRenderer(MAP, glWanted.force) : null) ?? createRenderer2d(MAP);
-  const canvas = renderer.canvas;
+  let renderer: Renderer = (glWanted.on() ? createGlRenderer(MAP, glWanted.force) : null) ?? createRenderer2d(MAP);
+  let canvas = renderer.canvas;
   const clock = h('div', { class: 'clock' }, '');
   const sides = h('div', { class: 'sides' });
   const role = h('div', { class: 'role' });
@@ -535,7 +535,7 @@ export function playScreen(): Screen {
 
     // what has had its time is let go of: the rings of a noise, the words that rise
     for (let i = live.noises.length - 1; i >= 0; i--) if (now - live.noises[i].at >= NOISE_SHOW_MS) live.noises.splice(i, 1);
-    for (let i = floats.length - 1; i >= 0; i--) if (now - floats[i].at >= 1200) floats.splice(i, 1);
+    for (let i = floats.length - 1; i >= 0; i--) if (now - floats[i].at >= FLOAT.ms) floats.splice(i, 1);
 
     return {
       now, dt, timeMs, view, dpr: dynRes.dpr(cw, ch), x0, y0, x1, y1, lively, trim, big,
@@ -740,6 +740,13 @@ export function playScreen(): Screen {
     else if (stillMs > 0) stoodStill = true;
     else if (stoodStill) endCutscene();
     aimCamera(dt);
+    // the GPU was taken away and has not come back: the round goes on, drawn the other way
+    if (!renderer.alive()) {
+      renderer = createRenderer2d(MAP);
+      canvas.replaceWith(renderer.canvas);
+      canvas = renderer.canvas;
+      return;
+    }
     renderer.draw(scene(now, dt));
     if (netMeterShown()) setNetExtra('draw', renderer.info());
     labels(now);

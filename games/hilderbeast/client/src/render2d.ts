@@ -4,11 +4,11 @@
  */
 import { F_BEAST, F_CONVERT, F_GHOST, NOISE_SHOW_MS, SIGHT_R } from '../../shared/src/constants';
 import type { GameMap } from '../../shared/src/map';
-import { INK, NIGHT, WALL_MARGIN, drawBody, drawCastShadow, drawExit, drawLantern, drawPill, drawPillGlow, drawPortal, drawTask, drawTraps, floorSharp, housePicture, wallPicture, wallSharp } from './art';
+import { MARKER_ALPHA, NIGHT, WALL_MARGIN, drawBody, drawCastShadow, drawExit, drawLantern, drawMarker, drawPill, drawPillGlow, drawPortal, drawTask, drawTraps, floorSharp, housePicture, wallPicture, wallSharp } from './art';
 import { paintParts } from './juice';
-import { bakeLabel, type Label } from './label';
+import { bakeLabel, strokeWord, type Label } from './label';
 import { createLamp } from './light';
-import type { Renderer, Scene, SceneBody } from './scene';
+import { ALERT, FLOAT, NOISE, alertAlpha, alertPop, noiseRingR, noiseRings, type Renderer, type Scene, type SceneBody } from './scene';
 import { COS, RAYS, SIN, sightReach } from './sight';
 
 type Ctx = CanvasRenderingContext2D;
@@ -163,20 +163,8 @@ export function createRenderer2d(map: GameMap): Renderer {
         aim(ctx, dpr);
         // our own side is always sent, wall or no wall: those out of sight are drawn over the dark, as markers
         for (const b of sc.unseen) {
-          ctx.globalAlpha = 0.8;
-          ctx.fillStyle = b.color;
-          ctx.strokeStyle = INK;
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          if (b.flags & F_BEAST) {
-            ctx.moveTo(b.x, b.y - 9);
-            ctx.lineTo(b.x + 9, b.y);
-            ctx.lineTo(b.x, b.y + 9);
-            ctx.lineTo(b.x - 9, b.y);
-            ctx.closePath();
-          } else ctx.arc(b.x, b.y, 7, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
+          ctx.globalAlpha = MARKER_ALPHA;
+          drawMarker(ctx, b.x, b.y, b.color, (b.flags & F_BEAST) !== 0);
           label(b.name, b.x, b.y - 13, '#f4ecd8');
           ctx.globalAlpha = 1;
         }
@@ -185,19 +173,12 @@ export function createRenderer2d(map: GameMap): Renderer {
       // a Beast has just come into sight of us, a Cousin: an ! over our head
       if (sc.alert >= 0) {
         const since = sc.alert;
-        const pop = 1 + (since < 0.15 ? 1 - since / 0.15 : 0) * 0.8 + Math.sin(since * 30) * 0.04;
+        const pop = alertPop(since);
         ctx.save();
-        ctx.translate(eye.x, eye.y - 44);
+        ctx.translate(eye.x, eye.y - ALERT.up);
         ctx.scale(pop, pop);
-        ctx.globalAlpha = since > 0.75 ? (1 - since) * 4 : 1;
-        ctx.font = '34px Chewy, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'alphabetic';
-        ctx.lineWidth = 5;
-        ctx.strokeStyle = INK;
-        ctx.strokeText('!', 0, 0);
-        ctx.fillStyle = '#ff5d73';
-        ctx.fillText('!', 0, 0);
+        ctx.globalAlpha = alertAlpha(since);
+        strokeWord(ctx, ALERT.text, 0, 0, ALERT.px, ALERT.ink, ALERT.color);
         ctx.restore();
       }
 
@@ -205,10 +186,10 @@ export function createRenderer2d(map: GameMap): Renderer {
       for (let i = sc.noises.length - 1; i >= 0; i--) {
         const n = sc.noises[i];
         const t = (now - n.at) / NOISE_SHOW_MS;
-        ctx.strokeStyle = `rgba(255,210,63,${0.9 * (1 - t)})`;
-        ctx.lineWidth = 3;
-        for (let k = 0; k < Math.min(3, n.k + 1); k++) {
-          const r = 20 + ((now / 14 + k * 26) % 78);
+        ctx.strokeStyle = `rgba(${NOISE.rgb},${NOISE.a * (1 - t)})`;
+        ctx.lineWidth = NOISE.w;
+        for (let k = 0; k < noiseRings(n.k); k++) {
+          const r = noiseRingR(now, k);
           ctx.beginPath();
           ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
           ctx.stroke();
@@ -217,15 +198,9 @@ export function createRenderer2d(map: GameMap): Renderer {
 
       for (let i = sc.floats.length - 1; i >= 0; i--) {
         const f = sc.floats[i];
-        const t = (now - f.at) / 1200;
+        const t = (now - f.at) / FLOAT.ms;
         ctx.globalAlpha = 1 - t;
-        ctx.font = '22px Chewy, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.lineWidth = 4;
-        ctx.strokeStyle = INK;
-        ctx.strokeText(f.text, f.x, f.y - t * 30);
-        ctx.fillStyle = f.color ?? '#ff5d73';
-        ctx.fillText(f.text, f.x, f.y - t * 30);
+        strokeWord(ctx, f.text, f.x, f.y - t * FLOAT.rise, FLOAT.px, FLOAT.ink, f.color ?? FLOAT.color);
         ctx.globalAlpha = 1;
       }
     },

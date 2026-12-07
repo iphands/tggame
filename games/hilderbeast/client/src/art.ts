@@ -361,23 +361,42 @@ function wallRows(c: Ctx, map: GameMap, r0: number, r1: number, x0: number, x1: 
   }
 }
 
-/** Goo: a sticky green pool that slows a Cousin down. */
-function drawGoo(c: Ctx, x: number, y: number, col: number, r: number, now: number): void {
+/** The colour of the blobs that drift about in a pool of goo. */
+export const GOO_BLOB = '#8fd94a';
+
+/** The pool itself, in the square whose corner is `(x, y)`. */
+export function gooPool(c: Ctx, x: number, y: number): void {
   c.fillStyle = '#4f8f2f';
   c.beginPath();
   c.roundRect(x + 1, y + 1, TILE - 2, TILE - 2, 9);
   c.fill();
-  c.fillStyle = '#8fd94a';
+}
+
+/** Blob `i` (of three) of the goo in square `(col, r)`: `out` is filled with where it is from the square's corner, and how big. */
+export function gooBlob(i: number, col: number, r: number, now: number, out: number[]): number[] {
+  const a = now / 700 + col * 2.1 + r * 1.3 + i * 2.2;
+  out[0] = TILE / 2 + Math.cos(a) * 9;
+  out[1] = TILE / 2 + Math.sin(a * 1.3) * 9;
+  out[2] = 3 + ((i + col + r) % 3);
+  return out;
+}
+
+const blob = [0, 0, 0];
+
+/** Goo: a sticky green pool that slows a Cousin down. */
+function drawGoo(c: Ctx, x: number, y: number, col: number, r: number, now: number): void {
+  gooPool(c, x, y);
+  c.fillStyle = GOO_BLOB;
   for (let i = 0; i < 3; i++) {
-    const a = now / 700 + col * 2.1 + r * 1.3 + i * 2.2;
+    gooBlob(i, col, r, now, blob);
     c.beginPath();
-    c.arc(x + TILE / 2 + Math.cos(a) * 9, y + TILE / 2 + Math.sin(a * 1.3) * 9, 3 + ((i + col + r) % 3), 0, Math.PI * 2);
+    c.arc(x + blob[0], y + blob[1], blob[2], 0, Math.PI * 2);
     c.fill();
   }
 }
 
 /** Spikes: holes in a plate when down, an amber plate when about to rise, steel points when up. */
-function drawSpikes(c: Ctx, x: number, y: number, state: number): void {
+export function drawSpikes(c: Ctx, x: number, y: number, state: number): void {
   c.fillStyle = state === SPIKES_WARN ? '#b9772a' : '#3b3a44';
   c.strokeStyle = INK;
   c.lineWidth = 2;
@@ -407,7 +426,7 @@ function drawSpikes(c: Ctx, x: number, y: number, state: number): void {
 }
 
 /** A creaky board: a pale, cracked plank. Easy to miss in a hurry. */
-function drawCreak(c: Ctx, x: number, y: number): void {
+export function drawCreak(c: Ctx, x: number, y: number): void {
   c.fillStyle = 'rgba(244,236,216,0.2)';
   c.fillRect(x + 2, y + 6, TILE - 4, TILE - 12);
   c.strokeStyle = 'rgba(18,15,28,0.65)';
@@ -456,68 +475,68 @@ export function mapPicture(map: GameMap, px: number): HTMLCanvasElement {
   return pic;
 }
 
-function shadow(c: Ctx, x: number, y: number, r: number): void {
+/** How big a Cousin (and a ghost) is drawn, and a Beast: the `r` their parts are sized by. */
+export const COUSIN_R = BODY_R * 1.15;
+export const BEAST_R = BODY_R * 1.45;
+
+/** The shadow under a body `r` big standing at `(x, y)`. */
+export function shadow(c: Ctx, x: number, y: number, r: number): void {
   c.fillStyle = 'rgba(0,0,0,0.3)';
   c.beginPath();
   c.ellipse(x, y + r * 0.85, r * 0.9, r * 0.35, 0, 0, Math.PI * 2);
   c.fill();
 }
 
-function eyes(c: Ctx, r: number, lx: number, ly: number, white: string, pupil: string, slit: boolean): void {
-  for (const side of [-1, 1]) {
-    const ex = side * r * 0.38 + lx * r * 0.14;
-    const ey = -r * 0.12 + ly * r * 0.14;
-    c.fillStyle = white;
-    c.strokeStyle = INK;
-    c.lineWidth = 1.5;
-    c.beginPath();
-    c.arc(ex, ey, r * 0.27, 0, Math.PI * 2);
-    c.fill();
-    c.stroke();
-    c.fillStyle = pupil;
-    c.beginPath();
-    if (slit) c.ellipse(ex + lx * r * 0.1, ey + ly * r * 0.1, r * 0.07, r * 0.19, 0, 0, Math.PI * 2);
-    else c.arc(ex + lx * r * 0.12, ey + ly * r * 0.12, r * 0.12, 0, Math.PI * 2);
-    c.fill();
-  }
+/** Where a Cousin's eye is from the middle of it (`side` -1 or 1), looking the way `(lx, ly)` points. Its pupil is `r * 0.12` further that way. */
+export const eyeX = (r: number, side: number, lx: number): number => side * r * 0.38 + lx * r * 0.14;
+export const eyeY = (r: number, ly: number): number => -r * 0.12 + ly * r * 0.14;
+
+/** The white of an eye at `(x, y)`. */
+export function eyeWhite(c: Ctx, x: number, y: number, r: number): void {
+  c.fillStyle = '#fff';
+  c.strokeStyle = INK;
+  c.lineWidth = 1.5;
+  c.beginPath();
+  c.arc(x, y, r * 0.27, 0, Math.PI * 2);
+  c.fill();
+  c.stroke();
+}
+
+/** And its pupil. */
+export function eyePupil(c: Ctx, x: number, y: number, r: number): void {
+  c.fillStyle = INK;
+  c.beginPath();
+  c.arc(x, y, r * 0.12, 0, Math.PI * 2);
+  c.fill();
 }
 
 /**
- * A Cousin: a round little person in a knitted jumper and a bobble hat. `facing` in radians, `t` in ms.
- * `walk` is how far it has walked, in world units, while it is on the move (it hops along, and
- * squashes as it lands), and -1 when it stands still or should not bounce.
+ * How a Cousin stands this frame: where its middle is drawn (it bobs at a crank, hops when hurt
+ * and as it walks, shivers when a Beast is near), and when it is hopping along, how squashed it
+ * is about its feet and how far it leans.
  */
-export function drawCousin(c: Ctx, x: number, y: number, color: string, facing: number, flags: number, t: number, walk = -1): void {
-  const r = BODY_R * 1.15;
-  const lx = Math.cos(facing);
-  const ly = Math.sin(facing);
+export type Pose = { x: number; y: number; hop: boolean; squash: number; lean: number };
+const pose: Pose = { x: 0, y: 0, hop: false, squash: 1, lean: 0 };
+
+/** The pose of a Cousin: see `drawCousin` for what goes in. The same object every time: read it before asking again. */
+export function cousinPose(x: number, y: number, facing: number, flags: number, t: number, walk: number): Pose {
   // cranking a chore, or hopping about after the spikes
   const bob = flags & F_WORK ? Math.sin(t / 60) * 1.5 : flags & F_HURT ? -Math.abs(Math.sin(t / 90)) * 4 : 0;
   // a Beast is near: a shiver, quicker and wider the nearer it is. Only the drawing shakes; they are where they are
   const scare = (flags >> F_SCARE_SHIFT) & SCARE_MAX;
   const shiver = scare ? Math.sin(t / (26 - scare * 4) + x) * (0.5 + scare * 0.55) : 0;
-  shadow(c, x, y, r);
-  if (flags & F_BOOST) {
-    c.strokeStyle = 'rgba(255,255,255,0.5)';
-    c.lineWidth = 2;
-    c.beginPath();
-    for (const o of [-0.5, 0, 0.5]) {
-      c.moveTo(x - lx * r * 1.2 - ly * r * o, y - ly * r * 1.2 + lx * r * o);
-      c.lineTo(x - lx * r * 2.1 - ly * r * o, y - ly * r * 2.1 + lx * r * o);
-    }
-    c.stroke();
-  }
-  c.save();
   const hopping = walk >= 0 && !(flags & (F_WORK | F_HURT));
-  c.translate(x + shiver, y + bob + (scare ? Math.cos(t / 19 + y) * scare * 0.25 : 0) - (hopping ? Math.abs(Math.sin(walk * 0.2)) * 3.5 : 0));
-  if (hopping) {
-    // squashed about its feet, not its middle
-    const squash = 1 + Math.cos(walk * 0.4) * 0.07;
-    c.translate(0, r);
-    c.scale(squash, 1 / squash);
-    c.rotate(lx * 0.09);
-    c.translate(0, -r);
-  }
+  pose.x = x + shiver;
+  pose.y = y + bob + (scare ? Math.cos(t / 19 + y) * scare * 0.25 : 0) - (hopping ? Math.abs(Math.sin(walk * 0.2)) * 3.5 : 0);
+  pose.hop = hopping;
+  // squashed about its feet, not its middle
+  pose.squash = hopping ? 1 + Math.cos(walk * 0.4) * 0.07 : 1;
+  pose.lean = Math.cos(facing) * 0.09;
+  return pose;
+}
+
+/** A Cousin's body about its own middle: the round of it, its jumper's stripes, its bobble hat. */
+export function cousinTorso(c: Ctx, r: number, color: string): void {
   c.fillStyle = color;
   c.strokeStyle = INK;
   c.lineWidth = 2.5;
@@ -552,25 +571,77 @@ export function drawCousin(c: Ctx, x: number, y: number, color: string, facing: 
   c.fillStyle = color;
   c.fill();
   c.stroke();
-  eyes(c, r, lx, ly, '#fff', INK, false);
+}
+
+/** The wobbly little mouth of a frightened Cousin. */
+export function cousinMouth(c: Ctx, r: number): void {
+  c.strokeStyle = INK;
+  c.lineWidth = 1.6;
+  c.beginPath();
+  c.moveTo(-r * 0.28, r * 0.42);
+  for (let i = 1; i <= 4; i++) c.lineTo(-r * 0.28 + i * r * 0.14, r * 0.42 + (i % 2 ? -1 : 1) * r * 0.07);
+  c.stroke();
+}
+
+/** Where bead of sweat `i` (0 or 1) is from the middle of a Cousin: one each side, falling. */
+export const sweatX = (r: number, i: number): number => (i ? -1 : 1) * r * 0.95;
+export const sweatY = (r: number, i: number, t: number): number => -r * 0.5 + ((t / 500 + i * 0.5) % 1) * r * 0.7;
+
+/** A bead of sweat at `(x, y)`. */
+export function sweatDrop(c: Ctx, x: number, y: number, r: number): void {
+  c.fillStyle = '#9fdcff';
+  c.strokeStyle = INK;
+  c.lineWidth = 1.6;
+  c.beginPath();
+  c.ellipse(x, y, r * 0.09, r * 0.15, 0, 0, Math.PI * 2);
+  c.fill();
+  c.stroke();
+}
+
+/**
+ * A Cousin: a round little person in a knitted jumper and a bobble hat. `facing` in radians, `t` in ms.
+ * `walk` is how far it has walked, in world units, while it is on the move (it hops along, and
+ * squashes as it lands), and -1 when it stands still or should not bounce.
+ *
+ * It is made of parts (`cousinTorso`, `eyeWhite`, `eyePupil`, `cousinMouth`, `sweatDrop`) put
+ * where `cousinPose` says: the GPU's drawing bakes each part once and puts them the same way.
+ */
+export function drawCousin(c: Ctx, x: number, y: number, color: string, facing: number, flags: number, t: number, walk = -1): void {
+  const r = COUSIN_R;
+  const lx = Math.cos(facing);
+  const ly = Math.sin(facing);
+  const scare = (flags >> F_SCARE_SHIFT) & SCARE_MAX;
+  shadow(c, x, y, r);
+  if (flags & F_BOOST) {
+    c.strokeStyle = 'rgba(255,255,255,0.5)';
+    c.lineWidth = 2;
+    c.beginPath();
+    for (const o of [-0.5, 0, 0.5]) {
+      c.moveTo(x - lx * r * 1.2 - ly * r * o, y - ly * r * 1.2 + lx * r * o);
+      c.lineTo(x - lx * r * 2.1 - ly * r * o, y - ly * r * 2.1 + lx * r * o);
+    }
+    c.stroke();
+  }
+  c.save();
+  const p = cousinPose(x, y, facing, flags, t, walk);
+  c.translate(p.x, p.y);
+  if (p.hop) {
+    c.translate(0, r);
+    c.scale(p.squash, 1 / p.squash);
+    c.rotate(p.lean);
+    c.translate(0, -r);
+  }
+  cousinTorso(c, r, color);
+  for (const side of [-1, 1]) {
+    const ex = eyeX(r, side, lx);
+    const ey = eyeY(r, ly);
+    eyeWhite(c, ex, ey, r);
+    eyePupil(c, ex + lx * r * 0.12, ey + ly * r * 0.12, r);
+  }
   if (scare) {
     // a wobbly little mouth, and from the second fright on, beads of sweat
-    c.strokeStyle = INK;
-    c.lineWidth = 1.6;
-    c.beginPath();
-    c.moveTo(-r * 0.28, r * 0.42);
-    for (let i = 1; i <= 4; i++) c.lineTo(-r * 0.28 + i * r * 0.14, r * 0.42 + (i % 2 ? -1 : 1) * r * 0.07);
-    c.stroke();
-    if (scare >= 2) {
-      c.fillStyle = '#9fdcff';
-      for (let i = 0; i < scare - 1; i++) {
-        const fall = ((t / 500 + i * 0.5) % 1) * r * 0.7;
-        c.beginPath();
-        c.ellipse((i ? -1 : 1) * r * 0.95, -r * 0.5 + fall, r * 0.09, r * 0.15, 0, 0, Math.PI * 2);
-        c.fill();
-        c.stroke();
-      }
-    }
+    cousinMouth(c, r);
+    for (let i = 0; i < scare - 1; i++) sweatDrop(c, sweatX(r, i), sweatY(r, i, t), r);
   }
   c.restore();
 }
@@ -584,31 +655,52 @@ const FEET_Y = (HILDER_BOX.feet - HILDER_BOX.y) / HILDER_BOX.h;
 /** How far below the middle of her body her feet stand: on her shadow. */
 const FEET_AT = 22;
 
-/** A Hilder Beast: Hilder herself (`hilder.ts`), in her bikini shirt, the bikini in her player's colour. */
-export function drawBeast(c: Ctx, x: number, y: number, color: string, facing: number, flags: number, t: number): void {
-  const r = BODY_R * 1.45;
+/** Hilder's picture, from her feet: how big it is drawn and where its top left goes; and how far below the middle of her body her feet stand. */
+export const HILDER_AT = { x: -HILDER_W * MID_X, y: -HILDER_H * FEET_Y, w: HILDER_W, h: HILDER_H, feet: FEET_AT };
+
+/** How far a Beast leans (radians): the way she is going, and a waddle. */
+export const beastTilt = (facing: number, t: number): number => Math.cos(facing) * 0.1 + Math.sin(t / 160) * 0.05;
+
+/** The streaks behind a Beast at a boost or a dash: `each` is called with the two ends of every one. */
+export function beastStreaks(x: number, y: number, facing: number, each: (x0: number, y0: number, x1: number, y1: number) => void): void {
+  const r = BEAST_R;
   const lx = Math.cos(facing);
   const ly = Math.sin(facing);
+  for (const o of [-0.7, -0.25, 0.25, 0.7]) each(x - lx * r * 1.1 - ly * r * o, y - ly * r * 1.1 + lx * r * o, x - lx * r * 2.4 - ly * r * o, y - ly * r * 2.4 + lx * r * o);
+}
+
+/** Their colour: red at a dash, violet at a boost. And how wide they are. */
+export const beastStreakColor = (flags: number): string => (flags & F_DASH ? 'rgba(255,93,115,0.75)' : 'rgba(179,136,255,0.6)');
+export const BEAST_STREAK_W = 3;
+
+/** Hilder's picture, standing with her feet at the origin. False (and nothing drawn) until it has loaded. */
+export function hilderPicture(c: Ctx, color: string, angry: boolean): boolean {
+  const img = hilderSprite(color, angry);
+  if (img) c.drawImage(img, HILDER_AT.x, HILDER_AT.y, HILDER_AT.w, HILDER_AT.h);
+  return !!img;
+}
+
+/** A Hilder Beast: Hilder herself (`hilder.ts`), in her bikini shirt, the bikini in her player's colour. */
+export function drawBeast(c: Ctx, x: number, y: number, color: string, facing: number, flags: number, t: number): void {
+  const r = BEAST_R;
   shadow(c, x, y + 8, r);
   if (flags & (F_BOOST | F_DASH)) {
-    c.strokeStyle = flags & F_DASH ? 'rgba(255,93,115,0.75)' : 'rgba(179,136,255,0.6)';
-    c.lineWidth = 3;
+    c.strokeStyle = beastStreakColor(flags);
+    c.lineWidth = BEAST_STREAK_W;
     c.beginPath();
-    for (const o of [-0.7, -0.25, 0.25, 0.7]) {
-      c.moveTo(x - lx * r * 1.1 - ly * r * o, y - ly * r * 1.1 + lx * r * o);
-      c.lineTo(x - lx * r * 2.4 - ly * r * o, y - ly * r * 2.4 + lx * r * o);
-    }
+    beastStreaks(x, y, facing, (x0, y0, x1, y1) => {
+      c.moveTo(x0, y0);
+      c.lineTo(x1, y1);
+    });
     c.stroke();
   }
   c.save();
   // standing on her feet: leaning the way she is going, a waddle, and bigger in a dash
   c.translate(x, y + FEET_AT);
-  c.rotate(lx * 0.1 + Math.sin(t / 160) * 0.05);
+  c.rotate(beastTilt(facing, t));
   if (flags & F_DASH) c.scale(1.12, 1.12);
   if (flags & (F_HELD | F_CONVERT)) c.globalAlpha = 0.75;
-  const img = hilderSprite(color, (flags & (F_BOOST | F_DASH)) !== 0);
-  if (img) c.drawImage(img, -HILDER_W * MID_X, -HILDER_H * FEET_Y, HILDER_W, HILDER_H);
-  else {
+  if (!hilderPicture(c, color, (flags & (F_BOOST | F_DASH)) !== 0)) {
     // the frame or two before her picture is ready
     c.fillStyle = '#b9a3c9';
     c.strokeStyle = INK;
@@ -621,14 +713,13 @@ export function drawBeast(c: Ctx, x: number, y: number, color: string, facing: n
   c.restore();
 }
 
-/** A caught Cousin's ghost: a pale sheet with a wavy hem, still wearing its bobble in the player's colour. */
-export function drawGhost(c: Ctx, x: number, y: number, color: string, facing: number, t: number): void {
-  const r = BODY_R * 1.15;
-  const lx = Math.cos(facing);
-  const ly = Math.sin(facing);
-  c.save();
-  c.translate(x, y + Math.sin(t / 420 + x) * 2.5);
-  c.globalAlpha = 0.72;
+/** How much of a ghost is there: every part of it is drawn this faint. */
+export const GHOST_ALPHA = 0.72;
+/** How far a ghost at `x` has drifted up or down. */
+export const ghostBob = (x: number, t: number): number => Math.sin(t / 420 + x) * 2.5;
+
+/** A ghost's sheet about its middle, its hem rippling with `t`. */
+export function ghostSheet(c: Ctx, r: number, t: number): void {
   c.fillStyle = '#eef0ff';
   c.strokeStyle = INK;
   c.lineWidth = 2.5;
@@ -643,34 +734,77 @@ export function drawGhost(c: Ctx, x: number, y: number, color: string, facing: n
   c.closePath();
   c.fill();
   c.stroke();
+}
+
+/** The bobble it still wears, in its player's colour. */
+export function ghostBobble(c: Ctx, r: number, color: string): void {
   c.fillStyle = color;
+  c.strokeStyle = INK;
+  c.lineWidth = 2.5;
   c.beginPath();
   c.arc(0, -r * 1.2, r * 0.24, 0, Math.PI * 2);
   c.fill();
   c.stroke();
+}
+
+/** Where a ghost's eye (`side` -1 or 1) and its mouth are from its middle, looking the way `(lx, ly)` points. */
+export const ghostEyeX = (r: number, side: number, lx: number): number => side * r * 0.36 + lx * r * 0.15;
+export const ghostEyeY = (r: number, ly: number): number => -r * 0.15 + ly * r * 0.15;
+export const ghostMouthX = (r: number, lx: number): number => lx * r * 0.15;
+export const ghostMouthY = (r: number, ly: number): number => r * 0.3 + ly * r * 0.1;
+
+/** A ghost's eye at `(x, y)`: a dark hole. */
+export function ghostEye(c: Ctx, x: number, y: number, r: number): void {
   c.fillStyle = INK;
-  for (const side of [-1, 1]) {
-    c.beginPath();
-    c.ellipse(side * r * 0.36 + lx * r * 0.15, -r * 0.15 + ly * r * 0.15, r * 0.14, r * 0.22, 0, 0, Math.PI * 2);
-    c.fill();
-  }
   c.beginPath();
-  c.ellipse(lx * r * 0.15, r * 0.3 + ly * r * 0.1, r * 0.13, r * 0.17, 0, 0, Math.PI * 2);
+  c.ellipse(x, y, r * 0.14, r * 0.22, 0, 0, Math.PI * 2);
   c.fill();
+}
+
+/** And its mouth. */
+export function ghostMouth(c: Ctx, x: number, y: number, r: number): void {
+  c.fillStyle = INK;
+  c.beginPath();
+  c.ellipse(x, y, r * 0.13, r * 0.17, 0, 0, Math.PI * 2);
+  c.fill();
+}
+
+/** A caught Cousin's ghost: a pale sheet with a wavy hem, still wearing its bobble in the player's colour. */
+export function drawGhost(c: Ctx, x: number, y: number, color: string, facing: number, t: number): void {
+  const r = COUSIN_R;
+  const lx = Math.cos(facing);
+  const ly = Math.sin(facing);
+  c.save();
+  c.translate(x, y + ghostBob(x, t));
+  c.globalAlpha = GHOST_ALPHA;
+  ghostSheet(c, r, t);
+  ghostBobble(c, r, color);
+  for (const side of [-1, 1]) ghostEye(c, ghostEyeX(r, side, lx), ghostEyeY(r, ly), r);
+  ghostMouth(c, ghostMouthX(r, lx), ghostMouthY(r, ly), r);
   c.restore();
 }
 
-/** Whichever the flags say this body is. A Cousin turning into a Beast flickers between the two. */
-export function drawBody(c: Ctx, x: number, y: number, color: string, facing: number, flags: number, t: number, walk = -1): void {
-  if (flags & F_GHOST) return drawGhost(c, x, y, color, facing, t);
+/** Which of the three a body is drawn as this frame. A Cousin turning into a Beast flickers between the two. */
+export function bodyKind(flags: number, t: number): 'ghost' | 'beast' | 'cousin' {
+  if (flags & F_GHOST) return 'ghost';
   const turning = flags & F_CONVERT && Math.floor(t / 110) % 2 === 0;
-  if (flags & F_BEAST && !turning) drawBeast(c, x, y, color, facing, flags, t);
+  return flags & F_BEAST && !turning ? 'beast' : 'cousin';
+}
+
+/** Whichever the flags say this body is. */
+export function drawBody(c: Ctx, x: number, y: number, color: string, facing: number, flags: number, t: number, walk = -1): void {
+  const kind = bodyKind(flags, t);
+  if (kind === 'ghost') drawGhost(c, x, y, color, facing, t);
+  else if (kind === 'beast') drawBeast(c, x, y, color, facing, flags, t);
   else drawCousin(c, x, y, color, facing, flags & ~F_BOOST, t, walk);
 }
 
+/** How far a pill at `x` that is there to be had has bobbed. */
+export const pillBob = (x: number, t: number): number => Math.sin(t / 300 + x) * 2;
+
 export function drawPill(c: Ctx, x: number, y: number, t: number, there: boolean): void {
   c.save();
-  c.translate(x, y + (there ? Math.sin(t / 300 + x) * 2 : 0));
+  c.translate(x, y + (there ? pillBob(x, t) : 0));
   c.rotate(-0.5);
   c.globalAlpha = there ? 1 : 0.18;
   c.lineWidth = 2;
@@ -688,31 +822,55 @@ export function drawPill(c: Ctx, x: number, y: number, t: number, there: boolean
   c.restore();
 }
 
+/** The light under a pill: its colour, how far it reaches, and how strong it is this moment. */
+export const PILL_GLOW = '255,210,63';
+export const PILL_GLOW_R = 30;
+export const pillGlowA = (t: number, i: number): number => 0.22 + 0.08 * Math.sin(t / 260 + i);
+
+/** Star `k` (0 or 1) of pill `i` at `(x, y)`: `out` is filled with where it is and how big, as it turns about the pill and twinkles. */
+export function pillStarAt(x: number, y: number, t: number, i: number, k: number, out: number[]): number[] {
+  const a = t / 600 + i * 1.7 + k * Math.PI;
+  out[0] = x + Math.cos(a) * 15;
+  out[1] = y - 3 + Math.sin(a) * 9;
+  out[2] = 2 + (0.5 + 0.5 * Math.sin(t / 170 + i + k * 2)) * 3.5;
+  return out;
+}
+
+/** A four-pointed star `r` big at `(sx, sy)`. */
+export function pillStar(c: Ctx, sx: number, sy: number, r: number): void {
+  c.fillStyle = '#fff6c9';
+  c.beginPath();
+  c.moveTo(sx, sy - r);
+  c.quadraticCurveTo(sx, sy, sx + r, sy);
+  c.quadraticCurveTo(sx, sy, sx, sy + r);
+  c.quadraticCurveTo(sx, sy, sx - r, sy);
+  c.quadraticCurveTo(sx, sy, sx, sy - r);
+  c.fill();
+}
+
+const star = [0, 0, 0];
+
 /** A pill that is there to be had catches the eye: a soft light under it and two stars that turn about it and twinkle. */
 export function drawPillGlow(c: Ctx, x: number, y: number, t: number, i: number): void {
   c.globalCompositeOperation = 'lighter';
-  glow(c, x, y, 30, '255,210,63', 0.22 + 0.08 * Math.sin(t / 260 + i));
+  glow(c, x, y, PILL_GLOW_R, PILL_GLOW, pillGlowA(t, i));
   c.globalCompositeOperation = 'source-over';
-  c.fillStyle = '#fff6c9';
   for (let k = 0; k < 2; k++) {
-    const a = t / 600 + i * 1.7 + k * Math.PI;
-    const sx = x + Math.cos(a) * 15;
-    const sy = y - 3 + Math.sin(a) * 9;
-    const r = 2 + (0.5 + 0.5 * Math.sin(t / 170 + i + k * 2)) * 3.5;
-    c.beginPath();
-    c.moveTo(sx, sy - r);
-    c.quadraticCurveTo(sx, sy, sx + r, sy);
-    c.quadraticCurveTo(sx, sy, sx, sy + r);
-    c.quadraticCurveTo(sx, sy, sx - r, sy);
-    c.quadraticCurveTo(sx, sy, sx, sy - r);
-    c.fill();
+    pillStarAt(x, y, t, i, k, star);
+    pillStar(c, star[0], star[1], star[2]);
   }
 }
 
-/** The lamp a Cousin carries, held out the way it is facing. Only our own is drawn: it is what we see by. */
-export function drawLantern(c: Ctx, x: number, y: number, facing: number, t: number): void {
-  const lx = x + Math.cos(facing) * 15;
-  const ly = y + 7 + Math.sin(facing) * 8;
+/** Where the lamp a Cousin at `(x, y)` carries is: held out the way it is facing. */
+export const lanternX = (x: number, facing: number): number => x + Math.cos(facing) * 15;
+export const lanternY = (y: number, facing: number): number => y + 7 + Math.sin(facing) * 8;
+/** Its light: the colour, how strong, and how far it reaches as it flickers. */
+export const LANTERN_GLOW = '255,200,110';
+export const LANTERN_GLOW_A = 0.55;
+export const lanternGlowR = (t: number): number => 20 + Math.sin(t / 80) * 1.5;
+
+/** The lamp itself, at `(lx, ly)`. */
+export function lanternBody(c: Ctx, lx: number, ly: number): void {
   c.strokeStyle = INK;
   c.lineWidth = 1.8;
   c.fillStyle = '#ffe9a8';
@@ -723,13 +881,20 @@ export function drawLantern(c: Ctx, x: number, y: number, facing: number, t: num
   c.beginPath();
   c.arc(lx, ly - 6, 2.6, Math.PI, 0);
   c.stroke();
+}
+
+/** The lamp a Cousin carries, held out the way it is facing. Only our own is drawn: it is what we see by. */
+export function drawLantern(c: Ctx, x: number, y: number, facing: number, t: number): void {
+  const lx = lanternX(x, facing);
+  const ly = lanternY(y, facing);
+  lanternBody(c, lx, ly);
   c.globalCompositeOperation = 'lighter';
-  glow(c, lx, ly, 20 + Math.sin(t / 80) * 1.5, '255,200,110', 0.55);
+  glow(c, lx, ly, lanternGlowR(t), LANTERN_GLOW, LANTERN_GLOW_A);
   c.globalCompositeOperation = 'source-over';
 }
 
-/** The shadow a body at `(x, y)` throws on the floor, away from a light at `(fromX, fromY)`: longer the further off it stands. */
-export function drawCastShadow(c: Ctx, fromX: number, fromY: number, x: number, y: number, beast: boolean): void {
+/** The four corners (x then y of each, in order round it) of the shadow a body at `(x, y)` throws away from a light at `(fromX, fromY)`: longer the further off it stands. */
+export function castShadowQuad(fromX: number, fromY: number, x: number, y: number, beast: boolean, out: number[]): number[] {
   const dx = x - fromX;
   const dy = y - fromY;
   const d = Math.hypot(dx, dy) || 1;
@@ -738,14 +903,49 @@ export function drawCastShadow(c: Ctx, fromX: number, fromY: number, x: number, 
   const len = (beast ? 62 : 36) * Math.min(1, 0.5 + d / 400);
   const wd = beast ? 15 : 11;
   const by = y + (beast ? 22 : 11);
+  out[0] = x - uy * wd;
+  out[1] = by + ux * wd * 0.6;
+  out[2] = x + ux * len - uy * wd * 1.3;
+  out[3] = by + uy * len + ux * wd * 0.8;
+  out[4] = x + ux * len + uy * wd * 1.3;
+  out[5] = by + uy * len - ux * wd * 0.8;
+  out[6] = x + uy * wd;
+  out[7] = by - ux * wd * 0.6;
+  return out;
+}
+
+const quad = [0, 0, 0, 0, 0, 0, 0, 0];
+
+/** The shadow a body at `(x, y)` throws on the floor, away from a light at `(fromX, fromY)`. */
+export function drawCastShadow(c: Ctx, fromX: number, fromY: number, x: number, y: number, beast: boolean): void {
+  castShadowQuad(fromX, fromY, x, y, beast, quad);
   c.fillStyle = 'rgba(0,0,0,0.3)';
   c.beginPath();
-  c.moveTo(x - uy * wd, by + ux * wd * 0.6);
-  c.lineTo(x + ux * len - uy * wd * 1.3, by + uy * len + ux * wd * 0.8);
-  c.lineTo(x + ux * len + uy * wd * 1.3, by + uy * len - ux * wd * 0.8);
-  c.lineTo(x + uy * wd, by - ux * wd * 0.6);
+  c.moveTo(quad[0], quad[1]);
+  c.lineTo(quad[2], quad[3]);
+  c.lineTo(quad[4], quad[5]);
+  c.lineTo(quad[6], quad[7]);
   c.fill();
 }
+
+/** One of our own side who is out of sight, drawn over the dark at `(x, y)`: a diamond for a Beast, a dot for a Cousin. */
+export function drawMarker(c: Ctx, x: number, y: number, color: string, beast: boolean): void {
+  c.fillStyle = color;
+  c.strokeStyle = INK;
+  c.lineWidth = 2;
+  c.beginPath();
+  if (beast) {
+    c.moveTo(x, y - 9);
+    c.lineTo(x + 9, y);
+    c.lineTo(x, y + 9);
+    c.lineTo(x - 9, y);
+    c.closePath();
+  } else c.arc(x, y, 7, 0, Math.PI * 2);
+  c.fill();
+  c.stroke();
+}
+/** How faint a marker and its name are. */
+export const MARKER_ALPHA = 0.8;
 
 /** A pair of Beast doors shares a colour and a number: red 1, blue 2, green 3. Go in one, come out of its twin. */
 export const PORTAL_COLORS = [
@@ -790,11 +990,13 @@ export function drawPortal(c: Ctx, x: number, y: number, t: number, flare: numbe
   c.restore();
 }
 
-/** A chore: a crank on a box, with a ring that fills as it is worked. `progress` 0 to 100. */
-export function drawTask(c: Ctx, x: number, y: number, progress: number, t: number, busy: boolean): void {
-  const done = progress >= 100;
-  c.save();
-  c.translate(x, y);
+/** How far round a chore's crank is: turning while somebody works it. */
+export const taskAngle = (t: number, busy: boolean): number => (busy ? t / 110 : 0.6);
+/** The ring round a chore that fills as it is worked: how far out, how wide, its colour. */
+export const TASK_RING = { r: 22, w: 5, color: '#ffd23f' };
+
+/** A chore's box about its middle, ticked when it is done. */
+export function taskBox(c: Ctx, done: boolean): void {
   c.lineWidth = 2.5;
   c.strokeStyle = INK;
   c.fillStyle = done ? '#3ddc97' : '#c98b5b';
@@ -810,44 +1012,66 @@ export function drawTask(c: Ctx, x: number, y: number, progress: number, t: numb
     c.lineTo(-2, 6);
     c.lineTo(8, -6);
     c.stroke();
-  } else {
-    const a = busy ? t / 110 : 0.6;
-    c.lineWidth = 3.5;
+  }
+}
+
+/** Its crank, turned to `a`. */
+export function taskHandle(c: Ctx, a: number): void {
+  c.strokeStyle = INK;
+  c.lineWidth = 3.5;
+  c.beginPath();
+  c.moveTo(0, 0);
+  c.lineTo(Math.cos(a) * 9, Math.sin(a) * 9);
+  c.stroke();
+  c.fillStyle = PAPER;
+  c.beginPath();
+  c.arc(Math.cos(a) * 9, Math.sin(a) * 9, 3.5, 0, Math.PI * 2);
+  c.fill();
+  c.stroke();
+}
+
+/** The dark ring the filling one runs in. */
+export function taskTrack(c: Ctx): void {
+  c.strokeStyle = 'rgba(0,0,0,0.45)';
+  c.lineWidth = TASK_RING.w;
+  c.beginPath();
+  c.arc(0, 0, TASK_RING.r, 0, Math.PI * 2);
+  c.stroke();
+}
+
+/** A chore: a crank on a box, with a ring that fills as it is worked. `progress` 0 to 100. */
+export function drawTask(c: Ctx, x: number, y: number, progress: number, t: number, busy: boolean): void {
+  const done = progress >= 100;
+  c.save();
+  c.translate(x, y);
+  taskBox(c, done);
+  if (!done) {
+    taskHandle(c, taskAngle(t, busy));
+    taskTrack(c);
+    c.strokeStyle = TASK_RING.color;
     c.beginPath();
-    c.moveTo(0, 0);
-    c.lineTo(Math.cos(a) * 9, Math.sin(a) * 9);
-    c.stroke();
-    c.fillStyle = PAPER;
-    c.beginPath();
-    c.arc(Math.cos(a) * 9, Math.sin(a) * 9, 3.5, 0, Math.PI * 2);
-    c.fill();
-    c.stroke();
-    c.strokeStyle = 'rgba(0,0,0,0.45)';
-    c.lineWidth = 5;
-    c.beginPath();
-    c.arc(0, 0, 22, 0, Math.PI * 2);
-    c.stroke();
-    c.strokeStyle = '#ffd23f';
-    c.beginPath();
-    c.arc(0, 0, 22, -Math.PI / 2, -Math.PI / 2 + (progress / 100) * Math.PI * 2);
+    c.arc(0, 0, TASK_RING.r, -Math.PI / 2, -Math.PI / 2 + (progress / 100) * Math.PI * 2);
     c.stroke();
   }
   c.restore();
 }
 
-/** A way out: barred until the chores are done, then glowing. */
-export function drawExit(c: Ctx, x: number, y: number, open: boolean, t: number): void {
-  c.save();
-  c.translate(x, y);
-  if (open) {
-    const g = c.createRadialGradient(0, 0, 4, 0, 0, 46);
-    g.addColorStop(0, `rgba(61,220,151,${0.5 + 0.2 * Math.sin(t / 200)})`);
-    g.addColorStop(1, 'rgba(61,220,151,0)');
-    c.fillStyle = g;
-    c.beginPath();
-    c.arc(0, 0, 46, 0, Math.PI * 2);
-    c.fill();
-  }
+/** How strongly an open way out glows this moment. */
+export const exitGlowA = (t: number): number => 0.5 + 0.2 * Math.sin(t / 200);
+
+/** The glow of an open way out, about its middle, `a` strong. */
+export function exitGlow(c: Ctx, a: number): void {
+  const g = c.createRadialGradient(0, 0, 4, 0, 0, 46);
+  g.addColorStop(0, `rgba(61,220,151,${a})`);
+  g.addColorStop(1, 'rgba(61,220,151,0)');
+  c.fillStyle = g;
+  c.beginPath();
+  c.arc(0, 0, 46, 0, Math.PI * 2);
+  c.fill();
+}
+
+/** The door of a way out, about its middle: barred, or open and saying so. */
+export function exitDoor(c: Ctx, open: boolean): void {
   c.lineWidth = 2.5;
   c.strokeStyle = INK;
   c.fillStyle = open ? '#3ddc97' : '#6b5a4a';
@@ -873,5 +1097,13 @@ export function drawExit(c: Ctx, x: number, y: number, open: boolean, t: number)
     c.textBaseline = 'middle';
     c.fillText('EXIT', 0, 4);
   }
+}
+
+/** A way out: barred until the chores are done, then glowing. */
+export function drawExit(c: Ctx, x: number, y: number, open: boolean, t: number): void {
+  c.save();
+  c.translate(x, y);
+  if (open) exitGlow(c, exitGlowA(t));
+  exitDoor(c, open);
   c.restore();
 }

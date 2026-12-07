@@ -37,3 +37,30 @@ export function bakeLabel(text: string, color: string, scale: number, kb: number
   g.fillText(text, (w + pad * 2) / 2, base);
   return { c, base, kb };
 }
+
+/** A word in the game's display hand at `(x, y)` (its baseline, centred): inked round and filled. For the ! and the words that rise. */
+export function strokeWord(c: CanvasRenderingContext2D, text: string, x: number, y: number, px: number, ink: number, color: string): void {
+  c.font = `${px}px Chewy, sans-serif`;
+  c.textAlign = 'center';
+  c.textBaseline = 'alphabetic';
+  c.lineWidth = ink;
+  c.strokeStyle = INK;
+  c.strokeText(text, x, y);
+  c.fillStyle = color;
+  c.fillText(text, x, y);
+}
+
+/** Such a word as a picture, baked `kb` pixels to the world unit: drawn like a `Label`, its top left at `(x - c.width / (2 * kb), y - base)`. */
+export function bakeWord(text: string, px: number, ink: number, color: string, kb: number): Label {
+  const c = document.createElement('canvas');
+  const g = c.getContext('2d')!;
+  g.font = `${px}px Chewy, sans-serif`;
+  const w = g.measureText(text).width;
+  const pad = ink / 2 + 2;
+  const base = pad + px * 1.1;
+  c.width = Math.max(1, Math.ceil((w + pad * 2) * kb));
+  c.height = Math.max(1, Math.ceil((base + px * 0.4 + pad) * kb));
+  g.setTransform(kb, 0, 0, kb, 0, 0);
+  strokeWord(g, text, (w + pad * 2) / 2, base, px, ink, color);
+  return { c, base, kb };
+}

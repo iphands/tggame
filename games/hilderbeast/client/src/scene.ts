@@ -90,3 +90,18 @@ export interface Renderer {
   /** A word about itself for the heartbeat. */
   info(): string;
 }
+
+/** The ! over our head when a Beast comes into sight: the word, how it is written, how far up it stands. */
+export const ALERT = { text: '!', px: 34, ink: 5, color: '#ff5d73', up: 44 };
+/** How big it is `since` (0 to 1) through its time: it pops in and settles, with a tremble. And how much of it is there: it fades at the end. */
+export const alertPop = (since: number): number => 1 + (since < 0.15 ? 1 - since / 0.15 : 0) * 0.8 + Math.sin(since * 30) * 0.04;
+export const alertAlpha = (since: number): number => (since > 0.75 ? (1 - since) * 4 : 1);
+
+/** The words that rise and fade: how they are written, how long they last (ms), how far they rise. */
+export const FLOAT = { px: 22, ink: 4, color: '#ff5d73', ms: 1200, rise: 30 };
+
+/** The rings of a noise: their colour, how strong when new, how wide the line. */
+export const NOISE = { rgb: '255,210,63', a: 0.9, w: 3 };
+/** How many rings a noise `k` loud has, and how far out ring `i` is this moment. */
+export const noiseRings = (k: number): number => Math.min(3, k + 1);
+export const noiseRingR = (now: number, i: number): number => 20 + ((now / 14 + i * 26) % 78);
