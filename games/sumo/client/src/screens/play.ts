@@ -454,7 +454,8 @@ export function playScreen(): Screen {
       if (c === 0) goTimer = window.setTimeout(() => count.replaceChildren(), 850);
       shownCount = c;
     }
-    roundLabel.textContent = `Round ${s.round} · first to ${ROUNDS_TO_WIN}`;
+    const roundText = `Round ${s.round} · first to ${ROUNDS_TO_WIN}`;
+    if (roundLabel.textContent !== roundText) roundLabel.textContent = roundText;
     // who is in it, and who has won what so far; whoever is waiting for a seat rides along as a tiny chip
     if (now - teamAt > 250) {
       teamAt = now;
