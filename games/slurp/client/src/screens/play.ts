@@ -514,7 +514,7 @@ export function playScreen(): Screen {
       clock.classList.toggle('low', low);
       if (low && second > 0 && s.phase === 'play') sfx.tick();
     }
-    left.textContent = live.n === 1 ? 'Last one!' : `${live.n} to go`;
+    setText(left, live.n === 1 ? 'Last one!' : `${live.n} to go`);
 
     // what our hole can eat, and how far off the next size is
     const tiers = s.course?.tiers ?? TIERS.length;
