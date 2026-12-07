@@ -6,7 +6,7 @@ import { lerp } from '@tggame/base/client/interp';
 import { frameGuard } from '@tggame/base/client/frame';
 import { createFpsLine } from '@tggame/base/client/fps';
 import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
-import { pickDrawing } from '@tggame/base/client/gl/pick';
+import { guardDrawing, noGlScreen } from '@tggame/base/client/gl/guard';
 import { createTrace } from '@tggame/base/client/trace';
 import { AIM_LEASH, ARENA, BODY_R, DASH_CD_MS, FLAG_FEATHER, FLAG_GREASE, FLAG_HEAVY, FLAG_OVER, KNOCKBACK_LABEL, PRINT_FADE_MS, PRINT_STEP_UNITS, PUFF_COOLDOWN_MS, PUFF_FADE_MS, PUFF_MIN_SPEED, RING_R, ROUNDS_TO_WIN } from '../../../shared/src/constants';
 import { applyDash, bodyRadius, dashMult, stepBody } from '../../../shared/src/sim';
@@ -17,9 +17,8 @@ import { makeOut, outFrame, type OutInstance } from '../outs';
 import { countdownLeft, live, type LiveEvent } from '../live';
 import { noteEvent, predictBody, type SentEvent } from '../predict';
 import { createGlRenderer } from '../gl/renderer';
-import { createRenderer2d } from '../render2d';
-import { FLOAT_MS, SPARK_MS, type Float, type Renderer, type Scene, type SceneBody, type SceneBumper, type SceneOut, type ScenePower, type Spark } from '../scene';
-import { glWanted, isSeated, player, send, store } from '../store';
+import { FLOAT_MS, SPARK_MS, type Float, type Scene, type SceneBody, type SceneBumper, type SceneOut, type ScenePower, type Spark } from '../scene';
+import { isSeated, player, send, store } from '../store';
 import { pips, type Screen } from './index';
 
 type BodyView = { id: string; x: number; y: number; vx: number; vy: number; r: number; flags: number; fdx: number; fdy: number };
@@ -36,9 +35,10 @@ const EDGE_VIEW = 70;
 const NEXT_ROUND_WAITING = "You're up next — you get a body when the next round starts.";
 
 export function playScreen(): Screen {
-  // the GPU draws the ring where it was asked to and can; everybody else gets the 2D drawing
-  // (`drawing.now` is whichever is drawing: it changes to the 2D one if the GPU lets the page down)
-  const drawing = pickDrawing<Scene, Renderer>(glWanted.on(), () => createGlRenderer(glWanted.force), createRenderer2d);
+  // the GPU draws the ring; a screen without one is told it cannot show the game
+  const made = createGlRenderer();
+  if (!made) return noGlScreen();
+  const renderer = made;
   const team = h('div', { class: 'team' });
   const roundLabel = h('div', { class: 'roundlabel' });
   const alive = h('div', { class: 'alive' });
@@ -61,8 +61,8 @@ export function playScreen(): Screen {
   };
   window.addEventListener('keydown', onKey);
   const hud = h('div', { class: 'hud' }, team, roundLabel, alive, count, effects, dashBtn, watching);
-  const el = h('section', { class: 'screen play' }, drawing.now.canvas, hud);
-  drawing.attach(el);
+  const el = h('section', { class: 'screen play' }, renderer.canvas, hud);
+  const draw = guardDrawing(renderer, el);
 
   const input = createInput(el, { leash: AIM_LEASH });
   const view: AimView = { x: ARENA / 2, y: ARENA / 2, scale: 1, cw: 1, ch: 1 };
@@ -88,7 +88,7 @@ export function playScreen(): Screen {
   const fpsLine = createFpsLine();
   const dynRes = createDynRes();
   /** The heartbeat the log catcher reads while the DEBUG switch is on: frames, pixels, step, line. */
-  const trace = createTrace(() => ({ canvas: `${drawing.now.canvas.width}×${drawing.now.canvas.height} ${drawing.now.info()}`, tier: dynRes.tier() }));
+  const trace = createTrace(() => ({ canvas: `${renderer.canvas.width}×${renderer.canvas.height} ${renderer.info()}`, tier: dynRes.tier() }));
   /** Which of the hands the names and words are written in have arrived: a late one means they are baked again. */
   const hands = (): string => ['Chewy', '"Patrick Hand"'].map((f) => (document.fonts?.check(`16px ${f}`) ? '1' : '0')).join('');
   let handsWere = hands();
@@ -96,7 +96,7 @@ export function playScreen(): Screen {
     const got = hands();
     if (got === handsWere) return;
     handsWere = got;
-    drawing.now.stale();
+    renderer.stale();
   };
   document.fonts?.addEventListener('loadingdone', fontsIn);
   let lastAimAt = 0;
@@ -300,7 +300,7 @@ export function playScreen(): Screen {
   }
 
   /**
-   * This frame as plain facts, for whichever drawing draws it (`scene.ts`). Everything that
+   * This frame as plain facts, for the renderer to draw (`scene.ts`). Everything that
    * changes with a frame happens here and nowhere else: footprints are pressed, a flash fades, a
    * power-up eases to where the server has it, a fall makes its noise, and what has had its time
    * is let go of. A renderer only draws what it is handed.
@@ -441,7 +441,7 @@ export function playScreen(): Screen {
     const ch = el.clientHeight;
     if (!cw || !ch) return;
     const dpr = dynRes.dpr(cw, ch);
-    const canvas = drawing.now.canvas;
+    const canvas = renderer.canvas;
     if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
       canvas.width = Math.round(cw * dpr);
       canvas.height = Math.round(ch * dpr);
@@ -454,8 +454,8 @@ export function playScreen(): Screen {
     view.scale = Math.min(cw, ch) / (2 * (RING_R + EDGE_VIEW));
     bodies = bodiesNow(now);
     steer(now, dt);
-    drawing.draw(scene(now, dt));
-    if (netMeterShown()) setNetExtra('draw', drawing.now.info());
+    draw(scene(now, dt));
+    if (netMeterShown()) setNetExtra('draw', renderer.info());
     labels(now);
   }
   const guarded = frameGuard(frame);

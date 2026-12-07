@@ -1,6 +1,6 @@
 /**
- * The ring drawn by the GPU: the cheap version. The lobby's switch or `?gl=1` asks for it; the 2D
- * drawing (`render2d.ts`) is what everybody else gets, and what this falls back to.
+ * The ring drawn by the GPU, the cheap version: the game's only drawing. A screen with no WebGL is
+ * told it cannot show the game (`base/src/client/gl/guard.ts`).
  *
  * Why: an old engine (a TV's browser) software-paints a 2D canvas the size of the screen and
  * hands it over every frame. Here the screen is WebGL. The ring, the footprints, the sparks and
@@ -8,7 +8,7 @@
  *
  * The bodies, the bumpers, the power-ups and the going-out sequences are not: they are free-form
  * drawing, a new shape every frame, and splitting them into baked parts is a big job. So for now
- * they are still drawn by the very same 2D code, each into a small square of one hidden sheet,
+ * they are drawn by 2D code in `art.ts` (the join page's pictures use it too), each into a small square of one hidden sheet,
  * and the sheet is handed to the GPU once a frame and its squares laid out as quads. The falls
  * go on a half-size picture of the whole screen, and only while somebody is falling. Whether a
  * slow screen can afford that small canvas where it could not afford the big one is what this
@@ -41,18 +41,17 @@ let fallsTex: { tex: WebGLTexture; w: number; h: number } | null = null;
 let watched = false;
 
 /** Can this screen draw with the GPU at all? (Asking makes the page's context, which is then kept.) */
-export function glCan(anyGpu = false): boolean {
-  const st = theStage();
-  return !!st && !st.lost();
+export function glCan(): boolean {
+  return !!theStage();
 }
 
 /** A square of the sheet, and the square of the world that is drawn in it. */
 type Tile = { x: number; y: number; side: number; wx: number; wy: number; half: number };
 
-/** The renderer, or null where WebGL is not to be had: draw in 2D then. `anyGpu` takes a context even from a browser that draws WebGL in software. */
-export function createGlRenderer(anyGpu = false): Renderer | null {
+/** The renderer, or null where WebGL is not to be had. (A context that is away just now is waited for: nothing is drawn until it is back.) */
+export function createGlRenderer(): Renderer | null {
   const got = theStage();
-  if (!got || got.lost()) return null;
+  if (!got) return null;
   const st = got;
   const { gl, canvas } = st;
   if (!watched) {
@@ -125,7 +124,7 @@ export function createGlRenderer(anyGpu = false): Renderer | null {
   }
 
   /**
-   * Draw the bumpers, the power-ups and the bodies on the sheet with the 2D drawing's own code,
+   * Draw the bumpers, the power-ups and the bodies on the sheet with `art.ts`'s 2D code,
    * each in a square of its own, and hand the sheet to the GPU. `k`: pixels to the world unit.
    */
   function drawSheet(k: number): void {
@@ -192,7 +191,6 @@ export function createGlRenderer(anyGpu = false): Renderer | null {
   }
 
   return {
-    kind: 'gl',
     canvas,
     alive: () => st.alive(),
     info: () => `gl max${st.longest} ${calls} draws · sheet ${SHEET}×${sheet.height}`,
@@ -210,7 +208,7 @@ export function createGlRenderer(anyGpu = false): Renderer | null {
       const batch = st.batch;
       st.frame(Math.min(3, Math.ceil(px * 4) / 4), px);
 
-      // the 2D drawing first: both pictures are on the GPU before anything is drawn from them
+      // the 2D painting first: both pictures are on the GPU before anything is drawn from them
       drawSheet(Math.min(SHEET_SHARP, px));
       const fallen = drawFalls(w, h);
 

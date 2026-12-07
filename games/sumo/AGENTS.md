@@ -17,9 +17,8 @@ loop come from `slurp/` and `lightbike/`. Shared code is imported from `@tggame/
 | `server/src/index.ts` | the `serveParty` wiring (own messages, the busy list), the tick loop and `broadcast()` for snapshots |
 | `client/src/live.ts` | the ring as the client knows it, fed by `snap`; not in the store |
 | `client/src/screens/play.ts` | camera, own-body prediction, HUD, the frame loop; `scene()` works out each frame as plain facts and does everything that changes with it |
-| `client/src/scene.ts` | what a frame is (`Scene`) and what draws one (`Renderer`); the numbers both drawings share |
-| `client/src/render2d.ts` | the ring on a 2D canvas: the usual drawing, and the fallback |
-| `client/src/gl/renderer.ts` | the ring drawn by the GPU instead, the cheap version (WebGL 1, on base's `gl/stage.ts`): the lobby's switch or `?gl=1`, remembered. The ring, prints, sparks and words are the GPU's; bodies, bumpers, power-ups and falls are still drawn by the 2D code, into a small hidden sheet handed to the GPU each frame |
+| `client/src/scene.ts` | what a frame is (`Scene`) and what draws one (`Renderer`); the numbers of the drawing |
+| `client/src/gl/renderer.ts` | the ring drawn by the GPU, the cheap version (WebGL 1, on base's `gl/stage.ts`), the only drawing: a screen with no WebGL is told it cannot show the game. The ring, prints, sparks and words are the GPU's; bodies, bumpers, power-ups and falls are painted by `art.ts`'s 2D code into a small hidden sheet handed to the GPU each frame |
 | `client/src/predict.ts` | our body carried forward from a snapshot through the aims and dashes sent since |
 | `client/src/art.ts` | ring, bodies, power-ups and bumpers: all drawn in code |
 | `client/src/outs.ts` | the four ways a body goes out of the ring, and how each one is drawn |
@@ -87,12 +86,12 @@ loop come from `slurp/` and `lightbike/`. Shared code is imported from `@tggame/
   takes the round (`innermost` in `game.ts`), so a round is never left winless.
 - **Tuning lives in `constants.ts`.**
 - **No binary assets.** Art is canvas code, sound is WebAudio, icons are generated.
-- **Two drawings, one look.** `scene()` in `play.ts` is the only place a frame changes anything
-  (footprints pressed, a flash fading, the noise of a fall); a `Renderer` only draws the `Scene`
-  it is handed. The ring's numbers are `arenaLook` in `art.ts`, and both `render2d.ts` and
-  `gl/renderer.ts` go by them. The GPU's drawing calls `drawBody`, `drawBumper`, `drawPower` and
-  the falls themselves, so a change to those shows in both; if the bodies are ever split into
-  baked parts, each part and where it goes must live in `art.ts` for both to use.
+- **One drawing, its looks in `art.ts`.** `scene()` in `play.ts` is the only place a frame
+  changes anything (footprints pressed, a flash fading, the noise of a fall); the `Renderer` only
+  draws the `Scene` it is handed. The ring's numbers are `arenaLook` in `art.ts`, and
+  `gl/renderer.ts` goes by them. It calls `drawBody`, `drawBumper`, `drawPower` and the falls
+  for its sheet, and the join page calls the same; if the bodies are ever split into baked parts,
+  each part and where it goes must live in `art.ts`.
 
 ## Adding a client → server message
 
@@ -124,9 +123,9 @@ node scripts/lagcheck.mjs 'http://localhost:18099/?lag=125&jitter=20&stall=300' 
 ```
 
 It steers a body among bots and fails when the body was put back more than six times a minute.
-A change to how anything looks is checked in both drawings: `GL=1` in front plays the WebGL one (and
-fails if the page drew in 2D after all), `SHOT=file.png` takes a picture of either. On a real
-screen the heartbeat (DEBUG on) says `gl` or `2d`, the draw calls and how big the sheet is.
+Its headless Chrome has a GPU in software, and the run fails if the page said it could not draw;
+`SHOT=file.png` takes a picture. On a real screen the heartbeat (DEBUG on) says the draw calls and
+how big the sheet is.
 
 Restart the server between runs. `KNOCKBACK=middle node scripts/lagcheck.mjs …` picks the host's
 rule in the lobby first, so a knockback mode can be judged on the slow line too.

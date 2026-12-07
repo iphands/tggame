@@ -1,11 +1,10 @@
 /**
  * What a frame of the ring is, as plain facts, and what draws one. `scene()` in `screens/play.ts`
  * does everything that changes with a frame (footprints pressed, a flash fading, the noise of a
- * fall, a spark forgotten); a `Renderer` only draws what it is handed. There are two: the 2D
- * canvas (`render2d.ts`) and the GPU (`gl/renderer.ts`). What both need to agree on lives here and
- * in `art.ts`.
+ * fall, a spark forgotten); the `Renderer` (`gl/renderer.ts`, on the GPU) only
+ * draws what it is handed. Its numbers live here and in `art.ts`.
  */
-import type { Drawing } from '@tggame/base/client/gl/pick';
+import type { Drawing } from '@tggame/base/client/gl/guard';
 import type { Hand } from '@tggame/base/client/label';
 import { INK, SUN, type Print, type Puff } from './art';
 import type { AimView } from './input';

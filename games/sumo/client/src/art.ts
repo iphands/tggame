@@ -1,14 +1,14 @@
 /** All the art, drawn in code: the ring, the bodies and the power-ups. */
-import { ARENA, FLAG_FEATHER, FLAG_GREASE, FLAG_HEAVY, FLAG_OVER, MIN_RING_R, PRINT_FADE_MS, PUFF_FADE_MS, RING_R } from '../../shared/src/constants';
+import { ARENA, FLAG_FEATHER, FLAG_GREASE, FLAG_HEAVY, FLAG_OVER, MIN_RING_R, RING_R } from '../../shared/src/constants';
 
 export const INK = '#1f2440';
 export const PAPER = '#fff6e8';
 export const SUN = '#ffd23f';
 export const EARTH = '#8f4a2a';
-export const CLAY_HI = '#eec48d';
-export const CLAY_LO = '#d3a468';
-export const STRAW = '#c98b4a';
-export const HOT = '#e04a2f';
+const CLAY_HI = '#eec48d';
+const CLAY_LO = '#d3a468';
+const STRAW = '#c98b4a';
+const HOT = '#e04a2f';
 export const POWER_NAMES = ['Heavy', 'Grease', 'Overcharge', 'Feather'];
 
 /** `hex` darkened (k < 1) or lightened (k > 1). */
@@ -26,12 +26,12 @@ function mix(a: string, b: string, t: number): string {
 }
 
 /** How far the ring has closed in, 0 at the start to 1 at the smallest. */
-export const ringHeat = (ringR: number): number => Math.min(1, Math.max(0, (RING_R - ringR) / (RING_R - MIN_RING_R)));
+const ringHeat = (ringR: number): number => Math.min(1, Math.max(0, (RING_R - ringR) / (RING_R - MIN_RING_R)));
 
 /**
  * The ring this frame, as numbers: everything about it scales with `band` (a trim of fixed width
  * would swamp a ring that has closed right in), the rim glows hotter as it closes, and once it has
- * started to a dashed warning circles it. Both drawings go by these.
+ * started to a dashed warning circles it.
  */
 export function arenaLook(now: number, ringR: number) {
   const heat = ringHeat(ringR);
@@ -56,63 +56,6 @@ export function clayFill(ctx: CanvasRenderingContext2D, r: number): CanvasGradie
   return g;
 }
 
-/**
- * The ground, the straw rim and the clay: everything outside the ring is packed earth, and once
- * the ring starts to close the rim glows hotter and a dashed warning circles it.
- */
-export function drawArena(ctx: CanvasRenderingContext2D, now: number, ringR: number, x0: number, y0: number, x1: number, y1: number): void {
-  const a = arenaLook(now, ringR);
-  const { cx, cy } = a;
-
-  ctx.fillStyle = EARTH;
-  ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
-
-  // a shadow under the whole ring
-  ctx.beginPath();
-  ctx.arc(cx + a.shadow.dx, cy + a.shadow.dy, a.shadow.r, 0, Math.PI * 2);
-  ctx.fillStyle = a.shadow.color;
-  ctx.fill();
-
-  // the straw rim, glowing as the ring closes
-  ctx.beginPath();
-  ctx.arc(cx, cy, a.rim.r, 0, Math.PI * 2);
-  ctx.fillStyle = a.rim.color;
-  ctx.fill();
-  ctx.lineWidth = a.rim.line;
-  ctx.strokeStyle = INK;
-  ctx.stroke();
-
-  // the clay
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.beginPath();
-  ctx.arc(0, 0, a.clay.r, 0, Math.PI * 2);
-  ctx.fillStyle = clayFill(ctx, a.clay.r);
-  ctx.fill();
-  ctx.restore();
-  ctx.beginPath();
-  ctx.arc(cx, cy, a.clay.r, 0, Math.PI * 2);
-  ctx.lineWidth = a.clay.line;
-  ctx.strokeStyle = INK;
-  ctx.stroke();
-
-  // the starting lines
-  ctx.fillStyle = a.lines.color;
-  for (const y of a.lines.y) ctx.fillRect(cx + a.lines.x, cy + y, a.lines.w, a.lines.h);
-
-  // the closing warning
-  if (a.warn) {
-    ctx.beginPath();
-    ctx.arc(cx, cy, a.warn.r, 0, Math.PI * 2);
-    ctx.lineWidth = a.warn.w;
-    ctx.strokeStyle = a.warn.color;
-    ctx.setLineDash([a.warn.dash, a.warn.gap]);
-    ctx.lineDashOffset = a.warn.offset;
-    ctx.stroke();
-    ctx.setLineDash([]);
-  }
-}
-
 /** A footprint's two half-widths and colour, how strong it starts; and the same for a puff of dust, which also rises and swells as it fades. */
 export const PRINT_LOOK = { rx: 13, ry: 7, color: shade(CLAY_LO, 0.72), alpha: 0.5 };
 export const PUFF_LOOK = { color: PAPER, alpha: 0.55, rise: 22, swell: 1.6 };
@@ -120,36 +63,6 @@ export const PUFF_LOOK = { color: PAPER, alpha: 0.55, rise: 22, swell: 1.6 };
 /** One footprint pressed into the clay, and one dust puff: where, and when it was stamped. */
 export type Print = { x: number; y: number; at: number };
 export type Puff = { x: number; y: number; at: number; r: number };
-
-/**
- * The clay memory: footprints fading under whoever walked, and dust puffing off a hard drive.
- * Atmosphere for every body — it marks no one and names no one.
- */
-export function drawPrints(ctx: CanvasRenderingContext2D, prints: Print[], puffs: Puff[], now: number): void {
-  const PI2 = Math.PI * 2;
-  for (const p of prints) {
-    const t = (now - p.at) / PRINT_FADE_MS;
-    if (t >= 1) continue;
-    ctx.save();
-    ctx.globalAlpha = (1 - t) * PRINT_LOOK.alpha;
-    ctx.beginPath();
-    ctx.ellipse(p.x, p.y, PRINT_LOOK.rx, PRINT_LOOK.ry, 0, 0, PI2);
-    ctx.fillStyle = PRINT_LOOK.color;
-    ctx.fill();
-    ctx.restore();
-  }
-  for (const p of puffs) {
-    const t = (now - p.at) / PUFF_FADE_MS;
-    if (t >= 1) continue;
-    ctx.save();
-    ctx.globalAlpha = (1 - t) * PUFF_LOOK.alpha;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y - t * PUFF_LOOK.rise, p.r * (1 + t * PUFF_LOOK.swell), 0, PI2);
-    ctx.fillStyle = PUFF_LOOK.color;
-    ctx.fill();
-    ctx.restore();
-  }
-}
 
 /** The pear silhouette in unit terms of `r`: narrow shoulders over wide hips. */
 function pearPath(ctx: CanvasRenderingContext2D, r: number): void {
@@ -166,7 +79,7 @@ function pearPath(ctx: CanvasRenderingContext2D, r: number): void {
 export type OutFace = 'calm' | 'stern' | 'wow' | 'shock' | 'dizzy' | 'ko' | 'bye' | 'serene';
 
 /** What an out-of-bounds animation wants doing to the body beyond where it is and which way it looks. */
-export type BodyPose = {
+type BodyPose = {
   rot?: number;
   sx?: number;
   sy?: number;
