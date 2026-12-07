@@ -36,9 +36,10 @@ import { SPIKES_UP, T_GOO, T_SPIKE, kindAt, roomAt, spikesAt } from '../../../sh
 import { MAPS } from '../../../shared/src/maps';
 import { rayDist, sees } from '../../../shared/src/sim';
 import type { Fx } from '../../../shared/src/types';
-import { INK, NIGHT, PORTAL_COLORS, drawBody, drawCastShadow, drawExit, drawLantern, drawPill, drawPillGlow, drawPortal, drawTask, drawTraps, drawWalls, housePicture, mapPicture, moonSpots } from '../art';
+import { INK, NIGHT, PORTAL_COLORS, WALL_MARGIN, drawBody, drawCastShadow, drawExit, drawLantern, drawPill, drawPillGlow, drawPortal, drawTask, drawTraps, housePicture, mapPicture, moonSpots, wallPicture } from '../art';
 import { buzz, sfx } from '../audio';
 import { cutsceneOn, endCutscene, playCutscene } from '../cutscene';
+import { WALL_H } from '../dressing';
 import { createInput } from '../input';
 import { createJuice } from '../juice';
 import { BEAST_LAMP, COUSIN_LAMP, createLamp, type Glow } from '../light';
@@ -69,6 +70,9 @@ const SIN = Float32Array.from({ length: RAYS }, (_, i) => Math.sin((i / RAYS) * 
 const LEAN = 46;
 /** The floor of the house is kept as one picture, of no more than this many pixels. */
 const FLOOR_PIXELS = 8_000_000;
+/** The walls are kept as one picture too, of no more than this many: flat fills and straight lines,
+ * so they stand a shade softer than the floor's and cost half the memory. */
+const WALL_PIXELS = 4_000_000;
 /** How long the ! stays over our head when a Beast comes into sight. */
 const ALERT_MS = 900;
 /** How much larger everybody is drawn for a screen that shows the whole house. */
@@ -186,6 +190,9 @@ export function playScreen(): Screen {
   // nor does the floor of the house: it is drawn once, at the size the screen needs, and again only if that changes
   let floorPic: HTMLCanvasElement | null = null;
   let floorK = 0;
+  // nor the walls standing on it: every face and top of the house baked once, and blitted where the strokes went
+  let wallPic: HTMLCanvasElement | null = null;
+  let wallK = 0;
   /** A font that arrives late would leave the room names in the wrong hand: draw the floor again. */
   const floorStale = (): void => {
     floorPic = null;
@@ -472,6 +479,16 @@ export function playScreen(): Screen {
     return floorPic;
   }
 
+  /** The walls of the house as a picture sharp enough for this screen, baked like the floor. */
+  function walls(dpr: number): HTMLCanvasElement {
+    const want = Math.min(2, Math.sqrt(WALL_PIXELS / (MAP.w * (MAP.h + WALL_H))), Math.ceil(view.want * dpr * 4) / 4);
+    if (!wallPic || want > wallK || want < wallK * 0.5) {
+      wallPic = wallPicture(MAP, want);
+      wallK = want;
+    }
+    return wallPic;
+  }
+
   /**
    * Name labels, baked once and blitted after: a stroked webfont glyph per label per frame is the
    * most expensive thing an old engine does — a TV software-paints every glyph path every frame —
@@ -556,7 +573,8 @@ export function playScreen(): Screen {
     drawTraps(ctx, MAP, x0, y0, x1, y1, timeMs, now);
     mark('traps');
     pt = performance.now();
-    drawWalls(ctx, MAP, x0, y0, x1, y1);
+    const wp = walls(dpr);
+    ctx.drawImage(wp, -WALL_MARGIN, -WALL_MARGIN, wp.width / wallK, wp.height / wallK);
     mark('walls');
 
     (PORTALS_ON ? MAP.portals : []).forEach((p, i) => {

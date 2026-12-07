@@ -178,7 +178,8 @@ const MOON_LEAN = 26;
 /**
  * Everything about the house that never changes, as one picture `k` pixels to the world unit:
  * the floors (each room laid to suit its name), the room names, the moon through the windows and
- * the shadows the walls throw. Drawn once and kept; the traps and the walls go over it each frame.
+ * the shadows the walls throw. Drawn once and kept; the traps go over it each frame, and the walls'
+ * own picture (`wallPicture`) over them.
  */
 export function housePicture(map: GameMap, k: number): HTMLCanvasElement {
   const d = dressingOf(map);
@@ -270,17 +271,31 @@ export function drawTraps(c: Ctx, map: GameMap, x0: number, y0: number, x1: numb
   }
 }
 
+/** The margin `wallPicture` leaves round the house, in world units: no stroke's overhang ever clips. */
+export const WALL_MARGIN = 2;
+
 /**
- * The walls between these world coordinates, standing up: every face that shows first (the south
- * side of a wall, hanging below it), then every top over them, the lines round the tops, and the
- * glass of the windows. The tops are where the walls really are, so what a body bumps into and what
- * sight stops at is what is drawn; bodies are drawn after, in front of the faces.
+ * The whole house's walls as one picture, `k` pixels to the world unit, world (-M,-M) at its top
+ * left: every face that shows (the south side of a wall, hanging below it), then every top over
+ * them, the lines round the tops, and the glass of the windows. The tops are where the walls really
+ * are, so what a body bumps into and what sight stops at is what is drawn; bodies are drawn after,
+ * in front of the faces. A house has no walls that move, so the picture is drawn once and blitted.
  */
-export function drawWalls(c: Ctx, map: GameMap, x0: number, y0: number, x1: number, y1: number): void {
+export function wallPicture(map: GameMap, k: number): HTMLCanvasElement {
+  const pic = document.createElement('canvas');
+  pic.width = Math.ceil((map.w + WALL_MARGIN * 2) * k);
+  pic.height = Math.ceil((map.h + WALL_H + WALL_MARGIN * 2) * k);
+  const c = pic.getContext('2d')!;
+  c.scale(k, k);
+  c.translate(WALL_MARGIN, WALL_MARGIN);
+  wallRows(c, map, 0, map.lines - 1, -Infinity, Infinity);
+  return pic;
+}
+
+/** Rows `r0..r1` of walls that cross `x0..x1`: faces first, then tops, lines and glass over them. */
+function wallRows(c: Ctx, map: GameMap, r0: number, r1: number, x0: number, x1: number): void {
   const rows = dressingOf(map).rows;
   const look = map.look;
-  const r0 = Math.max(0, Math.floor((y0 - WALL_H) / T));
-  const r1 = Math.min(map.lines - 1, Math.floor(y1 / T));
   for (let r = r0; r <= r1; r++) {
     for (const [a, b, top] of rows[r].faces) {
       if (b < x0 || a > x1) continue;

@@ -75,8 +75,8 @@ loop come from `slurp/`. Shared code is imported from `@tggame/base`. Read `READ
   the snapshot did not carry: a prettier house must never show more than the server sent. A wall's
   top is drawn exactly on its bar and its face hangs below (`WALL_H`), bodies in front, so nobody
   is ever hidden behind one. Floors, rugs and windows (`dressing.ts`) are decoration: nothing
-  bumps into them. The floor is one cached picture (`housePicture`); only traps, walls and bodies
-  are drawn each frame. Everything that only adds motion (hops, dust, after-images, the camera's
+  bumps into them. The floor and the walls standing on it are each one cached picture
+  (`housePicture`, `wallPicture`); only traps and bodies are drawn each frame. Everything that only adds motion (hops, dust, after-images, the camera's
   lean and thump) is off under `reducedMotion()`.
 - **Outside the house is nothing.** A wall square with no floor anywhere round it has no bars, is
   not drawn, and lights nothing on the minimap. `GameMap.zone` says which room each floor square
