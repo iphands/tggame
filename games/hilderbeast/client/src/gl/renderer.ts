@@ -1,18 +1,16 @@
 /**
- * The house drawn by the GPU: what a screen gets unless it has said no (the lobby's switch, or
- * `?gl=0`). The 2D drawing (`render2d.ts`) is for those, and what this falls back to where there
- * is no WebGL, where it is taken away for good, or where drawing with it throws.
+ * The house drawn by the GPU: the game's only drawing. A screen with no WebGL is told it cannot
+ * show the game (`base/src/client/gl/guard.ts`).
  *
  * Why: an old engine (a TV's browser) software-paints a 2D canvas and hands the result to the
  * screen every frame, and most of its frame goes there, outside anything our own code does. A
  * WebGL canvas is drawn and presented by the GPU.
  *
- * Nothing here is drawn differently, only elsewhere. Every look is still `art.ts`: this runs each
- * part once into a texture (the atlas) where the 2D drawing runs it every frame, and then a frame
- * is a few hundred quads in a handful of draw calls. Where a thing is put, and how it moves, is
- * asked of the same functions the 2D drawing asks (`cousinPose`, `pillStarAt`, `moteAt`…), so the
- * two cannot drift apart. What has no fixed shape (a ring that grows, a shadow that swings) is
- * built from quads each frame.
+ * Every look is still `art.ts`: each part is painted once, on a small 2D canvas, into a texture
+ * (the atlas), and then a frame is a few hundred quads in a handful of draw calls. Where a thing
+ * is put, and how it moves, is asked of `art.ts` too (`cousinPose`, `pillStarAt`, `moteAt`…), which
+ * the join page's pictures and the catch's cutscene also use. What has no fixed shape (a ring that
+ * grows, a shadow that swings) is built from quads each frame.
  *
  * The lamp is the same lamp (`light.ts`): a small lightmap, cut to the very outline of what is in
  * sight (`sight.ts`), multiplied over the picture. Dust and sparks cannot be clipped to that
@@ -150,7 +148,7 @@ type Own = {
 let own: Own | null | undefined;
 
 /** The page's stage and the house's own things on it, or null where the GPU cannot draw the house. */
-function theHouse(anyGpu: boolean): { st: Stage; c: Own } | null {
+function theHouse(): { st: Stage; c: Own } | null {
   const st = theStage();
   if (!st) return null;
   if (own === undefined) {
@@ -175,18 +173,17 @@ function theHouse(anyGpu: boolean): { st: Stage; c: Own } | null {
 }
 
 /** Can this screen draw with the GPU at all? (Asking makes the page's context, which is then kept.) */
-export function glCan(anyGpu = false): boolean {
-  const got = theHouse(anyGpu);
-  return !!got && !got.st.lost();
+export function glCan(): boolean {
+  return !!theHouse();
 }
 
 /**
- * The renderer for a round on `map`, or null where WebGL is not to be had: draw in 2D then.
- * `anyGpu` takes a context even from a browser that draws WebGL in software.
+ * The renderer for a round on `map`, or null where WebGL is not to be had. (A context that is
+ * away just now is waited for: nothing is drawn until it is back.)
  */
-export function createGlRenderer(map: GameMap, anyGpu = false): Renderer | null {
-  const got = theHouse(anyGpu);
-  if (!got || got.st.lost()) return null;
+export function createGlRenderer(map: GameMap): Renderer | null {
+  const got = theHouse();
+  if (!got) return null;
   const { st, c } = got;
   const { gl, canvas, sprite, word, put, putThrough, putTinted, cover, disc, line, ring } = st;
   let calls = 0;
@@ -204,9 +201,9 @@ export function createGlRenderer(map: GameMap, anyGpu = false): Renderer | null 
 
   /**
    * The whole house as one picture with no holes in it: the floor, and the walls standing on it.
-   * A wall's face hangs no lower than its own square, so no trap is ever under one, and the two
-   * pictures the 2D drawing lays down either side of the traps can be one here: half the pixels
-   * for the GPU to fill, and none of them blended.
+   * A wall's face hangs no lower than its own square, so no trap is ever under one, and the
+   * floor and the walls (`housePicture`, `wallPicture`) can be one picture with the traps drawn
+   * over it: half the pixels for the GPU to fill, and none of them blended.
    */
   function house(px: number): WebGLTexture {
     const want = Math.min(floorSharp(map, px), st.longest / Math.max(map.w, map.h));
@@ -539,7 +536,7 @@ export function createGlRenderer(map: GameMap, anyGpu = false): Renderer | null 
     batch.begin(clipTransform(1, 0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight));
     batch.multiply(true);
     batch.texture(c.light.tex);
-    // stretched as the 2D drawing stretches it: by how much smaller it was painted, exactly
+    // stretched by exactly how much smaller it was drawn
     const qw = (w / small) * dpr;
     const qh = (h / small) * dpr;
     batch.quad4(0, 0, qw, 0, qw, qh, 0, qh, 0, 1, 1, 0, 1, 1, 1, 1);
@@ -598,7 +595,6 @@ export function createGlRenderer(map: GameMap, anyGpu = false): Renderer | null 
   }
 
   return {
-    kind: 'gl',
     canvas,
     alive: () => st.alive(),
     info: () => `gl max${st.longest} ${calls} draws`,

@@ -27,8 +27,8 @@ export function sightReach(rays: Float32Array, i: number): number {
 /**
  * Is the whole of a dot `radius` across at `(px, py)` inside the outline, seen from `(x, y)`? On
  * the careful side: it goes by the shortest of the rays either side of it, so a dot is dropped a
- * little early and never shown a little late. (The 2D drawing clips to the outline; where
- * there is no clipping, this is what keeps a spark from showing round a corner.)
+ * little early and never shown a little late. (The GPU cannot clip to the outline: this is
+ * what keeps a spark from showing round a corner.)
  */
 export function inSight(px: number, py: number, x: number, y: number, rays: Float32Array, radius = 0): boolean {
   const dx = px - x;

@@ -4,7 +4,7 @@ import { mapPicture } from '../art';
 import { sfx } from '../audio';
 import { h } from '@tggame/base/client/dom';
 import { glCan } from '../gl/renderer';
-import { glWanted, isHost, nameOf, send, store, watching } from '../store';
+import { isHost, nameOf, send, store, watching } from '../store';
 import { lobbyKit } from '@tggame/base/party/lobby';
 import { MODE_NAMES, type Screen } from './index';
 
@@ -14,7 +14,7 @@ const BLURB = {
 } as const;
 
 export function lobbyScreen(): Screen {
-  const kit = lobbyKit({ send, watching, pop: sfx.pop, startLabel: 'Lights out!', botLabel: 'Bot', minPlayers: MIN_PLAYERS, maxPlayers: MAX_PLAYERS, gl: { pref: glWanted, can: glCan } });
+  const kit = lobbyKit({ send, watching, pop: sfx.pop, startLabel: 'Lights out!', botLabel: 'Bot', minPlayers: MIN_PLAYERS, maxPlayers: MAX_PLAYERS, gl: { can: glCan } });
   const { notes, status, start, hostRow, share } = kit;
   const modeBtns = MODES.map((mode) => h('button', { class: 'btn small', type: 'button', onclick: () => send({ type: 'settings', mode }) }, MODE_NAMES[mode]));
   // the map: one by lot each round, or the host's pick; a small picture of it either way

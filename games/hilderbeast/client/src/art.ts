@@ -1,6 +1,6 @@
 /** Everything on the floor of the house, drawn in code. */
 import { BODY_R, F_BEAST, F_BOOST, F_CONVERT, F_DASH, F_GHOST, F_HELD, F_HURT, F_SCARE_SHIFT, F_WORK, SCARE_MAX, TILE } from '../../shared/src/constants';
-import { SPIKES_UP, SPIKES_WARN, T_CREAK, T_FLOOR, T_GOO, T_SPIKE, T_WALL, spikesAt, type GameMap } from '../../shared/src/map';
+import { SPIKES_UP, SPIKES_WARN, T_FLOOR, T_GOO, T_SPIKE, T_WALL, type GameMap } from '../../shared/src/map';
 import { WALL_H, dressingOf, hash, type Dressing, type Mat } from './dressing';
 import { HILDER_BOX, hilderSprite } from './hilder';
 
@@ -177,18 +177,10 @@ const MOON_LEAN = 26;
 
 /** The floor of the house is kept as one picture, of no more than this many pixels. */
 const FLOOR_PIXELS = 8_000_000;
-/** The walls are kept as one picture too, of no more than this many: flat fills and straight lines,
- * so they stand a shade softer than the floor's and cost half the memory. */
-const WALL_PIXELS = 4_000_000;
 
 /** How sharp `housePicture` should be baked for a screen showing `px` pixels to the world unit. */
 export function floorSharp(map: GameMap, px: number): number {
   return Math.min(2, Math.sqrt(FLOOR_PIXELS / (map.w * map.h)), Math.ceil(px * 4) / 4);
-}
-
-/** And `wallPicture`. */
-export function wallSharp(map: GameMap, px: number): number {
-  return Math.min(2, Math.sqrt(WALL_PIXELS / (map.w * (map.h + WALL_H))), Math.ceil(px * 4) / 4);
 }
 
 /**
@@ -269,22 +261,6 @@ export function housePicture(map: GameMap, k: number): HTMLCanvasElement {
 /** Where a window's moonlight lies thickest on the floor: for whoever lights the house. */
 export function moonSpots(map: GameMap): { x: number; y: number }[] {
   return dressingOf(map).windows.map((w) => (w.dir === 'n' ? { x: w.x + 12, y: w.y + 44 } : { x: w.x + 44, y: w.y + 12 }));
-}
-
-/** The traps between these world coordinates. `timeMs` is how far into the round we are, which is what the spikes go by. */
-export function drawTraps(c: Ctx, map: GameMap, x0: number, y0: number, x1: number, y1: number, timeMs: number, now: number): void {
-  const c0 = Math.max(0, Math.floor(x0 / T));
-  const c1 = Math.min(map.cols - 1, Math.floor(x1 / T));
-  const r0 = Math.max(0, Math.floor(y0 / T));
-  const r1 = Math.min(map.lines - 1, Math.floor(y1 / T));
-  for (let r = r0; r <= r1; r++) {
-    for (let col = c0; col <= c1; col++) {
-      const kind = map.kind[r * map.cols + col];
-      if (kind === T_GOO) drawGoo(c, col * T, r * T, col, r, now);
-      else if (kind === T_SPIKE) drawSpikes(c, col * T, r * T, spikesAt(timeMs, col, r));
-      else if (kind === T_CREAK) drawCreak(c, col * T, r * T);
-    }
-  }
 }
 
 /** The margin `wallPicture` leaves round the house, in world units: no stroke's overhang ever clips. */
@@ -379,20 +355,6 @@ export function gooBlob(i: number, col: number, r: number, now: number, out: num
   out[1] = TILE / 2 + Math.sin(a * 1.3) * 9;
   out[2] = 3 + ((i + col + r) % 3);
   return out;
-}
-
-const blob = [0, 0, 0];
-
-/** Goo: a sticky green pool that slows a Cousin down. */
-function drawGoo(c: Ctx, x: number, y: number, col: number, r: number, now: number): void {
-  gooPool(c, x, y);
-  c.fillStyle = GOO_BLOB;
-  for (let i = 0; i < 3; i++) {
-    gooBlob(i, col, r, now, blob);
-    c.beginPath();
-    c.arc(x + blob[0], y + blob[1], blob[2], 0, Math.PI * 2);
-    c.fill();
-  }
 }
 
 /** Spikes: holes in a plate when down, an amber plate when about to rise, steel points when up. */
@@ -848,19 +810,6 @@ export function pillStar(c: Ctx, sx: number, sy: number, r: number): void {
   c.fill();
 }
 
-const star = [0, 0, 0];
-
-/** A pill that is there to be had catches the eye: a soft light under it and two stars that turn about it and twinkle. */
-export function drawPillGlow(c: Ctx, x: number, y: number, t: number, i: number): void {
-  c.globalCompositeOperation = 'lighter';
-  glow(c, x, y, PILL_GLOW_R, PILL_GLOW, pillGlowA(t, i));
-  c.globalCompositeOperation = 'source-over';
-  for (let k = 0; k < 2; k++) {
-    pillStarAt(x, y, t, i, k, star);
-    pillStar(c, star[0], star[1], star[2]);
-  }
-}
-
 /** Where the lamp a Cousin at `(x, y)` carries is: held out the way it is facing. */
 export const lanternX = (x: number, facing: number): number => x + Math.cos(facing) * 15;
 export const lanternY = (y: number, facing: number): number => y + 7 + Math.sin(facing) * 8;
@@ -883,16 +832,6 @@ export function lanternBody(c: Ctx, lx: number, ly: number): void {
   c.stroke();
 }
 
-/** The lamp a Cousin carries, held out the way it is facing. Only our own is drawn: it is what we see by. */
-export function drawLantern(c: Ctx, x: number, y: number, facing: number, t: number): void {
-  const lx = lanternX(x, facing);
-  const ly = lanternY(y, facing);
-  lanternBody(c, lx, ly);
-  c.globalCompositeOperation = 'lighter';
-  glow(c, lx, ly, lanternGlowR(t), LANTERN_GLOW, LANTERN_GLOW_A);
-  c.globalCompositeOperation = 'source-over';
-}
-
 /** The four corners (x then y of each, in order round it) of the shadow a body at `(x, y)` throws away from a light at `(fromX, fromY)`: longer the further off it stands. */
 export function castShadowQuad(fromX: number, fromY: number, x: number, y: number, beast: boolean, out: number[]): number[] {
   const dx = x - fromX;
@@ -912,20 +851,6 @@ export function castShadowQuad(fromX: number, fromY: number, x: number, y: numbe
   out[6] = x + uy * wd;
   out[7] = by - ux * wd * 0.6;
   return out;
-}
-
-const quad = [0, 0, 0, 0, 0, 0, 0, 0];
-
-/** The shadow a body at `(x, y)` throws on the floor, away from a light at `(fromX, fromY)`. */
-export function drawCastShadow(c: Ctx, fromX: number, fromY: number, x: number, y: number, beast: boolean): void {
-  castShadowQuad(fromX, fromY, x, y, beast, quad);
-  c.fillStyle = 'rgba(0,0,0,0.3)';
-  c.beginPath();
-  c.moveTo(quad[0], quad[1]);
-  c.lineTo(quad[2], quad[3]);
-  c.lineTo(quad[4], quad[5]);
-  c.lineTo(quad[6], quad[7]);
-  c.fill();
 }
 
 /** One of our own side who is out of sight, drawn over the dark at `(x, y)`: a diamond for a Beast, a dot for a Cousin. */
@@ -953,42 +878,6 @@ export const PORTAL_COLORS = [
   { deep: '#1f4f9f', bright: '#5aa9ff' },
   { deep: '#1f7a3a', bright: '#4fe07f' },
 ];
-
-/**
- * One end of a Beast door: a swirl in the floor, in its pair's colour and with its pair's
- * number (so the pairs can be told apart without the colours). Brighter for a moment when a
- * Beast comes through. `pair` is 0, 1 or 2.
- */
-export function drawPortal(c: Ctx, x: number, y: number, t: number, flare: number, pair: number): void {
-  const look = PORTAL_COLORS[pair % PORTAL_COLORS.length];
-  c.save();
-  c.translate(x, y);
-  const g = c.createRadialGradient(0, 0, 2, 0, 0, 22);
-  g.addColorStop(0, flare > 0 ? '#ffffff' : '#0c0a14');
-  g.addColorStop(0.6, look.deep);
-  g.addColorStop(1, 'rgba(12,10,20,0)');
-  c.fillStyle = g;
-  c.beginPath();
-  c.arc(0, 0, 22 + flare * 14, 0, Math.PI * 2);
-  c.fill();
-  c.strokeStyle = look.bright;
-  c.lineWidth = 2.5;
-  for (let i = 0; i < 3; i++) {
-    const a = t / 500 + (i * Math.PI * 2) / 3;
-    c.beginPath();
-    c.arc(0, 0, 10 + i * 3.5, a, a + 1.8);
-    c.stroke();
-  }
-  c.font = 'bold 13px sans-serif';
-  c.textAlign = 'center';
-  c.textBaseline = 'middle';
-  c.lineWidth = 3;
-  c.strokeStyle = INK;
-  c.strokeText(String(pair + 1), 0, 1);
-  c.fillStyle = '#fff';
-  c.fillText(String(pair + 1), 0, 1);
-  c.restore();
-}
 
 /** How far round a chore's crank is: turning while somebody works it. */
 export const taskAngle = (t: number, busy: boolean): number => (busy ? t / 110 : 0.6);
@@ -1039,23 +928,6 @@ export function taskTrack(c: Ctx): void {
   c.stroke();
 }
 
-/** A chore: a crank on a box, with a ring that fills as it is worked. `progress` 0 to 100. */
-export function drawTask(c: Ctx, x: number, y: number, progress: number, t: number, busy: boolean): void {
-  const done = progress >= 100;
-  c.save();
-  c.translate(x, y);
-  taskBox(c, done);
-  if (!done) {
-    taskHandle(c, taskAngle(t, busy));
-    taskTrack(c);
-    c.strokeStyle = TASK_RING.color;
-    c.beginPath();
-    c.arc(0, 0, TASK_RING.r, -Math.PI / 2, -Math.PI / 2 + (progress / 100) * Math.PI * 2);
-    c.stroke();
-  }
-  c.restore();
-}
-
 /** How strongly an open way out glows this moment. */
 export const exitGlowA = (t: number): number => 0.5 + 0.2 * Math.sin(t / 200);
 
@@ -1097,13 +969,4 @@ export function exitDoor(c: Ctx, open: boolean): void {
     c.textBaseline = 'middle';
     c.fillText('EXIT', 0, 4);
   }
-}
-
-/** A way out: barred until the chores are done, then glowing. */
-export function drawExit(c: Ctx, x: number, y: number, open: boolean, t: number): void {
-  c.save();
-  c.translate(x, y);
-  if (open) exitGlow(c, exitGlowA(t));
-  exitDoor(c, open);
-  c.restore();
 }

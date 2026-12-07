@@ -1,8 +1,8 @@
 /**
  * One frame of a round, as plain facts: who is where, what is lit, what is fading. `screens/play.ts`
  * works it out once a frame (and does everything that changes with it: the dust that is kicked up,
- * the noise that has had its time), and a renderer only draws it. There are two: `render2d.ts` on a
- * 2D canvas, and `gl/renderer.ts` on the GPU. Neither decides anything.
+ * the noise that has had its time), and the renderer (`gl/renderer.ts`, on the GPU) only draws it.
+ * It decides nothing.
  */
 import type { Part } from './juice';
 import type { Glow, LampLook } from './light';
@@ -81,7 +81,6 @@ export type Scene = {
 };
 
 export interface Renderer {
-  readonly kind: '2d' | 'gl';
   /** The canvas it draws on. `screens/play.ts` sizes it. */
   readonly canvas: HTMLCanvasElement;
   draw(scene: Scene): void;
@@ -123,13 +122,12 @@ export const noiseRings = (k: number): number => Math.min(3, k + 1);
 export const noiseRingR = (now: number, i: number): number => 20 + ((now / 14 + i * 26) % 78);
 
 /**
- * The two things laid over the whole screen, as `styles.css` has them (`.hud::before` and
- * `.dread`): the 2D drawing leaves them to the page, the GPU's draws them itself so the browser
- * has no full-screen layer to blend over the canvas. Keep the two in step.
+ * The two things laid over the whole screen: the dark corners, and the red that closes in as a
+ * Beast nears. Drawn in the frame, so the browser has no full-screen layer to blend over the canvas.
  *
  * Each is a gradient from the middle of the screen out to its corners: `[how far out, colour]`.
  */
 export const VIGNETTE: [number, string][] = [[0.55, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,0.4)']];
 export const DREAD: [number, string][] = [[0, 'rgba(190,20,40,0.12)'], [0.45, 'rgba(190,20,40,0.3)'], [1, 'rgba(150,0,20,0.78)']];
-/** And the red that closes in from the very edges (the page's inset shadow, near enough): its colour, how strong at the edge, how far in it reaches (CSS pixels). */
+/** And the red that closes in from the very edges: its colour, how strong at the edge, how far in it reaches (CSS pixels). */
 export const DREAD_EDGE = { rgb: '120,0,15', a: 0.6, reach: 110 };

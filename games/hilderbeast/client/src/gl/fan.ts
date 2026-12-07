@@ -1,6 +1,6 @@
 /**
  * Everything in sight as triangles: a fan from where we stand out to the end of every ray, which
- * is the very outline the 2D drawing clips its lamp to (`sightPath`). Nothing is lit past it.
+ * is the very outline of what is in sight. Nothing is lit past it.
  */
 import type { Batch } from '@tggame/base/client/gl/batch';
 import { COS, RAYS, SIN, sightReach } from '../sight';
@@ -13,8 +13,7 @@ import { COS, RAYS, SIN, sightReach } from '../sight';
  * `soft` world units past the outline the fan fades to nothing, so the cut has no stair to it:
  * straight out from each piece of the outline (not along the rays: the long edges of a shadow lie
  * along a ray, and a strip along it would have no width there). That strip is outside the outline,
- * as the soft edge of the 2D drawing's upscaled lightmap is, and like it shows only a dimmer light
- * on a floor the server has not hidden: nothing is drawn that was not sent.
+ * and shows only a dimmer light on a floor the server has not hidden: nothing is drawn that was not sent.
  */
 export function fanInto(batch: Batch, x: number, y: number, rays: Float32Array, reach: number, soft: number, u0: number, u1: number, v: number, r: number, g: number, b: number, a: number): void {
   const span = u1 - u0;

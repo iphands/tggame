@@ -3,7 +3,7 @@ import { createDynRes } from '@tggame/base/client/canvas';
 import { clock as netClock } from '@tggame/base/client/clock';
 import { h, reducedMotion } from '@tggame/base/client/dom';
 import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
-import { pickDrawing } from '@tggame/base/client/gl/pick';
+import { guardDrawing, noGlScreen } from '@tggame/base/client/gl/guard';
 import { createTrace } from '@tggame/base/client/trace';
 import { lerp } from '@tggame/base/client/interp';
 import { createFpsLine } from '@tggame/base/client/fps';
@@ -47,10 +47,9 @@ import { BEAST_LAMP, COUSIN_LAMP, type Glow } from '../light';
 import { edgeNow, live, pred, roundAt, stillAt } from '../live';
 import { SNAP_UNITS, type Drawn } from '../predict';
 import { DID_BOOST, DID_BURST, DID_CREAK, DID_DASH, DID_EMPTY } from '../../../shared/src/body';
-import { createRenderer2d } from '../render2d';
-import { FLOAT, type After, type Float, type Renderer, type Scene, type SceneBody } from '../scene';
+import { FLOAT, type After, type Float, type Scene, type SceneBody } from '../scene';
 import { RAYS, castSight } from '../sight';
-import { glWanted, isSeated, nameOf, player, send, store } from '../store';
+import { isSeated, nameOf, player, send, store } from '../store';
 import type { Screen } from './index';
 
 type BodyView = { id: string; x: number; y: number; flags: number; facing: number };
@@ -80,15 +79,14 @@ export function playScreen(): Screen {
   /** The two ways out, in the order they open: the first with one chore to spare, the second with the last chore. */
   const firstExit = (store.state?.round?.exit ?? 0) % Math.max(1, MAP.exits.length);
   const exitSpots = MAP.exits.length ? [MAP.exits[firstExit], ...MAP.exits.filter((_, i) => i !== firstExit)] : [];
-  // the GPU draws the house wherever it can, unless this screen has said no; everybody else gets the 2D drawing
-  // (`pick.now` is whichever is drawing: it changes to the 2D one if the GPU lets the page down mid-round)
-  const pick = pickDrawing<Scene, Renderer>(glWanted.on(), () => createGlRenderer(MAP, glWanted.force), () => createRenderer2d(MAP));
+  // the GPU draws the house; a screen without one is told it cannot show the game
+  const made = createGlRenderer(MAP);
+  if (!made) return noGlScreen();
+  const renderer = made;
   const clock = h('div', { class: 'clock' }, '');
   const sides = h('div', { class: 'sides' });
   const role = h('div', { class: 'role' });
   const chores = h('div', { class: 'chores' });
-  /** A red edge to the screen that closes in as a Beast nears a Cousin. */
-  const dreadEl = h('div', { class: 'dread' });
   /** The count before the Beast is let loose: big, faint, and on every screen. */
   const count = h('div', { class: 'count' });
   const watching = h('div', { class: 'watching', hidden: true });
@@ -98,12 +96,11 @@ export function playScreen(): Screen {
   const actText = h('span', null, 'DASH');
   const actPad = h('button', { class: 'pad act', type: 'button' }, actFill, actText, h('small', null, 'E'));
   const mini = h('canvas', { class: 'minimap', width: MAP.cols * MINI, height: MAP.lines * MINI });
-  const hud = h('div', { class: 'hud' }, dreadEl, sides, clock, role, chores, count, watching, mini, boostPad, actPad);
-  const el = h('section', { class: 'screen play' }, pick.now.canvas, hud);
+  const hud = h('div', { class: 'hud' }, sides, clock, role, chores, count, watching, mini, boostPad, actPad);
+  const el = h('section', { class: 'screen play' }, renderer.canvas, hud);
   // `?bare`: the picture with nothing laid over it, to tell what the words and the edges cost a slow screen
   if (new URLSearchParams(location.search).has('bare')) el.classList.add('bare');
-  // the page is told which drawing it is under: the GPU's draws the dark corners and the red edge itself (`styles.css`)
-  pick.attach(el);
+  const draw = guardDrawing(renderer, el);
 
   const input = createInput(el, boostPad, actPad, () => pushControls(performance.now()));
   /** `want` is the scale the camera is easing to; `sx`, `sy` are this frame's shake, in CSS pixels. */
@@ -134,9 +131,8 @@ export function playScreen(): Screen {
   const dynRes = createDynRes();
   /** The heartbeat the log catcher reads while the DEBUG switch is on: frames, pixels, step, line. */
   const trace = createTrace(() => {
-    const r = pick.now;
-    const baked = r.baked();
-    return { canvas: `${r.canvas.width}×${r.canvas.height} ${r.info()}${baked ? ` · ${baked}` : ''}`, tier: dynRes.tier() };
+    const baked = renderer.baked();
+    return { canvas: `${renderer.canvas.width}×${renderer.canvas.height} ${renderer.info()}${baked ? ` · ${baked}` : ''}`, tier: dynRes.tier() };
   });
   let camReady = false;
   let shownSecond = -1;
@@ -183,7 +179,7 @@ export function playScreen(): Screen {
     const now = hands();
     if (now === handsWere) return;
     handsWere = now;
-    pick.now.stale();
+    renderer.stale();
   };
   document.fonts?.addEventListener('loadingdone', floorStale);
   const moons = moonSpots(MAP);
@@ -720,11 +716,7 @@ export function playScreen(): Screen {
     dread += (want - dread) * Math.min(1, dt * (want > dread ? 5 : 2));
     // it throbs with the heartbeat, unless the player has asked for less motion
     beat = reducedMotion() ? 0 : Math.max(0, 1 - (now - heartAt) / 260);
-    const shown = Math.round(Math.min(1, dread + beat * 0.12 * dread) * 100);
-    if (shown !== shownDread) {
-      shownDread = shown;
-      dreadEl.style.opacity = String(shown / 100);
-    }
+    shownDread = Math.round(Math.min(1, dread + beat * 0.12 * dread) * 100);
   }
 
   function frame(now: number): void {
@@ -740,7 +732,7 @@ export function playScreen(): Screen {
     const ch = el.clientHeight;
     if (!cw || !ch || !store.state) return;
     const dpr = dynRes.dpr(cw, ch);
-    const canvas = pick.now.canvas;
+    const canvas = renderer.canvas;
     if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
       canvas.width = Math.round(cw * dpr);
       canvas.height = Math.round(ch * dpr);
@@ -760,8 +752,8 @@ export function playScreen(): Screen {
     else if (stillMs > 0) stoodStill = true;
     else if (stoodStill) endCutscene();
     aimCamera(dt);
-    pick.draw(scene(now, dt));
-    if (netMeterShown()) setNetExtra('draw', pick.now.info());
+    draw(scene(now, dt));
+    if (netMeterShown()) setNetExtra('draw', renderer.info());
     labels(now);
     // how long all of that took us: the heartbeat sets it beside the gap between frames, and the rest is the browser's
     trace.work(performance.now() - began);
