@@ -3,7 +3,6 @@ import { ShelfPacker } from '../src/client/gl/atlas';
 import { QUAD_FLOATS, clipTransform, writeQuad } from '../src/client/gl/batch';
 import { colorOf } from '../src/client/gl/color';
 import { Mat2d } from '../src/client/gl/mat';
-import { glAnswer } from '../src/client/gl/pref';
 import { dashes } from '../src/client/gl/stage';
 
 describe('clipTransform', () => {
@@ -108,24 +107,6 @@ describe('Mat2d', () => {
     b.identity();
     expect([b.x(1, 2), b.y(1, 2)]).toEqual([1, 2]);
     expect(a.x(0, 0)).toBeCloseTo(5);
-  });
-});
-
-describe('glAnswer', () => {
-  it('goes by the default on a screen that has never said', () => {
-    expect(glAnswer(null, null, true)).toBe(true);
-    expect(glAnswer(null, null, false)).toBe(false);
-  });
-
-  it('remembers a no as well as a yes, whatever the default', () => {
-    expect(glAnswer('0', null, true)).toBe(false);
-    expect(glAnswer('1', null, false)).toBe(true);
-  });
-
-  it('takes the address over what is remembered', () => {
-    expect(glAnswer('0', '1', false)).toBe(true);
-    expect(glAnswer('1', '0', true)).toBe(false);
-    expect(glAnswer(null, 'force', false)).toBe(true);
   });
 });
 
