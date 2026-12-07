@@ -130,7 +130,8 @@ A change to how anything looks is checked in both drawings. `GL=1 node scripts/l
 the WebGL one (Chrome gets a software GPU and the page `?gl=force`, which takes WebGL even in software;
 plain `?gl=1` refuses that and draws in 2D) and fails if the page drew in 2D after all. `SHOT=file.png`
 takes a picture of either. On a real screen, the heartbeat (DEBUG on) says `gl` or `2d`, the longest
-texture the GPU allows, the draw calls, and how the gaps between frames were shared out.
+texture the GPU allows, the draw calls, how the gaps between frames were shared out, and how long our
+own frame took (`js`): what is left of the gap is the browser's and the screen's, not ours to mend.
 `?bare` hides everything laid over the canvas, to tell what those layers cost a slow screen.
 
 `npm test && npm run typecheck` must pass. For a live check use private ports, never 8097 or

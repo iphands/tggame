@@ -692,7 +692,8 @@ export function playScreen(): Screen {
       actPad.classList.toggle('off', beast && dashWait > 0);
     } else actPad.hidden = true;
 
-    if (now - miniAt > 120) {
+    // (not for a screen that is not shown it: a picture nobody sees still costs its drawing)
+    if (!mini.hidden && now - miniAt > 120) {
       miniAt = now;
       drawMini(now);
     }
@@ -718,8 +719,10 @@ export function playScreen(): Screen {
     const rawMs = now - last;
     const dt = Math.min(0.1, rawMs / 1000);
     last = now;
-    dynRes.sample(rawMs);
+    // (the picture of a catch is the page's own, and slow on a slow screen: a smaller canvas would not hurry it)
+    if (!cutsceneOn()) dynRes.sample(rawMs);
     trace.feed(rawMs);
+    const began = performance.now();
     const cw = el.clientWidth;
     const ch = el.clientHeight;
     if (!cw || !ch || !store.state) return;
@@ -754,6 +757,8 @@ export function playScreen(): Screen {
     renderer.draw(scene(now, dt));
     if (netMeterShown()) setNetExtra('draw', renderer.info());
     labels(now);
+    // how long all of that took us: the heartbeat sets it beside the gap between frames, and the rest is the browser's
+    trace.work(performance.now() - began);
   }
   raf = requestAnimationFrame(frame);
 
