@@ -8,7 +8,7 @@ import { MARKER_ALPHA, NIGHT, WALL_MARGIN, drawBody, drawCastShadow, drawExit, d
 import { paintParts } from './juice';
 import { bakeLabel, strokeWord, type Label } from './label';
 import { createLamp } from './light';
-import { ALERT, FLOAT, NOISE, alertAlpha, alertPop, noiseRingR, noiseRings, type Renderer, type Scene, type SceneBody } from './scene';
+import { ALERT, FLOAT, NOISE, alertAlpha, alertPop, bakedLine, noiseRingR, noiseRings, type Renderer, type Scene, type SceneBody } from './scene';
 import { COS, RAYS, SIN, sightReach } from './sight';
 
 type Ctx = CanvasRenderingContext2D;
@@ -53,11 +53,16 @@ export function createRenderer2d(map: GameMap): Renderer {
   }
 
   /** The floor of the house as a picture sharp enough for this screen. */
+  /** How long the house's two pictures took to draw, since the heartbeat last asked. */
+  let houseMs = 0;
+
   function floor(): HTMLCanvasElement {
     const want = floorSharp(map, scene.view.want * scene.dpr);
     if (!floorPic || want > floorK || want < floorK * 0.5) {
+      const t0 = performance.now();
       floorPic = housePicture(map, want);
       floorK = want;
+      houseMs += performance.now() - t0;
     }
     return floorPic;
   }
@@ -66,8 +71,10 @@ export function createRenderer2d(map: GameMap): Renderer {
   function walls(): HTMLCanvasElement {
     const want = wallSharp(map, scene.view.want * scene.dpr);
     if (!wallPic || want > wallK || want < wallK * 0.5) {
+      const t0 = performance.now();
       wallPic = wallPicture(map, want);
       wallK = want;
+      houseMs += performance.now() - t0;
     }
     return wallPic;
   }
@@ -116,6 +123,11 @@ export function createRenderer2d(map: GameMap): Renderer {
     canvas,
     alive: () => true,
     info: () => '2d',
+    baked() {
+      const line = bakedLine(houseMs, 0, 0);
+      houseMs = 0;
+      return line;
+    },
     stale() {
       floorPic = null;
       labelCache.clear();

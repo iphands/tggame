@@ -3,6 +3,7 @@ import type { Batch } from '@tggame/base/client/gl/batch';
 import { SIGHT_R } from '../shared/src/constants';
 import { colorOf } from '../client/src/gl/color';
 import { fanInto } from '../client/src/gl/fan';
+import { bakedLine } from '../client/src/scene';
 import { COS, RAYS, SIN, sightReach } from '../client/src/sight';
 
 describe('colorOf', () => {
@@ -85,5 +86,16 @@ describe('fanInto', () => {
       const my = (a[1] + b[1]) / 2;
       expect(mx * ox + my * oy).toBeGreaterThanOrEqual(-1e-3);
     }
+  });
+});
+
+describe('bakedLine', () => {
+  it('says what was baked and how long it took', () => {
+    expect(bakedLine(310.4, 41, 84.6)).toBe('baked house 310 ms · 41 sprites 85 ms');
+    expect(bakedLine(0, 2, 3)).toBe('baked 2 sprites 3 ms');
+  });
+
+  it('says nothing when nothing was', () => {
+    expect(bakedLine(0, 0, 0)).toBe('');
   });
 });

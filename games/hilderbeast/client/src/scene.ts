@@ -91,6 +91,20 @@ export interface Renderer {
   alive(): boolean;
   /** A word about itself for the heartbeat. */
   info(): string;
+  /**
+   * What it has baked since it was last asked, and how long that took, for the heartbeat
+   * (`baked house 310 ms · 41 sprites 85 ms`); '' if nothing. Baking is what a round's first
+   * frames go on, and only the screen itself can say how long its own takes.
+   */
+  baked(): string;
+}
+
+/** The words for `Renderer.baked`: the house (`houseMs`, 0 if it was not baked) and `n` small pictures in `smallMs`. */
+export function bakedLine(houseMs: number, n: number, smallMs: number): string {
+  const parts: string[] = [];
+  if (houseMs > 0) parts.push(`house ${houseMs.toFixed(0)} ms`);
+  if (n > 0) parts.push(`${n} sprites ${smallMs.toFixed(0)} ms`);
+  return parts.length ? `baked ${parts.join(' · ')}` : '';
 }
 
 /** The ! over our head when a Beast comes into sight: the word, how it is written, how far up it stands. */

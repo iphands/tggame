@@ -137,7 +137,10 @@ export function playScreen(): Screen {
   const fpsLine = createFpsLine();
   const dynRes = createDynRes();
   /** The heartbeat the log catcher reads while the DEBUG switch is on: frames, pixels, step, line. */
-  const trace = createTrace(() => ({ canvas: `${canvas.width}×${canvas.height} ${renderer.info()}`, tier: dynRes.tier() }));
+  const trace = createTrace(() => {
+    const baked = renderer.baked();
+    return { canvas: `${canvas.width}×${canvas.height} ${renderer.info()}${baked ? ` · ${baked}` : ''}`, tier: dynRes.tier() };
+  });
   let camReady = false;
   let shownSecond = -1;
   let shownCount = -1;
@@ -175,7 +178,16 @@ export function playScreen(): Screen {
   // the walls and traps of the minimap never change: draw them once
   const miniWalls = mapPicture(MAP, MINI);
   /** A font that arrives late would leave the room names and the labels in the wrong hand: they are drawn again. */
-  const floorStale = (): void => renderer.stale();
+  /** Which of the hands the pictures are written in have arrived, as a word that changes when one does. */
+  const hands = (): string => ['Chewy', '"Patrick Hand"'].map((f) => (document.fonts?.check(`16px ${f}`) ? '1' : '0')).join('');
+  let handsWere = hands();
+  // (and only then: any other font arriving, a weight the page had not used yet, is no reason to bake a house again in the middle of a round)
+  const floorStale = (): void => {
+    const now = hands();
+    if (now === handsWere) return;
+    handsWere = now;
+    renderer.stale();
+  };
   document.fonts?.addEventListener('loadingdone', floorStale);
   const moons = moonSpots(MAP);
   const spikeSquares: [number, number][] = [];

@@ -99,7 +99,7 @@ import {
 import { hilderSprite } from '../hilder';
 import { bakeLabel, bakeWord, type Label } from '../label';
 import { AMBIENT, LAMP_CORE, MOTE_ALPHA, MOTE_COUNT, MOTE_RGB, MOTE_SIZE, WARM_ALPHA, WARM_REACH, lampRadius, moteAt, type LampLook } from '../light';
-import { ALERT, DREAD, DREAD_EDGE, FLOAT, NOISE, VIGNETTE, alertAlpha, alertPop, noiseRingR, noiseRings, type Renderer, type Scene, type SceneBody } from '../scene';
+import { ALERT, DREAD, DREAD_EDGE, FLOAT, NOISE, VIGNETTE, alertAlpha, alertPop, bakedLine, noiseRingR, noiseRings, type Renderer, type Scene, type SceneBody } from '../scene';
 import { inSight } from '../sight';
 import { colorOf } from './color';
 import { fanInto } from './fan';
@@ -183,6 +183,15 @@ function fill(c: Core): void {
   c.sprites.clear();
   c.bakedK = 0;
   c.house = null;
+  // One small draw now, into the lightmap. Many a driver only really builds a program at the first
+  // draw call that uses it, and that wait belongs here (the lobby, usually), not in a round's first frame.
+  drawInto(c.gl, c.light);
+  c.batch.begin(clipTransform(1, 0, 0, 4, 4));
+  c.batch.texture(c.atlas.texture());
+  c.batch.quad4(0, 0, 4, 0, 4, 4, 0, 4, 0, 0, 1, 1, 0, 0, 0, 0);
+  c.batch.flush();
+  c.batch.calls();
+  drawInto(c.gl, null);
 }
 
 function theCore(anyGpu: boolean): Core | null {
@@ -231,6 +240,8 @@ export function createGlRenderer(map: GameMap, anyGpu = false): Renderer | null 
   const { gl, canvas, sprites } = c;
   let resets = 0;
   let calls = 0;
+  /** What has been baked since the heartbeat last asked: ms on the house, and how many sprites in how many ms. */
+  const bakes = { house: 0, n: 0, small: 0 };
   /** The frame being drawn. */
   let sc: Scene;
   /** The transform everything of one body is drawn through (it is bigger on a screen that shows the whole house), and one for a part of it. */
@@ -252,6 +263,7 @@ export function createGlRenderer(map: GameMap, anyGpu = false): Renderer | null 
     const had = c.house;
     if (had && had.map === map && want <= had.k && want >= had.k * 0.5) return had.tex;
     if (had) gl.deleteTexture(had.tex);
+    const t0 = performance.now();
     const pic = housePicture(map, want);
     const walls = wallPicture(map, want);
     const g = pic.getContext('2d')!;
@@ -262,6 +274,7 @@ export function createGlRenderer(map: GameMap, anyGpu = false): Renderer | null 
     // the GPU has it now, and a house is megabytes
     pic.width = pic.height = walls.width = walls.height = 0;
     c.house = { map, tex, k: want };
+    bakes.house += performance.now() - t0;
     return tex;
   }
 
@@ -301,6 +314,7 @@ export function createGlRenderer(map: GameMap, anyGpu = false): Renderer | null 
   function sprite(key: string, box: Box, paint: (g: Ctx) => void, k = c.bakedK): Sprite | null {
     const had = sprites.get(key);
     if (had !== undefined) return had;
+    const t0 = performance.now();
     const pic = document.createElement('canvas');
     // a pixel of nothing all round, so the picture's edge is soft and never its neighbour's
     pic.width = Math.ceil((box.x1 - box.x0) * k) + 2;
@@ -308,15 +322,22 @@ export function createGlRenderer(map: GameMap, anyGpu = false): Renderer | null 
     const g = pic.getContext('2d')!;
     g.setTransform(k, 0, 0, k, 1 - box.x0 * k, 1 - box.y0 * k);
     paint(g);
-    return keep(key, pic, box.x0 - 1 / k, box.y0 - 1 / k, k);
+    const s = keep(key, pic, box.x0 - 1 / k, box.y0 - 1 / k, k);
+    bakes.n += 1;
+    bakes.small += performance.now() - t0;
+    return s;
   }
 
   /** A picture baked elsewhere (a word), kept under `key`. */
   function word(key: string, bake: () => Label): Sprite | null {
     const had = sprites.get(key);
     if (had !== undefined) return had;
+    const t0 = performance.now();
     const l = bake();
-    return keep(key, l.c, -l.c.width / (2 * l.kb), -l.base, l.kb);
+    const s = keep(key, l.c, -l.c.width / (2 * l.kb), -l.base, l.kb);
+    bakes.n += 1;
+    bakes.small += performance.now() - t0;
+    return s;
   }
 
   const white = (g: Ctx, w: number, h: number): void => {
@@ -816,6 +837,11 @@ export function createGlRenderer(map: GameMap, anyGpu = false): Renderer | null 
     canvas,
     alive: () => !c.lostAt || performance.now() - c.lostAt < GIVE_UP_MS,
     info: () => `gl max${c.longest} ${calls} draws`,
+    baked() {
+      const line = bakedLine(bakes.house, bakes.n, bakes.small);
+      bakes.house = bakes.n = bakes.small = 0;
+      return line;
+    },
     stale() {
       if (c.house && !gl.isContextLost()) gl.deleteTexture(c.house.tex);
       c.house = null;
