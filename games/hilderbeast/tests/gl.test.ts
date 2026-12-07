@@ -64,14 +64,26 @@ describe('fanInto', () => {
     expect(near).toBeLessThan(0.75);
   });
 
-  it('fades to nothing a little way past the outline when asked to be soft', () => {
+  it('fades to nothing a little way past the outline when asked to be soft: straight out from each edge, on the side away from us', () => {
     const { batch, corners } = catcher();
     fanInto(batch, 0, 0, rays, SIGHT_R, 4, 0, 1, 0.5, 0.2, 0.3, 0.4, 0);
     expect(corners.length).toBe(RAYS * 8);
-    const [a, b, outB, outA] = corners.slice(4, 8);
-    expect(a.slice(4)).toEqual([0.2, 0.3, 0.4, 0]);
-    expect(outA.slice(4)).toEqual([0, 0, 0, 0]);
-    expect(outB.slice(4)).toEqual([0, 0, 0, 0]);
-    expect(Math.hypot(outB[0], outB[1]) - Math.hypot(b[0], b[1])).toBeCloseTo(4, 3);
+    for (let i = 0; i < RAYS; i++) {
+      const [a, b, outB, outA] = corners.slice(i * 8 + 4, i * 8 + 8);
+      expect(a.slice(4)).toEqual([0.2, 0.3, 0.4, 0]);
+      expect(outA.slice(4)).toEqual([0, 0, 0, 0]);
+      expect(outB.slice(4)).toEqual([0, 0, 0, 0]);
+      // four units from the edge, at right angles to it
+      const ex = b[0] - a[0];
+      const ey = b[1] - a[1];
+      const ox = outA[0] - a[0];
+      const oy = outA[1] - a[1];
+      expect(Math.hypot(ox, oy)).toBeCloseTo(4, 3);
+      expect(ex * ox + ey * oy).toBeCloseTo(0, 2);
+      // and outwards: further from where we stand than the middle of the edge is (or level with it, along a shadow's edge)
+      const mx = (a[0] + b[0]) / 2;
+      const my = (a[1] + b[1]) / 2;
+      expect(mx * ox + my * oy).toBeGreaterThanOrEqual(-1e-3);
+    }
   });
 });

@@ -10,9 +10,11 @@ import { COS, RAYS, SIN, sightReach } from '../sight';
  * `u0` where we stand, `u1` at `reach` from us (and no further along the strip than that), on the
  * row `v`; all of it multiplied by the premultiplied colour `r, g, b, a`.
  *
- * `soft` world units past the outline the fan fades to nothing, so the cut has no stair to it. That
- * strip is outside the outline, but it shows only what was already drawn there, dimmer: it lights
- * nothing new, as the soft edge of the 2D drawing's upscaled lightmap does not.
+ * `soft` world units past the outline the fan fades to nothing, so the cut has no stair to it:
+ * straight out from each piece of the outline (not along the rays: the long edges of a shadow lie
+ * along a ray, and a strip along it would have no width there). That strip is outside the outline,
+ * as the soft edge of the 2D drawing's upscaled lightmap is, and like it shows only a dimmer light
+ * on a floor the server has not hidden: nothing is drawn that was not sent.
  */
 export function fanInto(batch: Batch, x: number, y: number, rays: Float32Array, reach: number, soft: number, u0: number, u1: number, v: number, r: number, g: number, b: number, a: number): void {
   const span = u1 - u0;
@@ -32,10 +34,16 @@ export function fanInto(batch: Batch, x: number, y: number, rays: Float32Array, 
     batch.corner(bx, by, ub, v, r, g, b, a);
     batch.corner(x, y, u0, v, r, g, b, a);
     if (soft > 0) {
+      // the rays go round one way, so this is always the side away from us
+      const ex = bx - ax;
+      const ey = by - ay;
+      const len = Math.hypot(ex, ey) || 1;
+      const nx = (ey / len) * soft;
+      const ny = (-ex / len) * soft;
       batch.corner(ax, ay, ua, v, r, g, b, a);
       batch.corner(bx, by, ub, v, r, g, b, a);
-      batch.corner(bx + COS[i] * soft, by + SIN[i] * soft, ub, v, 0, 0, 0, 0);
-      batch.corner(ax + COS[i0] * soft, ay + SIN[i0] * soft, ua, v, 0, 0, 0, 0);
+      batch.corner(bx + nx, by + ny, ub, v, 0, 0, 0, 0);
+      batch.corner(ax + nx, ay + ny, ua, v, 0, 0, 0, 0);
     }
     d0 = d1;
     i0 = i;
