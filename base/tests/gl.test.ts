@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+import { ShelfPacker } from '../src/client/gl/atlas';
+import { QUAD_FLOATS, clipTransform, writeQuad } from '../src/client/gl/batch';
+
+describe('clipTransform', () => {
+  const to = (t: number[], x: number, y: number): [number, number] => [x * t[0] + t[2], y * t[1] + t[3]];
+
+  it('takes a canvas corner to the same corner of clip space', () => {
+    const t = clipTransform(1, 0, 0, 800, 600);
+    expect(to(t, 0, 0)).toEqual([-1, 1]);
+    expect(to(t, 800, 600)).toEqual([1, -1]);
+  });
+
+  it('agrees with what setTransform(k,0,0,k,tx,ty) would draw', () => {
+    const k = 2.5;
+    const tx = -120;
+    const ty = 40;
+    const t = clipTransform(k, tx, ty, 1000, 500);
+    // world (100, 50) lands on canvas pixel (k*100+tx, k*50+ty) = (130, 165)
+    const [cx, cy] = to(t, 100, 50);
+    expect((cx + 1) * 500).toBeCloseTo(130);
+    expect((1 - cy) * 250).toBeCloseTo(165);
+  });
+});
+
+describe('writeQuad', () => {
+  it('writes four corners, with the texture corners in order', () => {
+    const out = new Float32Array(QUAD_FLOATS);
+    const next = writeQuad(out, 0, 0, 0, 10, 0, 10, 20, 0, 20, 0.1, 0.2, 0.3, 0.4, 1, 0.5, 0.25, 1);
+    expect(next).toBe(QUAD_FLOATS);
+    const corner = (i: number): number[] => Array.from(out.subarray(i * 8, i * 8 + 4));
+    const near = (a: number[], b: number[]): void => a.forEach((v, i) => expect(v).toBeCloseTo(b[i]));
+    near(corner(0), [0, 0, 0.1, 0.2]);
+    near(corner(1), [10, 0, 0.3, 0.2]);
+    near(corner(2), [10, 20, 0.3, 0.4]);
+    near(corner(3), [0, 20, 0.1, 0.4]);
+    expect(Array.from(out.subarray(28, 32))).toEqual([1, 0.5, 0.25, 1]);
+  });
+});
+
+describe('ShelfPacker', () => {
+  it('never lets two places overlap, and keeps the gap between them', () => {
+    const p = new ShelfPacker(256, 2);
+    const placed: { x: number; y: number; w: number; h: number }[] = [];
+    for (let i = 0; i < 60; i++) {
+      const w = 8 + ((i * 37) % 40);
+      const h = 8 + ((i * 53) % 30);
+      const at = p.place(w, h);
+      if (!at) break;
+      placed.push({ ...at, w, h });
+    }
+    expect(placed.length).toBeGreaterThan(20);
+    for (const a of placed) {
+      expect(a.x).toBeGreaterThanOrEqual(2);
+      expect(a.y).toBeGreaterThanOrEqual(2);
+      expect(a.x + a.w).toBeLessThanOrEqual(254);
+      expect(a.y + a.h).toBeLessThanOrEqual(254);
+      for (const b of placed) {
+        if (a === b) continue;
+        const apart = a.x + a.w + 2 <= b.x || b.x + b.w + 2 <= a.x || a.y + a.h + 2 <= b.y || b.y + b.h + 2 <= a.y;
+        expect(apart).toBe(true);
+      }
+    }
+  });
+
+  it('says no when full, and starts again after a reset', () => {
+    const p = new ShelfPacker(64, 2);
+    expect(p.place(100, 10)).toBeNull();
+    let n = 0;
+    while (p.place(20, 20)) n++;
+    expect(n).toBe(4);
+    p.reset();
+    expect(p.place(20, 20)).toEqual({ x: 2, y: 2 });
+  });
+});
