@@ -1,6 +1,7 @@
 /**
- * The house drawn by the GPU. Asked for with the lobby's switch or `?gl=1`; the 2D drawing
- * (`render2d.ts`) is what everybody else gets, and what this falls back to where there is no WebGL.
+ * The house drawn by the GPU: what a screen gets unless it has said no (the lobby's switch, or
+ * `?gl=0`). The 2D drawing (`render2d.ts`) is for those, and what this falls back to where there
+ * is no WebGL, where it is taken away for good, or where drawing with it throws.
  *
  * Why: an old engine (a TV's browser) software-paints a 2D canvas and hands the result to the
  * screen every frame, and most of its frame goes there, outside anything our own code does. A

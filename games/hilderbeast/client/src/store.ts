@@ -14,5 +14,5 @@ export const saved = savedBits('hb');
 /** Is this screen only watching (a TV)? Remembered, and settable with `?watch=1`. */
 export const watching = watchPref('hb');
 
-/** Should the GPU draw the house (`gl/renderer.ts`)? Off unless asked for with `?gl=1`, and remembered. */
-export const glWanted = glPref('hb');
+/** Should the GPU draw the house (`gl/renderer.ts`)? Yes, unless this screen has said no: the lobby's switch or `?gl=0`, remembered. */
+export const glWanted = glPref('hb', true);

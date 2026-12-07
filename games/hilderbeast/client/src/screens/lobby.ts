@@ -33,11 +33,15 @@ export function lobbyScreen(): Screen {
   const speedBtns = SPEEDS.map((sp, speed) => h('button', { class: 'btn small', type: 'button', onclick: () => send({ type: 'settings', speed }) }, sp.name));
   const settings = h('div', { class: 'settings' }, h('span', { class: 'setting' }, modeBtns), h('span', { class: 'setting' }, h('span', null, 'Speed'), speedBtns));
   const summary = h('p', { class: 'share' });
-  // this screen's own choice of how the house is drawn: by the GPU (smoother on a TV) or the usual way. Nobody else is told; it holds from the next round
-  const glBtn = h('button', { class: 'btn small', type: 'button', title: 'Draw the house with the graphics chip: smoother on a TV. Only this screen changes.' });
+  // This screen's own choice of how the house is drawn: by the GPU (the usual, and far smoother on
+  // a TV) or the 2D way. Nobody else is told; it holds from the next round. Asking whether it can
+  // makes the page's context here, in the lobby, and not in the first frame of the round.
+  const can = !glWanted.on() || glCan(glWanted.force);
+  const glBtn = h('button', { class: 'btn small', type: 'button', title: 'Draw the house with the graphics chip: smoother, above all on a TV. Only this screen changes.' });
   const showGl = (): void => {
-    glBtn.textContent = glWanted.on() ? 'WebGL drawing: on' : 'WebGL drawing: off';
-    glBtn.classList.toggle('primary', glWanted.on());
+    glBtn.textContent = !can ? 'WebGL drawing: not on this screen' : glWanted.on() ? 'WebGL drawing: on' : 'WebGL drawing: off';
+    glBtn.classList.toggle('primary', can && glWanted.on());
+    glBtn.disabled = !can;
   };
   glBtn.addEventListener('click', () => {
     sfx.pop();

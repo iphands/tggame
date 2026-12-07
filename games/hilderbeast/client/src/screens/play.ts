@@ -3,6 +3,7 @@ import { createDynRes } from '@tggame/base/client/canvas';
 import { clock as netClock } from '@tggame/base/client/clock';
 import { h, reducedMotion } from '@tggame/base/client/dom';
 import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
+import { reportThrow } from '@tggame/base/client/errors';
 import { createTrace } from '@tggame/base/client/trace';
 import { lerp } from '@tggame/base/client/interp';
 import { createFpsLine } from '@tggame/base/client/fps';
@@ -71,6 +72,9 @@ const WATCH_SCALE = 2.2;
 /** Minimap pixels per square. */
 const MINI = 4;
 
+/** The GPU's drawing threw on this page: no later round tries it again. */
+let glBroke = false;
+
 export function playScreen(): Screen {
   /** The map this round is played on. A new round is a new play screen, so it never changes under us. */
   const MAP = MAPS[store.state?.round?.map ?? 0] ?? MAPS[0];
@@ -79,8 +83,8 @@ export function playScreen(): Screen {
   /** The two ways out, in the order they open: the first with one chore to spare, the second with the last chore. */
   const firstExit = (store.state?.round?.exit ?? 0) % Math.max(1, MAP.exits.length);
   const exitSpots = MAP.exits.length ? [MAP.exits[firstExit], ...MAP.exits.filter((_, i) => i !== firstExit)] : [];
-  // the GPU draws the house where it was asked to (`?gl=1`) and can; everybody else gets the 2D drawing
-  let renderer: Renderer = (glWanted.on() ? createGlRenderer(MAP, glWanted.force) : null) ?? createRenderer2d(MAP);
+  // the GPU draws the house wherever it can, unless this screen has said no; everybody else gets the 2D drawing
+  let renderer: Renderer = (glWanted.on() && !glBroke ? createGlRenderer(MAP, glWanted.force) : null) ?? createRenderer2d(MAP);
   let canvas = renderer.canvas;
   /** Tell the page which drawing it is under: the GPU's draws the dark corners and the red edge itself (`styles.css`). */
   const mark = (): void => void el.classList.toggle('gl', renderer.kind === 'gl');
@@ -714,6 +718,14 @@ export function playScreen(): Screen {
     }
   }
 
+  /** Give up on the GPU for this round: the 2D drawing takes over the same place on the page, from the next frame. */
+  function to2d(): void {
+    renderer = createRenderer2d(MAP);
+    canvas.replaceWith(renderer.canvas);
+    canvas = renderer.canvas;
+    mark();
+  }
+
   function frame(now: number): void {
     raf = requestAnimationFrame(frame);
     const rawMs = now - last;
@@ -747,14 +759,18 @@ export function playScreen(): Screen {
     else if (stoodStill) endCutscene();
     aimCamera(dt);
     // the GPU was taken away and has not come back: the round goes on, drawn the other way
-    if (!renderer.alive()) {
-      renderer = createRenderer2d(MAP);
-      canvas.replaceWith(renderer.canvas);
-      canvas = renderer.canvas;
-      mark();
-      return;
-    }
-    renderer.draw(scene(now, dt));
+    if (!renderer.alive()) return to2d();
+    const sc = scene(now, dt);
+    if (renderer.kind === 'gl') {
+      // a GPU whose drawing throws is no use to anybody: say so once, and draw the other way from here on
+      try {
+        renderer.draw(sc);
+      } catch (e) {
+        glBroke = true;
+        reportThrow(e, 'gl');
+        return to2d();
+      }
+    } else renderer.draw(sc);
     if (netMeterShown()) setNetExtra('draw', renderer.info());
     labels(now);
     // how long all of that took us: the heartbeat sets it beside the gap between frames, and the rest is the browser's

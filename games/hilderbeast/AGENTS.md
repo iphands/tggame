@@ -28,7 +28,7 @@ loop come from `slurp/`. Shared code is imported from `@tggame/base`. Read `READ
 | `client/src/dressing.ts` | how a map is dressed, worked out once from the map: each room's floor, rugs, windows, which wall faces show. No canvas, so it is tested |
 | `client/src/light.ts` | sight as light: the lamp we see by and the moonlight on the rest, multiplied over the picture |
 | `client/src/juice.ts` | dust, sparks and rings, and each body's hop and after-images |
-| `client/src/gl/renderer.ts` | the house drawn by the GPU instead (WebGL 1, the kit in `base/src/client/gl/`): the lobby's switch or `?gl=1`, remembered. Bakes each part of `art.ts` once into an atlas and draws quads; the lamp is a small lightmap multiplied over the picture. `gl/fan.ts` is the sight outline as triangles, `gl/color.ts` reads a CSS colour |
+| `client/src/gl/renderer.ts` | the house drawn by the GPU (WebGL 1, the kit in `base/src/client/gl/`): what every screen gets where it can, unless it said no with the lobby's switch or `?gl=0`, remembered. No WebGL, a context lost for good, or a draw that throws, and the round goes on in 2D. Bakes each part of `art.ts` once into an atlas and draws quads; the lamp is a small lightmap multiplied over the picture. `gl/fan.ts` is the sight outline as triangles, `gl/color.ts` reads a CSS colour |
 | `client/src/label.ts` | a name or a word as a picture, baked once: both drawings use it |
 | `mocks/` | pages for trying a look before it is built: open one straight from disk. Not built, served or tested |
 
@@ -126,9 +126,10 @@ loop come from `slurp/`. Shared code is imported from `@tggame/base`. Read `READ
 
 ## Testing
 
-A change to how anything looks is checked in both drawings. `GL=1 node scripts/lagcheck.mjs …` plays
-the WebGL one (Chrome gets a software GPU and the page `?gl=force`, which takes WebGL even in software;
-plain `?gl=1` refuses that and draws in 2D) and fails if the page drew in 2D after all. `SHOT=file.png`
+A change to how anything looks is checked in both drawings. A real screen draws with WebGL unless it
+said no (`?gl=0`); a headless Chrome has no GPU, WebGL in software is refused, and so the plain lag
+run is the 2D drawing. `GL=1 node scripts/lagcheck.mjs …` plays the WebGL one (Chrome gets a software
+GPU and the page `?gl=force`, which takes WebGL even in software) and fails if the page drew in 2D after all. `SHOT=file.png`
 takes a picture of either. On a real screen, the heartbeat (DEBUG on) says `gl` or `2d`, the longest
 texture the GPU allows, the draw calls, how the gaps between frames were shared out, and how long our
 own frame took (`js`): what is left of the gap is the browser's and the screen's, not ours to mend.
