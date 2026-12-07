@@ -24,14 +24,13 @@ function debugOn(): boolean {
   }
 }
 
-/** What one heartbeat carries, as a line for the log. `phases` is the screen's own: where its frame's milliseconds go. */
-export type TraceRead = { canvas: string; tier: number; phases?: string };
+/** What one heartbeat carries, as a line for the log. */
+export type TraceRead = { canvas: string; tier: number };
 
-/** One heartbeat's words: the smoothed frame rate, then the picture and the line, then where the ms went. */
-export function traceLine(n: { fps: string; canvas: string; tier: number; rtt: number; jitter: number; phases?: string }): string {
+/** One heartbeat's words: the smoothed frame rate, then what the picture and the line look like. */
+export function traceLine(n: { fps: string; canvas: string; tier: number; rtt: number; jitter: number }): string {
   const net = n.rtt > 0 ? ` · rtt ${n.rtt.toFixed(0)} ± ${n.jitter.toFixed(0)} ms` : '';
-  const phases = n.phases ? ` · ${n.phases}` : '';
-  return `${n.fps || '…'} · canvas ${n.canvas} · tier ${n.tier}${net}${phases}`;
+  return `${n.fps || '…'} · canvas ${n.canvas} · tier ${n.tier}${net}`;
 }
 
 /**
@@ -46,7 +45,7 @@ export function createTrace(read: () => TraceRead): { feed: (dtMs: number) => vo
     // a hidden tab's frames mean nothing, and the switch may have gone off since the last beat
     if (!debugOn() || (typeof document !== 'undefined' && document.hidden)) return;
     const r = read();
-    post(traceLine({ fps: lastFps, canvas: r.canvas, tier: r.tier, rtt: clock.rtt, jitter: clock.jitter, phases: r.phases }));
+    post(traceLine({ fps: lastFps, canvas: r.canvas, tier: r.tier, rtt: clock.rtt, jitter: clock.jitter }));
   };
   const timer = setInterval(beat, BEAT_MS);
   return {

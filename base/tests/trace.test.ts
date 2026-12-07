@@ -11,12 +11,6 @@ describe('traceLine', () => {
   it('says nothing about the line until there is one', () => {
     expect(traceLine({ fps: '', canvas: '1920×1080', tier: 0, rtt: 0, jitter: 0 })).toBe('… · canvas 1920×1080 · tier 0');
   });
-
-  it('carries the screen\'s phase breakdown when it gives one', () => {
-    expect(traceLine({ fps: '13 fps · 77.9 ms', canvas: '993×522', tier: 2, rtt: 140, jitter: 30, phases: 'walls 41 · lamp 22' })).toBe(
-      '13 fps · 77.9 ms · canvas 993×522 · tier 2 · rtt 140 ± 30 ms · walls 41 · lamp 22',
-    );
-  });
 });
 
 describe('createTrace', () => {
