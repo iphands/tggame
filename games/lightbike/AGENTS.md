@@ -22,12 +22,12 @@ rules.
 | `client/src/lead.ts` | how far ahead our own bike rides, and the clock it rides by |
 | `client/src/live.ts` | the page's one `Predictor`, fed by `arena` and `snap`; not in the store |
 | `client/src/screens/play.ts` | camera, HUD, the frame loop; `scene()` works out each frame as plain facts and does everything that changes with it |
-| `client/src/scene.ts` | what a frame is (`Scene`) and what draws one (`Renderer`); the few numbers both drawings share |
-| `client/src/render2d.ts` | the floor on a 2D canvas: the usual drawing, and the fallback |
-| `client/src/gl/renderer.ts` | the floor drawn by the GPU instead (WebGL 1, on base's `gl/stage.ts`): the lobby's switch or `?gl=1`, remembered. The ground is one picture; lines, bikes and sparks are quads |
+| `client/src/scene.ts` | what a frame is (`Scene`) and what draws one (`Renderer`); the few numbers of the drawing |
+| `client/src/gl/renderer.ts` | the floor drawn by the GPU (WebGL 1, on base's `gl/stage.ts`), the only drawing: a screen with no WebGL is told it cannot show the game. The ground is one picture; lines, bikes and sparks are quads |
 | `client/src/gl/lines.ts` | a line of light cut into pieces that never overlap, so a see-through stroke is no stronger at its corners; pure |
+| `client/src/minimap.ts` | the little map of the whole floor, on a small 2D canvas over the corner (`.minimap`) |
 | `client/src/input.ts` | taps, swipes and keys |
-| `client/src/art.ts` | floor, lines and bikes: all drawn in code, with the numbers both drawings go by (`lineStrokes`, `BIKE`, `groundPicture`) |
+| `client/src/art.ts` | floor, lines and bikes: all drawn in code, with the numbers the GPU's drawing goes by (`lineStrokes`, `BIKE`, `groundPicture`); the join page draws from the same parts |
 
 ## Rules that must hold
 
@@ -74,13 +74,12 @@ rules.
 - **No round lasts for ever.** The rim closes in (`SHRINK_AFTER_MS`). A bot test checks it.
 - **Tuning lives in `constants.ts`.**
 - **No binary assets.** Art is canvas code, sound is WebAudio, icons are generated.
-- **Two drawings, one look.** `scene()` in `play.ts` is the only place a frame changes anything
-  (sparks flying and dying, the shake of a crash); a `Renderer` only draws the `Scene` it is
-  handed. A new look goes in `art.ts`, as numbers or a part both `render2d.ts` and
-  `gl/renderer.ts` use: never a shape, a colour or a motion in one of them alone. The GPU's lines
-  rest on what a line is here: along the grid, square turns, no stroke wider than a cell
-  (`gl/lines.ts`). The little map is 2D in both: in the picture itself in 2D, on a small canvas
-  of its own over the GPU's (`.minimap`).
+- **One drawing, its looks in `art.ts`.** `scene()` in `play.ts` is the only place a frame
+  changes anything (sparks flying and dying, the shake of a crash); the `Renderer` only draws the
+  `Scene` it is handed. A new look goes in `art.ts`, as numbers or a part `gl/renderer.ts` uses:
+  never a shape, a colour or a motion in the renderer alone. The GPU's lines rest on what a line
+  is here: along the grid, square turns, no stroke wider than a cell (`gl/lines.ts`). The little
+  map is 2D, on a small canvas of its own over the GPU's picture (`minimap.ts`, `.minimap`).
 - **Its own words.** No names, art or terms from other light-cycle games or films.
 
 ## Adding a client → server message
@@ -113,8 +112,8 @@ node scripts/lagcheck.mjs 'http://localhost:18096/?lag=125&jitter=20&stall=300' 
 ```
 
 It steers a bike among bots and fails when the bike was put back more than six times a minute.
-A change to how anything looks is checked in both drawings: `GL=1` in front plays the WebGL one
-(and fails if the page drew in 2D after all), `SHOT=file.png` takes a picture of either.
+Its headless Chrome has a GPU in software, and the run fails if the page said it could not draw;
+`SHOT=file.png` takes a picture.
 Restart the server between runs. `tests/predict.test.ts` plays the client against a real `Game` a
 trip away. `?debug` puts the `Predictor` on `window.lightbikes.pred`; `pred.net` counts the
 corrections and how long they were.

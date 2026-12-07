@@ -4,7 +4,7 @@ import { clock } from '@tggame/base/client/clock';
 import { h, reducedMotion } from '@tggame/base/client/dom';
 import { createFpsLine } from '@tggame/base/client/fps';
 import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
-import { pickDrawing } from '@tggame/base/client/gl/pick';
+import { guardDrawing, noGlScreen } from '@tggame/base/client/gl/guard';
 import { createTrace } from '@tggame/base/client/trace';
 import { BUST_COST, ERASE_FADE_MS, FLAG_BOOST, FLAG_BUST, FLAG_SLIP } from '../../../shared/src/constants';
 import { DX, DY } from '../../../shared/src/sim';
@@ -13,14 +13,14 @@ import { buzz, sfx } from '../audio';
 import { createInput } from '../input';
 import { live, type Drawn, type FloorEvent, type Frame } from '../live';
 import { createGlRenderer } from '../gl/renderer';
-import { createRenderer2d, drawMap, mapSize } from '../render2d';
-import { floorX, floorY, type MapLine, type Renderer, type Scene, type SceneBike, type SceneLine, type Spark, type View } from '../scene';
-import { glWanted, isSeated, player, send, store, swipes } from '../store';
+import { drawMap, mapSize } from '../minimap';
+import { floorX, floorY, type MapLine, type Scene, type SceneBike, type SceneLine, type Spark, type View } from '../scene';
+import { isSeated, player, send, store, swipes } from '../store';
 import type { Screen } from './index';
 
 /** Cells are never drawn smaller than this; on a small screen the camera follows the bike instead. */
 const MIN_CELL_PX = 9;
-/** The little map, where it has a canvas of its own (under the GPU's drawing), is drawn again this often. */
+/** The little map is drawn again this often. */
 const MAP_EVERY_MS = 100;
 
 const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
@@ -28,10 +28,11 @@ const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.
 const NONE: readonly number[] = [];
 
 export function playScreen(): Screen {
-  // the GPU draws the floor where it was asked to and can; everybody else gets the 2D drawing
-  // (`drawing.now` is whichever is drawing: it changes to the 2D one if the GPU lets the page down)
-  const drawing = pickDrawing<Scene, Renderer>(glWanted.on(), () => createGlRenderer(glWanted.force), createRenderer2d);
-  /** The little map of the whole floor, for the GPU's drawing: the 2D one draws its own into its picture. */
+  // the GPU draws the floor; a screen without one is told it cannot show the game
+  const made = createGlRenderer();
+  if (!made) return noGlScreen();
+  const renderer = made;
+  /** The little map of the whole floor, over the corner. */
   const mapPic = h('canvas');
   const mapBox = h('div', { class: 'minimap', hidden: true }, mapPic);
   let mapAt = 0;
@@ -49,8 +50,8 @@ export function playScreen(): Screen {
   const nameSteer = (): void => void (steer.textContent = swipes.get() ? 'Steering: swipe' : 'Steering: tap left / right');
   nameSteer();
   const hud = h('div', { class: 'hud' }, h('div', { class: 'corner' }, board, feed), steer, count, alarm, status, bar, boostBtn, bustBtn);
-  const el = h('section', { class: 'screen play' }, drawing.now.canvas, mapBox, hud);
-  drawing.attach(el);
+  const el = h('section', { class: 'screen play' }, renderer.canvas, mapBox, hud);
+  const draw = guardDrawing(renderer, el);
 
   /**
    * The camera, in cells as they lie on the screen. On a tall screen the (wide) floor is shown
@@ -67,7 +68,7 @@ export function playScreen(): Screen {
   const fpsLine = createFpsLine();
   const dynRes = createDynRes();
   /** The heartbeat the log catcher reads while the DEBUG switch is on: frames, pixels, step, line. */
-  const trace = createTrace(() => ({ canvas: `${drawing.now.canvas.width}×${drawing.now.canvas.height} ${drawing.now.info()}`, tier: dynRes.tier() }));
+  const trace = createTrace(() => ({ canvas: `${renderer.canvas.width}×${renderer.canvas.height} ${renderer.info()}`, tier: dynRes.tier() }));
   /** The floor as last worked out (`predict.ts`): where every bike and line is drawn. */
   let shown: Frame | null = null;
   let shakeUntil = 0;
@@ -266,7 +267,7 @@ export function playScreen(): Screen {
   // ---- the frame, as plain facts
 
   /**
-   * This frame as plain facts, for whichever drawing draws it (`scene.ts`). Everything that
+   * This frame as plain facts, for the renderer to draw (`scene.ts`). Everything that
    * changes with a frame happens here and nowhere else: the shake of a crash, sparks flying and
    * dying. A renderer only draws what it is handed.
    */
@@ -357,9 +358,9 @@ export function playScreen(): Screen {
     };
   }
 
-  /** The little map over the corner of the GPU's picture: shown only while the camera follows, and drawn a few times a second. */
+  /** The little map over the corner: shown only while the camera follows, and drawn a few times a second. */
   function miniMap(sc: Scene, now: number): void {
-    const want = drawing.now.kind === 'gl' && sc.started && !!sc.map;
+    const want = sc.started && !!sc.map;
     if (mapBox.hidden === want) mapBox.hidden = !want;
     if (!want || now - mapAt < MAP_EVERY_MS) return;
     mapAt = now;
@@ -459,7 +460,7 @@ export function playScreen(): Screen {
     const ch = el.clientHeight;
     if (!cw || !ch) return;
     const dpr = dynRes.dpr(cw, ch);
-    const canvas = drawing.now.canvas;
+    const canvas = renderer.canvas;
     if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
       canvas.width = Math.round(cw * dpr);
       canvas.height = Math.round(ch * dpr);
@@ -477,8 +478,8 @@ export function playScreen(): Screen {
     aimCamera(dt);
     // (by the canvas's own pixels, as it was sized just now)
     const sc = scene(now, dt, canvas.width / cw);
-    drawing.draw(sc);
-    if (netMeterShown()) setNetExtra('draw', drawing.now.info());
+    draw(sc);
+    if (netMeterShown()) setNetExtra('draw', renderer.info());
     miniMap(sc, now);
     labels(now);
   }

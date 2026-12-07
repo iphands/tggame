@@ -671,7 +671,7 @@ input[type='text']::placeholder {
   }
 }
 
-/* the little map of the floor, where the GPU draws the rest (the 2D drawing has it in its own picture) */
+/* the little map of the floor, over the GPU's picture (`minimap.ts`) */
 .screen.play .minimap {
   position: absolute;
   top: 6px;

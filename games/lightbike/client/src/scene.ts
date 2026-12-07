@@ -1,11 +1,10 @@
 /**
  * What a frame of the floor is, as plain facts, and what draws one. `scene()` in `screens/play.ts`
- * does everything that changes with a frame (sparks flying and dying, the shake of a crash); a
- * `Renderer` only draws what it is handed. There are two: the 2D canvas (`render2d.ts`) and the GPU
- * (`gl/renderer.ts`). The numbers both need live here and in `art.ts`, so neither has a shape, a
- * colour or a motion of its own.
+ * does everything that changes with a frame (sparks flying and dying, the shake of a crash); the
+ * `Renderer` (`gl/renderer.ts`, on the GPU) only draws what it is handed. Its numbers live here and
+ * in `art.ts`, never a shape, a colour or a motion in the renderer alone.
  */
-import type { Drawing } from '@tggame/base/client/gl/pick';
+import type { Drawing } from '@tggame/base/client/gl/guard';
 import type { Hand } from '@tggame/base/client/label';
 import type { Rect } from '../../shared/src/arenas';
 

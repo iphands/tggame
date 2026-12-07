@@ -1,19 +1,19 @@
 /**
- * The floor drawn by the GPU. The lobby's switch or `?gl=1` asks for it; the 2D drawing
- * (`render2d.ts`) is what everybody else gets, and what this falls back to.
+ * The floor drawn by the GPU: the game's only drawing. A screen with no WebGL is told it cannot
+ * show the game (`base/src/client/gl/guard.ts`).
  *
  * Why: an old engine (a TV's browser) software-paints a 2D canvas and hands the result to the
  * screen every frame. Here the ground (floor, grid, blocks) is one picture drawn once, and the
  * lines, bikes and sparks are a few hundred quads in one draw call.
  *
- * Nothing is drawn differently, only elsewhere: every number is `art.ts`'s or `scene.ts`'s. A
- * line of light is three strokes, two of them see-through, so it is cut into pieces that never
- * overlap (`lines.ts`) where a canvas strokes the whole path as one shape.
+ * Every number is `art.ts`'s or `scene.ts`'s (the join page draws from the same parts). A line of
+ * light is three strokes, two of them see-through, so it is cut into pieces that never overlap
+ * (`lines.ts`), as a canvas stroking the whole path as one shape would show it.
  *
  * Everything is put on the screen in CSS pixels, worked out here from the floor's cells: on a tall
  * screen the floor lies turned a quarter, and a batch's own view cannot turn. The canvas, the
  * atlas and the plain shapes are base's `gl/stage.ts`. The little map is not here:
- * `screens/play.ts` keeps it on a small canvas of its own.
+ * it is a small canvas of its own (`minimap.ts`).
  */
 import { clipTransform } from '@tggame/base/client/gl/batch';
 import { colorOf } from '@tggame/base/client/gl/color';
@@ -53,15 +53,14 @@ let ground: { w: number; h: number; blocks: readonly Rect[]; k: number; sharp: n
 let watched = false;
 
 /** Can this screen draw with the GPU at all? (Asking makes the page's context, which is then kept.) */
-export function glCan(anyGpu = false): boolean {
-  const st = theStage();
-  return !!st && !st.lost();
+export function glCan(): boolean {
+  return !!theStage();
 }
 
-/** The renderer, or null where WebGL is not to be had: draw in 2D then. `anyGpu` takes a context even from a browser that draws WebGL in software. */
-export function createGlRenderer(anyGpu = false): Renderer | null {
+/** The renderer, or null where WebGL is not to be had. (A context that is away just now is waited for: nothing is drawn until it is back.) */
+export function createGlRenderer(): Renderer | null {
   const got = theStage();
-  if (!got || got.lost()) return null;
+  if (!got) return null;
   const st = got;
   const { gl, canvas } = st;
   if (!watched) {
@@ -228,7 +227,6 @@ export function createGlRenderer(anyGpu = false): Renderer | null {
   }
 
   return {
-    kind: 'gl',
     canvas,
     alive: () => st.alive(),
     info: () => `gl max${st.longest} ${calls} draws`,

@@ -8,14 +8,8 @@ const GRID_BOLD = 'rgba(124, 108, 255, 0.3)';
 const EDGE = '#7c6cff';
 const DANGER = '#ff3d6e';
 
-/** The floor, its grid and its blocks, with `ring` cells of closed-in rim. `k` is pixels per cell. */
-export function drawFloor(c: CanvasRenderingContext2D, w: number, h: number, blocks: readonly Rect[], ring: number, k: number, x0: number, y0: number, x1: number, y1: number): void {
-  drawGround(c, w, h, blocks, k, x0, y0, x1, y1);
-  drawRim(c, w, h, ring, k);
-}
-
 /** What of the floor never changes in a round: the floor itself, its grid and its blocks. */
-export function drawGround(c: CanvasRenderingContext2D, w: number, h: number, blocks: readonly Rect[], k: number, x0: number, y0: number, x1: number, y1: number): void {
+function drawGround(c: CanvasRenderingContext2D, w: number, h: number, blocks: readonly Rect[], k: number, x0: number, y0: number, x1: number, y1: number): void {
   c.fillStyle = FLOOR;
   c.fillRect(0, 0, w, h);
   // fewer grid lines when the cells are small
@@ -46,23 +40,10 @@ export function drawGround(c: CanvasRenderingContext2D, w: number, h: number, bl
   }
 }
 
-/** The part of the floor the rim has swallowed (`ring` cells of it), and the edge of what is left. */
+/** The part of the floor the rim has swallowed, and the edge of what is left: its fill, its colour with `ring` cells swallowed, and how wide (cells, for `k` pixels to the cell). */
 export const RIM_FILL = 'rgba(255, 61, 110, 0.2)';
 export const rimColor = (ring: number): string => (ring > 0 ? DANGER : EDGE);
 export const rimWidth = (k: number): number => Math.max(3 / k, 0.22);
-
-export function drawRim(c: CanvasRenderingContext2D, w: number, h: number, ring: number, k: number): void {
-  if (ring > 0) {
-    c.fillStyle = RIM_FILL;
-    c.fillRect(0, 0, w, ring);
-    c.fillRect(0, h - ring, w, ring);
-    c.fillRect(0, ring, ring, h - ring * 2);
-    c.fillRect(w - ring, ring, ring, h - ring * 2);
-  }
-  c.lineWidth = rimWidth(k);
-  c.strokeStyle = rimColor(ring);
-  c.strokeRect(ring, ring, w - ring * 2, h - ring * 2);
-}
 
 /** Room round the floor in its picture, in cells: a block on the very edge has a line round it. */
 export const GROUND_MARGIN = 1;
@@ -150,28 +131,6 @@ export function drawLine(c: CanvasRenderingContext2D, pts: readonly number[], hx
   for (const stroke of lineStrokes(k)) {
     c.strokeStyle = stroke.color ?? color;
     c.globalAlpha = alpha * stroke.alpha;
-    c.lineWidth = stroke.w;
-    c.stroke();
-  }
-  c.globalAlpha = 1;
-}
-
-/**
- * Where a rider is headed, from their bike at (x, y) through `corners` to (tx, ty): the line they
- * will have laid by the time our own bike gets there, if they ride on as they are. Faint, because
- * it is a guess: a rider who turns takes it with them.
- */
-export function drawAhead(c: CanvasRenderingContext2D, x: number, y: number, corners: readonly number[], tx: number, ty: number, color: string, k: number): void {
-  if (!aheadShown(x, y, corners, tx, ty)) return;
-  c.beginPath();
-  c.moveTo(x, y);
-  for (let i = 0; i < corners.length; i += 2) c.lineTo(corners[i] + 0.5, corners[i + 1] + 0.5);
-  c.lineTo(tx, ty);
-  c.lineJoin = 'round';
-  c.lineCap = 'butt';
-  c.strokeStyle = color;
-  for (const stroke of aheadStrokes(k)) {
-    c.globalAlpha = stroke.alpha;
     c.lineWidth = stroke.w;
     c.stroke();
   }
