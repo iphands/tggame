@@ -175,6 +175,22 @@ const LAY: Record<Mat, (c: Ctx, x: number, y: number, col: number, r: number, ba
 const MOON_REACH = 84;
 const MOON_LEAN = 26;
 
+/** The floor of the house is kept as one picture, of no more than this many pixels. */
+const FLOOR_PIXELS = 8_000_000;
+/** The walls are kept as one picture too, of no more than this many: flat fills and straight lines,
+ * so they stand a shade softer than the floor's and cost half the memory. */
+const WALL_PIXELS = 4_000_000;
+
+/** How sharp `housePicture` should be baked for a screen showing `px` pixels to the world unit. */
+export function floorSharp(map: GameMap, px: number): number {
+  return Math.min(2, Math.sqrt(FLOOR_PIXELS / (map.w * map.h)), Math.ceil(px * 4) / 4);
+}
+
+/** And `wallPicture`. */
+export function wallSharp(map: GameMap, px: number): number {
+  return Math.min(2, Math.sqrt(WALL_PIXELS / (map.w * (map.h + WALL_H))), Math.ceil(px * 4) / 4);
+}
+
 /**
  * Everything about the house that never changes, as one picture `k` pixels to the world unit:
  * the floors (each room laid to suit its name), the room names, the moon through the windows and

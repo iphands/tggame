@@ -25,6 +25,8 @@ loop come from `slurp/`. Shared code is imported from `@tggame/base`. Read `READ
 | `client/src/dressing.ts` | how a map is dressed, worked out once from the map: each room's floor, rugs, windows, which wall faces show. No canvas, so it is tested |
 | `client/src/light.ts` | sight as light: the lamp we see by and the moonlight on the rest, multiplied over the picture |
 | `client/src/juice.ts` | dust, sparks and rings, and each body's hop and after-images |
+| `client/src/gl/renderer.ts` | the house drawn by the GPU instead, asked for with `?gl=1` (remembered; `?gl=0` to go back). A first cut, to be measured on a TV: the house as one texture, pills, bodies in one pose, names. Every look is still `art.ts`, baked once into a texture |
+| `client/src/label.ts` | a name as a picture, baked once: both drawings use it |
 | `mocks/` | pages for trying a look before it is built: open one straight from disk. Not built, served or tested |
 
 ## Rules that must hold
@@ -108,6 +110,10 @@ loop come from `slurp/`. Shared code is imported from `@tggame/base`. Read `READ
 5. Test it in `tests/protocol.test.ts` and `tests/game.test.ts`.
 
 ## Testing
+
+`?gl=force` takes WebGL even where it is software (a headless Chrome, started without `--disable-gpu`
+and with `--enable-unsafe-swiftshader --use-angle=swiftshader`); plain `?gl=1` refuses that and draws in 2D.
+`?bare` hides everything laid over the canvas, to tell what those layers cost a slow screen.
 
 `npm test && npm run typecheck` must pass. For a live check use private ports, never 8097 or
 5180 (someone may be playing there):

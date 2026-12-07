@@ -36,17 +36,18 @@ import { SPIKES_UP, T_GOO, T_SPIKE, kindAt, roomAt, spikesAt } from '../../../sh
 import { MAPS } from '../../../shared/src/maps';
 import { rayDist, sees } from '../../../shared/src/sim';
 import type { Fx } from '../../../shared/src/types';
-import { INK, NIGHT, PORTAL_COLORS, WALL_MARGIN, drawBody, drawCastShadow, drawExit, drawLantern, drawPill, drawPillGlow, drawPortal, drawTask, drawTraps, housePicture, mapPicture, moonSpots, wallPicture } from '../art';
+import { INK, NIGHT, PORTAL_COLORS, WALL_MARGIN, drawBody, drawCastShadow, drawExit, drawLantern, drawPill, drawPillGlow, drawPortal, drawTask, drawTraps, floorSharp, housePicture, mapPicture, moonSpots, wallPicture, wallSharp } from '../art';
 import { buzz, sfx } from '../audio';
 import { cutsceneOn, endCutscene, playCutscene } from '../cutscene';
-import { WALL_H } from '../dressing';
+import { createGlRenderer } from '../gl/renderer';
 import { createInput } from '../input';
 import { createJuice } from '../juice';
+import { bakeLabel, type Label } from '../label';
 import { BEAST_LAMP, COUSIN_LAMP, createLamp, type Glow } from '../light';
 import { edgeNow, live, pred, roundAt, stillAt } from '../live';
 import { SNAP_UNITS, type Drawn } from '../predict';
 import { DID_BOOST, DID_BURST, DID_CREAK, DID_DASH, DID_EMPTY } from '../../../shared/src/body';
-import { isSeated, nameOf, player, send, store } from '../store';
+import { glWanted, isSeated, nameOf, player, send, store } from '../store';
 import type { Screen } from './index';
 
 type BodyView = { id: string; x: number; y: number; flags: number; facing: number };
@@ -68,11 +69,6 @@ const COS = Float32Array.from({ length: RAYS }, (_, i) => Math.cos((i / RAYS) * 
 const SIN = Float32Array.from({ length: RAYS }, (_, i) => Math.sin((i / RAYS) * Math.PI * 2));
 /** How far ahead of us the camera looks, the way we are running, in world units. */
 const LEAN = 46;
-/** The floor of the house is kept as one picture, of no more than this many pixels. */
-const FLOOR_PIXELS = 8_000_000;
-/** The walls are kept as one picture too, of no more than this many: flat fills and straight lines,
- * so they stand a shade softer than the floor's and cost half the memory. */
-const WALL_PIXELS = 4_000_000;
 /** How long the ! stays over our head when a Beast comes into sight. */
 const ALERT_MS = 900;
 /** How much larger everybody is drawn for a screen that shows the whole house. */
@@ -88,8 +84,11 @@ export function playScreen(): Screen {
   /** The two ways out, in the order they open: the first with one chore to spare, the second with the last chore. */
   const firstExit = (store.state?.round?.exit ?? 0) % Math.max(1, MAP.exits.length);
   const exitSpots = MAP.exits.length ? [MAP.exits[firstExit], ...MAP.exits.filter((_, i) => i !== firstExit)] : [];
-  const canvas = h('canvas');
-  const ctx = canvas.getContext('2d')!;
+  // the GPU draws the house where it was asked to (`?gl=1`) and can, on the page's one WebGL canvas; everybody else gets a 2D canvas of this round's own
+  const glr = glWanted.on() ? createGlRenderer(MAP, glWanted.force) : null;
+  const canvas = glr ? glr.canvas : h('canvas');
+  /** The 2D drawing's context. There is none when the GPU draws, and nothing that uses it is called then. */
+  const ctx = (glr ? null : canvas.getContext('2d'))!;
   const clock = h('div', { class: 'clock' }, '');
   const sides = h('div', { class: 'sides' });
   const role = h('div', { class: 'role' });
@@ -107,6 +106,8 @@ export function playScreen(): Screen {
   const mini = h('canvas', { class: 'minimap', width: MAP.cols * MINI, height: MAP.lines * MINI });
   const hud = h('div', { class: 'hud' }, dreadEl, sides, clock, role, chores, count, watching, mini, boostPad, actPad);
   const el = h('section', { class: 'screen play' }, canvas, hud);
+  // `?bare`: the picture with nothing laid over it, to tell what the words and the edges cost a slow screen
+  if (new URLSearchParams(location.search).has('bare')) el.classList.add('bare');
 
   const input = createInput(el, boostPad, actPad, () => pushControls(performance.now()));
   /** `want` is the scale the camera is easing to; `sx`, `sy` are this frame's shake, in CSS pixels. */
@@ -136,7 +137,7 @@ export function playScreen(): Screen {
   const fpsLine = createFpsLine();
   const dynRes = createDynRes();
   /** The heartbeat the log catcher reads while the DEBUG switch is on: frames, pixels, step, line. */
-  const trace = createTrace(() => ({ canvas: `${canvas.width}×${canvas.height}`, tier: dynRes.tier() }));
+  const trace = createTrace(() => ({ canvas: `${canvas.width}×${canvas.height}${glr ? ` gl ${glr.info()}` : ''}`, tier: dynRes.tier() }));
   let camReady = false;
   let shownSecond = -1;
   let shownCount = -1;
@@ -183,6 +184,7 @@ export function playScreen(): Screen {
   /** A font that arrives late would leave the room names in the wrong hand: draw the floor again. */
   const floorStale = (): void => {
     floorPic = null;
+    glr?.floorStale();
   };
   document.fonts?.addEventListener('loadingdone', floorStale);
   const moons = moonSpots(MAP);
@@ -458,7 +460,7 @@ export function playScreen(): Screen {
 
   /** The floor of the house as a picture sharp enough for this screen. */
   function floor(dpr: number): HTMLCanvasElement {
-    const want = Math.min(2, Math.sqrt(FLOOR_PIXELS / (MAP.w * MAP.h)), Math.ceil(view.want * dpr * 4) / 4);
+    const want = floorSharp(MAP, view.want * dpr);
     if (!floorPic || want > floorK || want < floorK * 0.5) {
       floorPic = housePicture(MAP, want);
       floorK = want;
@@ -468,7 +470,7 @@ export function playScreen(): Screen {
 
   /** The walls of the house as a picture sharp enough for this screen, baked like the floor. */
   function walls(dpr: number): HTMLCanvasElement {
-    const want = Math.min(2, Math.sqrt(WALL_PIXELS / (MAP.w * (MAP.h + WALL_H))), Math.ceil(view.want * dpr * 4) / 4);
+    const want = wallSharp(MAP, view.want * dpr);
     if (!wallPic || want > wallK || want < wallK * 0.5) {
       wallPic = wallPicture(MAP, want);
       wallK = want;
@@ -483,44 +485,53 @@ export function playScreen(): Screen {
    * colour and the sharpness quantised, so the cache is as small as the table is, and a camera
    * that zooms re-bakes only when it crosses a bucket.
    */
-  const labelCache = new Map<string, { c: HTMLCanvasElement; base: number; kb: number }>();
-
-  function bakeLabel(text: string, color: string, kb: number): { c: HTMLCanvasElement; base: number; kb: number } {
-    // never smaller than 13 pixels on the screen, however far out the camera is (a TV shows the whole house)
-    const fs = Math.max(12, 13 / view.scale); // world units, the size a label always was
-    const font = `${fs.toFixed(1)}px "Patrick Hand", sans-serif`;
-    const c = document.createElement('canvas');
-    const g = c.getContext('2d')!;
-    g.font = font;
-    const w = g.measureText(text).width;
-    const pad = 3; // world units: the stroke spills half its width, and a hair besides
-    const base = pad + fs * 1.2; // room above the baseline for ascenders
-    c.width = Math.max(1, Math.ceil((w + pad * 2) * kb));
-    c.height = Math.max(1, Math.ceil((base + fs * 0.55 + pad) * kb));
-    g.setTransform(kb, 0, 0, kb, 0, 0);
-    g.font = font; // sizing the canvas cleared it
-    g.textAlign = 'center';
-    g.textBaseline = 'alphabetic';
-    g.lineWidth = 3;
-    g.lineJoin = 'round';
-    g.strokeStyle = INK;
-    g.strokeText(text, (w + pad * 2) / 2, base);
-    g.fillStyle = color;
-    g.fillText(text, (w + pad * 2) / 2, base);
-    return { c, base, kb };
-  }
+  const labelCache = new Map<string, Label>();
 
   function label(text: string, x: number, y: number, color: string, dpr: number): void {
     const k = dpr * view.scale; // device pixels per world unit, right now
     const key = `${text}|${color}|${Math.round(k * 8) / 8}`;
     let spr = labelCache.get(key);
     if (!spr) {
-      spr = bakeLabel(text, color, k);
+      spr = bakeLabel(text, color, view.scale, k);
       if (labelCache.size > 120) labelCache.delete(labelCache.keys().next().value!);
       labelCache.set(key, spr);
     }
     // blitted at its baked device pixels: the baseline lands on y, the word centred on x
     ctx.drawImage(spr.c, x - spr.c.width / (2 * k), y - (spr.base * spr.kb) / k);
+  }
+
+  /** This frame's shake of the camera, which dies away. */
+  function shakeCamera(dt: number): void {
+    view.sx = view.sy = 0;
+    if (shake > 0) {
+      view.sx = (Math.random() - 0.5) * 14 * shake;
+      view.sy = (Math.random() - 0.5) * 14 * shake;
+      shake = Math.max(0, shake - dt * 3);
+    }
+  }
+
+  /**
+   * The frame when the GPU draws it (`gl/renderer.ts`). A first cut: the house, the pills and
+   * everybody in it, with no traps, chores, lamp or dust, so anyone playing sees the whole of what
+   * they were sent, lit. That is no more than the snapshot carried.
+   */
+  function drawGl(now: number, dt: number): void {
+    const s = store.state!;
+    shakeCamera(dt);
+    // nothing shows these yet, but they are still let go of when their time is up
+    for (let i = live.noises.length - 1; i >= 0; i--) if (now - live.noises[i].at >= NOISE_SHOW_MS) live.noises.splice(i, 1);
+    for (let i = floats.length - 1; i >= 0; i--) if (now - floats[i].at >= 1200) floats.splice(i, 1);
+    const shown = bodies.filter((b) => !(b.flags & (F_PORTAL | F_OUT))).sort((a, b) => a.y - b.y);
+    glr!.draw({
+      view,
+      dpr: dynRes.dpr(view.cw, view.ch),
+      // with the whole house on screen (a TV, or anyone only watching) everybody is drawn larger
+      big: self.ready ? 1 : WATCH_SCALE,
+      bodies: shown.map((b) => ({ x: b.x, y: b.y, flags: b.flags, facing: b.facing, color: colorOf(b.id), name: b.id === s.selfId ? '' : nameOf(b.id) })),
+      pills: live.pills,
+      now,
+    });
+    if (netMeterShown()) setNetExtra('gl', `${glr!.calls()} draws`);
   }
 
   function draw(now: number, dt: number): void {
@@ -534,12 +545,7 @@ export function playScreen(): Screen {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = NIGHT;
     ctx.fillRect(0, 0, cw, ch);
-    view.sx = view.sy = 0;
-    if (shake > 0) {
-      view.sx = (Math.random() - 0.5) * 14 * shake;
-      view.sy = (Math.random() - 0.5) * 14 * shake;
-      shake = Math.max(0, shake - dt * 3);
-    }
+    shakeCamera(dt);
     aim(ctx, dpr);
     const x0 = view.x - cw / 2 / scale - 20;
     const x1 = view.x + cw / 2 / scale + 20;
@@ -930,7 +936,8 @@ export function playScreen(): Screen {
     else if (stillMs > 0) stoodStill = true;
     else if (stoodStill) endCutscene();
     aimCamera(dt);
-    draw(now, dt);
+    if (glr) drawGl(now, dt);
+    else draw(now, dt);
     labels(now);
   }
   raf = requestAnimationFrame(frame);
