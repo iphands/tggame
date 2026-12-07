@@ -2,41 +2,36 @@
  * The ring drawn by the GPU, the cheap version: the game's only drawing. A screen with no WebGL is
  * told it cannot show the game (`base/src/client/gl/guard.ts`).
  *
- * Why: an old engine (a TV's browser) software-paints a 2D canvas the size of the screen and
- * hands it over every frame. Here the screen is WebGL. The ring, the footprints, the sparks and
- * the words are drawn by the GPU from base's `gl/stage.ts`, by the numbers in `art.ts`.
+ * Why: an old engine (a TV's browser) software-paints a 2D canvas and hands it over every frame,
+ * and that is what it cannot afford. Here the ring, the footprints, the sparks and the words are
+ * drawn by the GPU from base's `gl/stage.ts`, by the numbers in `art.ts`; the bodies, the bumpers
+ * and the power-ups are `art.ts`'s parts, each baked once into the stage's atlas and put where
+ * `bodyLayout`, `bumperLook` and `powerLook` say, with the rings round them drawn as rings.
  *
- * The bodies, the bumpers, the power-ups and the going-out sequences are not: they are free-form
- * drawing, a new shape every frame, and splitting them into baked parts is a big job. So for now
- * they are drawn by 2D code in `art.ts` (the join page's pictures use it too), each into a small square of one hidden sheet,
- * and the sheet is handed to the GPU once a frame and its squares laid out as quads. The falls
- * go on a half-size picture of the whole screen, and only while somebody is falling. Whether a
- * slow screen can afford that small canvas where it could not afford the big one is what this
- * version is here to find out.
+ * The going-out sequences are not: each is free-form drawing, a new shape every frame. They go on
+ * a half-size picture of the whole screen painted with 2D, and only while somebody is falling;
+ * the heartbeat says what that costs (`falls … ms`).
  */
-import { ShelfPacker } from '@tggame/base/client/gl/atlas';
 import { clipTransform } from '@tggame/base/client/gl/batch';
 import { colorOf } from '@tggame/base/client/gl/color';
-import { about, theStage } from '@tggame/base/client/gl/stage';
-import { textureBlank, textureFrom, texturePut } from '@tggame/base/client/gl/texture';
+import { about, theStage, type Box, type Sprite } from '@tggame/base/client/gl/stage';
+import { textureFrom, texturePut } from '@tggame/base/client/gl/texture';
 import { bakeText } from '@tggame/base/client/label';
 import { BUMPER_R, PRINT_FADE_MS, PUFF_FADE_MS } from '../../../shared/src/constants';
-import { EARTH, INK, PRINT_LOOK, PUFF_LOOK, arenaLook, clayFill, drawBody, drawBumper, drawPower, drawSelfRim } from '../art';
-import { FLOAT, FLOAT_MS, NAME, NAME_UP, SPARK_MS, YOU_BOX, YOU_UP, drawYou, floatAlpha, floatX, floatY, sparkFly, sparkR, type Renderer, type Scene } from '../scene';
+import { BADGE_HALF, EARTH, INK, PART_BOX, PRINT_LOOK, PUFF_LOOK, arenaLook, bodyEye, bodyHead, bodyKnot, bodyLayout, bodyMouth, bodyRings, bodyTorso, bumperBody, bumperLook, clayFill, powerBadge, powerLook, selfRing, type BodyRing } from '../art';
+import { FLOAT, FLOAT_MS, NAME, NAME_UP, SPARK_MS, YOU_BOX, YOU_UP, drawYou, floatAlpha, floatX, floatY, sparkFly, sparkR, type Renderer, type Scene, type SceneBody } from '../scene';
 
-/** The sheet the bodies are drawn on each frame: how wide (and how tall it may grow), in pixels. */
-const SHEET = 2048;
-/** No square of it is drawn sharper than this many pixels to the world unit. */
-const SHEET_SHARP = 2;
 /** The clay is baked for a ring this big (it is smooth: any ring is drawn from it). */
 const CLAY_R = 64;
-/** Half the side of the square a body, a bumper or a power-up is drawn in, in world units: all of it, its shadow and its rings. */
-const bodyHalf = (r: number): number => r * 1.6 + 16;
-const BUMPER_HALF = BUMPER_R + 44;
-const POWER_HALF = 32;
+/** How much of a fall's cost is kept from frame to frame, for the heartbeat. */
+const FALLS_SMOOTH = 0.1;
+
+/** A part's box in world units, from its box in units of the body's radius. */
+const boxOf = (b: { x0: number; y0: number; x1: number; y1: number }, r: number): Box => ({ x0: b.x0 * r, y0: b.y0 * r, x1: b.x1 * r, y1: b.y1 * r });
+/** The keys a body's parts are baked under, for one colour and size. */
+type PartKeys = { torso: string; knot: string; head: string; eye: string; mouth: string };
 
 /** What of ours is on the GPU, kept from round to round with the page's stage. */
-let sheetTex: WebGLTexture | null = null;
 let fallsTex: { tex: WebGLTexture; w: number; h: number } | null = null;
 let watched = false;
 
@@ -44,9 +39,6 @@ let watched = false;
 export function glCan(): boolean {
   return !!theStage();
 }
-
-/** A square of the sheet, and the square of the world that is drawn in it. */
-type Tile = { x: number; y: number; side: number; wx: number; wy: number; half: number };
 
 /** The renderer, or null where WebGL is not to be had. (A context that is away just now is waited for: nothing is drawn until it is back.) */
 export function createGlRenderer(): Renderer | null {
@@ -58,20 +50,14 @@ export function createGlRenderer(): Renderer | null {
     watched = true;
     // a context that comes back has none of our textures
     st.onRefill(() => {
-      sheetTex = null;
       fallsTex = null;
     });
   }
   let calls = 0;
   let sc: Scene;
   const earth = colorOf(EARTH);
-  const sheet = document.createElement('canvas');
-  sheet.width = SHEET;
-  sheet.height = 64;
-  const pen = sheet.getContext('2d')!;
-  const packer = new ShelfPacker(SHEET, 1);
-  const tiles: Tile[] = [];
-  let tileN = 0;
+  /** How long a frame's falls took to paint and hand over, smoothed; 0 until there has been one. */
+  let fallsMs = 0;
   const falls = document.createElement('canvas');
   const fallsPen = falls.getContext('2d')!;
   const q = [0, 0, 0, 0, 0, 0, 0, 0];
@@ -100,76 +86,48 @@ export function createGlRenderer(): Renderer | null {
     name: (text: string) => st.had(keyOf(names, 'name', text)) ?? st.word(keyOf(names, 'name', text), () => bakeText(text, NAME, sc.dpr)),
     float: (text: string) => st.had(keyOf(floats, 'float', text)) ?? st.word(keyOf(floats, 'float', text), () => bakeText(text, FLOAT, sc.dpr)),
     you: () => st.had('you') ?? st.sprite('you', YOU_BOX, drawYou, sc.dpr),
+    bumper: () => st.had('bumper') ?? st.sprite('bumper', about(BUMPER_R + 3), (g) => bumperBody(g, BUMPER_R)),
+    badge: (kind: number) => st.had(`badge|${kind}`) ?? st.sprite(`badge|${kind}`, about(BADGE_HALF), (g) => powerBadge(g, kind)),
   };
 
-  /** A square of the sheet for the world about `(wx, wy)`, `half` either way, `k` pixels to the world unit. With no room left it has no side, and nothing is drawn for it. */
-  function tile(wx: number, wy: number, half: number, k: number): void {
-    const side = Math.ceil(half * 2 * k);
-    const at = packer.place(side, side);
-    const t = (tiles[tileN] ??= { x: 0, y: 0, side: 0, wx: 0, wy: 0, half: 0 });
-    tileN += 1;
-    t.x = at ? at.x : 0;
-    t.y = at ? at.y : 0;
-    t.side = at ? side : 0;
-    t.wx = wx;
-    t.wy = wy;
-    t.half = half;
+  /** The keys of each colour's and size's parts, made once. */
+  const keysMade = new Map<string, Map<number, PartKeys>>();
+  function keysOf(color: string, r: number): PartKeys {
+    let bySize = keysMade.get(color);
+    if (!bySize) keysMade.set(color, (bySize = new Map()));
+    let k = bySize.get(r);
+    if (!k) bySize.set(r, (k = { torso: `torso|${color}|${r}`, knot: `knot|${color}|${r}`, head: `head|${color}|${r}`, eye: `eye|${r}`, mouth: `mouth|${r}` }));
+    return k;
+  }
+  /** Bake a body's part under `key` (look with `st.had` first: that makes no painter for a part already baked). */
+  const part = (key: string, box: { x0: number; y0: number; x1: number; y1: number }, r: number, paint: (g: CanvasRenderingContext2D) => void): Sprite | null => st.sprite(key, boxOf(box, r), paint);
+
+  /** A ring round a body, as `art.ts` strokes it: a canvas's dashes have round caps, so each dash here is a cap longer. */
+  function ring(x: number, y: number, g: BodyRing): void {
+    if (!g.dash) st.ring(x, y, g.r, g.w, g.color, g.alpha);
+    else st.dashRing(x, y, g.r, g.w, g.color, g.alpha, g.dash + g.w, Math.max(0.5, g.gap - g.w), g.offset + g.w / 2);
   }
 
-  /** Lay a square of the sheet on the world where what is drawn in it belongs. */
-  function lay(t: Tile): void {
-    if (!t.side) return;
-    const { batch } = st;
-    batch.quad4(t.wx - t.half, t.wy - t.half, t.wx + t.half, t.wy - t.half, t.wx + t.half, t.wy + t.half, t.wx - t.half, t.wy + t.half, t.x / SHEET, t.y / SHEET, (t.x + t.side) / SHEET, (t.y + t.side) / SHEET, 1, 1, 1, 1);
-  }
-
-  /**
-   * Draw the bumpers, the power-ups and the bodies on the sheet with `art.ts`'s 2D code,
-   * each in a square of its own, and hand the sheet to the GPU. `k`: pixels to the world unit.
-   */
-  function drawSheet(k: number): void {
-    const { now } = sc;
-    packer.reset();
-    tileN = 0;
-    for (const b of sc.bumpers) tile(b.x, b.y, BUMPER_HALF, k);
-    for (const p of sc.powers) tile(p.x, p.y, POWER_HALF, k);
-    for (const o of sc.bodies) tile(o.x, o.y, bodyHalf(o.r), k);
-    let tall = 64;
-    for (let i = 0; i < tileN; i++) tall = Math.max(tall, tiles[i].y + tiles[i].side + 1);
-    // (as tall as it needs to be and no taller, in steps: every pixel of it is handed over every frame)
-    tall = Math.min(SHEET, Math.ceil(tall / 64) * 64);
-    pen.setTransform(1, 0, 0, 1, 0, 0);
-    if (sheet.height !== tall) sheet.height = tall;
-    else pen.clearRect(0, 0, SHEET, tall);
-
-    let i = 0;
-    /** Draw in the next square: the world as it is, moved and scaled so that the square's own patch of it lands there, and nothing outside. */
-    const into = (paint: () => void): void => {
-      const t = tiles[i++];
-      if (!t.side) return;
-      pen.save();
-      pen.beginPath();
-      pen.rect(t.x, t.y, t.side, t.side);
-      pen.clip();
-      pen.setTransform(k, 0, 0, k, t.x + t.side / 2 - t.wx * k, t.y + t.side / 2 - t.wy * k);
-      paint();
-      pen.restore();
-    };
-    for (const b of sc.bumpers) into(() => drawBumper(pen, b.x, b.y, BUMPER_R, now, b.age, b.hitAge));
-    for (const p of sc.powers) into(() => drawPower(pen, p.kind, p.x, p.y, now, p.age));
-    for (const o of sc.bodies) {
-      into(() => {
-        drawBody(pen, o.x, o.y, o.r, o.color, o.flags, o.fdx, o.fdy, now, o.pulse);
-        if (o.self) drawSelfRim(pen, o.x, o.y, o.r, now);
-      });
-    }
-    sheetTex ??= textureBlank(gl, SHEET, SHEET);
-    texturePut(gl, sheetTex, 0, 0, sheet);
+  /** One body, from its parts, where `bodyLayout` puts them for the way it faces; then its rings. */
+  function body(o: SceneBody): void {
+    const { r, color } = o;
+    const k = keysOf(color, r);
+    const at = bodyLayout(r, o.fdx, o.fdy);
+    st.put(st.had(k.torso) ?? part(k.torso, PART_BOX.torso, r, (g) => bodyTorso(g, r, color, 0, 0, 0, true)), o.x, o.y);
+    st.put(st.had(k.knot) ?? part(k.knot, PART_BOX.knot, r, (g) => bodyKnot(g, r, color)), o.x + at.knotX, o.y);
+    st.put(st.had(k.head) ?? part(k.head, PART_BOX.head, r, (g) => bodyHead(g, r, color)), o.x + at.hx, o.y + at.hy);
+    const eye = st.had(k.eye) ?? part(k.eye, PART_BOX.eye, r, (g) => bodyEye(g, r));
+    st.put(eye, o.x + at.eyes[0], o.y + at.eyes[1]);
+    st.put(eye, o.x + at.eyes[2], o.y + at.eyes[3]);
+    st.put(st.had(k.mouth) ?? part(k.mouth, PART_BOX.mouth, r, (g) => bodyMouth(g, r)), o.x + at.mouthX, o.y + at.mouthY);
+    for (const g of bodyRings(r, o.flags, sc.now, o.pulse)) ring(o.x, o.y, g);
+    if (o.self) ring(o.x, o.y, selfRing(r, sc.now));
   }
 
   /** The falls, on a half-size picture of the whole screen: only while somebody is falling. */
   function drawFalls(w: number, h: number): WebGLTexture | null {
     if (!sc.outs.length) return null;
+    const t0 = performance.now();
     const { view, dpr } = sc;
     const fw = Math.ceil(w / 2);
     const fh = Math.ceil(h / 2);
@@ -187,13 +145,15 @@ export function createGlRenderer(): Renderer | null {
     }
     if (!fallsTex) fallsTex = { tex: textureFrom(gl, falls), w: fw, h: fh };
     else texturePut(gl, fallsTex.tex, 0, 0, falls);
+    const took = performance.now() - t0;
+    fallsMs = fallsMs ? fallsMs + (took - fallsMs) * FALLS_SMOOTH : took;
     return fallsTex.tex;
   }
 
   return {
     canvas,
     alive: () => st.alive(),
-    info: () => `gl max${st.longest} ${calls} draws · sheet ${SHEET}×${sheet.height}`,
+    info: () => `gl max${st.longest} ${calls} draws${fallsMs ? ` · falls ${fallsMs.toFixed(1)} ms` : ''}`,
     stale() {
       st.stale();
     },
@@ -208,8 +168,7 @@ export function createGlRenderer(): Renderer | null {
       const batch = st.batch;
       st.frame(Math.min(3, Math.ceil(px * 4) / 4), px);
 
-      // the 2D painting first: both pictures are on the GPU before anything is drawn from them
-      drawSheet(Math.min(SHEET_SHARP, px));
+      // the 2D painting first: the falls are on the GPU before anything is drawn from them
       const fallen = drawFalls(w, h);
 
       gl.viewport(0, 0, w, h);
@@ -252,19 +211,33 @@ export function createGlRenderer(): Renderer | null {
         if (t < 1) st.circle(p.x, p.y - t * PUFF_LOOK.rise, p.r * (1 + t * PUFF_LOOK.swell), PUFF_LOOK.color, (1 - t) * PUFF_LOOK.alpha);
       }
 
-      // the bumpers, the power-ups and the bodies, each from its square of the sheet
-      if (sheetTex) {
-        batch.texture(sheetTex);
-        for (let i = 0; i < tileN; i++) lay(tiles[i]);
+      // the bumpers, the power-ups and the bodies (ours last), from their baked parts
+      for (const b of sc.bumpers) {
+        const look = bumperLook(b.x, BUMPER_R, now, b.age, b.hitAge);
+        const sh = look.shadow;
+        st.oval(b.x + sh.dx, b.y + sh.dy, sh.rx, sh.ry, sh.color, sh.alpha);
+        st.put(S.bumper(), b.x, b.y, look.grow);
+        const f = look.flash;
+        if (f) {
+          st.circle(b.x, b.y, f.r, f.color, f.alpha);
+          st.ring(b.x, b.y, f.ring.r, f.ring.w, f.color, f.ring.alpha);
+        }
       }
+      for (const p of sc.powers) {
+        const look = powerLook(p.x, now, p.age);
+        const sh = look.shadow;
+        st.oval(p.x + sh.dx, p.y + sh.dy, sh.rx, sh.ry, sh.color, sh.alpha);
+        st.put(S.badge(p.kind), p.x, p.y + look.bob, look.grow);
+      }
+      for (const o of sc.bodies) body(o);
       // the ones that went out, over them
       if (fallen) {
         batch.begin(screen);
         batch.texture(fallen);
         batch.quad4(0, 0, cw, 0, cw, ch, 0, ch, 0, 0, 1, 1, 1, 1, 1, 1);
         batch.begin(world);
+        batch.texture(st.atlas.texture());
       }
-      batch.texture(st.atlas.texture());
 
       for (const s of sc.sparks) {
         const t = (now - s.at) / SPARK_MS;

@@ -93,45 +93,78 @@ type BodyPose = {
   shadow?: boolean;
 };
 
-/**
- * One body: a squat pear-shaped rikishi — wide belly, mawashi, head sunk into the shoulders,
- * stubby legs — turned a little toward where it heads. `pulse` (0..1) is a hit flash;
- * `fdx,fdy` is the direction it faces; `pose` is what an out-of-bounds animation adds.
+/*
+ * A body is a few parts, each drawn about its own origin, and a layout that says where each goes
+ * for the way it faces. In play every part stands still and only moves, so the GPU bakes each
+ * once (`gl/renderer.ts`) and puts it where `bodyLayout` says. `drawBody` lays the same parts
+ * with 2D, for the falls and the join page.
  */
-export function drawBody(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string, flags: number, fdx: number, fdy: number, now: number, pulse: number, pose?: BodyPose): void {
+
+/** The boxes the parts are drawn in, in units of the body's radius: what a baked part needs room for. */
+export const PART_BOX = {
+  torso: { x0: -1.1, y0: -0.7, x1: 1.1, y1: 1.3 },
+  knot: { x0: -0.17, y0: 0.06, x1: 0.17, y1: 0.76 },
+  head: { x0: -0.46, y0: -0.68, x1: 0.46, y1: 0.46 },
+  eye: { x0: -0.2, y0: -0.25, x1: 0.2, y1: 0.1 },
+  mouth: { x0: -0.1, y0: -0.07, x1: 0.1, y1: 0.07 },
+};
+
+/** Where the parts of a body go, from its middle, for the way it faces (`fdx,fdy`). Translations only. */
+export function bodyLayout(r: number, fdx: number, fdy: number) {
   const d = Math.hypot(fdx, fdy);
   const ux = d > 0.01 ? fdx / d : 0;
   const uy = d > 0.01 ? fdy / d : -1;
-  const px = -uy; // perpendicular to the heading, for laying the face across it
+  // perpendicular to the heading, for laying the face across it
+  const px = -uy;
   const py = ux;
-  const PI2 = Math.PI * 2;
-  const run = pose?.run ?? 0;
-  const flail = pose?.flail ?? 0;
-  ctx.save();
-  if (pose?.alpha !== undefined) ctx.globalAlpha *= pose.alpha;
-  ctx.translate(x, y);
-  if (pose?.rot) ctx.rotate(pose.rot);
-  ctx.scale(pose?.sx ?? 1, pose?.sy ?? 1);
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
+  const hx = ux * r * 0.1;
+  const hy = -r * 0.62 + uy * r * 0.1;
+  const fx = hx + ux * r * 0.08;
+  const fy = hy + uy * r * 0.08;
+  const ex = r * 0.16;
+  return {
+    ux,
+    uy,
+    px,
+    py,
+    /** the mawashi's knot hangs toward where it heads */
+    knotX: ux * r * 0.08,
+    /** the head, sunk into the shoulders and turned a little toward where it heads */
+    hx,
+    hy,
+    /** the middle of the face, and the two eyes across it */
+    fx,
+    fy,
+    ex,
+    eyes: [fx - px * ex, fy - py * ex, fx + px * ex, fy + py * ex] as const,
+    mouthX: fx,
+    mouthY: hy + r * 0.2,
+  };
+}
 
+/**
+ * Everything of a body below the head that does not move with the way it faces: its shadow on
+ * the clay, the stubby legs (turned by `legL`, `legR`), the arm nubs (raised by `lift`), the belly
+ * and the mawashi's band.
+ */
+export function bodyTorso(ctx: CanvasRenderingContext2D, r: number, color: string, legL: number, legR: number, lift: number, shadow: boolean): void {
+  const PI2 = Math.PI * 2;
   const main = r * 0.17;
   const fine = r * 0.13;
-
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
   // ground shadow under the stubby feet
-  if (pose?.shadow !== false) {
+  if (shadow) {
     ctx.beginPath();
     ctx.ellipse(0, r * 1.02, r * 0.8, r * 0.16, 0, 0, PI2);
     ctx.fillStyle = 'rgba(31,36,64,.22)';
     ctx.fill();
   }
-
-  // stubby legs: a waddle while it walks, a flail while it tumbles
-  const swing = run * 0.5 * Math.sin(now / 50) + flail * 0.9 * Math.sin(now / 38);
+  // stubby legs
   for (const s of [-1, 1]) {
     ctx.save();
     ctx.translate(s * r * 0.35, r * 0.74);
-    ctx.rotate(swing * s + flail * 0.5 * Math.sin(now / 45 + s));
+    ctx.rotate(s < 0 ? legL : legR);
     ctx.beginPath();
     ctx.roundRect(-r * 0.18, 0, r * 0.36, r * 0.3, r * 0.12);
     ctx.fillStyle = shade(color, 0.85);
@@ -141,9 +174,7 @@ export function drawBody(ctx: CanvasRenderingContext2D, x: number, y: number, r:
     ctx.stroke();
     ctx.restore();
   }
-
-  // arm nubs at the sides, up in the air when it is falling
-  const lift = flail * r * 0.5 * Math.sin(now / 40);
+  // arm nubs at the sides
   for (const s of [-1, 1]) {
     ctx.beginPath();
     ctx.arc(s * r * 0.72, -r * 0.08 - lift * s, r * 0.18, 0, PI2);
@@ -153,7 +184,6 @@ export function drawBody(ctx: CanvasRenderingContext2D, x: number, y: number, r:
     ctx.strokeStyle = INK;
     ctx.stroke();
   }
-
   // the belly
   pearPath(ctx, r);
   ctx.fillStyle = color;
@@ -161,49 +191,136 @@ export function drawBody(ctx: CanvasRenderingContext2D, x: number, y: number, r:
   ctx.lineWidth = main;
   ctx.strokeStyle = INK;
   ctx.stroke();
-
-  // mawashi: a band across the hips with a front knot, hanging toward where it heads
+  // the mawashi's band across the hips
   ctx.save();
   pearPath(ctx, r);
   ctx.clip();
   ctx.fillStyle = shade(color, 0.7);
   ctx.fillRect(-r * 1.2, r * 0.16, r * 2.4, r * 0.28);
-  ctx.fillRect(ux * r * 0.08 - r * 0.13, r * 0.16, r * 0.26, r * 0.56);
+  ctx.restore();
+}
+
+/** The mawashi's front knot and the strip hanging from it, about the middle of the band (its whole length stays inside the belly). */
+export function bodyKnot(ctx: CanvasRenderingContext2D, r: number, color: string): void {
+  ctx.fillStyle = shade(color, 0.7);
+  ctx.fillRect(-r * 0.13, r * 0.16, r * 0.26, r * 0.56);
   ctx.fillStyle = shade(color, 0.58);
   ctx.beginPath();
-  ctx.arc(ux * r * 0.08, r * 0.2, r * 0.1, 0, PI2);
+  ctx.arc(0, r * 0.2, r * 0.1, 0, Math.PI * 2);
   ctx.fill();
-  ctx.restore();
+}
 
-  // topknot, then the head sunk into the shoulders
-  const hx = ux * r * 0.1;
-  const hy = -r * 0.62 + uy * r * 0.1;
-  const headTop = hy - r * 0.34;
+/** The head about its middle, with the topknot on it. */
+export function bodyHead(ctx: CanvasRenderingContext2D, r: number, color: string): void {
+  const top = -r * 0.34;
   ctx.fillStyle = INK;
-  ctx.fillRect(hx - r * 0.05, headTop - r * 0.18, r * 0.1, r * 0.23);
+  ctx.fillRect(-r * 0.05, top - r * 0.18, r * 0.1, r * 0.23);
   ctx.beginPath();
-  ctx.ellipse(hx, headTop - r * 0.2, r * 0.16, r * 0.1, 0, 0, PI2);
+  ctx.ellipse(0, top - r * 0.2, r * 0.16, r * 0.1, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.beginPath();
-  ctx.arc(hx, hy, r * 0.34, 0, PI2);
+  ctx.arc(0, 0, r * 0.34, 0, Math.PI * 2);
   ctx.fillStyle = color;
   ctx.fill();
-  ctx.lineWidth = main;
+  ctx.lineWidth = r * 0.17;
   ctx.strokeStyle = INK;
   ctx.stroke();
+}
 
-  drawFace(ctx, r, hx, hy, ux, uy, px, py, pose?.face ?? 'calm', now);
+/** A calm eye about its middle, with its brow over it. */
+export function bodyEye(ctx: CanvasRenderingContext2D, r: number): void {
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.07, 0, Math.PI * 2);
+  ctx.fillStyle = INK;
+  ctx.fill();
+  ctx.beginPath();
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = r * 0.1;
+  ctx.moveTo(-r * 0.12, -r * 0.12);
+  ctx.quadraticCurveTo(0, -r * 0.2, r * 0.12, -r * 0.12);
+  ctx.stroke();
+}
 
-  drawFlags(ctx, r, flags, now);
+/** A calm mouth about its middle. */
+export function bodyMouth(ctx: CanvasRenderingContext2D, r: number): void {
+  ctx.beginPath();
+  ctx.ellipse(0, 0, r * 0.08, r * 0.05, 0, 0, Math.PI * 2);
+  ctx.fillStyle = INK;
+  ctx.fill();
+}
 
-  // a hit flash, ringed outside the silhouette
-  if (pulse > 0) {
-    ctx.beginPath();
-    ctx.arc(0, 0, r + 6 + pulse * 6, 0, PI2);
-    ctx.lineWidth = 3 + pulse * 3;
-    ctx.strokeStyle = `rgba(255,255,255,${pulse * 0.9})`;
-    ctx.stroke();
-  }
+/** A ring round a body: `dash` 0 is a whole one. Colours are `#rrggbb`, and `alpha` is apart from them. */
+export type BodyRing = { r: number; w: number; color: string; alpha: number; dash: number; gap: number; offset: number };
+
+/** The rings round a body for whatever it is carrying, then its hit flash (`pulse` 0..1), innermost first as they are drawn. */
+export function bodyRings(r: number, flags: number, now: number, pulse: number): BodyRing[] {
+  const out: BodyRing[] = [];
+  if (flags & FLAG_HEAVY) out.push({ r: r + 6, w: 6, color: INK, alpha: 0.7, dash: 0, gap: 0, offset: 0 });
+  if (flags & FLAG_GREASE) out.push({ r: r + 7, w: 4, color: SUN, alpha: 0.9, dash: 9, gap: 11, offset: -now / 14 });
+  if (flags & FLAG_OVER) out.push({ r: r + 9, w: 4, color: SUN, alpha: 1, dash: 6, gap: 8, offset: -now / 7 });
+  if (flags & FLAG_FEATHER) out.push({ r: r + 7, w: 4, color: '#ffffff', alpha: 0.85, dash: 4, gap: 10, offset: now / 20 });
+  if (pulse > 0) out.push({ r: r + 6 + pulse * 6, w: 3 + pulse * 3, color: '#ffffff', alpha: pulse * 0.9, dash: 0, gap: 0, offset: 0 });
+  return out;
+}
+
+/**
+ * The thin bright rim on the one body that is always drawn on top — the one you are. So a pile-up
+ * at the closing rim never buries you: you are the last body drawn, and this says which one that is.
+ */
+export function selfRing(r: number, now: number): BodyRing {
+  return { r: r + 4, w: 3, color: PAPER, alpha: 0.55 + 0.25 * Math.sin(now / 350), dash: 0, gap: 0, offset: 0 };
+}
+
+/** Stroke one ring with 2D, round-capped as a canvas does it. */
+function strokeRing(ctx: CanvasRenderingContext2D, x: number, y: number, g: BodyRing): void {
+  ctx.save();
+  ctx.globalAlpha *= g.alpha;
+  ctx.lineCap = 'round';
+  ctx.lineWidth = g.w;
+  ctx.strokeStyle = g.color;
+  ctx.setLineDash(g.dash ? [g.dash, g.gap] : []);
+  ctx.lineDashOffset = g.offset;
+  ctx.beginPath();
+  ctx.arc(x, y, g.r, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * One body: a squat pear-shaped rikishi — wide belly, mawashi, head sunk into the shoulders,
+ * stubby legs — turned a little toward where it heads. `pulse` (0..1) is a hit flash;
+ * `fdx,fdy` is the direction it faces; `pose` is what an out-of-bounds animation adds.
+ */
+export function drawBody(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string, flags: number, fdx: number, fdy: number, now: number, pulse: number, pose?: BodyPose): void {
+  const at = bodyLayout(r, fdx, fdy);
+  const run = pose?.run ?? 0;
+  const flail = pose?.flail ?? 0;
+  ctx.save();
+  if (pose?.alpha !== undefined) ctx.globalAlpha *= pose.alpha;
+  ctx.translate(x, y);
+  if (pose?.rot) ctx.rotate(pose.rot);
+  ctx.scale(pose?.sx ?? 1, pose?.sy ?? 1);
+
+  // a waddle while it walks, a flail while it tumbles, arms up in the air when it is falling
+  const swing = run * 0.5 * Math.sin(now / 50) + flail * 0.9 * Math.sin(now / 38);
+  const legL = -swing + flail * 0.5 * Math.sin(now / 45 - 1);
+  const legR = swing + flail * 0.5 * Math.sin(now / 45 + 1);
+  bodyTorso(ctx, r, color, legL, legR, flail * r * 0.5 * Math.sin(now / 40), pose?.shadow !== false);
+
+  ctx.save();
+  ctx.translate(at.knotX, 0);
+  bodyKnot(ctx, r, color);
+  ctx.restore();
+
+  ctx.save();
+  ctx.translate(at.hx, at.hy);
+  bodyHead(ctx, r, color);
+  ctx.restore();
+
+  drawFace(ctx, r, at, pose?.face ?? 'calm', now);
+
+  for (const g of bodyRings(r, flags, now, pulse)) strokeRing(ctx, 0, 0, g);
   ctx.restore();
 }
 
@@ -211,10 +328,8 @@ export function drawBody(ctx: CanvasRenderingContext2D, x: number, y: number, r:
  * The face on the head, laid across the heading. `calm` is the game's own; the rest belong to the
  * out-of-bounds animations, which need a body that can be shocked, dizzy or long gone.
  */
-function drawFace(ctx: CanvasRenderingContext2D, r: number, hx: number, hy: number, ux: number, uy: number, px: number, py: number, kind: OutFace, now: number): void {
-  const fx = hx + ux * r * 0.08;
-  const fy = hy + uy * r * 0.08;
-  const ex = r * 0.16;
+function drawFace(ctx: CanvasRenderingContext2D, r: number, at: ReturnType<typeof bodyLayout>, kind: OutFace, now: number): void {
+  const { hy, ux, uy, px, py, fx, fy, ex } = at;
   const ey = r * 0.07;
   const PI2 = Math.PI * 2;
   ctx.lineCap = 'round';
@@ -327,94 +442,42 @@ function drawFace(ctx: CanvasRenderingContext2D, r: number, hx: number, hy: numb
     return;
   }
   // calm: the game's own face
-  for (const s of [-1, 1]) {
-    dot(fx + px * s * ex, fy + py * s * ex, ey);
-    const bx = fx + px * s * ex;
-    const by = fy + py * s * ex;
-    ctx.beginPath();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = r * 0.1;
-    ctx.moveTo(bx - r * 0.12, by - r * 0.12);
-    ctx.quadraticCurveTo(bx, by - r * 0.2, bx + r * 0.12, by - r * 0.12);
-    ctx.stroke();
+  const e = at.eyes;
+  for (let i = 0; i < 4; i += 2) {
+    ctx.save();
+    ctx.translate(e[i], e[i + 1]);
+    bodyEye(ctx, r);
+    ctx.restore();
   }
-  ctx.beginPath();
-  ctx.ellipse(fx, hy + r * 0.2, r * 0.08, r * 0.05, 0, 0, PI2);
-  ctx.fillStyle = INK;
-  ctx.fill();
+  ctx.save();
+  ctx.translate(at.mouthX, at.mouthY);
+  bodyMouth(ctx, r);
+  ctx.restore();
 }
 
-/**
- * The thin bright rim on the one body that is always drawn on top — the one you are. So a pile-up
- * at the closing rim never buries you: you are the last body drawn, and this says which one that is.
- */
+/** The thin bright rim on the body you are (`selfRing`), with 2D. */
 export function drawSelfRim(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, now: number): void {
-  ctx.beginPath();
-  ctx.arc(x, y, r + 4, 0, Math.PI * 2);
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = `rgba(255,246,232,${0.55 + 0.25 * Math.sin(now / 350)})`;
-  ctx.stroke();
-}
-
-/** Rings round a body for whatever it is carrying. */
-function drawFlags(ctx: CanvasRenderingContext2D, r: number, flags: number, now: number): void {
-  ctx.lineCap = 'round';
-  if (flags & FLAG_HEAVY) {
-    ctx.lineWidth = 6;
-    ctx.strokeStyle = 'rgba(31,36,64,.7)';
-    ctx.beginPath();
-    ctx.arc(0, 0, r + 6, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  if (flags & FLAG_GREASE) {
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = 'rgba(255,210,63,.9)';
-    ctx.setLineDash([9, 11]);
-    ctx.lineDashOffset = -now / 14;
-    ctx.beginPath();
-    ctx.arc(0, 0, r + 7, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-  }
-  if (flags & FLAG_OVER) {
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = '#ffd23f';
-    ctx.setLineDash([6, 8]);
-    ctx.lineDashOffset = -now / 7;
-    ctx.beginPath();
-    ctx.arc(0, 0, r + 9, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-  }
-  if (flags & FLAG_FEATHER) {
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = 'rgba(255,255,255,.85)';
-    ctx.setLineDash([4, 10]);
-    ctx.lineDashOffset = now / 20;
-    ctx.beginPath();
-    ctx.arc(0, 0, r + 7, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-  }
+  strokeRing(ctx, x, y, selfRing(r, now));
 }
 
 /**
- * A pinball bumper standing on the clay: a dark base ring, a domed top and a bright cap.
- * `age` is how long it has stood (it pops into being); `hitAge` is how long since it last fired
- * (-1 for never): the dome flashes and a bright ring races outward from it.
+ * A bumper this frame, as numbers, about its middle: how big it has grown (it pops into being
+ * over `age`, then breathes), its shadow on the clay, and when it has just fired (`hitAge`, -1
+ * for never) the dome's flash and a bright ring racing outward. All of it already grown.
  */
-export function drawBumper(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, now: number, age: number, hitAge: number): void {
-  const PI2 = Math.PI * 2;
+export function bumperLook(x: number, r: number, now: number, age: number, hitAge: number) {
   const grow = age < 220 ? 0.4 + 0.6 * (age / 220) : 1 + 0.02 * Math.sin(now / 320 + x * 0.03);
   const flash = hitAge >= 0 && hitAge < 320 ? 1 - hitAge / 320 : 0;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(grow, grow);
-  // its shadow on the clay
-  ctx.beginPath();
-  ctx.ellipse(4, r * 0.32, r * 0.96, r * 0.32, 0, 0, PI2);
-  ctx.fillStyle = 'rgba(31,36,64,.25)';
-  ctx.fill();
+  return {
+    grow,
+    shadow: { dx: 4 * grow, dy: r * 0.32 * grow, rx: r * 0.96 * grow, ry: r * 0.32 * grow, color: INK, alpha: 0.25 },
+    flash: flash > 0 ? { r: r * grow, color: PAPER, alpha: flash * 0.5, ring: { r: (r + 5 + (1 - flash) * 30) * grow, w: (7 * flash + 1) * grow, alpha: 0.95 * flash } } : null,
+  };
+}
+
+/** A bumper at its full size, about its middle, without its shadow or its flash: a dark base ring, a domed top and a bright cap. */
+export function bumperBody(ctx: CanvasRenderingContext2D, r: number): void {
+  const PI2 = Math.PI * 2;
   // the base ring
   ctx.beginPath();
   ctx.arc(0, 0, r, 0, PI2);
@@ -442,34 +505,75 @@ export function drawBumper(ctx: CanvasRenderingContext2D, x: number, y: number, 
   ctx.lineWidth = 3;
   ctx.strokeStyle = INK;
   ctx.stroke();
+}
+
+/**
+ * A pinball bumper standing on the clay (`bumperLook`, `bumperBody`), with 2D. `age` is how long it
+ * has stood; `hitAge` how long since it last fired (-1 for never).
+ */
+export function drawBumper(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, now: number, age: number, hitAge: number): void {
+  const PI2 = Math.PI * 2;
+  const look = bumperLook(x, r, now, age, hitAge);
+  const s = look.shadow;
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(x + s.dx, y + s.dy, s.rx, s.ry, 0, 0, PI2);
+  ctx.globalAlpha *= s.alpha;
+  ctx.fillStyle = s.color;
+  ctx.fill();
+  ctx.restore();
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(look.grow, look.grow);
+  bumperBody(ctx, r);
+  ctx.restore();
   // the pop: the dome flashes, and a bright ring races outward from it
-  if (flash > 0) {
+  const f = look.flash;
+  if (f) {
+    ctx.save();
     ctx.beginPath();
-    ctx.arc(0, 0, r, 0, PI2);
-    ctx.fillStyle = `rgba(255,246,232,${flash * 0.5})`;
+    ctx.arc(x, y, f.r, 0, PI2);
+    ctx.globalAlpha *= f.alpha;
+    ctx.fillStyle = f.color;
     ctx.fill();
-    ctx.beginPath();
-    ctx.arc(0, 0, r + 5 + (1 - flash) * 30, 0, PI2);
-    ctx.lineWidth = 7 * flash + 1;
-    ctx.strokeStyle = `rgba(255,246,232,${0.95 * flash})`;
-    ctx.stroke();
+    ctx.restore();
+    strokeRing(ctx, x, y, { r: f.ring.r, w: f.ring.w, color: f.color, alpha: f.ring.alpha, dash: 0, gap: 0, offset: 0 });
   }
+}
+
+/** The half-size of the box a power-up's badge is drawn in. */
+export const BADGE_HALF = 20;
+
+/**
+ * A power-up this frame, as numbers: it bobs gently and pops into being over `age`; its
+ * shadow stays on the clay. The badge's middle is `(x, y + bob)`, `grow` times its size.
+ */
+export function powerLook(x: number, now: number, age: number) {
+  const bob = Math.sin(now / 300 + x * 0.05) * 3;
+  const grow = age < 220 ? 0.4 + 0.6 * (age / 220) : 1 + 0.05 * Math.sin(now / 240 + x * 0.1);
+  return { bob, grow, shadow: { dx: 2 * grow, dy: bob + (16 - bob) * grow, rx: 14 * grow, ry: 5 * grow, color: INK, alpha: 0.22 } };
+}
+
+/** A power-up lying on the clay (`powerLook`, `powerBadge`), with 2D. */
+export function drawPower(ctx: CanvasRenderingContext2D, kind: number, x: number, y: number, now: number, age: number): void {
+  const look = powerLook(x, now, age);
+  const s = look.shadow;
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(x + s.dx, y + s.dy, s.rx, s.ry, 0, 0, Math.PI * 2);
+  ctx.globalAlpha *= s.alpha;
+  ctx.fillStyle = s.color;
+  ctx.fill();
+  ctx.restore();
+  ctx.save();
+  ctx.translate(x, y + look.bob);
+  ctx.scale(look.grow, look.grow);
+  powerBadge(ctx, kind);
   ctx.restore();
 }
 
-/** A power-up lying on the clay: a badge with its mark, bobbing gently. */
-export function drawPower(ctx: CanvasRenderingContext2D, kind: number, x: number, y: number, now: number, age: number): void {
-  const bob = Math.sin(now / 300 + x * 0.05) * 3;
-  const grow = age < 220 ? 0.4 + 0.6 * (age / 220) : 1 + 0.05 * Math.sin(now / 240 + x * 0.1);
-  ctx.save();
-  ctx.translate(x, y + bob);
-  ctx.scale(grow, grow);
-  // shadow
-  ctx.beginPath();
-  ctx.ellipse(2, 16 - bob, 14, 5, 0, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(31,36,64,.22)';
-  ctx.fill();
-  // badge
+/** A power-up's badge with its mark, about its middle, at its full size. */
+export function powerBadge(ctx: CanvasRenderingContext2D, kind: number): void {
   ctx.beginPath();
   ctx.arc(0, 0, 17, 0, Math.PI * 2);
   ctx.fillStyle = '#fff6e8';
@@ -532,5 +636,4 @@ export function drawPower(ctx: CanvasRenderingContext2D, kind: number, x: number
       ctx.stroke();
       break;
   }
-  ctx.restore();
 }

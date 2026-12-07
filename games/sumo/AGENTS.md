@@ -18,9 +18,9 @@ loop come from `slurp/` and `lightbike/`. Shared code is imported from `@tggame/
 | `client/src/live.ts` | the ring as the client knows it, fed by `snap`; not in the store |
 | `client/src/screens/play.ts` | camera, own-body prediction, HUD, the frame loop; `scene()` works out each frame as plain facts and does everything that changes with it |
 | `client/src/scene.ts` | what a frame is (`Scene`) and what draws one (`Renderer`); the numbers of the drawing |
-| `client/src/gl/renderer.ts` | the ring drawn by the GPU, the cheap version (WebGL 1, on base's `gl/stage.ts`), the only drawing: a screen with no WebGL is told it cannot show the game. The ring, prints, sparks and words are the GPU's; bodies, bumpers, power-ups and falls are painted by `art.ts`'s 2D code into a small hidden sheet handed to the GPU each frame |
+| `client/src/gl/renderer.ts` | the ring drawn by the GPU, the cheap version (WebGL 1, on base's `gl/stage.ts`), the only drawing: a screen with no WebGL is told it cannot show the game. The ring, prints, sparks and words are the GPU's; bodies, bumpers and power-ups are `art.ts`'s parts, each baked once into the atlas and put where `bodyLayout`, `bumperLook` and `powerLook` say. Only the falls are painted with 2D each frame, on a half-size picture, while somebody is falling |
 | `client/src/predict.ts` | our body carried forward from a snapshot through the aims and dashes sent since |
-| `client/src/art.ts` | ring, bodies, power-ups and bumpers: all drawn in code |
+| `client/src/art.ts` | ring, bodies, power-ups and bumpers: all drawn in code, a body as parts (`bodyTorso`, `bodyHead`, `bodyEye`…) put where `bodyLayout` says, with its rings as numbers (`bodyRings`) |
 | `client/src/outs.ts` | the four ways a body goes out of the ring, and how each one is drawn |
 | `client/src/input.ts` | keys and the thumb stick (Hilderbeast's), read as one set of controls |
 
@@ -89,9 +89,12 @@ loop come from `slurp/` and `lightbike/`. Shared code is imported from `@tggame/
 - **One drawing, its looks in `art.ts`.** `scene()` in `play.ts` is the only place a frame
   changes anything (footprints pressed, a flash fading, the noise of a fall); the `Renderer` only
   draws the `Scene` it is handed. The ring's numbers are `arenaLook` in `art.ts`, and
-  `gl/renderer.ts` goes by them. It calls `drawBody`, `drawBumper`, `drawPower` and the falls
-  for its sheet, and the join page calls the same; if the bodies are ever split into baked parts,
-  each part and where it goes must live in `art.ts`.
+  `gl/renderer.ts` goes by them. A body, a bumper and a power-up are parts and a pure function
+  saying where each goes (`bodyLayout`, `bumperLook`, `powerLook`): the GPU bakes each part once
+  and puts it there, and `drawBody`, `drawBumper` and `drawPower` lay the same parts with 2D for
+  the falls and the join page. A new look goes in `art.ts` as a part and where it goes, never in
+  `gl/renderer.ts` alone. In play a part only moves: anything that turns, bends or changes shape
+  every frame is a 2D painting the slow screen pays for (the falls are, for now).
 
 ## Adding a client → server message
 
@@ -124,8 +127,8 @@ node scripts/lagcheck.mjs 'http://localhost:18099/?lag=125&jitter=20&stall=300' 
 
 It steers a body among bots and fails when the body was put back more than six times a minute.
 Its headless Chrome has a GPU in software, and the run fails if the page said it could not draw;
-`SHOT=file.png` takes a picture. On a real screen the heartbeat (DEBUG on) says the draw calls and
-how big the sheet is.
+`SHOT=file.png` takes a picture. On a real screen the heartbeat (DEBUG on) says the draw calls, how
+long our own frame took (`js`), and what a fall costs to paint and hand over (`falls … ms`).
 
 Restart the server between runs. `KNOCKBACK=middle node scripts/lagcheck.mjs …` picks the host's
 rule in the lobby first, so a knockback mode can be judged on the slow line too.

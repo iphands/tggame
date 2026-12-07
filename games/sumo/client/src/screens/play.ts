@@ -437,6 +437,7 @@ export function playScreen(): Screen {
     last = now;
     dynRes.sample(rawMs);
     trace.feed(rawMs);
+    const began = performance.now();
     const cw = el.clientWidth;
     const ch = el.clientHeight;
     if (!cw || !ch) return;
@@ -457,6 +458,8 @@ export function playScreen(): Screen {
     draw(scene(now, dt));
     if (netMeterShown()) setNetExtra('draw', renderer.info());
     labels(now);
+    // how long all of that took us: the heartbeat sets it beside the gap between frames, and the rest is the browser's
+    trace.work(performance.now() - began);
   }
   const guarded = frameGuard(frame);
   raf = requestAnimationFrame(guarded);
