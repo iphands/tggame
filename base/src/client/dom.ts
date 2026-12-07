@@ -30,4 +30,7 @@ export function tilt(seed: string, max = 3): number {
   return (((x >>> 0) % 1000) / 1000) * 2 * max - max;
 }
 
-export const reducedMotion = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** The one question asked of the browser, kept: the answer is read off it afresh each time, and asking anew every frame is not free. */
+let motion: MediaQueryList | undefined;
+/** Has the player asked for less motion? Cheap enough to ask every frame. */
+export const reducedMotion = (): boolean => (motion ??= window.matchMedia('(prefers-reduced-motion: reduce)')).matches;
