@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { createTrace, traceLine } from '../src/client/trace.js';
+import { createTrace, gapsLine, traceLine } from '../src/client/trace.js';
 
 describe('traceLine', () => {
   it('reads the frame rate, the picture and the line in one breath', () => {
@@ -10,6 +10,22 @@ describe('traceLine', () => {
 
   it('says nothing about the line until there is one', () => {
     expect(traceLine({ fps: '', canvas: '1920×1080', tier: 0, rtt: 0, jitter: 0 })).toBe('… · canvas 1920×1080 · tier 0');
+  });
+});
+
+describe('gapsLine', () => {
+  it('shares the gaps out by how many refreshes each frame stood for', () => {
+    expect(gapsLine([90, 8, 0, 2])).toBe('gaps ≤25:90% ≤45:8% >65:2%');
+  });
+
+  it('says nothing with no frames to count', () => {
+    expect(gapsLine([0, 0, 0, 0])).toBe('');
+  });
+
+  it('goes into the heartbeat after the frame rate', () => {
+    expect(traceLine({ fps: '25 fps · 40.0 ms', gaps: 'gaps ≤45:100%', canvas: '960×540', tier: 2, rtt: 0, jitter: 0 })).toBe(
+      '25 fps · 40.0 ms · gaps ≤45:100% · canvas 960×540 · tier 2',
+    );
   });
 });
 
@@ -57,7 +73,7 @@ describe('createTrace', () => {
     const body = JSON.parse(posts[0].body) as { kind: string; page: string; text: string };
     expect(body.kind).toBe('trace');
     expect(body.page).toContain('/play/sumo/');
-    expect(body.text).toBe('10 fps · 100.0 ms · canvas 960×540 · tier 2');
+    expect(body.text).toBe('10 fps · 100.0 ms · gaps >65:100% · canvas 960×540 · tier 2');
     trace.stop();
   });
 

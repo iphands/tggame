@@ -28,9 +28,28 @@ function debugOn(): boolean {
 export type TraceRead = { canvas: string; tier: number };
 
 /** One heartbeat's words: the smoothed frame rate, then what the picture and the line look like. */
-export function traceLine(n: { fps: string; canvas: string; tier: number; rtt: number; jitter: number }): string {
+export function traceLine(n: { fps: string; canvas: string; tier: number; rtt: number; jitter: number; gaps?: string }): string {
   const net = n.rtt > 0 ? ` · rtt ${n.rtt.toFixed(0)} ± ${n.jitter.toFixed(0)} ms` : '';
-  return `${n.fps || '…'} · canvas ${n.canvas} · tier ${n.tier}${net}`;
+  return `${n.fps || '…'}${n.gaps ? ` · ${n.gaps}` : ''} · canvas ${n.canvas} · tier ${n.tier}${net}`;
+}
+
+/** Gaps between frames are sorted by these, in ms: up to one refresh of a 50 Hz screen, up to two, up to three, and longer. */
+const GAP_EDGES = [25, 45, 65];
+
+/**
+ * How the gaps between frames since the last beat were shared out, as `gaps ≤25:90% ≤45:8% …`.
+ * A frame rate is a mean, and a screen shows no means: it shows a frame for one of its refreshes
+ * or for two. A page that needs 21 ms a frame on a 50 Hz screen and one that needs 39 both read
+ * "25 fps"; this is what tells a screen that nearly keeps up from one that never does.
+ */
+export function gapsLine(counts: number[]): string {
+  const all = counts.reduce((a, b) => a + b, 0);
+  if (!all) return '';
+  const parts: string[] = [];
+  counts.forEach((n, i) => {
+    if (n) parts.push(`${i < GAP_EDGES.length ? `≤${GAP_EDGES[i]}` : `>${GAP_EDGES[GAP_EDGES.length - 1]}`}:${Math.round((100 * n) / all)}%`);
+  });
+  return `gaps ${parts.join(' ')}`;
 }
 
 /**
@@ -41,16 +60,25 @@ export function traceLine(n: { fps: string; canvas: string; tier: number; rtt: n
 export function createTrace(read: () => TraceRead): { feed: (dtMs: number) => void; stop: () => void } {
   const fps = createFpsLine();
   let lastFps = '';
+  const gaps = GAP_EDGES.map(() => 0).concat(0);
   const beat = (): void => {
+    const shared = gapsLine(gaps);
+    gaps.fill(0);
     // a hidden tab's frames mean nothing, and the switch may have gone off since the last beat
     if (!debugOn() || (typeof document !== 'undefined' && document.hidden)) return;
     const r = read();
-    post(traceLine({ fps: lastFps, canvas: r.canvas, tier: r.tier, rtt: clock.rtt, jitter: clock.jitter }));
+    post(traceLine({ fps: lastFps, gaps: shared, canvas: r.canvas, tier: r.tier, rtt: clock.rtt, jitter: clock.jitter }));
   };
   const timer = setInterval(beat, BEAT_MS);
   return {
     feed(dtMs: number): void {
       lastFps = fps(dtMs);
+      // (a stall or a hidden tab is not a frame)
+      if (dtMs > 0 && dtMs < 2000) {
+        let i = 0;
+        while (i < GAP_EDGES.length && dtMs > GAP_EDGES[i]) i++;
+        gaps[i] += 1;
+      }
     },
     stop(): void {
       clearInterval(timer);
