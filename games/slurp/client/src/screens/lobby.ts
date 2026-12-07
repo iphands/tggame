@@ -2,14 +2,14 @@ import { DIFFICULTIES, MAX_PLAYERS, MIN_PLAYERS } from '../../../shared/src/cons
 import { sfx } from '../audio';
 import { h } from '@tggame/base/client/dom';
 import { glCan } from '../gl/renderer';
-import { glWanted, isHost, nameOf, send, store, watching } from '../store';
+import { isHost, nameOf, send, store, watching } from '../store';
 import { lobbyKit } from '@tggame/base/party/lobby';
 import type { Screen } from './index';
 
 const BLURB = { chill: 'plenty of time', normal: 'a fair clock', spicy: 'a tight clock' } as const;
 
 export function lobbyScreen(): Screen {
-  const kit = lobbyKit({ send, watching, pop: sfx.pop, startLabel: 'Lay the table', botLabel: 'Slurpbot', minPlayers: MIN_PLAYERS, maxPlayers: MAX_PLAYERS, gl: { pref: glWanted, can: glCan } });
+  const kit = lobbyKit({ send, watching, pop: sfx.pop, startLabel: 'Lay the table', botLabel: 'Slurpbot', minPlayers: MIN_PLAYERS, maxPlayers: MAX_PLAYERS, gl: { can: glCan } });
   const { notes, status, start, hostRow, share } = kit;
 
   const paceBtns = DIFFICULTIES.map((d) => h('button', { class: 'btn small', type: 'button', onclick: () => send({ type: 'settings', difficulty: d }) }, d));

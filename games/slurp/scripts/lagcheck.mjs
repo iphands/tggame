@@ -4,7 +4,7 @@
 //
 //   node scripts/lagcheck.mjs 'http://localhost:18095/?lag=125&jitter=20' [seconds] [bots]
 //
-// `GL=1` in front plays the page's WebGL drawing; `SHOT=file.png` takes a picture a few seconds in.
+// `SHOT=file.png` takes a picture a few seconds in.
 import { lagcheck } from '@tggame/base/lagcheck';
 
 /** What the page knows, in one small object, and which keys head for the nearest bite our hole can swallow. */

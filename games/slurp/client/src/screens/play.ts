@@ -4,20 +4,20 @@ import { clock as netClock } from '@tggame/base/client/clock';
 import { h } from '@tggame/base/client/dom';
 import { createFpsLine } from '@tggame/base/client/fps';
 import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
-import { pickDrawing } from '@tggame/base/client/gl/pick';
+import { guardDrawing, noGlScreen } from '@tggame/base/client/gl/guard';
 import { createTrace } from '@tggame/base/client/trace';
 import { lerp } from '@tggame/base/client/interp';
 import { createSteer, type SteerView } from '@tggame/base/client/steer';
 import { AIM_LEASH, EAT_INSET, EXTRAS, FLAG_GRAVITY, FLAG_SLOW, FLAG_TURBO, PRIZE, SPILL_PENALTY_MS, SWALLOW_MS, TIERS, speedFactor } from '../../../shared/src/constants';
 import { canEat, massForRadius, massForTier, moveHole, tiersEdible } from '../../../shared/src/sim';
-import { POWER_NAMES, TIER_NAMES, foodSprites } from '../art';
+import { POWER_NAMES, TIER_NAMES, foodSprites, foodStale } from '../art';
 import { buzz, sfx } from '../audio';
 import { clockLeft, countdownLeft, guessEat, live, settleGuesses, type FoodView, type LiveEvent } from '../live';
 import { noteAim, predictHole, type SentAim } from '../predict';
 import { createGlRenderer } from '../gl/renderer';
-import { createRenderer2d, drawMap } from '../render2d';
-import { FLOAT_MS, SPARK_MS, SPILL_MS, mapWanted, mapWidth, type Float, type Renderer, type Scene, type SceneHole, type Spark } from '../scene';
-import { glWanted, isSeated, player, send, store } from '../store';
+import { drawMap } from '../minimap';
+import { FLOAT_MS, SPARK_MS, SPILL_MS, mapWanted, mapWidth, type Float, type Scene, type SceneHole, type Spark } from '../scene';
+import { isSeated, player, send, store } from '../store';
 import type { Screen } from './index';
 
 type HoleView = { id: string; x: number; y: number; r: number; flags: number };
@@ -28,14 +28,15 @@ const SNAP_UNITS = 160;
 const AIM_EVERY_MS = 33;
 /** How much grass the camera shows beyond the table's edge, in world units. */
 const EDGE_VIEW = 70;
-/** The little map, where it has a canvas of its own (under the GPU's drawing), is drawn again this often. */
+/** The little map is drawn again this often. */
 const MAP_EVERY_MS = 100;
 
 export function playScreen(): Screen {
-  // the GPU draws the table where it was asked to and can; everybody else gets the 2D drawing
-  // (`pick.now` is whichever is drawing: it changes to the 2D one if the GPU lets the page down)
-  const pick = pickDrawing<Scene, Renderer>(glWanted.on(), () => createGlRenderer(glWanted.force), () => createRenderer2d(() => live.foods.values()));
-  /** The little map of the whole table, for the GPU's drawing: the 2D one draws its own into its picture. */
+  // the GPU draws the table; a screen without one is told it cannot show the game
+  const made = createGlRenderer();
+  if (!made) return noGlScreen();
+  const renderer = made;
+  /** The little map of the whole table, over the corner. */
   const mapPic = h('canvas');
   const mapBox = h('div', { class: 'minimap', hidden: true }, mapPic);
   const clock = h('div', { class: 'clock' }, '');
@@ -67,8 +68,8 @@ export function playScreen(): Screen {
   };
   window.addEventListener('keydown', onKey);
   const hud = h('div', { class: 'hud' }, team, clock, left, count, effects, grow, use, watching);
-  const el = h('section', { class: 'screen play' }, pick.now.canvas, mapBox, hud);
-  pick.attach(el);
+  const el = h('section', { class: 'screen play' }, renderer.canvas, mapBox, hud);
+  const draw = guardDrawing(renderer, el);
 
   const input = createSteer(el, { leash: AIM_LEASH });
   const view: SteerView = { x: 0, y: 0, scale: 1, cw: 1, ch: 1 };
@@ -84,7 +85,7 @@ export function playScreen(): Screen {
   const fpsLine = createFpsLine();
   const dynRes = createDynRes();
   /** The heartbeat the log catcher reads while the DEBUG switch is on: frames, pixels, step, line. */
-  const trace = createTrace(() => ({ canvas: `${pick.now.canvas.width}×${pick.now.canvas.height} ${pick.now.info()}`, tier: dynRes.tier() }));
+  const trace = createTrace(() => ({ canvas: `${renderer.canvas.width}×${renderer.canvas.height} ${renderer.info()}`, tier: dynRes.tier() }));
   let lastAimAt = 0;
   /** The aims sent lately: the hole is carried forward through them from each snapshot. */
   const sentAims: SentAim[] = [];
@@ -116,7 +117,10 @@ export function playScreen(): Screen {
     const got = hands();
     if (got === handsWere) return;
     handsWere = got;
-    pick.now.stale();
+    renderer.stale();
+    // (the prize box in the HUD's next-food picture has a letter on it too)
+    foodStale();
+    shownIcon = -1;
   };
   document.fonts?.addEventListener('loadingdone', fontsIn);
 
@@ -313,9 +317,9 @@ export function playScreen(): Screen {
     return sc;
   }
 
-  /** The little map over the corner of the GPU's picture: shown only while the table does not fit the screen, and drawn a few times a second. */
+  /** The little map over the corner: shown only while the table does not fit the screen, and drawn a few times a second. */
   function miniMap(now: number): void {
-    const want = pick.now.kind === 'gl' && mapWanted(sc);
+    const want = mapWanted(sc);
     if (mapBox.hidden === want) mapBox.hidden = !want;
     if (!want || now - mapAt < MAP_EVERY_MS) return;
     mapAt = now;
@@ -442,7 +446,7 @@ export function playScreen(): Screen {
     const ch = el.clientHeight;
     if (!cw || !ch) return;
     const dpr = dynRes.dpr(cw, ch);
-    const canvas = pick.now.canvas;
+    const canvas = renderer.canvas;
     if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
       canvas.width = Math.round(cw * dpr);
       canvas.height = Math.round(ch * dpr);
@@ -454,8 +458,8 @@ export function playScreen(): Screen {
     holes = holesNow(now);
     steer(now, dt);
     aimCamera(dt);
-    pick.draw(scene(now, dt));
-    if (netMeterShown()) setNetExtra('draw', pick.now.info());
+    draw(scene(now, dt));
+    if (netMeterShown()) setNetExtra('draw', renderer.info());
     miniMap(now);
     labels(now);
   }

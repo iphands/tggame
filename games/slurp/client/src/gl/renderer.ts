@@ -1,14 +1,13 @@
 /**
- * The table drawn by the GPU. The lobby's switch or `?gl=1` asks for it; the 2D drawing
- * (`render2d.ts`) is what everybody else gets, and what this falls back to.
+ * The table drawn by the GPU: the game's only drawing. A screen with no WebGL is told it cannot
+ * show the game (`base/src/client/gl/guard.ts`).
  *
  * Why: an old engine (a TV's browser) software-paints a 2D canvas and hands the result to the
  * screen every frame, and a TV shows the whole table: a couple of thousand turned pictures a
  * frame. Here each is one quad of a single draw call.
  *
- * Nothing is drawn differently, only elsewhere. Every look is still `art.ts` (painted once into
- * the page's atlas, where the 2D drawing paints it every frame) and every number and motion is
- * `scene.ts`'s, so the two cannot drift apart. The blanket is one picture, as the food always was.
+ * Every look is still `art.ts` (painted once, on a small 2D canvas, into the page's atlas; the join
+ * page's pictures use the same parts) and every number and motion is `scene.ts`'s. The blanket is one picture, as the food always was.
  * The canvas, the atlas and the plain shapes are base's `gl/stage.ts`.
  *
  * The little map of the table is not here: `screens/play.ts` keeps it on a small canvas of its own.
@@ -64,15 +63,14 @@ let blanket: { w: number; h: number; tex: WebGLTexture; k: number } | null = nul
 let watched = false;
 
 /** Can this screen draw with the GPU at all? (Asking makes the page's context, which is then kept.) */
-export function glCan(anyGpu = false): boolean {
-  const st = theStage();
-  return !!st && !st.lost();
+export function glCan(): boolean {
+  return !!theStage();
 }
 
-/** The renderer, or null where WebGL is not to be had: draw in 2D then. `anyGpu` takes a context even from a browser that draws WebGL in software. */
-export function createGlRenderer(anyGpu = false): Renderer | null {
+/** The renderer, or null where WebGL is not to be had. (A context that is away just now is waited for: nothing is drawn until it is back.) */
+export function createGlRenderer(): Renderer | null {
   const st = theStage();
-  if (!st || st.lost()) return null;
+  if (!st) return null;
   const { gl, canvas } = st;
   if (!watched) {
     watched = true;
@@ -169,7 +167,6 @@ export function createGlRenderer(anyGpu = false): Renderer | null {
   }
 
   return {
-    kind: 'gl',
     canvas,
     alive: () => st.alive(),
     info: () => `gl max${st.longest} ${calls} draws`,

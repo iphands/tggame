@@ -1,11 +1,11 @@
 /**
  * What a frame of the table is, as plain facts, and what draws one. `scene()` in `screens/play.ts`
  * does everything that changes with a frame (food easing to where the server has it, a pulse
- * fading, a spark that has had its time forgotten); a `Renderer` only draws what it is handed.
- * There are two: the 2D canvas (`render2d.ts`) and the GPU (`gl/renderer.ts`). The numbers and
- * the small sums both need live here, so neither has a shape, a colour or a motion of its own.
+ * fading, a spark that has had its time forgotten); the `Renderer` (`gl/renderer.ts`, on
+ * the GPU) only draws what it is handed. The numbers and small sums of the drawing live here and
+ * in `art.ts`, never a shape, a colour or a motion in the renderer alone.
  */
-import type { Drawing } from '@tggame/base/client/gl/pick';
+import type { Drawing } from '@tggame/base/client/gl/guard';
 import { lerp } from '@tggame/base/client/interp';
 import type { Hand } from '@tggame/base/client/label';
 import type { SteerView } from '@tggame/base/client/steer';
