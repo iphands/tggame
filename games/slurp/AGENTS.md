@@ -17,9 +17,12 @@ Read `README.md` for the rules.
 | `server/src/bots.ts` | `botAim`; also steers a human's hole while they are disconnected |
 | `server/src/index.ts` | the `serveParty` wiring (own messages, the busy list), the tick loop and `broadcast()` for snapshots |
 | `client/src/live.ts` | the table as the client knows it, fed by `course` and `snap`; not in the store |
-| `client/src/screens/play.ts` | canvas, camera, own-hole prediction, HUD, the frame loop |
+| `client/src/screens/play.ts` | camera, own-hole prediction, HUD, the frame loop; `scene()` works out each frame as plain facts and does everything that changes with it |
+| `client/src/scene.ts` | what a frame is (`Scene`) and what draws one (`Renderer`); the numbers and small sums both drawings share (`foodPose`, the rings, the words) |
+| `client/src/render2d.ts` | the table on a 2D canvas: the usual drawing, and the fallback |
+| `client/src/gl/renderer.ts` | the table drawn by the GPU instead (WebGL 1, on base's `gl/stage.ts`): the lobby's switch or `?gl=1`, remembered. Food and words are baked once into an atlas and drawn as quads, the blanket is one picture |
 | `client/src/predict.ts` | our hole carried forward from a snapshot through the aims sent since (a slow line) |
-| `client/src/art.ts` | food sprites, holes, blanket: all drawn in code |
+| `client/src/art.ts` | food, holes, blanket: all drawn in code, each as a part both drawings use (`paintFood`, `pitFill`, `blanketPicture`) |
 
 ## Rules that must hold
 
@@ -41,6 +44,13 @@ Read `README.md` for the rules.
 - **Tuning lives in `constants.ts`.** The bot test prints how long bot teams take per course;
   the normal clock is roughly twice a solo bot's time.
 - **No binary assets.** Art is canvas code, sound is WebAudio, icons are generated.
+- **Two drawings, one look.** `scene()` in `play.ts` is the only place a frame changes anything
+  (food easing, a pulse fading, a spark forgotten); a `Renderer` only draws the `Scene` it is
+  handed. A new look goes in `art.ts` as a part, and its numbers and motion in `scene.ts`; both
+  `render2d.ts` and `gl/renderer.ts` use those, never a shape, a colour or a motion of their own.
+  The GPU's drawing never holds on to a sprite: it asks the stage for it by key each time. The
+  little map is 2D in both: in the picture itself in 2D, on a small canvas of its own over the
+  GPU's (`.minimap`).
 
 ## Adding a client → server message
 
@@ -60,5 +70,19 @@ npm run build && PORT=8195 npx tsx server/src/index.ts   # serves the built clie
 node scripts/smoke.mjs ws://localhost:8195 3 2           # 3 socket players, 2 courses
 # or with hot reload: npx vite --port 5199, then open http://localhost:5199/?ws=ws://localhost:8195
 ```
+
+A change to how anything looks is checked in both drawings. The lag run plays the real page in a
+headless Chrome on a pretend slow line and fails if the hole is put back too often; `GL=1` in front
+plays the WebGL drawing (and fails if the page drew in 2D after all), `SHOT=file.png` takes a picture:
+
+```sh
+npx vite build --outDir <scratch> --emptyOutDir
+PORT=18095 STATIC_DIR=<scratch> TRUST_CLIENT_PING=1 npx tsx server/src/index.ts
+node scripts/lagcheck.mjs 'http://localhost:18095/?lag=125&jitter=20' 60
+node scripts/lagcheck.mjs 'http://localhost:18095/?lag=125&jitter=20&stall=300' 60
+```
+
+Restart the server between runs. On a real screen, the heartbeat (DEBUG on) says `gl` or `2d` and
+the draw calls. `?debug` puts what the lag run reads on `window.slurp`.
 
 Commit in small conventional commits: `feat(slurp): …`, `fix(slurp): …`.

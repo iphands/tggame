@@ -4,49 +4,40 @@ import { clock as netClock } from '@tggame/base/client/clock';
 import { h } from '@tggame/base/client/dom';
 import { createFpsLine } from '@tggame/base/client/fps';
 import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
+import { pickDrawing } from '@tggame/base/client/gl/pick';
 import { createTrace } from '@tggame/base/client/trace';
 import { lerp } from '@tggame/base/client/interp';
 import { createSteer, type SteerView } from '@tggame/base/client/steer';
-import {
-  AIM_LEASH,
-  EAT_INSET,
-  EXTRAS,
-  FLAG_GRAVITY,
-  FLAG_SLOW,
-  FLAG_TURBO,
-  GRAVITY_REACH,
-  PRIZE,
-  PULL_REACH,
-  SPILL_PENALTY_MS,
-  SWALLOW_MS,
-  TIERS,
-  speedFactor,
-} from '../../../shared/src/constants';
+import { AIM_LEASH, EAT_INSET, EXTRAS, FLAG_GRAVITY, FLAG_SLOW, FLAG_TURBO, PRIZE, SPILL_PENALTY_MS, SWALLOW_MS, TIERS, speedFactor } from '../../../shared/src/constants';
 import { canEat, massForRadius, massForTier, moveHole, tiersEdible } from '../../../shared/src/sim';
-import { GRASS, POWER_NAMES, TIER_NAMES, drawBlanket, drawFood, drawHole, foodSprites } from '../art';
+import { POWER_NAMES, TIER_NAMES, foodSprites } from '../art';
 import { buzz, sfx } from '../audio';
 import { clockLeft, countdownLeft, guessEat, live, settleGuesses, type FoodView, type LiveEvent } from '../live';
 import { noteAim, predictHole, type SentAim } from '../predict';
-import { isSeated, player, send, store } from '../store';
+import { createGlRenderer } from '../gl/renderer';
+import { createRenderer2d, drawMap } from '../render2d';
+import { FLOAT_MS, SPARK_MS, SPILL_MS, mapWanted, mapWidth, type Float, type Renderer, type Scene, type SceneHole, type Spark } from '../scene';
+import { glWanted, isSeated, player, send, store } from '../store';
 import type { Screen } from './index';
 
 type HoleView = { id: string; x: number; y: number; r: number; flags: number };
-type Spark = { x: number; y: number; vx: number; vy: number; at: number; color: string };
-type Float = { x: number; y: number; at: number; text: string };
 
-const INK = '#1f2440';
 /** The drawn hole jumps to the forecast when it is this far from it (a shove, a new table). */
 const SNAP_UNITS = 160;
 /** Aim is sent at most this often. */
 const AIM_EVERY_MS = 33;
 /** How much grass the camera shows beyond the table's edge, in world units. */
 const EDGE_VIEW = 70;
-/** Minimap dot colours, by tier. */
-const DOT = ['#ff5d73', '#c98b4a', '#e9c46a', '#c0304a', '#2f9e44', '#c97a2b', '#ffd23f', '#8e44d9'];
+/** The little map, where it has a canvas of its own (under the GPU's drawing), is drawn again this often. */
+const MAP_EVERY_MS = 100;
 
 export function playScreen(): Screen {
-  const canvas = h('canvas');
-  const ctx = canvas.getContext('2d')!;
+  // the GPU draws the table where it was asked to and can; everybody else gets the 2D drawing
+  // (`pick.now` is whichever is drawing: it changes to the 2D one if the GPU lets the page down)
+  const pick = pickDrawing<Scene, Renderer>(glWanted.on(), () => createGlRenderer(glWanted.force), () => createRenderer2d(() => live.foods.values()));
+  /** The little map of the whole table, for the GPU's drawing: the 2D one draws its own into its picture. */
+  const mapPic = h('canvas');
+  const mapBox = h('div', { class: 'minimap', hidden: true }, mapPic);
   const clock = h('div', { class: 'clock' }, '');
   const left = h('div', { class: 'left' });
   const team = h('div', { class: 'team' });
@@ -76,7 +67,8 @@ export function playScreen(): Screen {
   };
   window.addEventListener('keydown', onKey);
   const hud = h('div', { class: 'hud' }, team, clock, left, count, effects, grow, use, watching);
-  const el = h('section', { class: 'screen play' }, canvas, hud);
+  const el = h('section', { class: 'screen play' }, pick.now.canvas, mapBox, hud);
+  pick.attach(el);
 
   const input = createSteer(el, { leash: AIM_LEASH });
   const view: SteerView = { x: 0, y: 0, scale: 1, cw: 1, ch: 1 };
@@ -92,12 +84,14 @@ export function playScreen(): Screen {
   const fpsLine = createFpsLine();
   const dynRes = createDynRes();
   /** The heartbeat the log catcher reads while the DEBUG switch is on: frames, pixels, step, line. */
-  const trace = createTrace(() => ({ canvas: `${canvas.width}×${canvas.height}`, tier: dynRes.tier() }));
+  const trace = createTrace(() => ({ canvas: `${pick.now.canvas.width}×${pick.now.canvas.height} ${pick.now.info()}`, tier: dynRes.tier() }));
   let lastAimAt = 0;
   /** The aims sent lately: the hole is carried forward through them from each snapshot. */
   const sentAims: SentAim[] = [];
   /** How far the drawn hole was from the forecast, smoothed, for the net graph. */
   let offBy = 0;
+  /** How often the drawn hole had to be put where the forecast was, all at once: for the lag run. */
+  let snaps = 0;
   let sentX = Infinity;
   let sentY = Infinity;
   let edible = 0;
@@ -112,6 +106,19 @@ export function playScreen(): Screen {
   let goTimer = 0;
   let camReady = false;
   let teamAt = 0;
+  let mapAt = 0;
+  /** The frame, as the drawing is handed it: one object, filled afresh each time. */
+  const sc: Scene = { now: 0, view, dpr: 1, w: 0, h: 0, x0: 0, y0: 0, x1: 0, y1: 0, holes: [], byTier, me: null, sparks, floats };
+  /** Which of the hands the names and words are written in have arrived: a late one means they are baked again. */
+  const hands = (): string => ['Chewy', '"Patrick Hand"'].map((f) => (document.fonts?.check(`16px ${f}`) ? '1' : '0')).join('');
+  let handsWere = hands();
+  const fontsIn = (): void => {
+    const got = hands();
+    if (got === handsWere) return;
+    handsWere = got;
+    pick.now.stale();
+  };
+  document.fonts?.addEventListener('loadingdone', fontsIn);
 
   // ---- things that happen on the table
 
@@ -190,6 +197,7 @@ export function playScreen(): Screen {
     const ahead = predictHole({ x: latest[1], y: latest[2] }, live.stampedAt, netClock.rtt, sentAims, now, live.w, live.h, speed);
     const off = Math.hypot(ahead.x - self.x, ahead.y - self.y);
     if (!self.ready || off > SNAP_UNITS) {
+      if (self.ready) snaps += 1;
       self.x = ahead.x;
       self.y = ahead.y;
       if (!self.ready) {
@@ -262,29 +270,28 @@ export function playScreen(): Screen {
     view.y = live.h + 2 * EDGE_VIEW > 2 * halfH ? Math.min(live.h + EDGE_VIEW - halfH, Math.max(halfH - EDGE_VIEW, y)) : live.h / 2;
   }
 
-  function draw(now: number, dt: number): void {
+  /**
+   * This frame as plain facts, for whichever drawing draws it (`scene.ts`). Everything that
+   * changes with a frame happens here and nowhere else: a pulse fades, food eases to where the
+   * server has it, what has had its time is let go of. A renderer only draws what it is handed.
+   */
+  function scene(now: number, dt: number): Scene {
     const { cw, ch, scale } = view;
-    const dpr = dynRes.dpr(cw, ch);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = GRASS;
-    ctx.fillRect(0, 0, cw, ch);
-    if (!live.w) return;
-    ctx.translate(cw / 2, ch / 2);
-    ctx.scale(scale, scale);
-    ctx.translate(-view.x, -view.y);
-    const x0 = view.x - cw / 2 / scale;
-    const x1 = view.x + cw / 2 / scale;
-    const y0 = view.y - ch / 2 / scale;
-    const y1 = view.y + ch / 2 / scale;
-    drawBlanket(ctx, live.w, live.h, x0, y0, x1, y1);
-
-    const me = self.ready ? self : null;
-    for (const o of holes) {
+    sc.now = now;
+    sc.dpr = dynRes.dpr(cw, ch);
+    sc.w = live.w;
+    sc.h = live.h;
+    const x0 = (sc.x0 = view.x - cw / 2 / scale);
+    const x1 = (sc.x1 = view.x + cw / 2 / scale);
+    const y0 = (sc.y0 = view.y - ch / 2 / scale);
+    const y1 = (sc.y1 = view.y + ch / 2 / scale);
+    sc.me = self.ready ? self : null;
+    const id = selfId();
+    sc.holes = holes.map((o): SceneHole => {
       const p = pulses.get(o.id) ?? 0;
       if (p > 0) pulses.set(o.id, Math.max(0, p - dt * 4));
-      drawHole(ctx, o.x, o.y, o.r, colorOf(o.id), p);
-      if (o.flags) drawEffects(o, now);
-    }
+      return { id: o.id, x: o.x, y: o.y, r: o.r, flags: o.flags, color: colorOf(o.id), name: player(o.id)?.name ?? '', pulse: p, self: o.id === id };
+    });
 
     // food, small under big, each easing to where the server has it
     for (const list of byTier) list.length = 0;
@@ -294,204 +301,41 @@ export function playScreen(): Screen {
         f.x += (f.tx - f.x) * ease;
         f.y += (f.ty - f.y) * ease;
         if (f.nudge > 0) f.nudge = Math.max(0, f.nudge - dt * 2.5);
-      } else if (now - f.at >= (f.state === 'eaten' ? SWALLOW_MS : 420)) {
+      } else if (now - f.at >= (f.state === 'eaten' ? SWALLOW_MS : SPILL_MS)) {
         live.foods.delete(f.id);
         continue;
       }
       if (f.x + f.r + 8 < x0 || f.x - f.r - 8 > x1 || f.y + f.r + 8 < y0 || f.y - f.r - 8 > y1) continue;
       byTier[f.tier].push(f);
     }
-    for (const list of byTier) {
-      for (const f of list) {
-        // every piece lies at its own angle; round food at any angle, the rest only a little askew
-        const lie = f.tier === 0 || f.tier === 2 || f.tier >= TIERS.length ? (((f.id * 53) % 100) / 100 - 0.5) * 0.9 : (f.id * 2.399) % 6.283;
-        const turn = lie + Math.sin(now / 70 + f.id) * 0.16 * f.nudge;
-        if (f.state === 'on') {
-          const age = (now - f.at) / 260;
-          if (age < 1) {
-            // dropped back onto the blanket
-            ctx.globalAlpha = age;
-            drawFood(ctx, f.tier, f.x, f.y, 1.7 - 0.7 * age, turn);
-            ctx.globalAlpha = 1;
-          } else drawFood(ctx, f.tier, f.x, f.y, f.tier === PRIZE ? 1 + 0.12 * Math.sin(now / 180 + f.id) : 1, turn);
-          if (me && !canEat(me.r, f.r) && Math.hypot(f.x - me.x, f.y - me.y) < me.r + f.r + 22) {
-            ctx.beginPath();
-            ctx.arc(f.x, f.y, f.r + 5, 0, Math.PI * 2);
-            ctx.lineWidth = 3;
-            ctx.setLineDash([9, 7]);
-            ctx.lineDashOffset = -now / 40;
-            ctx.strokeStyle = '#ff5d73';
-            ctx.stroke();
-            ctx.setLineDash([]);
-          }
-        } else if (f.state === 'eaten') {
-          const t = (now - f.at) / SWALLOW_MS;
-          const to = holes.find((o) => o.id === f.by);
-          const k = t * t;
-          drawFood(ctx, f.tier, to ? lerp(f.x, to.x, k) : f.x, to ? lerp(f.y, to.y, k) : f.y, 1 - 0.85 * t, turn + t * 2);
-        } else {
-          const t = (now - f.at) / 420;
-          ctx.globalAlpha = 1 - t;
-          drawFood(ctx, f.tier, f.x, f.y, 1 - 0.7 * t, turn + t * 3);
-          ctx.globalAlpha = 1;
-        }
-      }
-    }
-
-    for (let i = sparks.length - 1; i >= 0; i--) {
-      const s = sparks[i];
-      const t = (now - s.at) / 380;
-      if (t >= 1) {
-        sparks.splice(i, 1);
-        continue;
-      }
-      ctx.globalAlpha = 1 - t;
-      ctx.beginPath();
-      ctx.arc(s.x + s.vx * t * 0.38, s.y + s.vy * t * 0.38, 3.2 * (1 - t) + 1, 0, Math.PI * 2);
-      ctx.fillStyle = s.color;
-      ctx.fill();
-      ctx.lineWidth = 1;
-      ctx.strokeStyle = INK;
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 1;
-
-    // everything below is drawn in screen pixels
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const sx = (x: number): number => (x - view.x) * scale + cw / 2;
-    const sy = (y: number): number => (y - view.y) * scale + ch / 2;
-    ctx.textAlign = 'center';
-    ctx.lineJoin = 'round';
-    ctx.font = "16px 'Patrick Hand', cursive";
-    const id = selfId();
-    for (const o of holes) {
-      if (o.id === id) continue;
-      const px = sx(o.x);
-      const py = sy(o.y);
-      const off = px < 0 || py < 0 || px > cw || py > ch;
-      if (off) {
-        // a teammate out of sight: point the way from the edge of the screen
-        const a = Math.atan2(py - ch / 2, px - cw / 2);
-        const ex = Math.min(cw - 18, Math.max(18, px));
-        const ey = Math.min(ch - 18, Math.max(18, py));
-        ctx.save();
-        ctx.translate(ex, ey);
-        ctx.rotate(a);
-        ctx.beginPath();
-        ctx.moveTo(11, 0);
-        ctx.lineTo(-8, -9);
-        ctx.lineTo(-8, 9);
-        ctx.closePath();
-        ctx.fillStyle = colorOf(o.id);
-        ctx.fill();
-        ctx.lineWidth = 2.5;
-        ctx.strokeStyle = INK;
-        ctx.stroke();
-        ctx.restore();
-        continue;
-      }
-      const name = player(o.id)?.name ?? '';
-      const ty = py - o.r * scale - 9;
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = 'rgba(255,250,240,.9)';
-      ctx.strokeText(name, px, ty);
-      ctx.fillStyle = INK;
-      ctx.fillText(name, px, ty);
-    }
-    ctx.font = "26px 'Chewy', cursive";
-    for (let i = floats.length - 1; i >= 0; i--) {
-      const f = floats[i];
-      const t = (now - f.at) / 1100;
-      if (t >= 1) {
-        floats.splice(i, 1);
-        continue;
-      }
-      const px = Math.min(cw - 30, Math.max(30, sx(f.x)));
-      const py = Math.min(ch - 30, Math.max(60, sy(f.y))) - t * 40;
-      ctx.globalAlpha = 1 - t * t;
-      ctx.lineWidth = 5;
-      ctx.strokeStyle = INK;
-      ctx.strokeText(f.text, px, py);
-      ctx.fillStyle = '#ff5d73';
-      ctx.fillText(f.text, px, py);
-    }
-    ctx.globalAlpha = 1;
-    drawMap(x0, y0, x1, y1);
+    for (let i = sparks.length - 1; i >= 0; i--) if (now - sparks[i].at >= SPARK_MS) sparks.splice(i, 1);
+    for (let i = floats.length - 1; i >= 0; i--) if (now - floats[i].at >= FLOAT_MS) floats.splice(i, 1);
+    return sc;
   }
 
-  /** Rings round a hole for whatever is acting on it. */
-  function drawEffects(o: HoleView, now: number): void {
-    ctx.lineCap = 'round';
-    if (o.flags & FLAG_GRAVITY) {
-      // how far the pull reaches, slowly turning inwards
-      const reach = o.r * (1 + PULL_REACH * GRAVITY_REACH);
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = 'rgba(142,68,217,.55)';
-      for (let i = 0; i < 3; i++) {
-        const k = ((now / 900 + i / 3) % 1 + 1) % 1;
-        ctx.globalAlpha = k;
-        ctx.setLineDash([14, 12]);
-        ctx.lineDashOffset = now / 30;
-        ctx.beginPath();
-        ctx.arc(o.x, o.y, o.r + (reach - o.r) * (1 - k), 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      ctx.globalAlpha = 1;
-      ctx.setLineDash([]);
+  /** The little map over the corner of the GPU's picture: shown only while the table does not fit the screen, and drawn a few times a second. */
+  function miniMap(now: number): void {
+    const want = pick.now.kind === 'gl' && mapWanted(sc);
+    if (mapBox.hidden === want) mapBox.hidden = !want;
+    if (!want || now - mapAt < MAP_EVERY_MS) return;
+    mapAt = now;
+    const mw = mapWidth(view.cw);
+    const mh = (sc.h * mw) / sc.w;
+    const k = Math.min(2, window.devicePixelRatio || 1);
+    // (room for the frame's line, half of which is outside it)
+    const pad = 2;
+    const pw = Math.round((mw + pad * 2) * k);
+    const ph = Math.round((mh + pad * 2) * k);
+    if (mapPic.width !== pw || mapPic.height !== ph) {
+      mapPic.width = pw;
+      mapPic.height = ph;
+      mapPic.style.width = `${mw + pad * 2}px`;
+      mapPic.style.height = `${mh + pad * 2}px`;
     }
-    if (o.flags & FLAG_TURBO) {
-      ctx.lineWidth = 5;
-      ctx.strokeStyle = '#ffb000';
-      ctx.setLineDash([10, 9]);
-      ctx.lineDashOffset = -now / 12;
-      ctx.beginPath();
-      ctx.arc(o.x, o.y, o.r + 7, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
-    if (o.flags & FLAG_SLOW) {
-      ctx.lineWidth = 6;
-      ctx.strokeStyle = 'rgba(122,154,58,.9)';
-      ctx.beginPath();
-      for (let a = 0; a <= Math.PI * 2 + 0.01; a += Math.PI / 16) {
-        const rr = o.r + 6 + Math.sin(a * 6 + now / 220) * 3;
-        ctx.lineTo(o.x + Math.cos(a) * rr, o.y + Math.sin(a) * rr);
-      }
-      ctx.stroke();
-    }
-  }
-
-  /** The whole table in the top right corner, once it no longer fits on the screen. */
-  function drawMap(x0: number, y0: number, x1: number, y1: number): void {
-    if (x0 <= 0 && y0 <= 0 && x1 >= live.w && y1 >= live.h) return;
-    const mw = Math.min(140, view.cw * 0.28);
-    const k = mw / live.w;
-    const mh = live.h * k;
-    const ox = view.cw - mw - 8;
-    const oy = 8;
-    ctx.fillStyle = 'rgba(255,247,234,.88)';
-    ctx.fillRect(ox, oy, mw, mh);
-    for (const f of live.foods.values()) {
-      if (f.state !== 'on') continue;
-      const s = Math.max(1.5, f.r * k);
-      ctx.fillStyle = DOT[f.tier];
-      ctx.fillRect(ox + f.x * k - s, oy + f.y * k - s, s * 2, s * 2);
-    }
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = 'rgba(31,36,64,.5)';
-    ctx.strokeRect(ox + Math.max(0, x0) * k, oy + Math.max(0, y0) * k, (Math.min(live.w, x1) - Math.max(0, x0)) * k, (Math.min(live.h, y1) - Math.max(0, y0)) * k);
-    for (const o of holes) {
-      ctx.beginPath();
-      ctx.arc(ox + o.x * k, oy + o.y * k, Math.max(3, o.r * k), 0, Math.PI * 2);
-      ctx.fillStyle = colorOf(o.id);
-      ctx.fill();
-      ctx.lineWidth = o.id === selfId() ? 2.5 : 1.2;
-      ctx.strokeStyle = INK;
-      ctx.stroke();
-    }
-    ctx.lineWidth = 2.5;
-    ctx.strokeStyle = INK;
-    ctx.strokeRect(ox, oy, mw, mh);
+    const m = mapPic.getContext('2d')!;
+    m.setTransform(k, 0, 0, k, 0, 0);
+    m.clearRect(0, 0, mw + pad * 2, mh + pad * 2);
+    drawMap(m, sc, pad, pad, mw, live.foods.values());
   }
 
   function labels(now: number): void {
@@ -598,6 +442,7 @@ export function playScreen(): Screen {
     const ch = el.clientHeight;
     if (!cw || !ch) return;
     const dpr = dynRes.dpr(cw, ch);
+    const canvas = pick.now.canvas;
     if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
       canvas.width = Math.round(cw * dpr);
       canvas.height = Math.round(ch * dpr);
@@ -609,10 +454,55 @@ export function playScreen(): Screen {
     holes = holesNow(now);
     steer(now, dt);
     aimCamera(dt);
-    draw(now, dt);
+    pick.draw(scene(now, dt));
+    if (netMeterShown()) setNetExtra('draw', pick.now.info());
+    miniMap(now);
     labels(now);
   }
   raf = requestAnimationFrame(frame);
+
+  // what the lag run reads (see scripts/lagcheck.mjs), when the page was asked for it
+  if (new URLSearchParams(location.search).has('debug')) {
+    (window as unknown as Record<string, unknown>).slurp = {
+      get phase() {
+        return store.state?.phase ?? '';
+      },
+      get riding() {
+        return self.ready && store.state?.phase === 'play' && live.cd === 0;
+      },
+      get put() {
+        return snaps;
+      },
+      get round() {
+        return live.no;
+      },
+      get self() {
+        return { x: self.x, y: self.y, r: self.r };
+      },
+      /** The nearest piece our hole can swallow. */
+      get food() {
+        let best: { x: number; y: number } | null = null;
+        let bd = Infinity;
+        for (const f of live.foods.values()) {
+          if (f.state !== 'on' || f.tier >= TIERS.length || !canEat(self.r, f.r)) continue;
+          const d = Math.hypot(f.x - self.x, f.y - self.y);
+          if (d < bd) [bd, best] = [d, { x: f.x, y: f.y }];
+        }
+        return best;
+      },
+      net: {
+        get offBy() {
+          return offBy;
+        },
+        get delay() {
+          return live.buffer.delayMs;
+        },
+        get underruns() {
+          return live.buffer.underruns;
+        },
+      },
+    };
+  }
 
   return {
     el,
@@ -629,6 +519,7 @@ export function playScreen(): Screen {
     destroy() {
       cancelAnimationFrame(raf);
       trace.stop();
+      document.fonts?.removeEventListener('loadingdone', fontsIn);
       window.removeEventListener('keydown', onKey);
       clearTimeout(goTimer);
       input.destroy();

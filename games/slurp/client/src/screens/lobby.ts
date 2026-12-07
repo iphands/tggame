@@ -1,14 +1,15 @@
 import { DIFFICULTIES, MAX_PLAYERS, MIN_PLAYERS } from '../../../shared/src/constants';
 import { sfx } from '../audio';
 import { h } from '@tggame/base/client/dom';
-import { isHost, nameOf, send, store, watching } from '../store';
+import { glCan } from '../gl/renderer';
+import { glWanted, isHost, nameOf, send, store, watching } from '../store';
 import { lobbyKit } from '@tggame/base/party/lobby';
 import type { Screen } from './index';
 
 const BLURB = { chill: 'plenty of time', normal: 'a fair clock', spicy: 'a tight clock' } as const;
 
 export function lobbyScreen(): Screen {
-  const kit = lobbyKit({ send, watching, pop: sfx.pop, startLabel: 'Lay the table', botLabel: 'Slurpbot', minPlayers: MIN_PLAYERS, maxPlayers: MAX_PLAYERS });
+  const kit = lobbyKit({ send, watching, pop: sfx.pop, startLabel: 'Lay the table', botLabel: 'Slurpbot', minPlayers: MIN_PLAYERS, maxPlayers: MAX_PLAYERS, gl: { pref: glWanted, can: glCan } });
   const { notes, status, start, hostRow, share } = kit;
 
   const paceBtns = DIFFICULTIES.map((d) => h('button', { class: 'btn small', type: 'button', onclick: () => send({ type: 'settings', difficulty: d }) }, d));
@@ -27,7 +28,7 @@ export function lobbyScreen(): Screen {
   const el = h(
     'section',
     { class: 'screen lobby' },
-    h('div', { class: 'sheet spiral' }, h('h2', null, "Who's hungry?"), notes, status, settings, summary, hostRow, start, kit.tv, share),
+    h('div', { class: 'sheet spiral' }, h('h2', null, "Who's hungry?"), notes, status, settings, summary, hostRow, start, kit.tv, kit.gl, share),
     h(
       'ol',
       { class: 'howto' },

@@ -303,25 +303,37 @@ const DRAW: ((c: Ctx, r: number) => void)[] = [
 
 export type Sprite = { img: HTMLCanvasElement; /** Half the sprite's size in world units. */ half: number };
 
-function makeSprite(tier: number): Sprite {
+/** Half the size of a piece of food's picture, in world units: the food and the room round it. */
+export const foodHalf = (tier: number): number => itemRadius(tier) + PAD;
+
+/** One piece of food of `tier`, about the origin, with its shadow: what a sprite of it is a picture of. */
+export function paintFood(c: Ctx, tier: number): void {
   const r = itemRadius(tier);
-  const half = r + PAD;
-  const img = document.createElement('canvas');
-  img.width = img.height = Math.ceil(half * 2 * RES);
-  const c = img.getContext('2d')!;
-  c.scale(RES, RES);
-  c.translate(half, half);
   // a soft shadow, so food sits on the blanket rather than in it
   circle(c, r * 0.1, r * 0.16, r * 0.98);
   c.fillStyle = 'rgba(31,36,64,.2)';
   c.fill();
   DRAW[tier](c, r);
+}
+
+function makeSprite(tier: number): Sprite {
+  const half = foodHalf(tier);
+  const img = document.createElement('canvas');
+  img.width = img.height = Math.ceil(half * 2 * RES);
+  const c = img.getContext('2d')!;
+  c.scale(RES, RES);
+  c.translate(half, half);
+  paintFood(c, tier);
   return { img, half };
 }
 
 let sprites: Sprite[] | null = null;
 /** One sprite per tier: the food, then the prize box and the rotten fish. */
 export const foodSprites = (): Sprite[] => (sprites ??= [...TIERS, ...EXTRAS].map((_, tier) => makeSprite(tier)));
+/** A font arrived late (the prize box has a letter on it): the sprites are drawn again when next wanted. */
+export const foodStale = (): void => {
+  sprites = null;
+};
 
 /** Draw a food sprite centred at (x, y) in the current transform, `scale` times its natural size. */
 export function drawFood(c: Ctx, tier: number, x: number, y: number, scale = 1, turn = 0): void {
@@ -338,23 +350,40 @@ export function drawFood(c: Ctx, tier: number, x: number, y: number, scale = 1, 
 
 /** A hole in the blanket with a rim in its player's colour. `pulse` (0..1) fattens the rim after a bite. */
 export function drawHole(c: Ctx, x: number, y: number, r: number, color: string, pulse = 0): void {
-  const rim = Math.max(3, r * 0.16) * (1 + pulse * 0.6);
+  const rim = holeRim(r, pulse);
   circle(c, x, y, r + rim * 0.5);
   c.fillStyle = INK;
   c.fill();
-  circle(c, x, y, r + rim * 0.5 - 1.5);
+  circle(c, x, y, r + rim * 0.5 - HOLE_LINE);
   c.fillStyle = color;
   c.fill();
   circle(c, x, y, r - rim * 0.5);
   c.fillStyle = INK;
   c.fill();
-  const g = c.createRadialGradient(x, y + r * 0.25, r * 0.1, x, y, r);
+  c.save();
+  c.translate(x, y);
+  circle(c, 0, 0, holePit(r, rim));
+  c.fillStyle = pitFill(c, r);
+  c.fill();
+  c.restore();
+}
+
+/** How wide a hole's rim is: fatter for a moment after a bite (`pulse`, 0 to 1). */
+export const holeRim = (r: number, pulse: number): number => Math.max(3, r * 0.16) * (1 + pulse * 0.6);
+/** The ink line either side of the rim's colour. */
+export const HOLE_LINE = 1.5;
+/** How far out the dark of the hole itself goes, inside a rim `rim` wide. */
+export const holePit = (r: number, rim: number): number => Math.max(1, r - rim * 0.5 - HOLE_LINE);
+/** The dark down a hole of radius `r` about the origin: deepest a little below the middle. */
+export function pitFill(c: Ctx, r: number): CanvasGradient {
+  const g = c.createRadialGradient(0, r * 0.25, r * 0.1, 0, 0, r);
   g.addColorStop(0, '#05040c');
   g.addColorStop(1, '#2b2350');
-  circle(c, x, y, Math.max(1, r - rim * 0.5 - 1.5));
-  c.fillStyle = g;
-  c.fill();
+  return g;
 }
+
+/** The ink every outline here is drawn in. */
+export const INK_COLOR = INK;
 
 const BAND = 80;
 
@@ -394,6 +423,26 @@ export function drawBlanket(c: Ctx, w: number, h: number, x0: number, y0: number
 }
 
 export const GRASS = '#5fae57';
+
+/** Room round the blanket in its picture, in world units: its shadow falls down and to the right, and its hem is inked. */
+export const BLANKET_MARGIN = 16;
+
+/**
+ * The whole blanket on the grass as one picture with no holes in it, `k` pixels to the world unit,
+ * the blanket's own corner `BLANKET_MARGIN` in from the picture's. A blanket never changes, so a
+ * drawing that keeps pictures draws it once.
+ */
+export function blanketPicture(w: number, h: number, k: number): HTMLCanvasElement {
+  const pic = document.createElement('canvas');
+  pic.width = Math.ceil((w + BLANKET_MARGIN * 2) * k);
+  pic.height = Math.ceil((h + BLANKET_MARGIN * 2) * k);
+  const c = pic.getContext('2d')!;
+  c.fillStyle = GRASS;
+  c.fillRect(0, 0, pic.width, pic.height);
+  c.setTransform(k, 0, 0, k, BLANKET_MARGIN * k, BLANKET_MARGIN * k);
+  drawBlanket(c, w, h, 0, 0, w, h);
+  return pic;
+}
 export const TIER_NAMES = ['berries', 'cookies', 'sandwiches', 'pies', 'melons', 'turkeys'] as const;
 
 /** What the Use button and the banners call each power, in `POWERS` order. */

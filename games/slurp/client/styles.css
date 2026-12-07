@@ -486,3 +486,14 @@ body {
   font-family: var(--display);
   font-weight: 400;
 }
+
+/* the little map of the table, where the GPU draws the rest (the 2D drawing has it in its own picture) */
+.screen.play .minimap {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  pointer-events: none;
+}
+.screen.play .minimap canvas {
+  display: block;
+}

@@ -22,10 +22,10 @@ change that touches input, movement, timing or messages is judged at that distan
 - The pretend line's delay happens inside the page, where the server's own ping cannot see it.
   To try a rule that rests on ping (spoons' scramble, drawlink's first guess) with `?lag=`, start
   the private server with `TRUST_CLIENT_PING=1`. Never set that where strangers play.
-- **The lag run** does that for you: `games/<game>/scripts/lagcheck.mjs` (lightbike, hilderbeast, sumo) plays
+- **The lag run** does that for you: `games/<game>/scripts/lagcheck.mjs` (lightbike, hilderbeast, sumo, slurp) plays
   the real page in a headless Chrome and fails on too many corrections. The shared part is
   `@tggame/base/lagcheck`; a new game needs only a small driver. `GL=1` in front of it plays the
-  page's WebGL drawing (hilderbeast has one), which a headless Chrome otherwise cannot.
+  page's WebGL drawing (hilderbeast and slurp have one), which a headless Chrome otherwise cannot.
 - Private servers only: `PORT=18xxx npx tsx server/src/index.ts`, with the client built to a
   scratch directory (`npx vite build --outDir <scratch>`, `STATIC_DIR=<scratch>`). Stop a test run
   with `./scripts/kill-test-leftovers.sh` (`-n` to see first): it finds the private test servers by
