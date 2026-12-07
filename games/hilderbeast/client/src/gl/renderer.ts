@@ -344,57 +344,88 @@ export function createGlRenderer(map: GameMap, anyGpu = false): Renderer | null 
     g.fillRect(-1, -1, VEIL + 2, VEIL + 2);
   };
 
-  // each of these is a part of `art.ts`, baked once
+  /**
+   * A key made of `head` and one more word, the same string every time it is asked for: a frame
+   * asks for hundreds of sprites, and none of them should cost a new string.
+   */
+  const keys = (head: string): ((word: string) => string) => {
+    const made = new Map<string, string>();
+    return (w) => {
+      let key = made.get(w);
+      if (key === undefined) made.set(w, (key = `${head}|${w}`));
+      return key;
+    };
+  };
+  const K = {
+    torso: keys('torso'),
+    bobble: keys('bobble'),
+    name: keys('name'),
+    hilder: [keys('hilder|0'), keys('hilder|1')],
+    marker: [keys('marker|0'), keys('marker|1')],
+    sheet: Array.from({ length: GHOST_FRAMES }, (_, i) => `sheet|${i}`),
+    spikes: ['spikes|0', 'spikes|1', 'spikes|2'],
+  };
+
+  // Each of these is a part of `art.ts`, baked once. Every one looks for what is already baked
+  // before anything else, so that drawing a sprite the thousandth time makes nothing new.
   const S = {
     /** A few solid white pixels: anything flat is drawn from the middle of them, tinted. */
-    white: () => sprite('white', { x0: 0, y0: 0, x1: 4, y1: 4 }, (g) => white(g, 4, 4), 1),
+    white: () => sprites.get('white') ?? sprite('white', { x0: 0, y0: 0, x1: 4, y1: 4 }, (g) => white(g, 4, 4), 1),
     /** White with a soft top and bottom edge (the pixel of nothing above and below): a line drawn across it has soft sides. */
-    soft: () => sprite('soft', { x0: 0, y0: 0, x1: 4, y1: 6 }, (g) => white(g, 4, 6), 1),
+    soft: () => sprites.get('soft') ?? sprite('soft', { x0: 0, y0: 0, x1: 4, y1: 6 }, (g) => white(g, 4, 6), 1),
     disc: () =>
+      sprites.get('disc') ??
       sprite('disc', BOX.disc, (g) => {
         g.fillStyle = '#fff';
         g.beginPath();
         g.arc(0, 0, BOX.disc.x1, 0, Math.PI * 2);
         g.fill();
       }),
-    glow: () => sprite('glow', BOX.glow, (g) => glow(g, 0, 0, BOX.glow.x1, '255,255,255', 1), 2),
-    shadow: () => sprite('shadow', BOX.shadow, (g) => shadow(g, 0, 0, R)),
-    torso: (color: string) => sprite(`torso|${color}`, BOX.torso, (g) => cousinTorso(g, R, color)),
-    eyeWhite: () => sprite('eyeW', BOX.eyeWhite, (g) => eyeWhite(g, 0, 0, R)),
-    eyePupil: () => sprite('eyeP', BOX.eyePupil, (g) => eyePupil(g, 0, 0, R)),
-    mouth: () => sprite('mouth', BOX.mouth, (g) => cousinMouth(g, R)),
-    sweat: () => sprite('sweat', BOX.sweat, (g) => sweatDrop(g, 0, 0, R)),
+    glow: () => sprites.get('glow') ?? sprite('glow', BOX.glow, (g) => glow(g, 0, 0, BOX.glow.x1, '255,255,255', 1), 2),
+    shadow: () => sprites.get('shadow') ?? sprite('shadow', BOX.shadow, (g) => shadow(g, 0, 0, R)),
+    torso: (color: string) => sprites.get(K.torso(color)) ?? sprite(K.torso(color), BOX.torso, (g) => cousinTorso(g, R, color)),
+    eyeWhite: () => sprites.get('eyeW') ?? sprite('eyeW', BOX.eyeWhite, (g) => eyeWhite(g, 0, 0, R)),
+    eyePupil: () => sprites.get('eyeP') ?? sprite('eyeP', BOX.eyePupil, (g) => eyePupil(g, 0, 0, R)),
+    mouth: () => sprites.get('mouth') ?? sprite('mouth', BOX.mouth, (g) => cousinMouth(g, R)),
+    sweat: () => sprites.get('sweat') ?? sprite('sweat', BOX.sweat, (g) => sweatDrop(g, 0, 0, R)),
     /** Hilder, standing with her feet at the origin. Not kept until her picture has loaded. */
-    hilder: (color: string, angry: boolean) => (hilderSprite(color, angry) ? sprite(`hilder|${color}|${angry ? 1 : 0}`, BOX.hilder, (g) => void hilderPicture(g, color, angry)) : null),
-    sheet: (frame: number) => sprite(`sheet|${frame}`, BOX.sheet, faint(GHOST_ALPHA, (g) => ghostSheet(g, R, (frame / GHOST_FRAMES) * GHOST_TURN_MS))),
-    bobble: (color: string) => sprite(`bobble|${color}`, BOX.bobble, faint(GHOST_ALPHA, (g) => ghostBobble(g, R, color))),
-    ghostEye: () => sprite('gEye', BOX.ghostEye, faint(GHOST_ALPHA, (g) => ghostEye(g, 0, 0, R))),
-    ghostMouth: () => sprite('gMouth', BOX.ghostMouth, faint(GHOST_ALPHA, (g) => ghostMouth(g, 0, 0, R))),
-    pill: (there: boolean) => sprite(`pill|${there ? 1 : 0}`, BOX.pill, (g) => drawPill(g, 0, 0, 0, there)),
-    star: () => sprite('star', BOX.star, (g) => pillStar(g, 0, 0, STAR_R)),
-    goo: () => sprite('goo', BOX.square, (g) => gooPool(g, 0, 0)),
-    spikes: (state: number) => sprite(`spikes|${state}`, BOX.square, (g) => drawSpikes(g, 0, 0, state)),
-    creak: () => sprite('creak', BOX.square, (g) => drawCreak(g, 0, 0)),
+    hilder: (color: string, angry: boolean) => {
+      const key = K.hilder[angry ? 1 : 0](color);
+      return sprites.get(key) ?? (hilderSprite(color, angry) ? sprite(key, BOX.hilder, (g) => void hilderPicture(g, color, angry)) : null);
+    },
+    sheet: (frame: number) => sprites.get(K.sheet[frame]) ?? sprite(K.sheet[frame], BOX.sheet, faint(GHOST_ALPHA, (g) => ghostSheet(g, R, (frame / GHOST_FRAMES) * GHOST_TURN_MS))),
+    bobble: (color: string) => sprites.get(K.bobble(color)) ?? sprite(K.bobble(color), BOX.bobble, faint(GHOST_ALPHA, (g) => ghostBobble(g, R, color))),
+    ghostEye: () => sprites.get('gEye') ?? sprite('gEye', BOX.ghostEye, faint(GHOST_ALPHA, (g) => ghostEye(g, 0, 0, R))),
+    ghostMouth: () => sprites.get('gMouth') ?? sprite('gMouth', BOX.ghostMouth, faint(GHOST_ALPHA, (g) => ghostMouth(g, 0, 0, R))),
+    pill: (there: boolean) => sprites.get(there ? 'pill|1' : 'pill|0') ?? sprite(there ? 'pill|1' : 'pill|0', BOX.pill, (g) => drawPill(g, 0, 0, 0, there)),
+    star: () => sprites.get('star') ?? sprite('star', BOX.star, (g) => pillStar(g, 0, 0, STAR_R)),
+    goo: () => sprites.get('goo') ?? sprite('goo', BOX.square, (g) => gooPool(g, 0, 0)),
+    spikes: (state: number) => sprites.get(K.spikes[state]) ?? sprite(K.spikes[state], BOX.square, (g) => drawSpikes(g, 0, 0, state)),
+    creak: () => sprites.get('creak') ?? sprite('creak', BOX.square, (g) => drawCreak(g, 0, 0)),
     task: (done: boolean) =>
-      sprite(`task|${done ? 1 : 0}`, BOX.task, (g) => {
+      sprites.get(done ? 'task|1' : 'task|0') ??
+      sprite(done ? 'task|1' : 'task|0', BOX.task, (g) => {
         taskBox(g, done);
         if (!done) taskTrack(g);
       }),
-    handle: () => sprite('handle', BOX.handle, (g) => taskHandle(g, 0)),
-    door: (open: boolean) => sprite(`door|${open ? 1 : 0}`, BOX.door, (g) => exitDoor(g, open)),
-    doorGlow: () => sprite('doorGlow', BOX.doorGlow, (g) => exitGlow(g, 1)),
-    lantern: () => sprite('lantern', BOX.lantern, (g) => lanternBody(g, 0, 0)),
-    marker: (color: string, beast: boolean) => sprite(`marker|${color}|${beast ? 1 : 0}`, BOX.marker, faint(MARKER_ALPHA, (g) => drawMarker(g, 0, 0, color, beast))),
-    name: (text: string) => word(`name|${text}`, () => bakeLabel(text, '#f4ecd8', sc.view.want, sc.dpr * sc.view.want)),
+    handle: () => sprites.get('handle') ?? sprite('handle', BOX.handle, (g) => taskHandle(g, 0)),
+    door: (open: boolean) => sprites.get(open ? 'door|1' : 'door|0') ?? sprite(open ? 'door|1' : 'door|0', BOX.door, (g) => exitDoor(g, open)),
+    doorGlow: () => sprites.get('doorGlow') ?? sprite('doorGlow', BOX.doorGlow, (g) => exitGlow(g, 1)),
+    lantern: () => sprites.get('lantern') ?? sprite('lantern', BOX.lantern, (g) => lanternBody(g, 0, 0)),
+    marker: (color: string, beast: boolean) => {
+      const key = K.marker[beast ? 1 : 0](color);
+      return sprites.get(key) ?? sprite(key, BOX.marker, faint(MARKER_ALPHA, (g) => drawMarker(g, 0, 0, color, beast)));
+    },
+    name: (text: string) => sprites.get(K.name(text)) ?? word(K.name(text), () => bakeLabel(text, '#f4ecd8', sc.view.want, sc.dpr * sc.view.want)),
     word: (text: string, px: number, ink: number, color: string) => word(`word|${text}|${px}|${color}`, () => bakeWord(text, px, ink, color, c.bakedK)),
     /** The dark the corners of the screen fall away into, and the red that closes in when a Beast is near. */
-    vignette: () => sprite('vignette', VEIL_BOX, veil(VIGNETTE), 1),
-    dread: () => sprite('dread', VEIL_BOX, veil(DREAD), 1),
+    vignette: () => sprites.get('vignette') ?? sprite('vignette', VEIL_BOX, veil(VIGNETTE), 1),
+    dread: () => sprites.get('dread') ?? sprite('dread', VEIL_BOX, veil(DREAD), 1),
     /** A lamp's colours from its middle (left) to as far as it shines (right). Its own gradient starts a little way out from the middle. */
     lampRamp: (look: LampLook) =>
       sprite(`ramp|${look.warm}`, RAMP_BOX, ramp([[0, look.stops[0][1]], ...look.stops.map(([at, color]): [number, string] => [(LAMP_CORE + at * (SIGHT_R - LAMP_CORE)) / SIGHT_R, color])]), 1),
     /** The warmth a lamp adds: strongest at its middle, gone by `WARM_REACH` of the way out. */
-    warmRamp: () => sprite('ramp|warm', RAMP_BOX, ramp([[0, 'rgba(255,255,255,1)'], [WARM_REACH, 'rgba(255,255,255,0)']]), 1),
+    warmRamp: () => sprites.get('ramp|warm') ?? sprite('ramp|warm', RAMP_BOX, ramp([[0, 'rgba(255,255,255,1)'], [WARM_REACH, 'rgba(255,255,255,0)']]), 1),
   };
 
   // ---- putting things on the screen
@@ -525,27 +556,30 @@ export function createGlRenderer(map: GameMap, anyGpu = false): Renderer | null 
 
   // ---- the things in the house
 
+  /** Every square with a trap on it, a row at a time: found once, not looked for among all the house's squares every frame. */
+  const trapSquares: number[] = [];
+  map.kind.forEach((kind, i) => {
+    if (kind === T_GOO || kind === T_SPIKE || kind === T_CREAK) trapSquares.push(i);
+  });
+
   function traps(): void {
-    const c0 = Math.max(0, Math.floor(sc.x0 / TILE));
-    const c1 = Math.min(map.cols - 1, Math.floor(sc.x1 / TILE));
-    const r0 = Math.max(0, Math.floor(sc.y0 / TILE));
-    const r1 = Math.min(map.lines - 1, Math.floor(sc.y1 / TILE));
-    for (let r = r0; r <= r1; r++) {
-      for (let col = c0; col <= c1; col++) {
-        const kind = map.kind[r * map.cols + col];
-        const x = col * TILE;
-        const y = r * TILE;
-        if (kind === T_GOO) {
-          put(S.goo(), x, y);
-          for (let i = 0; i < 3; i++) {
-            gooBlob(i, col, r, sc.now, spot);
-            disc(x + spot[0], y + spot[1], spot[2], GOO_BLOB, 1);
-          }
-        } else if (kind === T_SPIKE) {
-          const state = spikesAt(sc.timeMs, col, r);
-          put(S.spikes(state === SPIKES_UP || state === SPIKES_WARN ? state : 0), x, y);
-        } else if (kind === T_CREAK) put(S.creak(), x, y);
-      }
+    for (const i of trapSquares) {
+      const col = i % map.cols;
+      const r = (i - col) / map.cols;
+      const x = col * TILE;
+      const y = r * TILE;
+      if (x + TILE < sc.x0 || x > sc.x1 || y + TILE < sc.y0 || y > sc.y1) continue;
+      const kind = map.kind[i];
+      if (kind === T_GOO) {
+        put(S.goo(), x, y);
+        for (let n = 0; n < 3; n++) {
+          gooBlob(n, col, r, sc.now, spot);
+          disc(x + spot[0], y + spot[1], spot[2], GOO_BLOB, 1);
+        }
+      } else if (kind === T_SPIKE) {
+        const state = spikesAt(sc.timeMs, col, r);
+        put(S.spikes(state === SPIKES_UP || state === SPIKES_WARN ? state : 0), x, y);
+      } else put(S.creak(), x, y);
     }
   }
 
@@ -565,7 +599,8 @@ export function createGlRenderer(map: GameMap, anyGpu = false): Renderer | null 
 
   function pills(): void {
     const { now, lively, trim } = sc;
-    map.pills.forEach((p, i) => {
+    for (let i = 0; i < map.pills.length; i++) {
+      const p = map.pills[i];
       const there = ((sc.pills >> i) & 1) === 1;
       if (there && lively && trim && p.x > sc.x0 - 40 && p.x < sc.x1 + 40 && p.y > sc.y0 - 40 && p.y < sc.y1 + 40) {
         addGlow(p.x, p.y, PILL_GLOW_R, PILL_GLOW, pillGlowA(now, i));
@@ -575,7 +610,7 @@ export function createGlRenderer(map: GameMap, anyGpu = false): Renderer | null 
         }
       }
       put(S.pill(there), p.x, p.y + (there ? pillBob(p.x, now) : 0));
-    });
+    }
   }
 
   function cousin(x: number, y: number, color: string, facing: number, flags: number, walk: number, alpha: number): void {
