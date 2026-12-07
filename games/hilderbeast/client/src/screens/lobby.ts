@@ -3,7 +3,6 @@ import { MAPS } from '../../../shared/src/maps';
 import { mapPicture } from '../art';
 import { sfx } from '../audio';
 import { h } from '@tggame/base/client/dom';
-import { toast } from '@tggame/base/client/fx';
 import { glCan } from '../gl/renderer';
 import { glWanted, isHost, nameOf, send, store, watching } from '../store';
 import { lobbyKit } from '@tggame/base/party/lobby';
@@ -15,7 +14,7 @@ const BLURB = {
 } as const;
 
 export function lobbyScreen(): Screen {
-  const kit = lobbyKit({ send, watching, pop: sfx.pop, startLabel: 'Lights out!', botLabel: 'Bot', minPlayers: MIN_PLAYERS, maxPlayers: MAX_PLAYERS });
+  const kit = lobbyKit({ send, watching, pop: sfx.pop, startLabel: 'Lights out!', botLabel: 'Bot', minPlayers: MIN_PLAYERS, maxPlayers: MAX_PLAYERS, gl: { pref: glWanted, can: glCan } });
   const { notes, status, start, hostRow, share } = kit;
   const modeBtns = MODES.map((mode) => h('button', { class: 'btn small', type: 'button', onclick: () => send({ type: 'settings', mode }) }, MODE_NAMES[mode]));
   // the map: one by lot each round, or the host's pick; a small picture of it either way
@@ -33,28 +32,10 @@ export function lobbyScreen(): Screen {
   const speedBtns = SPEEDS.map((sp, speed) => h('button', { class: 'btn small', type: 'button', onclick: () => send({ type: 'settings', speed }) }, sp.name));
   const settings = h('div', { class: 'settings' }, h('span', { class: 'setting' }, modeBtns), h('span', { class: 'setting' }, h('span', null, 'Speed'), speedBtns));
   const summary = h('p', { class: 'share' });
-  // This screen's own choice of how the house is drawn: by the GPU (the usual, and far smoother on
-  // a TV) or the 2D way. Nobody else is told; it holds from the next round. Asking whether it can
-  // makes the page's context here, in the lobby, and not in the first frame of the round.
-  const can = !glWanted.on() || glCan(glWanted.force);
-  const glBtn = h('button', { class: 'btn small', type: 'button', title: 'Draw the house with the graphics chip: smoother, above all on a TV. Only this screen changes.' });
-  const showGl = (): void => {
-    glBtn.textContent = !can ? 'WebGL drawing: not on this screen' : glWanted.on() ? 'WebGL drawing: on' : 'WebGL drawing: off';
-    glBtn.classList.toggle('primary', can && glWanted.on());
-    glBtn.disabled = !can;
-  };
-  glBtn.addEventListener('click', () => {
-    sfx.pop();
-    const on = !glWanted.on();
-    if (on && !glCan(glWanted.force)) toast('This screen has no WebGL to draw with');
-    else glWanted.set(on);
-    showGl();
-  });
-  showGl();
   const el = h(
     'section',
     { class: 'screen lobby' },
-    h('div', { class: 'sheet spiral' }, h('h2', null, "Who's in the house?"), notes, status, settings, summary, mapRow, mapPic, hostRow, start, kit.tv, glBtn, share),
+    h('div', { class: 'sheet spiral' }, h('h2', null, "Who's in the house?"), notes, status, settings, summary, mapRow, mapPic, hostRow, start, kit.tv, kit.gl, share),
     h(
       'ol',
       { class: 'howto' },
