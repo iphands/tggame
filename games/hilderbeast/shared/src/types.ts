@@ -17,7 +17,10 @@ export type Role = 'cousin' | 'beast';
 export type Side = 'c' | 'b' | 'x' | 'g';
 
 /** A person at the table. `spectator`: Not in the round: they arrived while it was on, the table is full, or they only watch. */
-export type PlayerView = SeatView;
+export type PlayerView = SeatView & {
+  /** Which Cousin they are drawn as: an index into `COUSIN_NAMES`. */
+  look: number;
+};
 
 export type RoundView = {
   /** Changes with every round. */

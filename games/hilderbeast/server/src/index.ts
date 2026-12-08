@@ -35,6 +35,9 @@ serveParty({
       case 'settings':
         game.configure(id, msg.mode, msg.map, msg.speed);
         break;
+      case 'look':
+        game.setLook(id, msg.n);
+        break;
     }
   },
   // controls change nothing the state carries

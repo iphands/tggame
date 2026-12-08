@@ -25,6 +25,18 @@ export const PLAYER_COLORS = [
   '#70e000', '#ff7b00', '#8ecae6', '#d4a373',
 ] as const;
 
+/**
+ * The looks a Cousin can have, one to a cell of the sheet (`client/src/cousins.png`, read row by
+ * row). Each player is given one by lot and can choose another in the lobby; two may share one.
+ */
+export const COUSIN_NAMES = [
+  'mercenary', 'courier', 'witch', 'cyborg', 'blacksmith', 'dancer', 'botanist', 'automaton',
+  'brawler', 'nomad', 'marshling', 'diver', 'scholar', 'tamer', 'bard', 'apothecary',
+] as const;
+export const COUSIN_LOOKS = COUSIN_NAMES.length;
+/** True for a look a Cousin can have. */
+export const isLook = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) < COUSIN_LOOKS;
+
 export const MODES = ['last', 'escape'] as const;
 export const DEFAULT_MODE = 'last';
 

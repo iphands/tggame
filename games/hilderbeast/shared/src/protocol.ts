@@ -1,4 +1,4 @@
-import { MODES, SPEEDS } from './constants.js';
+import { MODES, SPEEDS, isLook } from './constants.js';
 import type { BodySnap, Fx, Mode, SelfSnap, StateView } from './types.js';
 import { LOBBY_NO_ARGS, isLobbyMessage, type LobbyMessage } from '@tggame/base/party/protocol';
 import { isCount } from '@tggame/base/shared/stamp';
@@ -9,6 +9,8 @@ export type ClientMessage =
   | LobbyMessage
   /** `map`: an index into `MAPS`, or -1 for one by lot. */
   | { type: 'settings'; mode?: Mode; map?: number; /** An index into `SPEEDS`. */ speed?: number }
+  /** Which Cousin I am drawn as: an index into `COUSIN_NAMES`. Not taken while a round is on. */
+  | { type: 'look'; n: number }
   /**
    * Everything a player is doing with their controls right now: the stick (`x`, `y`, each within
    * -1..1), the boost button and the action button. Sent whenever it changes. With `seq` and
@@ -62,6 +64,8 @@ export function isClientMessage(x: unknown): x is ClientMessage {
   switch (m.type) {
     case 'settings':
       return (m.mode === undefined || (MODES as readonly unknown[]).includes(m.mode)) && (m.map === undefined || (Number.isInteger(m.map) && (m.map as number) >= -1 && (m.map as number) < 64)) && (m.speed === undefined || (Number.isInteger(m.speed) && (m.speed as number) >= 0 && (m.speed as number) < SPEEDS.length));
+    case 'look':
+      return isLook(m.n);
     case 'in':
       return axis(m.x) && axis(m.y) && bit(m.b) && bit(m.a) && isCount(m.seq) && isCount(m.tick);
     default:

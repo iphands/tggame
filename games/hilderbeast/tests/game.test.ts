@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Bots } from '../server/src/bots';
-import { BODY_R, WALL_T, BEAST_START_CLEAR, F_FLUNG, GHOST_BUMP_COOLDOWN_MS, GHOST_FLING, GHOST_FLING_MS, GHOST_SHOVE, GHOST_SHOVE_MS, SPEEDS, F_SCARE_SHIFT, SCARE_MAX, COUNTDOWN_MS, CUTSCENE_MS, BOT_HEARS_CREAK, DREAD_STEPS, ESCAPE_CLOCK_MS, F_HELD, HEAD_START_MS, LAST_CLOCK_MS, MAX_PLAYERS, TICK_MS, TILE, tasksFor } from '../shared/src/constants';
+import { BODY_R, WALL_T, BEAST_START_CLEAR, F_FLUNG, GHOST_BUMP_COOLDOWN_MS, GHOST_FLING, GHOST_FLING_MS, GHOST_SHOVE, GHOST_SHOVE_MS, SPEEDS, F_SCARE_SHIFT, SCARE_MAX, COUNTDOWN_MS, COUSIN_LOOKS, CUTSCENE_MS, BOT_HEARS_CREAK, DREAD_STEPS, ESCAPE_CLOCK_MS, F_HELD, HEAD_START_MS, LAST_CLOCK_MS, MAX_PLAYERS, TICK_MS, TILE, tasksFor } from '../shared/src/constants';
 import { T_CREAK } from '../shared/src/map';
 import { MAP, MAPS } from '../shared/src/maps';
 import { Game } from '../server/src/game';
@@ -19,6 +19,35 @@ describe('the lobby', () => {
     expect(g.phase).toBe('lobby');
     g.start(ids[0]);
     expect(g.phase).toBe('countdown');
+  });
+  it('gives everybody a Cousin to look like, which they can change until the round starts', () => {
+    const { g, ids, tokens } = table(2);
+    g.addBot(ids[0]);
+    const looks = g.viewFor(ids[0]).players.map((p) => p.look);
+    expect(looks).toHaveLength(3);
+    for (const n of looks) expect(Number.isInteger(n) && n >= 0 && n < COUSIN_LOOKS).toBe(true);
+    // a look, the same one someone else has, or nonsense
+    const other = g.viewFor(ids[0]).players[1].look;
+    g.setLook(ids[0], other);
+    expect(g.viewFor(ids[1]).players[0].look).toBe(other);
+    g.setLook(ids[0], 3);
+    g.setLook(ids[0], COUSIN_LOOKS);
+    g.setLook(ids[0], -1);
+    g.setLook(ids[0], 1.5);
+    expect(g.viewFor(ids[1]).players[0].look).toBe(3);
+    // nobody picks for a bot
+    const bot = g.viewFor(ids[0]).players[2];
+    g.setLook(bot.id, (bot.look + 1) % COUSIN_LOOKS);
+    expect(g.viewFor(ids[0]).players[2].look).toBe(bot.look);
+    // not while a round is on; and a page that comes back mid-round has the look it had
+    g.start(ids[0]);
+    run(g, COUNTDOWN_MS + TICK_MS);
+    expect(g.phase).toBe('play');
+    g.setLook(ids[0], 9);
+    expect(g.viewFor(ids[0]).players[0].look).toBe(3);
+    g.drop(ids[0]);
+    expect(join(g, 'whoever', tokens[0]).resumed).toBe(true);
+    expect(g.viewFor(ids[0]).players[0].look).toBe(3);
   });
   it('lets only the host pick the mode', () => {
     const { g, ids } = table(2);

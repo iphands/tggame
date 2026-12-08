@@ -7,6 +7,7 @@ import {
   BOT_HEARS_CREAK,
   BOT_THINK_MS,
   COUNTDOWN_MS,
+  COUSIN_LOOKS,
   CUTSCENE_MS,
   DEFAULT_MODE,
   ESCAPE_CLOCK_MS,
@@ -19,6 +20,7 @@ import {
   SPEEDS,
   TICK_MS,
   TILE,
+  isLook,
   tasksFor,
   viewTicks,
 } from '../../shared/src/constants.js';
@@ -38,7 +40,8 @@ import type { Stamp } from '@tggame/base/shared/stamp';
 /** Players plus spectators a server will hold on to. */
 const MAX_PEOPLE = 48;
 
-type Player = Seated;
+/** `look`: which Cousin they are drawn as (`COUSIN_NAMES`). */
+type Player = Seated & { look: number };
 /** A player's controls: stick and the two buttons. */
 type Ctl = { x: number; y: number; boost: boolean; act: boolean };
 /** A catch is shown for this many ticks, exactly: every screen counts the same ones. */
@@ -111,7 +114,7 @@ export class Game extends Roster<Player> {
     }
     if (this.players.size >= MAX_PEOPLE) return 'full';
     // arrivals during a round watch it, and are in the next one
-    const player: Player = this.newSeat(rawName, 'Cousin', this.phase === 'lobby', watch);
+    const player: Player = { ...this.newSeat(rawName, 'Cousin', this.phase === 'lobby', watch), look: this.anyLook() };
     this.players.set(player.id, player);
     return { id: player.id, token: player.token, resumed: false };
   }
@@ -146,8 +149,19 @@ export class Game extends Roster<Player> {
 
   addBot(by: string): void {
     if (!this.canAddBot(by)) return;
-    const bot = this.botSeat(BOT_NAMES, 'Cousin');
+    const bot: Player = { ...this.botSeat(BOT_NAMES, 'Cousin'), look: this.anyLook() };
     this.players.set(bot.id, bot);
+  }
+
+  private anyLook(): number {
+    return Math.floor(this.rng() * COUSIN_LOOKS);
+  }
+
+  /** A player chose which Cousin they are drawn as. Not in the middle of a round: they are seen as they were. */
+  setLook(id: string, look: number): void {
+    const p = this.players.get(id);
+    if (!p || p.bot || this.phase === 'play' || !isLook(look)) return;
+    p.look = look;
   }
 
   /** Nobody is left: clear the table (bots included) so the next visitor finds an open lobby. */
@@ -376,7 +390,7 @@ export class Game extends Roster<Player> {
   // ---- what goes over the wire
 
   viewFor(id: string): StateView {
-    const players: PlayerView[] = [...this.players.values()].map(seatView);
+    const players: PlayerView[] = [...this.players.values()].map((p) => ({ ...seatView(p), look: p.look }));
     const world = this.world;
     const sides: Record<string, Side> = {};
     if (world) for (const b of world.bodies) sides[b.id] = b.out ? 'x' : b.ghost ? 'g' : b.role === 'beast' ? 'b' : 'c';
