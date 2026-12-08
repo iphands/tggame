@@ -2,7 +2,7 @@
 import { BODY_R, F_BEAST, F_BOOST, F_CONVERT, F_DASH, F_GHOST, F_HELD, F_HURT, F_SCARE_SHIFT, F_WORK, SCARE_MAX, TILE } from '../../shared/src/constants';
 import { SPIKES_UP, SPIKES_WARN, T_FLOOR, T_GOO, T_SPIKE, T_WALL, type GameMap } from '../../shared/src/map';
 import { WALL_H, dressingOf, hash, type Dressing, type Mat } from './dressing';
-import { CELL, CELL_FEET, cousinCell, cousinSheet } from './cousins';
+import { BIG_CELL, CELL, CELL_FEET, cousinBig, cousinCell, cousinSheet } from './cousins';
 import { HILDER_BOX, hilderSprite } from './hilder';
 
 export const INK = '#120f1c';
@@ -584,9 +584,15 @@ export const FIG_SWEAT_DY = -COUSIN_R * 0.95;
 
 /**
  * Cousin `look` from the sheet, standing with its feet at the origin and facing right. Nothing
- * until the sheet has loaded (`cousinSheet`).
+ * until the sheet has loaded (`cousinSheet`). `big`: from its own 192 px picture once that has
+ * loaded, for drawing one Cousin large (the catch).
  */
-export function cousinFigure(c: Ctx, look: number, h = COUSIN_H): void {
+export function cousinFigure(c: Ctx, look: number, h = COUSIN_H, big = false): void {
+  const pic = big ? cousinBig(look) : null;
+  if (pic) {
+    c.drawImage(pic, 0, 0, BIG_CELL, BIG_CELL, -h / 2, -h * CELL_FEET, h, h);
+    return;
+  }
   const img = cousinSheet();
   if (!img) return;
   const { sx, sy } = cousinCell(look);
@@ -609,13 +615,14 @@ export function cousinRing(c: Ctx, r: number, color: string): void {
  * A Cousin: one of the sixteen on the sheet (`look`), with a ring in its player's colour about its
  * feet. `facing` in radians, `t` in ms. `walk` is how far it has walked, in world units, while it
  * is on the move (it hops along, and squashes as it lands), and -1 when it stands still or should
- * not bounce. `flip`: drawn running left (the sheet's face right).
+ * not bounce. `flip`: drawn running left (the sheet's face right). `big`: drawn large, from the
+ * Cousin's own 192 px picture (`cousinFigure`).
  *
  * It is made of parts (`cousinRing`, `shadow`, `cousinFigure`, `sweatDrop`) put where
  * `cousinPose` says: the GPU's drawing bakes each part once and puts them the same way. Until
  * the sheet has loaded it is the round one in a bobble hat (`cousinTorso` and its eyes).
  */
-export function drawCousin(c: Ctx, x: number, y: number, color: string, look: number, facing: number, flags: number, t: number, walk = -1, flip = Math.cos(facing) < 0): void {
+export function drawCousin(c: Ctx, x: number, y: number, color: string, look: number, facing: number, flags: number, t: number, walk = -1, flip = Math.cos(facing) < 0, big = false): void {
   const r = COUSIN_R;
   const lx = Math.cos(facing);
   const ly = Math.sin(facing);
@@ -649,7 +656,7 @@ export function drawCousin(c: Ctx, x: number, y: number, color: string, look: nu
     c.save();
     c.translate(0, COUSIN_FEET);
     if (flip) c.scale(-1, 1);
-    cousinFigure(c, look);
+    cousinFigure(c, look, COUSIN_H, big);
     c.restore();
   } else {
     cousinTorso(c, r, color);

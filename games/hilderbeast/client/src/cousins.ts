@@ -2,7 +2,13 @@
  * The sixteen looks a Cousin can have: one picture, a 4×4 sheet of 64 px cells, read row by row in
  * the order of `COUSIN_NAMES`. Each faces right and stands on the bottom middle of its cell.
  */
+import { COUSIN_NAMES } from '../../shared/src/constants';
 import sheetUrl from './cousins.png';
+
+/** Each look on its own, 192 px, for the catch's cutscene, where one Cousin is drawn large. Fetched only when asked for. */
+const bigUrls = import.meta.glob<string>('./cousins/*.png', { eager: true, query: '?url', import: 'default' });
+/** Side of one of those, in its own pixels. */
+export const BIG_CELL = 192;
 
 /** Side of one cell of the sheet, in its own pixels. */
 export const CELL = 64;
@@ -45,4 +51,23 @@ export function cousinSheet(): HTMLImageElement | null {
     img.src = sheetUrl;
   }
   return img.complete && img.naturalWidth > 0 ? img : null;
+}
+
+const bigs = new Map<number, HTMLImageElement>();
+
+/**
+ * Look `n` at 192 px, for drawing one Cousin large. Asked for the first time, it starts loading:
+ * null until it has (ask early, `play.ts` asks as a round starts).
+ */
+export function cousinBig(n: number): HTMLImageElement | null {
+  if (typeof Image === 'undefined') return null;
+  let pic = bigs.get(n);
+  if (!pic) {
+    const url = bigUrls[`./cousins/${COUSIN_NAMES[n]}.png`];
+    if (!url) return null;
+    pic = new Image();
+    pic.src = url;
+    bigs.set(n, pic);
+  }
+  return pic.complete && pic.naturalWidth > 0 ? pic : null;
 }

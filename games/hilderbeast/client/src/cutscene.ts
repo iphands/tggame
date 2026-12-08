@@ -126,7 +126,7 @@ export function playCutscene(host: HTMLElement, c: Catch): void {
     if (t < TURN_AT_MS) {
       ctx.scale(4.2, 4.2);
       // facing the Beast that is coming for them; stood a little lower, so the whole of them fits
-      drawCousin(ctx, 0, 5, c.victimColor, c.victimLook, Math.PI, 0, now);
+      drawCousin(ctx, 0, 5, c.victimColor, c.victimLook, Math.PI, 0, now, -1, true, true);
     } else {
       // turning: it swells up out of a flash
       const k = Math.min(1, (t - TURN_AT_MS) / 260);

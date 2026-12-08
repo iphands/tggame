@@ -39,7 +39,7 @@ import { sees } from '../../../shared/src/sim';
 import type { Fx } from '../../../shared/src/types';
 import { PORTAL_COLORS, mapPicture, moonSpots } from '../art';
 import { buzz, sfx } from '../audio';
-import { flipFor } from '../cousins';
+import { cousinBig, flipFor } from '../cousins';
 import { cutsceneOn, endCutscene, playCutscene } from '../cutscene';
 import { createGlRenderer } from '../gl/renderer';
 import { createInput } from '../input';
@@ -203,6 +203,8 @@ export function playScreen(): Screen {
   const selfId = (): string => store.state?.selfId ?? '';
   const colorOf = (id: string): string => player(id)?.color ?? '#fff';
   const lookOf = (id: string): number => player(id)?.look ?? 0;
+  // the large picture of everybody who may be caught, fetched now so it is there for the catch
+  for (const p of store.state?.players ?? []) if (!p.watcher) cousinBig(p.look);
   /** Which way each Cousin was last drawn facing, so running straight up or down keeps it. */
   const flips = new Map<string, boolean>();
   const flipOf = (id: string, facing: number): boolean => {
