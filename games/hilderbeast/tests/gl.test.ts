@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { COUSIN_NAMES } from '../shared/src/constants';
+import { cousinCell, flipFor } from '../client/src/cousins';
 import type { Batch } from '@tggame/base/client/gl/batch';
 import { SIGHT_R } from '../shared/src/constants';
 import { fanInto } from '../client/src/gl/fan';
@@ -81,5 +83,22 @@ describe('bakedLine', () => {
 
   it('says nothing when nothing was', () => {
     expect(bakedLine(0, 0, 0)).toBe('');
+  });
+});
+
+describe('the Cousin sheet', () => {
+  it('has a cell for every look, row by row', () => {
+    expect(COUSIN_NAMES).toHaveLength(16);
+    expect(cousinCell(0)).toEqual({ sx: 0, sy: 0 });
+    expect(cousinCell(3)).toEqual({ sx: 192, sy: 0 });
+    expect(cousinCell(4)).toEqual({ sx: 0, sy: 64 });
+    expect(cousinCell(15)).toEqual({ sx: 192, sy: 192 });
+  });
+  it('turns a Cousin to face the way it runs, and keeps its side running straight up or down', () => {
+    expect(flipFor(false, Math.PI)).toBe(true);
+    expect(flipFor(true, 0)).toBe(false);
+    expect(flipFor(true, Math.PI / 2)).toBe(true);
+    expect(flipFor(false, -Math.PI / 2)).toBe(false);
+    expect(flipFor(false, Math.PI / 2 + 0.1)).toBe(false);
   });
 });

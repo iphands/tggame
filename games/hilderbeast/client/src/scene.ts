@@ -20,6 +20,10 @@ export type SceneBody = {
   facing: number;
   flags: number;
   color: string;
+  /** Which Cousin it is drawn as (`COUSIN_NAMES`). */
+  look: number;
+  /** Drawn running left: the sheet's Cousins face right (`flipFor`). */
+  flip: boolean;
   name: string;
   /** Our own body. */
   self: boolean;

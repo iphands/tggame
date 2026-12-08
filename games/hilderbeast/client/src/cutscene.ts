@@ -62,6 +62,8 @@ export type Catch = {
   victim: string;
   beastColor: string;
   victimColor: string;
+  /** Which Cousin the caught one looks like (`COUSIN_NAMES`). */
+  victimLook: number;
   /** Escape: the Cousin becomes a ghost, not a Beast. */
   ghost: boolean;
   /** The same on every screen for the same catch, so everyone reads the same saying. */
@@ -122,9 +124,9 @@ export function playCutscene(host: HTMLElement, c: Catch): void {
     const shake = !reducedMotion() && t < TURN_AT_MS ? (bitten ? 9 : 2.5) : 0;
     ctx.translate(130 + (Math.random() - 0.5) * shake, 150 + (Math.random() - 0.5) * shake);
     if (t < TURN_AT_MS) {
-      ctx.scale(5.5, 5.5);
-      // facing the Beast that is coming for them
-      drawCousin(ctx, 0, 0, c.victimColor, Math.PI, 0, now);
+      ctx.scale(4.2, 4.2);
+      // facing the Beast that is coming for them; stood a little lower, so the whole of them fits
+      drawCousin(ctx, 0, 5, c.victimColor, c.victimLook, Math.PI, 0, now);
     } else {
       // turning: it swells up out of a flash
       const k = Math.min(1, (t - TURN_AT_MS) / 260);

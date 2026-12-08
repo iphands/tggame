@@ -31,7 +31,10 @@ import { SPIKES_UP, SPIKES_WARN, T_CREAK, T_GOO, T_SPIKE, spikesAt, type GameMap
 import {
   BEAST_R,
   BEAST_STREAK_W,
+  COUSIN_FEET,
+  COUSIN_H,
   COUSIN_R,
+  FIG_SWEAT_DY,
   GHOST_ALPHA,
   GOO_BLOB,
   HILDER_AT,
@@ -48,7 +51,9 @@ import {
   bodyKind,
   castShadowQuad,
   cousinMouth,
+  cousinFigure,
   cousinPose,
+  cousinRing,
   cousinTorso,
   drawCreak,
   drawMarker,
@@ -94,6 +99,7 @@ import {
   taskTrack,
   wallPicture,
 } from '../art';
+import { cousinSheet } from '../cousins';
 import { hilderSprite } from '../hilder';
 import { bakeLabel, bakeWord } from '../label';
 import { AMBIENT, LAMP_CORE, MOTE_ALPHA, MOTE_COUNT, MOTE_RGB, MOTE_SIZE, WARM_ALPHA, WARM_REACH, lampRadius, moteAt, type LampLook } from '../light';
@@ -107,6 +113,9 @@ const R = COUSIN_R;
 const BOX = {
   shadow: { x0: -R, y0: R * 0.45, x1: R, y1: R * 1.25 },
   torso: { x0: -R - 3, y0: -R * 1.6 - 3, x1: R + 3, y1: R + 3 },
+  /** A Cousin from the sheet, about its feet. */
+  figure: { x0: -COUSIN_H / 2 - 1, y0: -COUSIN_H - 1, x1: COUSIN_H / 2 + 1, y1: COUSIN_H * 0.1 + 1 },
+  ring: { x0: -R - 3, y0: -R * 0.36 - 3, x1: R + 3, y1: R * 0.36 + 3 },
   eyeWhite: about(R * 0.27 + 2),
   eyePupil: about(R * 0.12 + 1),
   mouth: { x0: -R * 0.4, y0: R * 0.3, x1: R * 0.4, y1: R * 0.56 },
@@ -261,6 +270,8 @@ export function createGlRenderer(map: GameMap): Renderer | null {
   };
   const K = {
     torso: keys('torso'),
+    ring: keys('ring'),
+    figure: Array.from({ length: 16 }, (_, i) => `fig|${i}`),
     bobble: keys('bobble'),
     name: keys('name'),
     hilder: [keys('hilder|0'), keys('hilder|1')],
@@ -275,6 +286,12 @@ export function createGlRenderer(map: GameMap): Renderer | null {
     glow: () => st.had('glow') ?? sprite('glow', BOX.glow, (g) => glow(g, 0, 0, BOX.glow.x1, '255,255,255', 1), 2),
     shadow: () => st.had('shadow') ?? sprite('shadow', BOX.shadow, (g) => shadow(g, 0, 0, R)),
     torso: (color: string) => st.had(K.torso(color)) ?? sprite(K.torso(color), BOX.torso, (g) => cousinTorso(g, R, color)),
+    ring: (color: string) => st.had(K.ring(color)) ?? sprite(K.ring(color), BOX.ring, (g) => cousinRing(g, R, color)),
+    /** Cousin `look`, feet at the origin. Not kept until the sheet has loaded. */
+    figure: (look: number) => {
+      const key = K.figure[look] ?? K.figure[0];
+      return st.had(key) ?? (cousinSheet() ? sprite(key, BOX.figure, (g) => cousinFigure(g, look)) : null);
+    },
     eyeWhite: () => st.had('eyeW') ?? sprite('eyeW', BOX.eyeWhite, (g) => eyeWhite(g, 0, 0, R)),
     eyePupil: () => st.had('eyeP') ?? sprite('eyeP', BOX.eyePupil, (g) => eyePupil(g, 0, 0, R)),
     mouth: () => st.had('mouth') ?? sprite('mouth', BOX.mouth, (g) => cousinMouth(g, R)),
@@ -399,25 +416,34 @@ export function createGlRenderer(map: GameMap): Renderer | null {
     }
   }
 
-  function cousin(x: number, y: number, color: string, facing: number, flags: number, walk: number, alpha: number): void {
-    const lx = Math.cos(facing);
-    const ly = Math.sin(facing);
+  function cousin(x: number, y: number, color: string, look: number, flip: boolean, facing: number, flags: number, walk: number, alpha: number): void {
     const scare = (flags >> F_SCARE_SHIFT) & SCARE_MAX;
+    putThrough(outer, S.ring(color), x, y + COUSIN_FEET, alpha);
     putThrough(outer, S.shadow(), x, y, alpha);
     const p = cousinPose(x, y, facing, flags, sc.now, walk);
     m.copy(outer).translate(p.x, p.y);
     if (p.hop) m.translate(0, R).scale(p.squash, 1 / p.squash).rotate(p.lean).translate(0, -R);
-    putThrough(m, S.torso(color), 0, 0, alpha);
-    for (let side = -1; side <= 1; side += 2) {
-      const ex = eyeX(R, side, lx);
-      const ey = eyeY(R, ly);
-      putThrough(m, S.eyeWhite(), ex, ey, alpha);
-      putThrough(m, S.eyePupil(), ex + lx * R * 0.12, ey + ly * R * 0.12, alpha);
+    const fig = S.figure(look);
+    if (fig) {
+      m.translate(0, COUSIN_FEET);
+      if (flip) m.scale(-1, 1);
+      putThrough(m, fig, 0, 0, alpha);
+      if (flip) m.scale(-1, 1);
+      m.translate(0, -COUSIN_FEET);
+    } else {
+      // the sheet has not come yet: the round one in a bobble hat
+      const lx = Math.cos(facing);
+      const ly = Math.sin(facing);
+      putThrough(m, S.torso(color), 0, 0, alpha);
+      for (let side = -1; side <= 1; side += 2) {
+        const ex = eyeX(R, side, lx);
+        const ey = eyeY(R, ly);
+        putThrough(m, S.eyeWhite(), ex, ey, alpha);
+        putThrough(m, S.eyePupil(), ex + lx * R * 0.12, ey + ly * R * 0.12, alpha);
+      }
+      if (scare) putThrough(m, S.mouth(), 0, 0, alpha);
     }
-    if (scare) {
-      putThrough(m, S.mouth(), 0, 0, alpha);
-      for (let i = 0; i < scare - 1; i++) putThrough(m, S.sweat(), sweatX(R, i), sweatY(R, i, sc.now), alpha);
-    }
+    for (let i = 0; i < scare - 1; i++) putThrough(m, S.sweat(), sweatX(R, i), sweatY(R, i, sc.now) + (fig ? FIG_SWEAT_DY : 0), alpha);
   }
 
   function beast(x: number, y: number, color: string, facing: number, flags: number, alpha: number): void {
@@ -447,11 +473,11 @@ export function createGlRenderer(map: GameMap): Renderer | null {
   }
 
   /** Whichever the flags say this body is, as `drawBody` has it. */
-  function one(x: number, y: number, color: string, facing: number, flags: number, walk: number, alpha: number): void {
+  function one(b: SceneBody, x: number, y: number, facing: number, flags: number, walk: number, alpha: number): void {
     const kind = bodyKind(flags, sc.now);
-    if (kind === 'ghost') ghost(x, y, color, facing, alpha);
-    else if (kind === 'beast') beast(x, y, color, facing, flags, alpha);
-    else cousin(x, y, color, facing, flags & ~F_BOOST, walk, alpha);
+    if (kind === 'ghost') ghost(x, y, b.color, facing, alpha);
+    else if (kind === 'beast') beast(x, y, b.color, facing, flags, alpha);
+    else cousin(x, y, b.color, b.look, b.flip, facing, flags & ~F_BOOST, walk, alpha);
   }
 
   function body(b: SceneBody): void {
@@ -459,8 +485,8 @@ export function createGlRenderer(map: GameMap): Renderer | null {
     outer.identity();
     if (big !== 1) outer.translate(b.x, b.y).scale(big, big).translate(-b.x, -b.y);
     // at a boost or a dash: where they were a moment ago, fading
-    for (const was of b.after) one(was.x, was.y, b.color, was.facing, was.flags, -1, was.alpha);
-    one(b.x, b.y, b.color, b.facing, b.flags, b.walk, 1);
+    for (const was of b.after) one(b, was.x, was.y, was.facing, was.flags, -1, was.alpha);
+    one(b, b.x, b.y, b.facing, b.flags, b.walk, 1);
     // the lamp we see by: a Cousin carries one, a Beast has her ears
     if (sc.lit && b.self && !(b.flags & (F_BEAST | F_CONVERT))) {
       const lx = lanternX(b.x, b.facing);
@@ -468,7 +494,8 @@ export function createGlRenderer(map: GameMap): Renderer | null {
       putThrough(outer, S.lantern(), lx, ly);
       addGlow(outer.x(lx, ly), outer.y(lx, ly), lanternGlowR(now) * big, LANTERN_GLOW, LANTERN_GLOW_A);
     }
-    if (!b.self) put(S.name(b.name), b.x, b.y - 26 * big - (b.flags & F_BEAST ? 14 * big : 0));
+    // over the head
+    if (!b.self) put(S.name(b.name), b.x, b.y - 40 * big);
   }
 
   /** Dust, drops, sparks and rings: only what is wholly in sight, or a Beast round the corner would give herself away. */

@@ -3,7 +3,9 @@ import '@fontsource/chewy/400.css';
 import type { ClientMessage, ServerMessage } from '../../shared/src/protocol';
 import { isMuted, setMuted, sfx, unlockAudio } from './audio';
 import { drawBeast, drawCousin, drawPill } from './art';
+import { onCousinsReady } from './cousins';
 import { onHilderReady } from './hilder';
+import { COUSIN_LOOKS } from '../../shared/src/constants';
 import { clearLive, live, onSnap, pred } from './live';
 import { defaultWsUrl } from './net';
 import { MODE_NAMES, makeScreen, screenKey } from './screens/index';
@@ -13,7 +15,8 @@ import { wallAt } from '../../shared/src/map';
 import { MAPS } from '../../shared/src/maps';
 import { $, partyShell } from '@tggame/base/party/shell';
 
-// a Cousin with a Beast on their heels
+// a Cousin with a Beast on their heels: a different one each time the page is opened
+const demoLook = Math.floor(Math.random() * COUSIN_LOOKS);
 const demo = document.createElement('canvas');
 demo.width = 640;
 demo.height = 192;
@@ -23,7 +26,7 @@ function drawDemo(): void {
   c.setTransform(4, 0, 0, 4, 0, 0);
   c.clearRect(0, 0, 160, 48);
   drawPill(c, 142, 32, 0, true);
-  drawCousin(c, 110, 30, '#3ddc97', 0, 2, 0);
+  drawCousin(c, 110, 30, '#3ddc97', demoLook, 0, 2, 0);
   // she stands head to toe: drawn smaller than in the game, so she fits the strip
   c.save();
   c.translate(46, 36);
@@ -34,6 +37,7 @@ function drawDemo(): void {
 drawDemo();
 // her picture loads a moment after it is first asked for
 onHilderReady(drawDemo);
+onCousinsReady(drawDemo);
 
 // `?debug` puts the round as this page sees it on `window.hilderbeast`, for poking at from the
 // console and for `scripts/lagcheck.mjs`

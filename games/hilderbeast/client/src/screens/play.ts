@@ -39,6 +39,7 @@ import { sees } from '../../../shared/src/sim';
 import type { Fx } from '../../../shared/src/types';
 import { PORTAL_COLORS, mapPicture, moonSpots } from '../art';
 import { buzz, sfx } from '../audio';
+import { flipFor } from '../cousins';
 import { cutsceneOn, endCutscene, playCutscene } from '../cutscene';
 import { createGlRenderer } from '../gl/renderer';
 import { createInput } from '../input';
@@ -201,6 +202,14 @@ export function playScreen(): Screen {
 
   const selfId = (): string => store.state?.selfId ?? '';
   const colorOf = (id: string): string => player(id)?.color ?? '#fff';
+  const lookOf = (id: string): number => player(id)?.look ?? 0;
+  /** Which way each Cousin was last drawn facing, so running straight up or down keeps it. */
+  const flips = new Map<string, boolean>();
+  const flipOf = (id: string, facing: number): boolean => {
+    const f = flipFor(flips.get(id) ?? false, facing);
+    flips.set(id, f);
+    return f;
+  };
   const sideOf = (id: string): string | undefined => store.state?.round?.sides[id];
   const who = (id: string): string => (id === selfId() ? 'You' : nameOf(id));
   const escape = (): boolean => store.state?.round?.mode === 'escape';
@@ -239,6 +248,7 @@ export function playScreen(): Screen {
             victim: who(e[2]),
             beastColor: colorOf(e[1]),
             victimColor: colorOf(e[2]),
+            victimLook: lookOf(e[2]),
             ghost: escape(),
             seed: e[3] * 31 + e[4] * 17 + (store.state?.round?.seq ?? 0),
             mine,
@@ -532,9 +542,9 @@ export function playScreen(): Screen {
           if (was) after.push({ x: was.x, y: was.y, facing: was.facing, flags: was.flags & ~(SCARE_MAX << F_SCARE_SHIFT), alpha: 0.34 - k * 0.07 });
         }
       }
-      return { ...b, color: colorOf(b.id), name: nameOf(b.id), self: b.id === s.selfId, walk: lively && juice.moving(trail, now) ? trail.walk : -1, after };
+      return { ...b, color: colorOf(b.id), look: lookOf(b.id), flip: flipOf(b.id, b.facing), name: nameOf(b.id), self: b.id === s.selfId, walk: lively && juice.moving(trail, now) ? trail.walk : -1, after };
     });
-    const unseen = hidden.map((b): SceneBody => ({ ...b, color: colorOf(b.id), name: nameOf(b.id), self: false, walk: -1, after: [] }));
+    const unseen = hidden.map((b): SceneBody => ({ ...b, color: colorOf(b.id), look: lookOf(b.id), flip: flipOf(b.id, b.facing), name: nameOf(b.id), self: false, walk: -1, after: [] }));
 
     // the lesser lights in the dark
     const glows: Glow[] = [];

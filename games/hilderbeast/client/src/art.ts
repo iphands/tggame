@@ -2,6 +2,7 @@
 import { BODY_R, F_BEAST, F_BOOST, F_CONVERT, F_DASH, F_GHOST, F_HELD, F_HURT, F_SCARE_SHIFT, F_WORK, SCARE_MAX, TILE } from '../../shared/src/constants';
 import { SPIKES_UP, SPIKES_WARN, T_FLOOR, T_GOO, T_SPIKE, T_WALL, type GameMap } from '../../shared/src/map';
 import { WALL_H, dressingOf, hash, type Dressing, type Mat } from './dressing';
+import { CELL, CELL_FEET, cousinCell, cousinSheet } from './cousins';
 import { HILDER_BOX, hilderSprite } from './hilder';
 
 export const INK = '#120f1c';
@@ -560,19 +561,56 @@ export function sweatDrop(c: Ctx, x: number, y: number, r: number): void {
   c.stroke();
 }
 
+/** How tall a Cousin's picture is drawn, in world units (its cell, so a little more than the Cousin in it). */
+export const COUSIN_H = 46;
+/** How far below a Cousin's middle its feet are: on its shadow. */
+export const COUSIN_FEET = COUSIN_R * 0.85;
+/** How much higher a bead of sweat is on a Cousin drawn from the sheet: by its head, not its middle. */
+export const FIG_SWEAT_DY = -COUSIN_R * 0.95;
+
 /**
- * A Cousin: a round little person in a knitted jumper and a bobble hat. `facing` in radians, `t` in ms.
- * `walk` is how far it has walked, in world units, while it is on the move (it hops along, and
- * squashes as it lands), and -1 when it stands still or should not bounce.
- *
- * It is made of parts (`cousinTorso`, `eyeWhite`, `eyePupil`, `cousinMouth`, `sweatDrop`) put
- * where `cousinPose` says: the GPU's drawing bakes each part once and puts them the same way.
+ * Cousin `look` from the sheet, standing with its feet at the origin and facing right. Nothing
+ * until the sheet has loaded (`cousinSheet`).
  */
-export function drawCousin(c: Ctx, x: number, y: number, color: string, facing: number, flags: number, t: number, walk = -1): void {
+export function cousinFigure(c: Ctx, look: number, h = COUSIN_H): void {
+  const img = cousinSheet();
+  if (!img) return;
+  const { sx, sy } = cousinCell(look);
+  c.drawImage(img, sx, sy, CELL, CELL, -h / 2, -h * CELL_FEET, h, h);
+}
+
+/** A ring in the player's colour round a Cousin's feet, at the origin: two may look alike, never both this. */
+export function cousinRing(c: Ctx, r: number, color: string): void {
+  c.lineWidth = 4;
+  c.strokeStyle = INK;
+  c.beginPath();
+  c.ellipse(0, 0, r * 1.0, r * 0.36, 0, 0, Math.PI * 2);
+  c.stroke();
+  c.lineWidth = 2.2;
+  c.strokeStyle = color;
+  c.stroke();
+}
+
+/**
+ * A Cousin: one of the sixteen on the sheet (`look`), with a ring in its player's colour about its
+ * feet. `facing` in radians, `t` in ms. `walk` is how far it has walked, in world units, while it
+ * is on the move (it hops along, and squashes as it lands), and -1 when it stands still or should
+ * not bounce. `flip`: drawn running left (the sheet's face right).
+ *
+ * It is made of parts (`cousinRing`, `shadow`, `cousinFigure`, `sweatDrop`) put where
+ * `cousinPose` says: the GPU's drawing bakes each part once and puts them the same way. Until
+ * the sheet has loaded it is the round one in a bobble hat (`cousinTorso` and its eyes).
+ */
+export function drawCousin(c: Ctx, x: number, y: number, color: string, look: number, facing: number, flags: number, t: number, walk = -1, flip = Math.cos(facing) < 0): void {
   const r = COUSIN_R;
   const lx = Math.cos(facing);
   const ly = Math.sin(facing);
   const scare = (flags >> F_SCARE_SHIFT) & SCARE_MAX;
+  const fig = cousinSheet() !== null;
+  c.save();
+  c.translate(x, y + COUSIN_FEET);
+  cousinRing(c, r, color);
+  c.restore();
   shadow(c, x, y, r);
   if (flags & F_BOOST) {
     c.strokeStyle = 'rgba(255,255,255,0.5)';
@@ -593,18 +631,24 @@ export function drawCousin(c: Ctx, x: number, y: number, color: string, facing: 
     c.rotate(p.lean);
     c.translate(0, -r);
   }
-  cousinTorso(c, r, color);
-  for (const side of [-1, 1]) {
-    const ex = eyeX(r, side, lx);
-    const ey = eyeY(r, ly);
-    eyeWhite(c, ex, ey, r);
-    eyePupil(c, ex + lx * r * 0.12, ey + ly * r * 0.12, r);
+  if (fig) {
+    c.save();
+    c.translate(0, COUSIN_FEET);
+    if (flip) c.scale(-1, 1);
+    cousinFigure(c, look);
+    c.restore();
+  } else {
+    cousinTorso(c, r, color);
+    for (const side of [-1, 1]) {
+      const ex = eyeX(r, side, lx);
+      const ey = eyeY(r, ly);
+      eyeWhite(c, ex, ey, r);
+      eyePupil(c, ex + lx * r * 0.12, ey + ly * r * 0.12, r);
+    }
+    if (scare) cousinMouth(c, r);
   }
-  if (scare) {
-    // a wobbly little mouth, and from the second fright on, beads of sweat
-    cousinMouth(c, r);
-    for (let i = 0; i < scare - 1; i++) sweatDrop(c, sweatX(r, i), sweatY(r, i, t), r);
-  }
+  // from the second fright on, beads of sweat
+  for (let i = 0; i < scare - 1; i++) sweatDrop(c, sweatX(r, i), sweatY(r, i, t) + (fig ? FIG_SWEAT_DY : 0), r);
   c.restore();
 }
 
@@ -754,11 +798,11 @@ export function bodyKind(flags: number, t: number): 'ghost' | 'beast' | 'cousin'
 }
 
 /** Whichever the flags say this body is. */
-export function drawBody(c: Ctx, x: number, y: number, color: string, facing: number, flags: number, t: number, walk = -1): void {
+export function drawBody(c: Ctx, x: number, y: number, color: string, look: number, facing: number, flags: number, t: number, walk = -1): void {
   const kind = bodyKind(flags, t);
   if (kind === 'ghost') drawGhost(c, x, y, color, facing, t);
   else if (kind === 'beast') drawBeast(c, x, y, color, facing, flags, t);
-  else drawCousin(c, x, y, color, facing, flags & ~F_BOOST, t, walk);
+  else drawCousin(c, x, y, color, look, facing, flags & ~F_BOOST, t, walk);
 }
 
 /** How far a pill at `x` that is there to be had has bobbed. */
