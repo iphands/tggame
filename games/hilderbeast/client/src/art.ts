@@ -481,6 +481,17 @@ export function eyePupil(c: Ctx, x: number, y: number, r: number): void {
 export type Pose = { x: number; y: number; hop: boolean; squash: number; lean: number };
 const pose: Pose = { x: 0, y: 0, hop: false, squash: 1, lean: 0 };
 
+/**
+ * How a Cousin walks: one step every `STEP` world units walked (at the base speed, about four a
+ * second), each lifting it `STEP_LIFT`, squashing it by `STEP_SQUASH` as it lands, and leaning it
+ * `STEP_LEAN` radians the way it goes. Small: a Cousin is a tall picture, and a TV draws it twice
+ * the size again.
+ */
+export const STEP = 48;
+export const STEP_LIFT = 1.4;
+export const STEP_SQUASH = 0.025;
+export const STEP_LEAN = 0.035;
+
 /** The pose of a Cousin: see `drawCousin` for what goes in. The same object every time: read it before asking again. */
 export function cousinPose(x: number, y: number, facing: number, flags: number, t: number, walk: number): Pose {
   // cranking a chore, or hopping about after the spikes
@@ -490,11 +501,12 @@ export function cousinPose(x: number, y: number, facing: number, flags: number, 
   const shiver = scare ? Math.sin(t / (26 - scare * 4) + x) * (0.5 + scare * 0.55) : 0;
   const hopping = walk >= 0 && !(flags & (F_WORK | F_HURT));
   pose.x = x + shiver;
-  pose.y = y + bob + (scare ? Math.cos(t / 19 + y) * scare * 0.25 : 0) - (hopping ? Math.abs(Math.sin(walk * 0.2)) * 3.5 : 0);
+  const step = (walk * Math.PI) / STEP;
+  pose.y = y + bob + (scare ? Math.cos(t / 19 + y) * scare * 0.25 : 0) - (hopping ? Math.abs(Math.sin(step)) * STEP_LIFT : 0);
   pose.hop = hopping;
   // squashed about its feet, not its middle
-  pose.squash = hopping ? 1 + Math.cos(walk * 0.4) * 0.07 : 1;
-  pose.lean = Math.cos(facing) * 0.09;
+  pose.squash = hopping ? 1 + Math.cos(step * 2) * STEP_SQUASH : 1;
+  pose.lean = Math.cos(facing) * STEP_LEAN;
   return pose;
 }
 
