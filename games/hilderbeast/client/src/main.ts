@@ -9,7 +9,7 @@ import { COUSIN_LOOKS } from '../../shared/src/constants';
 import { clearLive, live, onSnap, pred } from './live';
 import { defaultWsUrl } from './net';
 import { MODE_NAMES, makeScreen, screenKey } from './screens/index';
-import { isHost, isSeated, me, saved, send, store, watching, wire } from './store';
+import { isHost, isSeated, me, saved, savedLook, send, store, watching, wire } from './store';
 import type { StateView } from '../../shared/src/types';
 import { wallAt } from '../../shared/src/map';
 import { MAPS } from '../../shared/src/maps';
@@ -50,6 +50,11 @@ function onMessage(msg: ServerMessage): void {
       // a new connection: whatever we had sent and not heard of is gone, and the server has our thumbs at rest
       pred.reset();
       live.resend = true;
+      // a seat dropped in the lobby is a new seat with a new look by lot: the one we chose goes again
+      {
+        const look = savedLook.get();
+        if (look !== null && !watching.on()) send({ type: 'look', n: look });
+      }
       break;
     case 'state':
       store.state = msg.state;

@@ -1,10 +1,11 @@
-import { MAX_PLAYERS, MIN_PLAYERS, MODES, SPEEDS } from '../../../shared/src/constants';
+import { COUSIN_LOOKS, COUSIN_NAMES, MAX_PLAYERS, MIN_PLAYERS, MODES, SPEEDS } from '../../../shared/src/constants';
 import { MAPS } from '../../../shared/src/maps';
 import { mapPicture } from '../art';
 import { sfx } from '../audio';
 import { h } from '@tggame/base/client/dom';
 import { glCan } from '../gl/renderer';
-import { isHost, nameOf, send, store, watching } from '../store';
+import { cousinCell, sheetUrl } from '../cousins';
+import { isHost, me, nameOf, savedLook, send, store, watching } from '../store';
 import { lobbyKit } from '@tggame/base/party/lobby';
 import { MODE_NAMES, type Screen } from './index';
 
@@ -32,10 +33,26 @@ export function lobbyScreen(): Screen {
   const speedBtns = SPEEDS.map((sp, speed) => h('button', { class: 'btn small', type: 'button', onclick: () => send({ type: 'settings', speed }) }, sp.name));
   const settings = h('div', { class: 'settings' }, h('span', { class: 'setting' }, modeBtns), h('span', { class: 'setting' }, h('span', null, 'Speed'), speedBtns));
   const summary = h('p', { class: 'share' });
+  // which Cousin you are: one by lot to begin with, any of them at a tap, until the lights go out
+  const choose = (n: number): void => {
+    savedLook.set(n);
+    sfx.pop();
+    send({ type: 'look', n });
+  };
+  const looks = COUSIN_NAMES.map((name, n) => {
+    const { sx, sy } = cousinCell(n);
+    const b = h('button', { class: 'look', type: 'button', title: name, 'aria-label': name, onclick: () => choose(n) });
+    b.style.backgroundImage = `url(${sheetUrl})`;
+    b.style.backgroundPosition = `${(sx / 192) * 100}% ${(sy / 192) * 100}%`;
+    return b;
+  });
+  const lookName = h('b', { class: 'look-name' });
+  const anyLook = h('button', { class: 'btn small', type: 'button', onclick: () => choose((Math.floor(Math.random() * (COUSIN_LOOKS - 1)) + 1 + (me()?.look ?? 0)) % COUSIN_LOOKS) }, 'Random');
+  const lookRow = h('div', { class: 'look-pick' }, h('div', { class: 'look-head' }, h('span', null, 'You are the'), lookName, anyLook), h('div', { class: 'looks' }, looks));
   const el = h(
     'section',
     { class: 'screen lobby' },
-    h('div', { class: 'sheet spiral' }, h('h2', null, "Who's in the house?"), notes, status, settings, summary, mapRow, mapPic, hostRow, start, kit.tv, kit.gl, share),
+    h('div', { class: 'sheet spiral' }, h('h2', null, "Who's in the house?"), notes, status, lookRow, settings, summary, mapRow, mapPic, hostRow, start, kit.tv, kit.gl, share),
     h(
       'ol',
       { class: 'howto' },
@@ -74,6 +91,12 @@ export function lobbyScreen(): Screen {
           m.textBaseline = 'middle';
           m.fillText('?', mapPic.width / 2, mapPic.height / 2 + 6);
         }
+      }
+      const mine = me();
+      lookRow.hidden = !mine || mine.watcher;
+      if (mine) {
+        looks.forEach((b, i) => b.classList.toggle('picked', i === mine.look));
+        lookName.textContent = COUSIN_NAMES[mine.look] ?? '';
       }
       prev.hidden = next.hidden = !host;
       const enough = seated.length >= MIN_PLAYERS;

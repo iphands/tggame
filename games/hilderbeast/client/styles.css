@@ -156,6 +156,51 @@ input[type='text'] {
   border-radius: 8px;
 }
 
+/* ---- lobby: which Cousin you are */
+
+.look-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.look-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.look-name {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 1.25em;
+  text-transform: capitalize;
+  min-width: 6.5em;
+}
+.looks {
+  display: grid;
+  grid-template-columns: repeat(8, 44px);
+  gap: 4px;
+}
+.look {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  /* no border: the picture is exactly the button, so no edge of the next Cousin shows */
+  border: 0;
+  border-radius: 8px;
+  background-color: rgba(31, 26, 46, 0.08);
+  background-size: 400% 400%;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+.look:hover {
+  background-color: rgba(31, 26, 46, 0.18);
+}
+.look.picked {
+  box-shadow: 0 0 0 2px #1f1a2e;
+  background-color: #ffd23f;
+}
+
 /* ---- play: the canvas fills the screen and the HUD floats over it */
 
 .screen.play {
