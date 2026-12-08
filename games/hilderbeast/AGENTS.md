@@ -28,7 +28,7 @@ loop come from `slurp/`. Shared code is imported from `@tggame/base`. Read `READ
 | `client/src/light.ts` | sight as light: the lamp we see by and the moonlight on the rest, multiplied over the picture |
 | `client/src/juice.ts` | dust, sparks and rings, and each body's hop and after-images |
 | `client/src/gl/renderer.ts` | the house drawn by the GPU (WebGL 1, the kit in `base/src/client/gl/`): the only drawing. A screen with no WebGL is told it cannot show the game; a context lost for good or a draw that throws is said over the picture (base's `gl/guard.ts`). Bakes each part of `art.ts` once into an atlas and draws quads; the lamp is a small lightmap multiplied over the picture. The canvas, the atlas and the plain shapes are base's `gl/stage.ts`; what is here is the house's own. `gl/fan.ts` is the sight outline as triangles |
-| `client/src/cousins.ts`, `cousins.png` | the sixteen looks a Cousin can have: one 4×4 sheet of 64 px cells, each facing right, feet on the bottom of the cell; `cousinCell`, `flipFor` |
+| `client/src/cousins.ts`, `cousins.png`, `cousins/` | the sixteen looks a Cousin can have: one 4×4 sheet of 64 px cells, each facing right, feet on the bottom of the cell; and each at 192 px for the cutscene; `cousinCell`, `cousinBig`, `flipFor` |
 | `client/src/label.ts` | a name or a word as a picture, baked once |
 | `mocks/` | pages for trying a look before it is built: open one straight from disk. Not built, served or tested |
 
@@ -111,8 +111,10 @@ loop come from `slurp/`. Shared code is imported from `@tggame/base`. Read `READ
   them out for its own body, on the same tick. Round time is whole ticks (`rt`), never a sum.
 - **Every round ends.** Both modes have a clock; `tests/bots.test.ts` plays whole bot rounds.
 - **Tuning lives in `constants.ts`.** The bot test prints how each bot round went.
-- **No binary assets but one.** Art is canvas code, sound is WebAudio, icons are generated. The
-  one picture is the Cousin sheet (`client/src/cousins.png`): a Cousin is one of its sixteen
+- **No binary assets but the Cousins.** Art is canvas code, sound is WebAudio, icons are generated.
+  The pictures are the Cousin sheet (`client/src/cousins.png`, 64 px cells, drawn in the round) and
+  each look at 192 px (`client/src/cousins/`, for the catch's cutscene, fetched as a round starts
+  for whoever is in it). A Cousin is one of the sheet's sixteen
   (`COUSIN_NAMES`), with a ring in its player's colour about its feet, as two may look alike. Until
   the sheet has loaded a Cousin is drawn the old way, round in a bobble hat.
 - **A look is the player's, picked in the lobby.** Every seat is given one by lot (`Player.look`,
