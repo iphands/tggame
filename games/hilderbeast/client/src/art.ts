@@ -488,6 +488,8 @@ const pose: Pose = { x: 0, y: 0, hop: false, squash: 1, lean: 0 };
  * the size again.
  */
 export const STEP = 48;
+/** Off for now: the walk's bob, squash and lean looked wrong on the pictures. A fright's shake is not this. */
+export const WALK_HOP = false;
 export const STEP_LIFT = 1.4;
 export const STEP_SQUASH = 0.025;
 export const STEP_LEAN = 0.035;
@@ -499,7 +501,7 @@ export function cousinPose(x: number, y: number, facing: number, flags: number, 
   // a Beast is near: a shiver, quicker and wider the nearer it is. Only the drawing shakes; they are where they are
   const scare = (flags >> F_SCARE_SHIFT) & SCARE_MAX;
   const shiver = scare ? Math.sin(t / (26 - scare * 4) + x) * (0.5 + scare * 0.55) : 0;
-  const hopping = walk >= 0 && !(flags & (F_WORK | F_HURT));
+  const hopping = WALK_HOP && walk >= 0 && !(flags & (F_WORK | F_HURT));
   pose.x = x + shiver;
   const step = (walk * Math.PI) / STEP;
   pose.y = y + bob + (scare ? Math.cos(t / 19 + y) * scare * 0.25 : 0) - (hopping ? Math.abs(Math.sin(step)) * STEP_LIFT : 0);
