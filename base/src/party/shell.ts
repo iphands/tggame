@@ -11,6 +11,7 @@ import { gameNightLink } from '../client/gameNight.js';
 import { debugToggle } from '../client/debugToggle.js';
 import { reportThrow } from '../client/errors.js';
 import { blockTouchZoom } from '../client/noZoom.js';
+import { trackTall } from '../client/tall.js';
 import { SocketClient, type ConnectionStatus } from '../client/net.js';
 import { askName } from '../client/rename.js';
 import { NAME_MAX, sanitizeName } from '../shared/text.js';
@@ -233,6 +234,8 @@ export function partyShell<C extends { type: string }, S extends { type: string 
   document.addEventListener('pointerdown', audio.unlockAudio, { capture: true });
   document.addEventListener('keydown', audio.unlockAudio, { capture: true });
   blockTouchZoom();
+  // html.tall: the one-column layout, with a dead band so a browser toolbar cannot flip it (tall.ts)
+  trackTall();
 
   // ---- joining
 
