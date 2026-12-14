@@ -3,21 +3,20 @@
  * layout — the top bar and the chat log hide, the sheet shrinks, the scores drop below the
  * typing line — so the drawing stays in view while a guess is being typed.
  *
- * The fight is won before it starts, not after. As soon as a field on a touch screen takes
- * focus the page goes compact and is fitted to the visible area, and it keeps refitting to
- * `visualViewport.height` while the keyboard animates in — so the typing line always sits right
- * above the keyboard, the field is never covered, and the browser is never given a reason to
- * scroll the page to reach it. (Undoing a pan after the fact loses: on iOS the pan is a
- * visual-viewport offset that `scrollTo` cannot always reset, and the browser keeps dragging.)
- * A viewport that shrinks on its own — a fine-pointer device with an on-screen keyboard — is
- * still caught by the covered-height test, and a short scroll-fight plus scroll listeners stay
- * on as a safety net for the frames before the fit lands.
+ * The game is pinned to the visual viewport, not fought into it. As soon as a field on a touch
+ * screen takes focus the page goes compact, and `#game` is laid over exactly the visible area:
+ * its height is `visualViewport.height` (`--vv-h`) and its top is `visualViewport.offsetTop`
+ * (`--vv-top`), followed every frame while typing. The browser may pan the visible area down to
+ * reach the field (iOS does, and so does Chrome on Android); the game simply goes with it.
+ *
+ * Do not try to undo that pan instead. On iOS it is a visual-viewport offset inside an
+ * unscrolled layout viewport, which `scrollTo` cannot reset — and a game fitted to the visible
+ * height but left at the top of the layout viewport leaves the rest of the window bare: the
+ * empty space under the page, with the drawing pushed off the top.
  */
 
 /** A keyboard is at least this tall; browser chrome appearing or a pinch zoom is not. */
 const KEYBOARD_MIN = 120;
-/** The scroll-fight snaps back every frame for this long after a focus, as a safety net. */
-const SETTLE_MS = 400;
 
 /** A focused field on a coarse pointer means the on-screen keyboard is coming. */
 function touchScreen(): boolean {
@@ -53,10 +52,10 @@ export function trackKeyboard(input: HTMLInputElement, onToggle: (typing: boolea
   /** The tallest the viewport has been while nothing was focused — the keyboard's full steal. */
   let fullHeight = window.innerHeight;
   let typing = false;
-  let disposed = false;
-  /** The scroll-fight: when its frame loop stops snapping back, and whether that loop is running. */
-  let settleUntil = 0;
-  let settling = false;
+  /** The frame loop that keeps the game on the visible area while typing (0: not running). */
+  let follow = 0;
+  /** What was last published, so a still frame writes nothing. */
+  let shown = '';
 
   /** The keyboard is up when the visible area is far short of the full window. */
   function keyboardUp(): boolean {
@@ -64,40 +63,39 @@ export function trackKeyboard(input: HTMLInputElement, onToggle: (typing: boolea
     return fullHeight - Math.min(window.innerHeight, vv.height) > KEYBOARD_MIN;
   }
 
-  /** Publish the visible height, so the page fits exactly above the keyboard. */
+  /** Publish where the visible area is, so the game covers exactly it, above the keyboard. */
   function publish(): void {
-    if (vv) root.style.setProperty('--vv-h', `${Math.round(Math.min(vv.height, window.innerHeight))}px`);
+    if (!vv) return;
+    const height = Math.round(Math.min(vv.height, window.innerHeight));
+    const top = Math.max(0, Math.round(vv.offsetTop));
+    const now = `${height}/${top}`;
+    if (now === shown) return;
+    shown = now;
+    root.style.setProperty('--vv-h', `${height}px`);
+    root.style.setProperty('--vv-top', `${top}px`);
+  }
+
+  /** Every frame while typing: a pan's scroll event can come late, or not at all mid-animation. */
+  function step(): void {
+    publish();
+    follow = requestAnimationFrame(step);
   }
 
   function setTyping(on: boolean): void {
     if (on === typing) return;
     typing = on;
     root.classList.toggle('typing', typing);
-    if (on) publish();
-    else root.style.removeProperty('--vv-h');
+    if (on) {
+      publish();
+      follow = requestAnimationFrame(step);
+    } else {
+      cancelAnimationFrame(follow);
+      follow = 0;
+      shown = '';
+      root.style.removeProperty('--vv-h');
+      root.style.removeProperty('--vv-top');
+    }
     onToggle(typing);
-  }
-
-  /** Back to the top, undoing whatever pan the browser did to reach the field. */
-  function unpan(): void {
-    if (window.scrollY > 0 || (vv && vv.offsetTop > 0)) window.scrollTo(0, 0);
-  }
-
-  /** A safety net: for a beat after the focus, any drag toward the field is undone every frame,
-      until the fitted compact layout holds it in view by itself. */
-  function settle(): void {
-    settleUntil = performance.now() + SETTLE_MS;
-    if (settling) return;
-    settling = true;
-    const step = (): void => {
-      unpan();
-      if (disposed || document.activeElement !== input || performance.now() >= settleUntil) {
-        settling = false;
-        return;
-      }
-      requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
   }
 
   function refit(): void {
@@ -109,52 +107,42 @@ export function trackKeyboard(input: HTMLInputElement, onToggle: (typing: boolea
       return;
     }
     // A focused field: go compact the moment it is a touch screen (the keyboard is coming) or the
-    // viewport is already shrinking, then keep tracking its height as the keyboard moves.
+    // viewport is already shrinking, then keep tracking the visible area as the keyboard moves.
     if (touchScreen() || keyboardUp()) {
       setTyping(true);
       publish();
     }
   }
 
-  /** A scroll while the field has focus is the browser reaching for it; back to the top. */
-  function repel(): void {
-    if (document.activeElement === input) unpan();
-  }
-
-  function onFocus(): void {
-    refit();
-    if (!disposed && document.activeElement === input) settle();
-  }
-
-  input.addEventListener('focus', onFocus);
+  input.addEventListener('focus', refit);
   input.addEventListener('blur', refit);
   vv?.addEventListener('resize', refit);
-  vv?.addEventListener('scroll', repel);
-  window.addEventListener('scroll', repel, { passive: true });
+  vv?.addEventListener('scroll', refit);
 
   const stopDbg = debugReadout(
     () =>
       [
         `inner ${Math.round(window.innerHeight)}  vv ${vv ? Math.round(vv.height) : '-'}  top ${vv ? Math.round(vv.offsetTop) : '-'}`,
-        `scroll ${Math.round(window.scrollY)}`,
-        `vvh ${root.style.getPropertyValue('--vv-h') || '-'}  typing ${typing}`,
+        `scroll ${Math.round(window.scrollY)}  game ${Math.round(document.getElementById('game')?.getBoundingClientRect().top ?? 0)}`,
+        `vvh ${root.style.getPropertyValue('--vv-h') || '-'}  vvtop ${root.style.getPropertyValue('--vv-top') || '-'}  typing ${typing}`,
         `aspect ${(window.innerWidth / window.innerHeight).toFixed(2)}  coarse ${touchScreen()}`,
         `cols ${getComputedStyle(document.querySelector('.screen.play') ?? document.body).gridTemplateColumns}`,
       ].join('\n'),
   );
 
   return () => {
-    disposed = true;
     stopDbg?.();
-    input.removeEventListener('focus', onFocus);
+    input.removeEventListener('focus', refit);
     input.removeEventListener('blur', refit);
     vv?.removeEventListener('resize', refit);
-    vv?.removeEventListener('scroll', repel);
-    window.removeEventListener('scroll', repel);
+    vv?.removeEventListener('scroll', refit);
     if (typing) {
+      // the screen is going away: no toggle back, just the page put back as it was
       typing = false;
+      cancelAnimationFrame(follow);
       root.classList.remove('typing');
       root.style.removeProperty('--vv-h');
+      root.style.removeProperty('--vv-top');
     }
   };
 }

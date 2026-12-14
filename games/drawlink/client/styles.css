@@ -449,16 +449,18 @@
 
 /* ---- typing: the keyboard is up, the page shrinks to fit above it */
 
-/* The page becomes exactly the height the keyboard leaves, and the document is that page: no
-   scroll range is left for the browser to pan with, and nothing sits under the keyboard. */
+/* The game is laid over exactly the visible area: as tall as the keyboard leaves (--vv-h), and
+   wherever the browser has panned that area to (--vv-top), both from keyboard.ts. Fixed is the
+   layout viewport's frame, the same one visualViewport.offsetTop counts in, so a pan to reach the
+   field moves the game with it instead of leaving bare page under it. */
 html.typing {
-  height: auto;
   overflow: hidden;
 }
-html.typing body {
-  height: auto;
-}
 html.typing #game {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: var(--vv-top, 0px);
   height: var(--vv-h, 100dvh);
 }
 html.typing #top {
