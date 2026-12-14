@@ -13,7 +13,14 @@ import { nextSetting, type QualityManager } from '../quality.js';
 export type Screen = 'join' | 'lobby' | 'game';
 
 type LobbyPlayer = { id: string; name: string; color: string; bot: boolean; wins: number; kos: number };
-type LobbySnapshot = { phase: string; nextLevel: number; autoStartMs: number | null; players: LobbyPlayer[] };
+type LobbySnapshot = {
+  phase: string;
+  nextLevel: number;
+  autoStartMs: number | null;
+  /** Who may start the round, when the game has a host rule; absent when it has none. */
+  hostId?: string | null;
+  players: LobbyPlayer[];
+};
 /** The parts of the game's store the overlay reads and writes. */
 type LobbyStore<Snap> = {
   conn: string;
@@ -82,11 +89,12 @@ export function platformerLobby<Snap extends LobbySnapshot>(deps: LobbyDeps<Snap
   }
   const menuOpen = (): boolean => !!$('game-buttons')?.classList.contains('open');
 
-  /** ↻ only where the server honors it: results screen, countdown, or solo vs bots. */
+  /** ↻ only where the server honors it: results screen, countdown, or solo vs bots — and the host's, when the game has a host. */
   function syncRestartButton(inGame: boolean): void {
     const snap = store.snapshot;
     const humans = snap ? snap.players.filter((p) => !p.bot).length : 0;
-    const ok = inGame && !!snap && (snap.phase !== 'playing' || humans <= 1);
+    const hostOk = !snap || snap.hostId === undefined || snap.hostId === store.selfId;
+    const ok = inGame && !!snap && (snap.phase !== 'playing' || humans <= 1) && hostOk;
     $('restart-btn')?.classList.toggle('hidden', !ok);
   }
 
@@ -227,9 +235,17 @@ export function platformerLobby<Snap extends LobbySnapshot>(deps: LobbyDeps<Snap
       });
     }
 
-    // Enter starts the round from the lobby
+    // Enter starts the round from the lobby — the host's, when the game has a host
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && store.joined && !store.watching && store.snapshot?.phase === 'lobby' && document.activeElement?.tagName !== 'INPUT') {
+      const snap = store.snapshot;
+      if (
+        e.key === 'Enter' &&
+        store.joined &&
+        !store.watching &&
+        snap?.phase === 'lobby' &&
+        (snap.hostId === undefined || snap.hostId === store.selfId) &&
+        document.activeElement?.tagName !== 'INPUT'
+      ) {
         store.client?.send({ type: 'restart' });
       }
     });
@@ -267,7 +283,7 @@ export function platformerLobby<Snap extends LobbySnapshot>(deps: LobbyDeps<Snap
     const players = snap.players;
     const humans = players.filter((p) => !p.bot).length;
     const bots = players.length - humans;
-    const key = players.map((p) => `${p.id}${p.name}${p.wins}${p.kos}`).join('|');
+    const key = `${snap.hostId}|${players.map((p) => `${p.id}${p.name}${p.wins}${p.kos}`).join('|')}`;
     if (key !== rosterKey) {
       rosterKey = key;
       const list = $('roster');
@@ -278,6 +294,7 @@ export function platformerLobby<Snap extends LobbySnapshot>(deps: LobbyDeps<Snap
               <span class="dot" style="background:${p.color}"></span>
               <span class="rname">${escapeHtml(p.name)}</span>
               ${p.bot ? '<span class="tag bot">BOT</span>' : ''}
+              ${p.id === snap.hostId ? '<span class="tag host">HOST</span>' : ''}
               ${p.id === store.selfId ? '<span class="tag you">YOU</span>' : ''}
               <span class="stats">${p.wins ? `🏆${p.wins}` : ''} ${p.kos ? `💥${p.kos}` : ''}</span>
             </div>`
@@ -291,13 +308,18 @@ export function platformerLobby<Snap extends LobbySnapshot>(deps: LobbyDeps<Snap
 
     const status = $('lobby-status');
     if (status) {
+      const host = snap.hostId ? players.find((p) => p.id === snap.hostId) : undefined;
       let msg: string;
       if (snap.autoStartMs !== null) msg = `Starting in ${Math.ceil(snap.autoStartMs / 1000)}…`;
+      else if (host && host.id !== store.selfId) msg = `Waiting for ${host.name} to start…`;
       else if (players.length < 2) msg = deps.texts.waiting;
       else msg = 'Ready!';
       if (store.watching && snap.autoStartMs === null) msg = players.length ? 'Watching.' : 'Watching. Waiting for players.';
       status.textContent = msg;
     }
+    // START is the host's when the game has a host rule: nobody else gets the button
+    const goBtn = $('go-btn') as HTMLButtonElement | null;
+    if (goBtn && snap.hostId !== undefined) goBtn.classList.toggle('hidden', snap.hostId !== store.selfId);
     // nothing can be sent until the socket is up: don't let clicks vanish
     const offline = store.conn !== 'connected';
     ($('bot-add') as HTMLButtonElement | null)?.toggleAttribute('disabled', offline || players.length >= deps.capacity);

@@ -380,6 +380,11 @@ body.watching #restart-btn {
   color: #fff;
 }
 
+.tag.host {
+  background: var(--gold-deep);
+  color: #2a1300;
+}
+
 .stats {
   margin-left: auto;
   font-size: calc(var(--u) * 1.2);
