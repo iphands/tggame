@@ -10,6 +10,7 @@ import { heartKey } from '../../shared/src/awards.js';
 import { WORDS } from '../../shared/src/words.js';
 import type { Heckle, Order, Page, PageRef, Phase, PlayerView, Settings, StateView, Task } from '../../shared/src/types.js';
 import { Roster, seatView, shuffle, type Joined, type Seated } from '@tggame/base/party/roster';
+import { HOUSE_HOST } from '@tggame/base/shared/names';
 import { BOT_NAMES, botDoodle, botGuess, type Rng } from './bots.js';
 import { pick } from '@tggame/base/shared/rng';
 
@@ -180,10 +181,14 @@ export class Game extends Roster<Player> {
     };
   }
 
-  /** Turn the next page of the reveal. Allowed for the book's owner and the host. */
+  /**
+   * Turn the next page of the reveal. The book's owner may flip too — unless the house host is
+   * the one hosting, when the host alone drives the reveal.
+   */
   next(by: string): void {
     if (this.phase !== 'reveal') return;
-    if (by !== this.hostId() && by !== this.seats[this.reveal.book]) return;
+    const ownerFlips = !this.houseHosting();
+    if (by !== this.hostId() && !(ownerFlips && by === this.seats[this.reveal.book])) return;
     if (this.reveal.shown < this.books[this.reveal.book].length) {
       this.reveal.shown++;
     } else if (this.reveal.book < this.books.length - 1) {
@@ -307,6 +312,12 @@ export class Game extends Roster<Player> {
 
   private isTurnPhase(): boolean {
     return this.phase === 'pick' || this.phase === 'draw' || this.phase === 'guess';
+  }
+
+  /** Is the house host (EasyE) the one hosting right now? */
+  private houseHosting(): boolean {
+    const host = this.hostId();
+    return !!host && this.players.get(host)?.name.toLowerCase() === HOUSE_HOST;
   }
 
   private seatOf(id: string): number {

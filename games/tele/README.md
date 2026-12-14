@@ -32,7 +32,7 @@ origin; `?ws=ws://host:port` overrides it.
 ## How a game goes
 
 1. **Lobby.** Everyone who opens the page lands at the same table (one game per server). The first
-   player is the host: they add or remove Doodlebots and start the game.
+   player (or EasyE) is the host: they add or remove Doodlebots and start the game.
    The host also picks the **passing order**: *Fixed order* (seats as people joined, you always
    pass to the same player), *Shuffle per round* (the default: seats are reshuffled every game) or
    *Shuffle every turn* (books hop around, so you get pages from a different player each turn).
@@ -45,8 +45,9 @@ origin; `?ws=ws://host:port` overrides it.
    - Someone stuck or gone? The host can **Skip** them (they hand in a blank page).
    - Done and bored? **Heckle** whoever is still busy, as often as you like. Everyone sees it, and
      the more one player gets, the louder it becomes (their phone buzzes and their screen shakes).
-4. **Reveal.** One book at a time; its owner (or the host) flips the pages. Drawings replay stroke by
-   stroke. Tap ♥ on pages you love. Each book ends with a verdict: *It survived!* or *Lost in translation*.
+4. **Reveal.** One book at a time; the host flips the pages — and so does the book's owner, unless
+   EasyE is the one hosting, when the host alone does. Drawings replay stroke by stroke. Tap ♥ on
+   pages you love. Each book ends with a verdict: *It survived!* or *Lost in translation*.
 5. **Finale.** Awards from the hearts (Best Doodle, Best Guess, Crowd Favourite), every book to
    re-read and save as a PNG, then play again.
 
@@ -93,7 +94,7 @@ tests/        vitest unit tests        scripts/  icon generator, smoke test
 | `skip {playerId}` | host: blank page for a stalled player |
 | `settings {order}` | host, in the lobby: `fixed`, `round` (default) or `turn`; shows as `state.settings` |
 | `heckle {playerId}` | a player who has handed in shouts at one who has not; arrives as `state.heckle` |
-| `next` | reveal: flip (book owner or host) |
+| `next` | reveal: flip (host alone when EasyE hosts; else book owner or host) |
 | `heart {book, page}` | toggle a heart on a revealed page |
 | `again` `abort` | host: back to the lobby (after the finale / any time) |
 | `leave` | give up the seat |

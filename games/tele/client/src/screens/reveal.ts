@@ -1,6 +1,7 @@
 /** The shared show-and-tell: one book at a time, one page at a time. */
 import { sfx } from '../audio';
 import { h, reducedMotion } from '@tggame/base/client/dom';
+import { HOUSE_HOST } from '@tggame/base/shared/names';
 import { isHost, nameOf, player, send, store } from '../store';
 import type { Screen } from './index';
 import { pageCard, syncHearts, verdictCard } from './thread';
@@ -66,15 +67,17 @@ export function revealScreen(): Screen {
       firstPaint = false;
       syncHearts(thread);
 
+      // the house host drives the reveal alone when they are hosting; otherwise the owner may flip too
+      const houseHosts = player(s.hostId)?.name.toLowerCase() === HOUSE_HOST;
       const mine = r.ownerId === s.selfId;
-      const canFlip = mine || isHost();
+      const canFlip = isHost() || (mine && !houseHosts);
       const last = r.book === s.seats.length - 1;
       next.hidden = !canFlip;
       waiting.hidden = canFlip;
       next.disabled = store.status !== 'connected';
       next.textContent =
         r.shown < r.pageCount ? 'Flip the page ➜' : last ? 'To the finale! 🎉' : `Next: ${nameOf(s.seats[r.book + 1])}'s book ➜`;
-      waiting.textContent = `${nameOf(r.ownerId)} is flipping the pages…`;
+      waiting.textContent = `${nameOf(houseHosts ? s.hostId : r.ownerId)} is flipping the pages…`;
     },
   };
 }

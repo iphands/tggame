@@ -286,6 +286,32 @@ describe('reveal and finale', () => {
     expect(g.visiblePages()).toHaveLength(9);
   });
 
+  it('the house host alone turns the reveal while they host; the owner flips once they go', () => {
+    const { g, ids } = table(2);
+    const easy = g.join('EasyE')!.id;
+    g.start(easy); // EasyE hosts every game they are in
+    const all = [...ids, easy];
+    for (let guard = 0; guard < 50 && g.phase !== 'reveal'; guard++) playTurn(g, all);
+    expect(g.phase).toBe('reveal');
+    expect(g.hostId()).toBe(easy);
+    const owner = g.viewFor(easy).reveal!.ownerId; // book 0 belongs to seat 0
+    g.next(owner); // neither the owner nor anyone else, while EasyE hosts
+    g.next(ids[1]);
+    expect(g.viewFor(easy).reveal!.shown).toBe(1);
+    g.next(easy);
+    expect(g.viewFor(easy).reveal!.shown).toBe(2);
+    g.drop(easy); // EasyE gone: the host is P1 again, and owners may flip
+    expect(g.hostId()).toBe(ids[0]);
+    g.next(ids[1]); // still neither host nor book 0's owner
+    expect(g.viewFor(easy).reveal!.shown).toBe(2);
+    g.next(ids[0]);
+    expect(g.viewFor(easy).reveal!.shown).toBe(3);
+    g.next(ids[0]); // on to book 1, owned by ids[1]
+    expect(g.viewFor(easy).reveal).toMatchObject({ book: 1, shown: 1, ownerId: ids[1] });
+    g.next(ids[1]);
+    expect(g.viewFor(easy).reveal!.shown).toBe(2);
+  });
+
   it('hearts toggle, only on visible pages, never on your own', () => {
     const { g, ids } = table(3);
     playToReveal(g, ids);
