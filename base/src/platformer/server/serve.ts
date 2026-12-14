@@ -49,29 +49,28 @@ export type ServeOptions<X extends { type: string }> = {
   other?: (id: string, msg: X) => void;
 };
 
-/** Starts listening and runs the game. Returns `toAll`, for what the game has to tell every socket. */
-export function servePlatformer<X extends { type: string } = never>(opts: ServeOptions<X>): { toAll: (msg: object) => void } {
-  const { game, capacity, welcomed, other } = opts;
-  const peers = new Map<WebSocket, Peer>();
+/** What the dispatch asks of a game and its sockets. */
+export type PlatformerDeps<X extends { type: string }> = {
+  game: ServedGame;
+  peers: Map<WebSocket, Peer>;
+  /** Most bodies in a round: what a welcome reports. */
+  capacity: number;
+  /** Tells every connected socket: the rename broadcast is for. */
+  toAll: (msg: object) => void;
+  /** Called after a socket has been welcomed (as a player or to watch): what else it should be told. */
+  welcomed?: (ws: WebSocket) => void;
+  /** A message of the game's own, from a socket that has joined. */
+  other?: (id: string, msg: X) => void;
+};
 
-  const { wss, listen } = createGameServer({
-    title: opts.title,
-    port: opts.port,
-    devPort: opts.devPort,
-    bg: '#0b0e1a',
-    fg: '#e8edf5',
-    maxPayload: 4096,
-    health: () => ({ phase: game.phase, players: game.players.size, bots: game.botCount(), capacity }),
-  });
-
-  const tell: (ws: WebSocket, msg: CoreServerMessage) => void = send;
-
-  const toAll = (msg: object): void => {
-    const text = JSON.stringify(msg);
-    for (const ws of peers.keys()) if (ws.readyState === WebSocket.OPEN) ws.send(text);
-  };
-
-  function handle(ws: WebSocket, peer: Peer, msg: CoreClientMessage | X): void {
+/**
+ * The dispatch `pump` runs: a `join` seats a body — or, for a screen that only watches, seats
+ * nothing — and everything after it is a command of the socket's own body. A socket that has not
+ * joined does nothing and is told nothing.
+ */
+export function platformerMessage<X extends { type: string }>(deps: PlatformerDeps<X>) {
+  const { game, peers, capacity, toAll, welcomed, other } = deps;
+  return (ws: WebSocket, peer: Peer, msg: CoreClientMessage | X): void => {
     const m = msg as CoreClientMessage;
     if (m.type === 'join') {
       if (m.watch) {
@@ -79,7 +78,7 @@ export function servePlatformer<X extends { type: string } = never>(opts: ServeO
         // the snapshots anyway
         if (peer.id) game.leave(peer.id);
         peer.id = null;
-        tell(ws, { type: 'welcome', selfId: '', token: '', capacity, serverTimeMs: Date.now() });
+        send(ws, { type: 'welcome', selfId: '', token: '', capacity, serverTimeMs: Date.now() });
         welcomed?.(ws);
         return;
       }
@@ -87,12 +86,12 @@ export function servePlatformer<X extends { type: string } = never>(opts: ServeO
       if (peer.id && peer.id !== joined?.id) game.leave(peer.id); // one identity per socket
       if (!joined) {
         peer.id = null;
-        tell(ws, { type: 'full', capacity });
+        send(ws, { type: 'full', capacity });
         return;
       }
       reclaimSeat(peers, peer, joined.id);
       peer.id = joined.id;
-      tell(ws, { type: 'welcome', selfId: joined.id, token: joined.token, capacity, serverTimeMs: Date.now() });
+      send(ws, { type: 'welcome', selfId: joined.id, token: joined.token, capacity, serverTimeMs: Date.now() });
       welcomed?.(ws);
       return;
     }
@@ -133,35 +132,68 @@ export function servePlatformer<X extends { type: string } = never>(opts: ServeO
       default:
         other?.(id, msg as X);
     }
+  };
+}
+
+/** The dispatch `pump` runs on a close: a seated socket's body is disconnected. */
+export function platformerClosed(deps: { game: ServedGame }) {
+  return (peer: Peer): void => {
+    if (peer.id) deps.game.disconnect(peer.id);
+  };
+}
+
+/**
+ * One socket's snapshot line: the shared payload with that socket's own state spliced in (its id,
+ * its own body's hidden state) instead of re-serializing it all. `body` is the serialized
+ * `game.snapshot()`.
+ */
+export function snapshotFor(game: ServedGame, peerId: string | null, body: string): string {
+  const you = JSON.stringify(game.selfState(peerId));
+  return `{"type":"snapshot","selfId":${JSON.stringify(peerId ?? '')},"you":${you},${body.slice(1)}`;
+}
+
+/** Sends the snapshot to every socket that can take it: open, and not so backed up it would read it late. */
+export function broadcastSnapshots(game: ServedGame, peers: Map<WebSocket, Peer>): void {
+  const body = JSON.stringify(game.snapshot());
+  for (const [ws, peer] of peers) {
+    if (ws.readyState !== WebSocket.OPEN) continue;
+    // a line that has not taken the last ones yet gets none it would only read late: the next
+    // snapshot it can take says everything this one does, and newer
+    if (ws.bufferedAmount > BACKED_UP_BYTES) continue;
+    ws.send(snapshotFor(game, peer.id, body));
   }
+}
+
+/** Starts listening and runs the game. Returns `toAll`, for what the game has to tell every socket. */
+export function servePlatformer<X extends { type: string } = never>(opts: ServeOptions<X>): { toAll: (msg: object) => void } {
+  const { game, capacity } = opts;
+  const peers = new Map<WebSocket, Peer>();
+
+  const { wss, listen } = createGameServer({
+    title: opts.title,
+    port: opts.port,
+    devPort: opts.devPort,
+    bg: '#0b0e1a',
+    fg: '#e8edf5',
+    maxPayload: 4096,
+    health: () => ({ phase: game.phase, players: game.players.size, bots: game.botCount(), capacity }),
+  });
+
+  const toAll = (msg: object): void => {
+    const text = JSON.stringify(msg);
+    for (const ws of peers.keys()) if (ws.readyState === WebSocket.OPEN) ws.send(text);
+  };
 
   pump<CoreClientMessage | X, Peer>(wss, {
     peers,
     budgetPerSec: MSG_BUDGET_PER_SEC,
     isMessage: opts.isMessage,
     open: () => ({}),
-    message: handle,
-    closed: (peer) => {
-      if (peer.id) game.disconnect(peer.id);
-    },
+    message: platformerMessage<X>({ game, peers, capacity, toAll, welcomed: opts.welcomed, other: opts.other }),
+    closed: platformerClosed({ game }),
   });
 
   listen();
-
-  function broadcast(): void {
-    const body = JSON.stringify(game.snapshot());
-    // splice what is each client's own (its id, its own body's hidden state) into the shared
-    // payload instead of re-serializing it all
-    const tail = body.slice(1);
-    for (const [ws, peer] of peers) {
-      if (ws.readyState !== WebSocket.OPEN) continue;
-      // a line that has not taken the last ones yet gets none it would only read late: the next
-      // snapshot it can take says everything this one does, and newer
-      if (ws.bufferedAmount > BACKED_UP_BYTES) continue;
-      const you = JSON.stringify(game.selfState(peer.id));
-      ws.send(`{"type":"snapshot","selfId":${JSON.stringify(peer.id ?? '')},"you":${you},${tail}`);
-    }
-  }
 
   let lastSnapTick = 0;
   fixedLoop(
@@ -169,7 +201,7 @@ export function servePlatformer<X extends { type: string } = never>(opts: ServeO
     () => {
       if (game.tick - lastSnapTick >= SNAP_EVERY_TICKS) {
         lastSnapTick = game.tick;
-        broadcast();
+        broadcastSnapshots(game, peers);
       }
     },
   );
