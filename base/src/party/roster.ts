@@ -1,7 +1,7 @@
 /** Who is at the table. The part of a party game's server that every game does the same way. */
 
 import { randomBytes } from 'node:crypto';
-import { botName, freeColor, uniqueName } from '../shared/names.js';
+import { botName, freeColor, uniqueName, HOUSE_HOST } from '../shared/names.js';
 import type { Rng } from '../shared/rng.js';
 import { sanitizeName } from '../shared/text.js';
 import type { SeatView } from './types.js';
@@ -27,9 +27,6 @@ export type Seated = {
 
 /** What a join gives back: who the socket now is, and the secret that gets that seat back. */
 export type Joined = { id: string; token: string; resumed: boolean };
-
-/** This player (name compared without regard to case) hosts every game they are in. Names are unique per table. */
-export const HOUSE_HOST = 'easye';
 
 export abstract class Roster<P extends Seated> {
   /** Everyone at the table, in arrival order. */

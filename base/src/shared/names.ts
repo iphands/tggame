@@ -3,6 +3,9 @@ import { pick, type Rng } from './rng.js';
 
 type Named = { id: string; name: string };
 
+/** This player (name compared without regard to case) hosts every game they are in. */
+export const HOUSE_HOST = 'easye';
+
 /** `base`, or `base 2`, `base 3`… when somebody other than `except` already has it. Case is ignored. */
 export function uniqueName(players: Iterable<Named>, base: string, except?: string): string {
   const taken = new Set<string>();
