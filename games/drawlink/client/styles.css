@@ -523,15 +523,16 @@ html.typing #top {
   font-size: 13px;
 }
 
-/* portrait: the stage stops being a fixed strip and takes whatever room is left */
-@media (max-aspect-ratio: 4/5) {
-  .typing .screen.play {
-    grid-template:
-      'status' auto
-      'stage' minmax(0, 1fr)
-      'side' auto / minmax(0, 1fr);
-    gap: 6px;
-  }
+/* Typing always collapses to one column, at any aspect: the keyboard shrinking the layout
+   viewport is exactly what can push the viewport past the portrait threshold, and the
+   two-column grid is a squeeze-box (dead space, misplaced blocks) there. The single column is
+   what fits above the keyboard however the viewport ends up shaped. */
+.typing .screen.play {
+  grid-template:
+    'status' auto
+    'stage' minmax(0, 1fr)
+    'side' auto / minmax(0, 1fr);
+  gap: 6px;
 }
 
 /* ---- overlays */
