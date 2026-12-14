@@ -195,30 +195,32 @@
 }
 
 /* tall screens: the page is as wide as it can be, so gather everything around it */
-@media (max-aspect-ratio: 4/5) {
-  .screen.draw {
-    grid-template-rows: auto auto auto;
-    align-content: center;
-    gap: 14px;
-  }
-  .screen.guess {
-    justify-content: center;
-    gap: 16px;
-  }
-  .draw .pad-stage,
-  .guess .pad-stage {
-    container-type: inline-size;
-    height: auto;
-    flex: none;
-  }
-  .draw .pad-stage > .paper-sheet,
-  .guess .pad-stage > .paper-sheet {
-    width: calc(100cqw - 8px);
-  }
-  .done-btn {
-    align-self: center;
-    padding: 0.55em 0.7em;
-  }
+/* A class, not @media (max-aspect-ratio: 4/5): an upright iPad in Chrome sits on that line, and
+   its toolbar coming and going flipped the layout every frame, which shook the screen. base's
+   party shell sets html.tall with a dead band (client/tall.ts). :where() keeps each rule's
+   specificity what it was inside the media query, so the rules after it still win. */
+:where(.tall) .screen.draw {
+  grid-template-rows: auto auto auto;
+  align-content: center;
+  gap: 14px;
+}
+:where(.tall) .screen.guess {
+  justify-content: center;
+  gap: 16px;
+}
+:where(.tall) .draw .pad-stage,
+:where(.tall) .guess .pad-stage {
+  container-type: inline-size;
+  height: auto;
+  flex: none;
+}
+:where(.tall) .draw .pad-stage > .paper-sheet,
+:where(.tall) .guess .pad-stage > .paper-sheet {
+  width: calc(100cqw - 8px);
+}
+:where(.tall) .done-btn {
+  align-self: center;
+  padding: 0.55em 0.7em;
 }
 @media (max-width: 520px) {
   #progress .pips {

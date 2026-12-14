@@ -343,44 +343,46 @@
 }
 
 /* tall screens: page on top at full width, table as a strip, chat below */
-@media (max-aspect-ratio: 4/5) {
-  .screen.play {
-    grid-template:
-      'status' auto
-      'stage' minmax(0, calc((100vw - 28px) * 0.75))
-      'tools' auto
-      'side' minmax(96px, 1fr) / minmax(0, 1fr);
-    gap: 8px;
-    padding: 8px;
-  }
-  .people {
-    flex: none;
-    max-height: none;
-    flex-direction: row;
-    overflow: auto hidden;
-    padding: 4px;
-    gap: 4px;
-  }
-  .person,
-  .person-wrap {
-    flex: none;
-  }
-  .person-wrap {
-    display: flex;
-    align-items: center;
-  }
-  .person-name {
-    max-width: 7em;
-  }
-  .person-actions {
-    padding: 0 6px;
-    flex-wrap: nowrap;
-  }
-  .swatch,
-  .tool {
-    width: 32px;
-    height: 32px;
-  }
+/* A class, not @media (max-aspect-ratio: 4/5): an upright iPad in Chrome sits on that line, and
+   its toolbar coming and going flipped the layout every frame, which shook the screen. base's
+   party shell sets html.tall with a dead band (client/tall.ts). :where() keeps each rule's
+   specificity what it was inside the media query, so the rules after it still win. */
+:where(.tall) .screen.play {
+  grid-template:
+    'status' auto
+    'stage' minmax(0, calc((100vw - 28px) * 0.75))
+    'tools' auto
+    'side' minmax(96px, 1fr) / minmax(0, 1fr);
+  gap: 8px;
+  padding: 8px;
+}
+:where(.tall) .people {
+  flex: none;
+  max-height: none;
+  flex-direction: row;
+  overflow: auto hidden;
+  padding: 4px;
+  gap: 4px;
+}
+:where(.tall) .person,
+:where(.tall) .person-wrap {
+  flex: none;
+}
+:where(.tall) .person-wrap {
+  display: flex;
+  align-items: center;
+}
+:where(.tall) .person-name {
+  max-width: 7em;
+}
+:where(.tall) .person-actions {
+  padding: 0 6px;
+  flex-wrap: nowrap;
+}
+:where(.tall) .swatch,
+:where(.tall) .tool {
+  width: 32px;
+  height: 32px;
 }
 /* phones held sideways */
 @media (orientation: landscape) and (max-height: 560px) {

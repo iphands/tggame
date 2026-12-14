@@ -66,6 +66,9 @@ node scripts/smoke.mjs ws://localhost:8193    # needs an empty lobby
   `update()`. A game is one `play:<game>` key so the pad, the chat scroll and a half-typed guess
   survive every round.
 - **No binary assets.** Art is CSS/SVG/canvas, sounds are WebAudio, icons are generated.
+- **Tall screens are `:where(.tall)`, never `@media (max-aspect-ratio: …)`.** An upright iPad in Chrome
+  sits on the 4:5 line, and its toolbar coming and going flipped the layout every frame: the screen
+  shook. base's party shell sets `html.tall` with a dead band (`base/src/client/tall.ts`).
 
 ## Adding a client → server message
 
