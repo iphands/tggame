@@ -13,10 +13,29 @@
  * unscrolled layout viewport, which `scrollTo` cannot reset — and a game fitted to the visible
  * height but left at the top of the layout viewport leaves the rest of the window bare: the
  * empty space under the page, with the drawing pushed off the top.
+ *
+ * The shrink does not wait for the keyboard. iOS reports the smaller visual viewport only once
+ * the keyboard has finished sliding in, so a page that waited sat full height for a few hundred
+ * ms and then snapped. Instead the keyboard's height is remembered (per orientation, across
+ * visits) and the page takes the height it will leave the moment the field is focused; the real
+ * numbers take over as soon as they arrive. A first visit guesses; a touch screen whose keyboard
+ * never comes (a tablet with a hardware one) is remembered as having none.
  */
+import { getItem, setItem } from '@tggame/base/client/storage';
 
 /** A keyboard is at least this tall; browser chrome appearing or a pinch zoom is not. */
 const KEYBOARD_MIN = 120;
+/** How long a predicted height holds while the real keyboard has not shown up. */
+const PREDICT_MS = 900;
+/** Close enough: the real visible height has reached the predicted one. */
+const PREDICT_SLACK = 8;
+/** A first visit's guess at the keyboard, as a share of the full height: portrait, landscape. */
+const GUESS_SHARE = [0.4, 0.55] as const;
+
+/** Where the keyboard's height is kept: phones are held both ways, and the keyboard differs. */
+function keyboardKey(): string {
+  return `drawlink-kb-${window.innerWidth > window.innerHeight ? 'land' : 'port'}`;
+}
 
 /** A focused field on a coarse pointer means the on-screen keyboard is coming. */
 function touchScreen(): boolean {
@@ -56,6 +75,25 @@ export function trackKeyboard(input: HTMLInputElement, onToggle: (typing: boolea
   let follow = 0;
   /** What was last published, so a still frame writes nothing. */
   let shown = '';
+  /** A predicted visible height while the keyboard slides in (0: none), and until when it holds. */
+  let predicted = 0;
+  let predictUntil = 0;
+  /** The tallest the keyboard has been during this focus (0: it has not come). Its closing, field
+      still focused, must not teach a smaller one. */
+  let arrived = 0;
+
+  /** The keyboard's height on this screen, as last seen, or a guess. 0: it never comes. */
+  function rememberedKeyboard(): number {
+    const kept = Number(getItem(keyboardKey()));
+    if (getItem(keyboardKey()) !== null && Number.isFinite(kept)) return kept;
+    return Math.round(fullHeight * GUESS_SHARE[window.innerWidth > window.innerHeight ? 1 : 0]);
+  }
+
+  /** Keep the keyboard's height for next time (only when it changed: resizes come in bursts). */
+  function learn(height: number): void {
+    const v = String(Math.max(0, Math.round(height)));
+    if (getItem(keyboardKey()) !== v) setItem(keyboardKey(), v);
+  }
 
   /** The keyboard is up when the visible area is far short of the full window. */
   function keyboardUp(): boolean {
@@ -66,7 +104,17 @@ export function trackKeyboard(input: HTMLInputElement, onToggle: (typing: boolea
   /** Publish where the visible area is, so the game covers exactly it, above the keyboard. */
   function publish(): void {
     if (!vv) return;
-    const height = Math.round(Math.min(vv.height, window.innerHeight));
+    let height = Math.round(Math.min(vv.height, window.innerHeight));
+    if (predicted) {
+      if (height <= predicted + PREDICT_SLACK) {
+        predicted = 0; // the keyboard is in: the real numbers from here on
+      } else if (performance.now() > predictUntil) {
+        predicted = 0;
+        if (!arrived) learn(0); // it never came: no on-screen keyboard here
+      } else {
+        height = predicted; // still sliding in: take the room it is about to need
+      }
+    }
     const top = Math.max(0, Math.round(vv.offsetTop));
     const now = `${height}/${top}`;
     if (now === shown) return;
@@ -103,12 +151,27 @@ export function trackKeyboard(input: HTMLInputElement, onToggle: (typing: boolea
     // Nothing focused: the viewport is as tall as it gets, so remember it as the full height.
     if (!focused && vv) fullHeight = Math.max(window.innerHeight, vv.height);
     if (!focused) {
+      predicted = 0;
+      arrived = 0;
       setTyping(false);
       return;
     }
     // A focused field: go compact the moment it is a touch screen (the keyboard is coming) or the
     // viewport is already shrinking, then keep tracking the visible area as the keyboard moves.
-    if (touchScreen() || keyboardUp()) {
+    const up = keyboardUp();
+    if (up) {
+      arrived = Math.max(arrived, fullHeight - Math.min(window.innerHeight, vv!.height));
+      learn(arrived);
+    }
+    if (touchScreen() || up) {
+      if (!typing && !up) {
+        // the keyboard is on its way and the browser will tell only once it is in: go now
+        const kb = rememberedKeyboard();
+        if (kb > KEYBOARD_MIN) {
+          predicted = Math.round(fullHeight - kb);
+          predictUntil = performance.now() + PREDICT_MS;
+        }
+      }
       setTyping(true);
       publish();
     }
