@@ -10,10 +10,17 @@
  * seen, which catches either. While the keyboard is up, that visible height is published as
  * `--vv-h` on the root and `styles.css` fits the page to exactly it — which also leaves the
  * document no scroll range, so the browser's pan to reach the field has nowhere to go.
+ *
+ * The pan is fought from the first moment the field takes focus, though: as the keyboard covers
+ * the page the browser scrolls it to drag the field into view, and that scroll is snapped back
+ * to the top — for a beat after the focus and for as long as the field keeps it — so the page
+ * never lurches down mid-word. The compact layout then has the field in view on its own.
  */
 
 /** A keyboard is at least this tall; browser chrome appearing or a pinch zoom is not. */
 const KEYBOARD_MIN = 120;
+/** The keyboard animates in over a few hundred ms; the scroll-fight covers that long after a focus. */
+const SETTLE_MS = 400;
 
 export function trackKeyboard(input: HTMLInputElement, onToggle: (typing: boolean) => void): () => void {
   const vv = window.visualViewport;
@@ -21,6 +28,9 @@ export function trackKeyboard(input: HTMLInputElement, onToggle: (typing: boolea
   /** The tallest the viewport has been while nothing was focused — the keyboard's full steal. */
   let fullHeight = window.innerHeight;
   let typing = false;
+  /** The scroll-fight: when its frame loop stops snapping back, and whether that loop is running. */
+  let settleUntil = 0;
+  let settling = false;
 
   /** The keyboard is up when the visible area is far short of the full window. */
   function keyboardUp(): boolean {
@@ -33,10 +43,26 @@ export function trackKeyboard(input: HTMLInputElement, onToggle: (typing: boolea
     if (vv) root.style.setProperty('--vv-h', `${Math.round(Math.min(vv.height, window.innerHeight))}px`);
   }
 
-  /** The browser pans the page down to the field while the keyboard opens; the fitted page
-      leaves nothing to reach, so whatever pan happened goes back to the top. */
+  /** Back to the top, undoing whatever pan the browser did to reach the field. */
   function unpan(): void {
-    window.scrollTo(0, 0);
+    if (window.scrollY > 0 || (vv && vv.offsetTop > 0)) window.scrollTo(0, 0);
+  }
+
+  /** The browser drags the field into view as the keyboard covers it. For a beat after the focus
+      that drag is undone every frame, until the compact layout holds the field in view by itself. */
+  function settle(): void {
+    settleUntil = performance.now() + SETTLE_MS;
+    if (settling) return;
+    settling = true;
+    const step = (): void => {
+      unpan();
+      if (document.activeElement !== input || performance.now() >= settleUntil) {
+        settling = false;
+        return;
+      }
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
   }
 
   function refit(): void {
@@ -45,38 +71,38 @@ export function trackKeyboard(input: HTMLInputElement, onToggle: (typing: boolea
     if (!focused && vv) fullHeight = Math.max(window.innerHeight, vv.height);
     const up = focused && keyboardUp();
     if (up === typing) {
-      if (up) {
-        publish(); // the keyboard animates: keep re-fitting while it moves
-        unpan();
-      }
+      if (up) publish(); // the keyboard animates: keep re-fitting while it moves
       return;
     }
     typing = up;
     root.classList.toggle('typing', typing);
-    if (typing) {
-      publish();
-      unpan();
-    } else {
-      root.style.removeProperty('--vv-h');
-    }
+    if (typing) publish();
+    else root.style.removeProperty('--vv-h');
     onToggle(typing);
   }
 
-  /** A pan that slips in while the page is already fitted (an animation still settling). */
-  const repel = (): void => {
-    if (typing && (window.scrollY > 0 || (vv && vv.offsetTop > 0))) unpan();
-  };
+  /** A scroll while the field has focus is the browser reaching for it; back to the top. */
+  function repel(): void {
+    if (document.activeElement === input) unpan();
+  }
 
-  input.addEventListener('focus', refit);
+  function onFocus(): void {
+    refit();
+    if (document.activeElement === input) settle();
+  }
+
+  input.addEventListener('focus', onFocus);
   input.addEventListener('blur', refit);
   vv?.addEventListener('resize', refit);
   vv?.addEventListener('scroll', repel);
+  window.addEventListener('scroll', repel, { passive: true });
 
   return () => {
-    input.removeEventListener('focus', refit);
+    input.removeEventListener('focus', onFocus);
     input.removeEventListener('blur', refit);
     vv?.removeEventListener('resize', refit);
     vv?.removeEventListener('scroll', repel);
+    window.removeEventListener('scroll', repel);
     if (typing) {
       typing = false;
       root.classList.remove('typing');
