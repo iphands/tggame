@@ -3,24 +3,26 @@
  * layout — the top bar and the chat log hide, the sheet shrinks, the scores drop below the
  * typing line — so the drawing stays in view while a guess is being typed.
  *
- * The keyboard counts as up while the visible area sits far short of the full window. Engines
- * disagree about what the keyboard does to that: iOS Safari (and Chrome's resizes-visual) only
- * shrink the *visual* viewport and let the layout viewport stay, while some Android setups shrink
- * the layout viewport itself. So the covered height is measured against the tallest the page has
- * seen, which catches either. While the keyboard is up, that visible height is published as
- * `--vv-h` on the root and `styles.css` fits the page to exactly it — which also leaves the
- * document no scroll range, so the browser's pan to reach the field has nowhere to go.
- *
- * The pan is fought from the first moment the field takes focus, though: as the keyboard covers
- * the page the browser scrolls it to drag the field into view, and that scroll is snapped back
- * to the top — for a beat after the focus and for as long as the field keeps it — so the page
- * never lurches down mid-word. The compact layout then has the field in view on its own.
+ * The fight is won before it starts, not after. As soon as a field on a touch screen takes
+ * focus the page goes compact and is fitted to the visible area, and it keeps refitting to
+ * `visualViewport.height` while the keyboard animates in — so the typing line always sits right
+ * above the keyboard, the field is never covered, and the browser is never given a reason to
+ * scroll the page to reach it. (Undoing a pan after the fact loses: on iOS the pan is a
+ * visual-viewport offset that `scrollTo` cannot always reset, and the browser keeps dragging.)
+ * A viewport that shrinks on its own — a fine-pointer device with an on-screen keyboard — is
+ * still caught by the covered-height test, and a short scroll-fight plus scroll listeners stay
+ * on as a safety net for the frames before the fit lands.
  */
 
 /** A keyboard is at least this tall; browser chrome appearing or a pinch zoom is not. */
 const KEYBOARD_MIN = 120;
-/** The keyboard animates in over a few hundred ms; the scroll-fight covers that long after a focus. */
+/** The scroll-fight snaps back every frame for this long after a focus, as a safety net. */
 const SETTLE_MS = 400;
+
+/** A focused field on a coarse pointer means the on-screen keyboard is coming. */
+function touchScreen(): boolean {
+  return window.matchMedia('(pointer: coarse)').matches;
+}
 
 export function trackKeyboard(input: HTMLInputElement, onToggle: (typing: boolean) => void): () => void {
   const vv = window.visualViewport;
@@ -28,19 +30,29 @@ export function trackKeyboard(input: HTMLInputElement, onToggle: (typing: boolea
   /** The tallest the viewport has been while nothing was focused — the keyboard's full steal. */
   let fullHeight = window.innerHeight;
   let typing = false;
+  let disposed = false;
   /** The scroll-fight: when its frame loop stops snapping back, and whether that loop is running. */
   let settleUntil = 0;
   let settling = false;
 
   /** The keyboard is up when the visible area is far short of the full window. */
   function keyboardUp(): boolean {
-    if (!vv) return window.matchMedia('(pointer: coarse)').matches;
+    if (!vv) return false;
     return fullHeight - Math.min(window.innerHeight, vv.height) > KEYBOARD_MIN;
   }
 
-  /** Publish the visible height, so the page can size itself to fit above the keyboard. */
+  /** Publish the visible height, so the page fits exactly above the keyboard. */
   function publish(): void {
     if (vv) root.style.setProperty('--vv-h', `${Math.round(Math.min(vv.height, window.innerHeight))}px`);
+  }
+
+  function setTyping(on: boolean): void {
+    if (on === typing) return;
+    typing = on;
+    root.classList.toggle('typing', typing);
+    if (on) publish();
+    else root.style.removeProperty('--vv-h');
+    onToggle(typing);
   }
 
   /** Back to the top, undoing whatever pan the browser did to reach the field. */
@@ -48,15 +60,15 @@ export function trackKeyboard(input: HTMLInputElement, onToggle: (typing: boolea
     if (window.scrollY > 0 || (vv && vv.offsetTop > 0)) window.scrollTo(0, 0);
   }
 
-  /** The browser drags the field into view as the keyboard covers it. For a beat after the focus
-      that drag is undone every frame, until the compact layout holds the field in view by itself. */
+  /** A safety net: for a beat after the focus, any drag toward the field is undone every frame,
+      until the fitted compact layout holds it in view by itself. */
   function settle(): void {
     settleUntil = performance.now() + SETTLE_MS;
     if (settling) return;
     settling = true;
     const step = (): void => {
       unpan();
-      if (document.activeElement !== input || performance.now() >= settleUntil) {
+      if (disposed || document.activeElement !== input || performance.now() >= settleUntil) {
         settling = false;
         return;
       }
@@ -69,16 +81,16 @@ export function trackKeyboard(input: HTMLInputElement, onToggle: (typing: boolea
     const focused = document.activeElement === input;
     // Nothing focused: the viewport is as tall as it gets, so remember it as the full height.
     if (!focused && vv) fullHeight = Math.max(window.innerHeight, vv.height);
-    const up = focused && keyboardUp();
-    if (up === typing) {
-      if (up) publish(); // the keyboard animates: keep re-fitting while it moves
+    if (!focused) {
+      setTyping(false);
       return;
     }
-    typing = up;
-    root.classList.toggle('typing', typing);
-    if (typing) publish();
-    else root.style.removeProperty('--vv-h');
-    onToggle(typing);
+    // A focused field: go compact the moment it is a touch screen (the keyboard is coming) or the
+    // viewport is already shrinking, then keep tracking its height as the keyboard moves.
+    if (touchScreen() || keyboardUp()) {
+      setTyping(true);
+      publish();
+    }
   }
 
   /** A scroll while the field has focus is the browser reaching for it; back to the top. */
@@ -88,7 +100,7 @@ export function trackKeyboard(input: HTMLInputElement, onToggle: (typing: boolea
 
   function onFocus(): void {
     refit();
-    if (document.activeElement === input) settle();
+    if (!disposed && document.activeElement === input) settle();
   }
 
   input.addEventListener('focus', onFocus);
@@ -98,6 +110,7 @@ export function trackKeyboard(input: HTMLInputElement, onToggle: (typing: boolea
   window.addEventListener('scroll', repel, { passive: true });
 
   return () => {
+    disposed = true;
     input.removeEventListener('focus', onFocus);
     input.removeEventListener('blur', refit);
     vv?.removeEventListener('resize', refit);
