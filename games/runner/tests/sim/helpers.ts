@@ -69,7 +69,7 @@ export function runToEnd(g: Game, maxMs: number): void {
 /** Join players, force a round, and run through the countdown. Crates are disabled. */
 export function startMatch(g: Game, names: string[] = ['Alice', 'Bob']): string[] {
   const ids = names.map((n) => g.join(n)!.id);
-  g.restart();
+  g.restart(ids[0]); // the host (the first in) starts the round
   run(g, MATCH.countdownMs + 20);
   if (g.phase !== 'playing') throw new Error(`expected playing, got ${g.phase}`);
   g.w.nextCrateAt = Infinity;

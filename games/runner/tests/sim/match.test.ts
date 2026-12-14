@@ -40,24 +40,36 @@ function finish(g: Game, id: string): void {
 }
 
 describe('lobby & start', () => {
-  it('auto-starts after the grace period once two players are in', () => {
+  it('the lobby waits for the host: no head count starts a round by itself', () => {
     const g = newGame();
     g.join('Alice');
     run(g, MATCH.fallbackWaitMs + 1000);
     expect(g.phase).toBe('lobby'); // one player never auto-starts
     g.join('Bob');
-    run(g, MATCH.fallbackWaitMs - 500);
-    expect(g.phase).toBe('lobby');
-    run(g, 600);
+    run(g, MATCH.fallbackWaitMs + 1000);
+    expect(g.phase).toBe('lobby'); // nor do two…
+    for (let i = 0; i < MATCH.quickStartPlayers; i++) g.join(`P${i}`);
+    run(g, 100);
+    expect(g.phase).toBe('lobby'); // …nor the quick-start head count
+    expect(g.autoStartMs()).toBeNull();
+    g.restart(g.hostId()!);
     expect(g.phase).toBe('starting');
     run(g, MATCH.countdownMs + 20);
     expect(g.phase).toBe('playing');
   });
 
-  it('quick-starts at the quick-start head count', () => {
+  it('only the host may start the round; the house host is EasyE, else the first in', () => {
     const g = newGame();
-    for (let i = 0; i < MATCH.quickStartPlayers; i++) g.join(`P${i}`);
-    run(g, 100);
+    const alice = g.join('Alice')!.id;
+    const bob = g.join('Bob')!.id;
+    expect(g.hostId()).toBe(alice);
+    g.restart(bob); // not the host: ignored
+    expect(g.phase).toBe('lobby');
+    const easy = g.join('EasyE')!.id;
+    expect(g.hostId()).toBe(easy); // EasyE hosts every game they are in
+    g.restart(alice); // not the host any more: ignored
+    expect(g.phase).toBe('lobby');
+    g.restart(easy);
     expect(g.phase).toBe('starting');
   });
 
@@ -65,7 +77,7 @@ describe('lobby & start', () => {
     const g = newGame('frost');
     const a = g.join('Alice')!.id;
     g.join('Bob');
-    g.restart();
+    g.restart(a);
     expect(g.phase).toBe('starting');
     expect(g.w.level.id).toBe('frost');
     const pa = P(g, a);
@@ -83,15 +95,15 @@ describe('lobby & start', () => {
     const g = newGame();
     g.restart();
     expect(g.phase).toBe('lobby');
-    g.join('Solo');
-    g.restart();
+    const solo = g.join('Solo')!.id;
+    g.restart(solo);
     expect(g.phase).toBe('starting');
   });
 
   it('players joining during the countdown get into the round', () => {
     const g = newGame();
-    g.join('Alice');
-    g.restart();
+    const a = g.join('Alice')!.id;
+    g.restart(a);
     const late = g.join('Late')!.id;
     expect(P(g, late).life).toBe('alive');
     expect(P(g, late).x).toBeGreaterThan(0);
@@ -156,7 +168,7 @@ describe('lives and respawns', () => {
     expect(g.results?.every((r) => r.timeMs === null)).toBe(true);
   });
 
-  it('after the results screen, everyone returns to the lobby and the next round auto-arms', () => {
+  it('after the results screen, everyone returns to the lobby and the next round waits for the host', () => {
     const g = newGame();
     const [a, b] = startMatch(g);
     eliminate(g, a);
@@ -169,6 +181,8 @@ describe('lives and respawns', () => {
       expect(p.lives).toBe(RUN.lives);
     }
     run(g, MATCH.fallbackWaitMs + 200);
+    expect(g.phase).toBe('lobby'); // the clock does not start the next round…
+    g.restart(a); // …the host does
     expect(g.phase).toBe('starting');
   });
 });
@@ -300,7 +314,7 @@ describe('joining and leaving', () => {
     eliminate(g, b);
     expect(g.results?.some((r) => r.name === 'Late')).toBe(false);
     run(g, MATCH.endHoldMs + 100);
-    g.restart();
+    g.restart(a);
     expect(P(g, late).life).toBe('alive');
   });
 
@@ -348,14 +362,14 @@ describe('joining and leaving', () => {
 describe('course selection', () => {
   it('pickLevel cycles the next course in the lobby, and the round uses it', () => {
     const g = new Game({ seed: 3 });
-    g.join('Alice');
+    const a = g.join('Alice')!.id;
     g.nextLevelIndex = 0;
     g.pickLevel(-1);
     expect(g.nextLevelIndex).toBe(LEVELS.length - 1);
     g.pickLevel(1);
     g.pickLevel(1);
     expect(g.nextLevelIndex).toBe(1);
-    g.restart();
+    g.restart(a);
     expect(g.w.level.id).toBe(LEVELS[1].id);
     g.pickLevel(1); // ignored mid-countdown
     expect(g.nextLevelIndex).toBe(1);
@@ -414,6 +428,7 @@ describe('snapshot', () => {
     expect(s1.fx.some((f) => f.k === 'jump')).toBe(true);
     expect(g.snapshot().fx.length).toBe(0);
     expect(s1.players[0]).toMatchObject({ lives: RUN.lives, place: 0, finishMs: -1 });
+    expect(s1.hostId).toBe(a); // the first in is the host
     expect(s1.phase).toBe('playing');
     expect(s1.round).toBe(1);
     expect(s1.scrollX).toBe(0);
@@ -426,11 +441,11 @@ describe('snapshot', () => {
 
   it('the round counter bumps on every (re)start, even on the same course', () => {
     const g = newCustom(flatWorld());
-    g.join('Solo');
-    g.restart();
+    const solo = g.join('Solo')!.id;
+    g.restart(solo);
     const r1 = g.snapshot().round;
     run(g, MATCH.countdownMs + 500);
-    g.restart();
+    g.restart(solo);
     expect(g.snapshot().round).toBe(r1 + 1);
     expect(g.snapshot().scrollX).toBe(0);
   });

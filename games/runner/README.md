@@ -166,10 +166,11 @@ round. Each is about 13,000 px long with two gates.
 
 ### Lobby and bots
 
-- Anyone can change the course, add or remove bots, or press **START**. Solo
-  runs work too (the gates scale to one runner).
-- The round starts on its own 10 s after 2 or more players are in, or right
-  away at 10 players.
+- The **host** starts the round: the first player in, or EasyE when they are
+  at the table. Only the host sees **START** (and `Enter`), and the lobby
+  never counts itself down, so people can join at their leisure. Anyone can
+  change the course or add or remove bots. Solo runs work too (the gates
+  scale to one runner).
 - Players who join mid-round watch it and play the next one.
 - A screen can watch without playing: press **WATCH (TV)** on the join screen, or **JUST WATCH** in
   the lobby. For a TV, open the game with `?watch=1` on the end of the address: it goes straight
@@ -246,7 +247,7 @@ Client → server:
 | `input` | `left`, `right`, `jump`, `seq?`, `tick?` | Held state; sent on change and stamped for prediction |
 | `shoot` / `drop` | `seq?`, `tick?` | One-shot actions; stamped so both sides do them on the same tick |
 | `rename` | `name` | Change your name |
-| `restart` | — | Start a fresh round now (lobby START, ↻) |
+| `restart` | — | Start a fresh round now (host only: lobby START, ↻) |
 | `addBot` / `removeBot` | — | Manage bots |
 | `pickLevel` | `dir: 1 \| -1` | Change the next course (lobby / results only) |
 | `leave` | — | Leave the game |

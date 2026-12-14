@@ -6,7 +6,7 @@ describe('a seat held for a dropped connection', () => {
     const g = newGame();
     const a = g.join('A')!;
     const b = g.join('B')!;
-    g.restart();
+    g.restart(a.id);
     run(g, 3500);
     expect(g.phase).toBe('playing');
     g.setInput(a.id, { left: false, right: true, jump: false });

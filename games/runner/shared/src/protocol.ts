@@ -13,8 +13,10 @@ export type SnapshotBody = {
   phase: Phase;
   /** ms left in the current phase: the countdown while 'starting', the results screen while 'ended'. */
   countdownMs: number | null;
-  /** Lobby: ms until the round auto-starts (null = not armed). */
+  /** Lobby: ms until the round auto-starts (null = not armed; always null here: the host starts it). */
   autoStartMs: number | null;
+  /** Who starts the round: EasyE when they are here, else the first human seated; null when no human is. */
+  hostId: string | null;
   timeLeftMs: number | null;
   /** Once someone has finished: ms the rest have left to cross the line. */
   graceMs: number | null;

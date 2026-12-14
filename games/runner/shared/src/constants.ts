@@ -95,6 +95,8 @@ export const MATCH = {
   quickStartPlayers: 10,
   fallbackStartPlayers: 2,
   fallbackWaitMs: 10_000,
+  /** The host alone starts each round: the lobby waits for START instead of counting itself down. */
+  hostStarts: true,
 } as const;
 
 export const ITEMS = {

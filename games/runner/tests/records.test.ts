@@ -14,7 +14,7 @@ function race(courseId: string, opts: { records?: Records; onRecord?: (r: Record
   g.nextLevelIndex = LEVELS.findIndex((l) => l.id === courseId);
   const host = g.join('Host')!.id;
   for (let i = 0; i < 4; i++) g.addBot();
-  g.restart();
+  g.restart(host);
   g.players.get(host)!.lives = 0; // the idle host just watches
   for (let i = 0; g.phase !== 'ended' && i < (MATCH.durationMs + 20_000) / TICK_MS; i++) g.step(TICK_MS);
   expect(g.phase).toBe('ended');
@@ -64,8 +64,8 @@ describe('course records', () => {
 
   it('is not set by a round nobody finished', () => {
     const g = new Game({ seed: 1 });
-    g.join('Host');
-    g.restart();
+    const host = g.join('Host')!.id;
+    g.restart(host);
     // the lone idle runner is swept off by the scrolling screen
     for (let i = 0; g.phase !== 'ended' && i < (MATCH.durationMs + 20_000) / TICK_MS; i++) g.step(TICK_MS);
     expect(g.results!.every((r) => r.timeMs === null)).toBe(true);

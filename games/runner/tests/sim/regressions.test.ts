@@ -37,7 +37,7 @@ describe('review regressions', () => {
     const g = newGame();
     const a = g.join('A')!.id;
     g.join('B');
-    g.restart();
+    g.restart(a);
     run(g, 500);
     g.setInput(a, { left: false, right: false, jump: true });
     g.setInput(a, { left: false, right: false, jump: false });
@@ -52,7 +52,7 @@ describe('review regressions', () => {
   it('players start the round standing on their spawn platform', () => {
     const g = newGame();
     const a = g.join('A')!.id;
-    g.restart();
+    g.restart(a);
     expect(P(g, a).grounded).toBe(true);
     expect(P(g, a).platIdx).toBeGreaterThanOrEqual(0);
   });
@@ -75,18 +75,18 @@ describe('review regressions', () => {
 
   it('mid-match restart is ignored with 2+ humans, allowed solo with bots', () => {
     const g = newGame();
-    startMatch(g, ['A', 'B']);
+    const [a] = startMatch(g, ['A', 'B']);
     run(g, 2000);
-    g.restart();
+    g.restart(a); // the host, but mid-match with company: ignored
     expect(g.phase).toBe('playing');
 
     const solo = newGame();
-    solo.join('Solo');
+    const host = solo.join('Solo')!.id;
     solo.addBot();
-    solo.restart();
+    solo.restart(host);
     run(solo, MATCH.countdownMs + 100);
     expect(solo.phase).toBe('playing');
-    solo.restart();
+    solo.restart(host);
     expect(solo.phase).toBe('starting');
   });
 

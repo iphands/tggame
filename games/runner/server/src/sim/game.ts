@@ -500,6 +500,7 @@ export class Game extends Table<Player, Act> {
       phase: w.phase,
       countdownMs: this.w.phase === 'ended' ? Math.round(this.endHoldMs ?? 0) : this.countdownMs,
       autoStartMs: this.autoStartMs(),
+      hostId: this.hostId(),
       timeLeftMs: this.timeLeftMs === null ? null : Math.round(this.timeLeftMs),
       graceMs: this.graceMs(),
       winnerId: this.winnerId,

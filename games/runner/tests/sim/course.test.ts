@@ -90,8 +90,8 @@ describe('the scrolling screen', () => {
 
   it('holds still during the countdown and the results', () => {
     const g = newCustom(flatWorld());
-    g.join('Solo');
-    g.restart();
+    const solo = g.join('Solo')!.id;
+    g.restart(solo);
     run(g, MATCH.countdownMs - 100);
     expect(g.w.scrollX).toBe(0);
   });

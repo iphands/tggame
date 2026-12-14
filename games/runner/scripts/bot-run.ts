@@ -17,7 +17,7 @@ for (const [idx, level] of LEVELS.entries()) {
     g.nextLevelIndex = idx;
     const host = g.join('Host')!.id;
     for (let i = 0; i < bots; i++) g.addBot();
-    g.restart();
+    g.restart(host);
     const lost = new Map<number, number>();
     g.players.get(host)!.lives = 0; // the idle host just watches
     let ticks = 0;

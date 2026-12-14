@@ -41,7 +41,7 @@ describe('bots', () => {
         const g = newRun(level.id, seed);
         const host = g.join('Host')!.id;
         for (let i = 0; i < 4; i++) g.addBot();
-        g.restart();
+        g.restart(host);
         run(g, MATCH.countdownMs + 20);
         P(g, host).lives = 0; // the idle human gets swept up by the screen and just watches
         for (let t = 0; t < MATCH.durationMs + 2000 && g.phase === 'playing'; t += 500) {
@@ -74,7 +74,7 @@ describe('bots', () => {
     );
     const host = g.join('Host')!.id;
     const bot = g.addBot()!;
-    g.restart();
+    g.restart(host);
     run(g, MATCH.countdownMs + 20);
     P(g, host).lives = 0;
     runToEnd(g, 60_000);
@@ -95,7 +95,7 @@ describe('bots', () => {
     );
     const host = g.join('Host')!.id;
     const bot = g.addBot()!;
-    g.restart();
+    g.restart(host);
     run(g, MATCH.countdownMs + 20);
     P(g, host).lives = 0;
     runToEnd(g, 40_000);
@@ -106,9 +106,9 @@ describe('bots', () => {
 
   it('stand still once across the line', () => {
     const g = newCustom(flatWorld({ length: 1900 }));
-    g.join('Host'); // idles behind the bot, still racing
+    const host = g.join('Host')!.id; // idles behind the bot, still racing
     const bot = g.addBot()!;
-    g.restart();
+    g.restart(host);
     run(g, MATCH.countdownMs + 20);
     run(g, 6000);
     expect(bot.finishMs).toBeGreaterThan(0);
