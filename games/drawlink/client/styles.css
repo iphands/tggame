@@ -447,6 +447,93 @@
   font-family: var(--display);
 }
 
+/* ---- typing: the keyboard is up, the page shrinks to fit above it */
+
+/* The page becomes exactly the height the keyboard leaves, and the document is that page: no
+   scroll range is left for the browser to pan with, and nothing sits under the keyboard. */
+html.typing {
+  height: auto;
+  overflow: hidden;
+}
+html.typing body {
+  height: auto;
+}
+html.typing #game {
+  height: var(--vv-h, 100dvh);
+}
+html.typing #top {
+  display: none;
+}
+
+/* a compact status line: a smaller hint, a thinner fuse — the points bubble has moved down */
+.typing .status {
+  min-height: 0;
+  gap: 3px 8px;
+  grid-template: 'word' auto 'fuse' auto / minmax(0, 1fr);
+}
+.typing .word-label {
+  font-size: 0.85em;
+}
+.typing .hint {
+  font-size: min(0.9em, 80vw / (var(--n, 8) * 1.35));
+}
+.typing .hint .box {
+  height: 1.25em;
+  border-bottom-width: 2px;
+}
+.typing .prompt-word {
+  font-size: clamp(12px, min(4vw, 110vw / var(--n, 8)), 22px);
+}
+.typing .prompt-rule {
+  display: none;
+}
+.typing .fuse {
+  height: 6px;
+}
+
+/* the log and the pen tools go; the typing line stays, and the scores sit below it */
+.typing .chat-log {
+  display: none;
+}
+.typing .tools {
+  display: none;
+}
+.typing .side {
+  gap: 6px;
+  justify-content: flex-end;
+}
+.typing .chat {
+  order: 1;
+  flex: none;
+}
+.typing .people {
+  order: 2;
+}
+.typing .chat-form {
+  padding: 4px 6px;
+}
+.typing .chat-form .points {
+  font-size: 1.05em;
+  min-width: 2.2em;
+  padding: 3px 6px 1px;
+}
+.typing .person .avatar {
+  width: 22px;
+  height: 22px;
+  font-size: 13px;
+}
+
+/* portrait: the stage stops being a fixed strip and takes whatever room is left */
+@media (max-aspect-ratio: 4/5) {
+  .typing .screen.play {
+    grid-template:
+      'status' auto
+      'stage' minmax(0, 1fr)
+      'side' auto / minmax(0, 1fr);
+    gap: 6px;
+  }
+}
+
 /* ---- overlays */
 
 @media (prefers-reduced-motion: reduce) {

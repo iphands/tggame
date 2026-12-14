@@ -38,7 +38,7 @@ function lineEl(line: ChatLine, selfId: string): HTMLElement {
   return h('p', { class: `line${line.fromId === selfId ? ' mine' : ''}` }, who, ' ', line.text);
 }
 
-export function chatPanel(): { el: HTMLElement; update(): void } {
+export function chatPanel(): { el: HTMLElement; input: HTMLInputElement; form: HTMLFormElement; update(): void } {
   const log = h('div', { class: 'chat-log', role: 'log', 'aria-live': 'polite' });
   const sync = () => (submit.disabled = !sanitizeChat(input.value) || store.status !== 'connected');
   const input = textField({ class: 'chat-input', enterKeyHint: 'send', 'aria-label': 'Guess or chat' }, sync);
@@ -88,6 +88,10 @@ export function chatPanel(): { el: HTMLElement; update(): void } {
 
   return {
     el,
+    // The typing tracker (keyboard.ts) watches the input; the play screen tucks its points
+    // bubble into the form row while the keyboard is up.
+    input,
+    form,
     update() {
       const s = store.state!;
       if (epoch !== store.chatEpoch) {

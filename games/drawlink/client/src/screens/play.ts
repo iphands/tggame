@@ -5,6 +5,7 @@ import { sfx } from '../audio';
 import { chatPanel } from '../chat';
 import { h, tilt } from '@tggame/base/client/dom';
 import { toast } from '@tggame/base/client/fx';
+import { trackKeyboard } from '../keyboard';
 import { DrawPad } from '../pad';
 import { playersPanel } from '../players';
 import { amDrawing, nameOf, onCanvas, send, serverNow, store } from '../store';
@@ -109,16 +110,23 @@ export function playScreen(): Screen {
   }
   const timer = setInterval(clock, 200);
 
+  const status = h('div', { class: 'status' }, word, points, h('div', { class: 'fuse' }, fuse));
   const el = h(
     'section',
     { class: 'screen play' },
-    h('div', { class: 'status' }, word, points, h('div', { class: 'fuse' }, fuse)),
+    status,
     h('div', { class: 'pad-stage' }, pad.el),
     tools,
     h('aside', { class: 'side' }, people.el, chat.el),
   );
   pad.el.append(banner);
   syncTools();
+
+  // ---- typing mode: the keyboard up, the page shrinks to fit above it. The points bubble
+  // comes down to the typing line; the scores follow it below (styles.css).
+  const stopKeyboard = trackKeyboard(chat.input, (typing) => {
+    (typing ? chat.form : status).append(points);
+  });
 
   return {
     el,
@@ -163,6 +171,7 @@ export function playScreen(): Screen {
       clock();
     },
     destroy() {
+      stopKeyboard();
       clearInterval(timer);
       onCanvas(null);
       window.removeEventListener('keydown', keys);
