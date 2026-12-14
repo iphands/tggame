@@ -24,6 +24,29 @@ function touchScreen(): boolean {
   return window.matchMedia('(pointer: coarse)').matches;
 }
 
+/**
+ * A live readout of what the page sees, for `?kb=1`: the viewport numbers, whether typing
+ * engaged, the scroll position and the grid's column count. A phone screenshot with it on says
+ * what the layout is actually doing, which is otherwise invisible from here. Inert otherwise.
+ */
+function debugReadout(get: () => string): (() => void) | null {
+  if (!location.search.includes('kb=1')) return null;
+  const box = document.createElement('div');
+  box.style.cssText =
+    'position:fixed;left:4px;top:4px;z-index:9999;pointer-events:none;white-space:pre;' +
+    'background:rgba(0,0,0,.8);color:#7dffb0;font:11px/1.45 monospace;padding:4px 7px;border-radius:6px;';
+  document.body.appendChild(box);
+  const tick = (): void => {
+    box.textContent = get();
+  };
+  tick();
+  const id = setInterval(tick, 250);
+  return () => {
+    clearInterval(id);
+    box.remove();
+  };
+}
+
 export function trackKeyboard(input: HTMLInputElement, onToggle: (typing: boolean) => void): () => void {
   const vv = window.visualViewport;
   const root = document.documentElement;
@@ -109,8 +132,20 @@ export function trackKeyboard(input: HTMLInputElement, onToggle: (typing: boolea
   vv?.addEventListener('scroll', repel);
   window.addEventListener('scroll', repel, { passive: true });
 
+  const stopDbg = debugReadout(
+    () =>
+      [
+        `inner ${Math.round(window.innerHeight)}  vv ${vv ? Math.round(vv.height) : '-'}  top ${vv ? Math.round(vv.offsetTop) : '-'}`,
+        `scroll ${Math.round(window.scrollY)}`,
+        `vvh ${root.style.getPropertyValue('--vv-h') || '-'}  typing ${typing}`,
+        `aspect ${(window.innerWidth / window.innerHeight).toFixed(2)}  coarse ${touchScreen()}`,
+        `cols ${getComputedStyle(document.querySelector('.screen.play') ?? document.body).gridTemplateColumns}`,
+      ].join('\n'),
+  );
+
   return () => {
     disposed = true;
+    stopDbg?.();
     input.removeEventListener('focus', onFocus);
     input.removeEventListener('blur', refit);
     vv?.removeEventListener('resize', refit);
