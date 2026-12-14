@@ -5,7 +5,7 @@
  * commands that are due, the simulation) is the game's own.
  */
 import { randomBytes } from 'node:crypto';
-import { botName, freeColor, uniqueName } from '../../shared/names.js';
+import { botName, freeColor, uniqueName, HOUSE_HOST } from '../../shared/names.js';
 import { MAX_CATCH_UP_MS, TICK_MS } from '../../shared/loop.js';
 import type { Rng } from '../../shared/rng.js';
 import { sanitizeName } from '../../shared/text.js';
@@ -38,6 +38,8 @@ export type TableRules = {
   quickStartPlayers: number;
   /** …and otherwise after this long. */
   fallbackWaitMs: number;
+  /** Set, the lobby never counts itself down: the host alone starts each round (`hostId`). */
+  hostStarts?: boolean;
 };
 
 export type JoinedSeat = { id: string; name: string; color: string; token: string; resumed: boolean };
@@ -94,6 +96,16 @@ export abstract class Table<P extends TablePlayer, A> {
 
   botCount(): number {
     return this.w.players.size - this.humanCount();
+  }
+
+  /**
+   * Who starts the round: the house host (EasyE) when they are at the table, else the first human
+   * seated. Null when no human is here. Bots are never the host.
+   */
+  hostId(): string | null {
+    const humans = [...this.w.players.values()].filter((p) => !p.bot);
+    const house = humans.find((p) => p.name.toLowerCase() === HOUSE_HOST);
+    return (house ?? humans[0])?.id ?? null;
   }
 
   // ------------------------------------------------------------ roster
@@ -263,12 +275,14 @@ export abstract class Table<P extends TablePlayer, A> {
   }
 
   /**
-   * Force a fresh round right now (lobby START / restart button). Mid-match it
-   * only works when you're the only human, so nobody can wipe a shared round.
+   * Force a fresh round right now (lobby START / restart button), `by` the player who asked.
+   * Mid-match it only works when you're the only human, so nobody can wipe a shared round;
+   * with `hostStarts` only the host may start at all.
    */
-  restart(): void {
+  restart(by?: string): void {
     const humans = this.humanCount();
     if (humans === 0) return;
+    if (this.rules.hostStarts && by !== this.hostId()) return;
     if (this.w.phase === 'playing' && humans > 1) return;
     this.resetToLobby();
     this.beginCountdown();
@@ -286,6 +300,7 @@ export abstract class Table<P extends TablePlayer, A> {
   }
 
   protected tickLobby(): void {
+    if (this.rules.hostStarts) return; // the host starts this table's rounds, not the clock
     const count = this.w.players.size;
     if (count < this.rules.fallbackStartPlayers) {
       this.fallbackSince = null;
@@ -298,8 +313,9 @@ export abstract class Table<P extends TablePlayer, A> {
     if (quick || waited) this.beginCountdown();
   }
 
-  /** ms until the lobby auto-starts, or null if it isn't armed. */
+  /** ms until the lobby auto-starts, or null if it isn't armed (never, with `hostStarts`). */
   autoStartMs(): number | null {
+    if (this.rules.hostStarts) return null;
     if (this.w.phase !== 'lobby' || this.fallbackSince === null || this.humanCount() === 0) return null;
     if (this.w.players.size >= this.rules.quickStartPlayers) return 0;
     return Math.max(0, Math.round(this.rules.fallbackWaitMs - (this.w.t - this.fallbackSince)));

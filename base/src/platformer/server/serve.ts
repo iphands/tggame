@@ -25,7 +25,7 @@ export type ServedGame = {
   setInput(id: string, input: Input, stamp?: Stamp): void;
   shoot(id: string, stamp?: Stamp): void;
   drop(id: string, stamp?: Stamp): void;
-  restart(): void;
+  restart(by: string): void;
   addBot(): unknown;
   removeBot(): unknown;
   pickLevel(dir: 1 | -1): void;
@@ -110,7 +110,7 @@ export function servePlatformer<X extends { type: string } = never>(opts: ServeO
         game.drop(id, stampOf(m));
         break;
       case 'restart':
-        game.restart();
+        game.restart(id); // the game decides who may start (a host-starts table: only the host)
         break;
       case 'addBot':
         game.addBot();
