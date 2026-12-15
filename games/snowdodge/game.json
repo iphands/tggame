@@ -1,0 +1,15 @@
+{
+  "title": "Snow Dodge",
+  "tagline": "Snowball dodgeball. Lob it, dodge the shadow, catch one to free a teammate.",
+  "port": 8100,
+  "players": "1–16 players, two teams, bots welcome",
+  "accent": "#5ab4ff",
+  "order": 11,
+  "phases": {
+    "lobby": "Lobby open",
+    "countdown": "Packing snow",
+    "play": "Snowballs flying",
+    "roundover": "Round over",
+    "finale": "Winners"
+  }
+}

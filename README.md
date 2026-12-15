@@ -17,7 +17,7 @@ multiplayer game a spare screen can watch instead of play: **Just watch** on the
 Docker or podman · only port 8081 leaves the container · `PORT=… ./run` to change it.
 
 Last Survivor Arena · Last Survivor Run · Doodle Telephone · Drawlink · Spoons · Slurp ·
-Lightbikes · Hilder Beast · Draw by Number · Shove
+Lightbikes · Hilder Beast · Draw by Number · Shove · Snow Dodge
 
 ---
 
@@ -34,6 +34,7 @@ Lightbikes · Hilder Beast · Draw by Number · Shove
 | `games/hilderbeast` | Hilder Beast | 2–24 | 8097 |
 | `games/drawbynum` | Draw by Number | 1 | 8098 |
 | `games/sumo` | Shove | 2–8 | 8099 |
+| `games/snowdodge` | Snow Dodge | 1–16, two teams | 8100 |
 
 `games/` holds the games; `base/` holds the code they share: server and client plumbing, netcode
 helpers, drawing, the platformer core, styles and test kits; see `base/README.md`. The repo is one
@@ -101,7 +102,7 @@ command stamps and prediction helpers, plus a pretend line with lag, jitter and 
 lost TCP packets. `?net=1` shows ping, jitter and traffic.
 
 Every multiplayer game has `scripts/smoke.mjs`, which plays it over real sockets. Lightbikes,
-Hilder Beast and Shove also have `scripts/lagcheck.mjs`, which plays the real page in headless
+Hilder Beast, Shove and Snow Dodge also have `scripts/lagcheck.mjs`, which plays the real page in headless
 Chrome on the pretend line. Private test servers belong on `PORT=18xxx`;
 `./scripts/kill-test-leftovers.sh` clears those, the test drivers and lagcheck's headless Chrome
 (`-n` lists first).
