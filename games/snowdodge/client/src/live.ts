@@ -45,6 +45,8 @@ export const live = {
   resend: false,
   /** Who we are, so our own throws are known when the server tells of them. */
   selfId: '',
+  /** What our own screen saw, over the whole visit (for the net graph and the lag run). */
+  tally: { caught: 0, missedCatch: 0, hitsOnUs: 0, thrown: 0 },
 };
 
 /** Our own body, carried ahead of the snapshots (`predict.ts`). */

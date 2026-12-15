@@ -3,16 +3,18 @@
  * from under a ball coming down on it (or now and then stand and catch it), pack a snowball,
  * wind up, and lob it where an enemy is going. Bots use the same commands a player sends.
  */
-import { BODY_R, CATCH_MS, COURT_W, DIVE_MS, HIT_R, RANGE, TICK_MS } from '../../shared/src/constants.js';
-import { BOT_CATCH_CHANCE } from '../../shared/src/constants.js';
+import { BODY_R, BOT_CATCH_CHANCE, BOT_REACT_MS, CATCH_MS, COURT_W, DIVE_MS, HIT_R, RANGE, TICK_MS } from '../../shared/src/constants.js';
 import { aimThrow, boxOf, chargeOf, type Cmd } from '../../shared/src/sim.js';
 import type { Ball, Body, World } from './world.js';
 
 /** What a bot remembers from one think to the next. */
 export type Mind = {
-  /** The ball it has decided to catch (0: none), and the ones it has decided not to. */
+  /** The ball it has decided to catch (0: none), how long before it lands it puts its arms out, and the ones it has decided not to. */
   catching: number;
+  catchLeadMs: number;
   dodged: Set<number>;
+  /** When it notices each ball in the air (a tick): a bot is no quicker than a player a trip away. */
+  seen: Map<number, number>;
   /** When it lets the throw go, and at whom. */
   throwAt: number;
   target: string;
@@ -27,7 +29,7 @@ export type Mind = {
   sy: number;
 };
 
-export const newMind = (): Mind => ({ catching: 0, dodged: new Set(), throwAt: 0, target: '', wx: 0, wy: 0, wanderUntil: 0, idleUntil: 0, sx: NaN, sy: NaN });
+export const newMind = (): Mind => ({ catching: 0, catchLeadMs: 0, dodged: new Set(), seen: new Map(), throwAt: 0, target: '', wx: 0, wy: 0, wanderUntil: 0, idleUntil: 0, sx: NaN, sy: NaN });
 
 /** A ball this much further out than a hit still makes a bot step aside. */
 const WARY = 26;
@@ -43,17 +45,25 @@ export function botThink(world: World, b: Body, mind: Mind, rng: () => number, l
   };
 
   // ---- a ball coming down on it
-  const threat = b.jailed ? null : nearestThreat(world, b, tick);
+  notice(world, mind, rng, tick);
+  const threat = b.jailed ? null : nearestThreat(world, b, mind, tick);
   if (threat && live) {
     const left = (threat.t1 - tick) * TICK_MS;
     if (mind.catching !== threat.id && !mind.dodged.has(threat.id)) {
-      if (b.catchWaitMs <= 0 && rng() < (b.ball ? BOT_CATCH_CHANCE / 2 : BOT_CATCH_CHANCE)) mind.catching = threat.id;
-      else mind.dodged.add(threat.id);
+      if (b.catchWaitMs <= 0 && rng() < (b.ball ? BOT_CATCH_CHANCE / 2 : BOT_CATCH_CHANCE)) {
+        mind.catching = threat.id;
+        // its timing is a guess: too early and its arms are down again before the ball arrives
+        mind.catchLeadMs = 40 + rng() * (CATCH_MS + 140);
+      } else mind.dodged.add(threat.id);
     }
     if (mind.catching === threat.id) {
-      stick(0, 0);
-      // a catch is live for CATCH_MS from the press: press so the landing falls inside it
-      if (left <= CATCH_MS * 0.7 && b.catchMs <= 0) out.push({ k: 'catch' });
+      // get right under it, then arms out
+      const dx = threat.x1 - b.x;
+      const dy = threat.y1 - b.y;
+      const d = Math.hypot(dx, dy);
+      if (d > 8 && b.catchMs <= 0) stick(Math.round((dx / d) * 100) / 100, Math.round((dy / d) * 100) / 100);
+      else stick(0, 0);
+      if (left <= mind.catchLeadMs && b.catchMs <= 0 && b.catchWaitMs <= 0) out.push({ k: 'catch' });
       return out;
     }
     let dx = b.x - threat.x1;
@@ -112,11 +122,23 @@ export function botThink(world: World, b: Body, mind: Mind, rng: () => number, l
   return out;
 }
 
-/** The enemy ball coming down nearest (in time) on or near this body, if any. */
-function nearestThreat(world: World, b: Body, tick: number): Ball | null {
+/** Note each new ball in the air, for a moment from now; forget the ones that have come down. */
+function notice(world: World, mind: Mind, rng: () => number, tick: number): void {
+  for (const ball of world.balls) {
+    if (!mind.seen.has(ball.id)) mind.seen.set(ball.id, tick + Math.round((BOT_REACT_MS[0] + rng() * (BOT_REACT_MS[1] - BOT_REACT_MS[0])) / TICK_MS));
+  }
+  if (mind.seen.size > world.balls.length + 8) {
+    const up = new Set(world.balls.map((o) => o.id));
+    for (const id of mind.seen.keys()) if (!up.has(id)) mind.seen.delete(id);
+    for (const id of mind.dodged) if (!up.has(id)) mind.dodged.delete(id);
+  }
+}
+
+/** The enemy ball it has noticed coming down nearest (in time) on or near it, if any. */
+function nearestThreat(world: World, b: Body, mind: Mind, tick: number): Ball | null {
   let best: Ball | null = null;
   for (const ball of world.balls) {
-    if (ball.team === b.team || ball.t1 < tick) continue;
+    if (ball.team === b.team || ball.t1 < tick || (mind.seen.get(ball.id) ?? Infinity) > tick) continue;
     // where the body will be if it keeps going, for the ticks left
     const left = (ball.t1 - tick) * (TICK_MS / 1000);
     const px = b.x + b.vx * Math.min(left, 0.25);

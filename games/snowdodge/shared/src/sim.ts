@@ -11,6 +11,7 @@ import {
   ARC_PER_UNIT,
   BODY_R,
   CATCH_MS,
+  CATCH_R,
   CATCH_WAIT_MS,
   CHARGE_MS,
   COURT_W,
@@ -20,6 +21,7 @@ import {
   HALF_L,
   HIT_R,
   JAIL_D,
+  JAIL_SCOOP_MS,
   MIN_THROW,
   RANGE,
   SCOOP_MS,
@@ -169,6 +171,8 @@ export function ballAt(f: Flight, t: number): { x: number; y: number; h: number;
 
 /** Does a ball coming down at (x1, y1) land on a body at (x, y)? */
 export const landsOn = (x1: number, y1: number, x: number, y: number): boolean => Math.hypot(x - x1, y - y1) <= HIT_R + BODY_R;
+/** Could a body at (x, y) catch it, close enough to its middle? */
+export const catchable = (x1: number, y1: number, x: number, y: number): boolean => Math.hypot(x - x1, y - y1) <= CATCH_R;
 
 /** What a command did: its `DID_…` bits, and the throw it made. */
 export type Applied = { did: number; thr: Throw | null };
@@ -273,7 +277,7 @@ export function stepMover(b: Mover, half: number): number {
   // a snowball is packed by standing still with empty hands
   if (!b.ball && b.diveMs <= 0 && b.catchMs <= 0 && b.ix === 0 && b.iy === 0 && sp < SCOOP_STILL) {
     b.scoopMs += TICK_MS;
-    if (b.scoopMs >= SCOOP_MS) {
+    if (b.scoopMs >= (b.jailed ? JAIL_SCOOP_MS : SCOOP_MS)) {
       b.ball = true;
       b.scoopMs = 0;
       did |= DID_SCOOP;

@@ -10,6 +10,7 @@ import {
   HALF_L,
   HIT_R,
   JAIL_D,
+  JAIL_SCOOP_MS,
   MIN_HALF,
   RANGE,
   SCOOP_MS,
@@ -127,6 +128,16 @@ describe('a body', () => {
     applyCmd(c, { k: 'in', x: 0, y: 0 }, true);
     run(c, 100);
     expect(c.ball).toBe(false);
+  });
+
+  it('packs slower in jail, where the snow is trodden flat', () => {
+    const b = newMover(0, 0, 0);
+    b.jailed = true;
+    placeIn(b, HALF_L);
+    run(b, SCOOP_MS + 50);
+    expect(b.ball).toBe(false);
+    run(b, JAIL_SCOOP_MS - SCOOP_MS);
+    expect(b.ball).toBe(true);
   });
 
   it('winds up while holding a ball, slower on its feet, and charges up to full', () => {

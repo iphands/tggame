@@ -1,6 +1,7 @@
 // The lag run for Snow Dodge: plays one side of a snowball fight among bots in a headless Chrome
-// on a pretend slow line, and fails when the kid was put back more than six times a minute, or
-// when a catch made in time on this screen was judged a hit by the server. Usage, and what to
+// on a pretend slow line, and fails when the kid was put back more than six times a minute (with
+// stalls: by more than a body's width), or when a catch made in time on this screen was judged a
+// hit by the server. Usage, and what to
 // start first: see base/scripts/lagcheck.mjs.
 //
 //   node scripts/lagcheck.mjs 'http://localhost:18100/?lag=125&jitter=20' [seconds] [bots]
@@ -61,9 +62,17 @@ await lagcheck({
   defaultAddress: 'http://localhost:18100/?lag=125&jitter=20',
   look: LOOK,
   again: /rematch|again|another/i,
-  verdict: (seen, totals) => {
+  // On a steady line the kid should never be put right at all. A stall holds a change of the stick
+  // back by up to its length, and that is put right when it lands, eased: there only the ones the
+  // eye catches count (more than a body's width), and a cut is never all right (Hilder Beast's
+  // rule). On any line, a catch made in time here must be a catch on the server.
+  verdict: (seen, t) => {
     const missed = seen.net?.missedCatch ?? 0;
     if (missed > 0) return { ok: false, why: `${missed} catch(es) made in time here were judged hits` };
-    return { ok: totals.perMinute <= totals.maxPerMin, why: `put right ${totals.perMinute} times a minute (limit ${totals.maxPerMin})` };
+    const stalls = /[?&]stall=/.test(t.address);
+    const n = stalls ? seen.net.big : seen.net.put ?? seen.put;
+    const perMin = n / Math.max(1 / 60, t.ridingSeconds / 60);
+    const ok = perMin <= t.maxPerMin && (!stalls || seen.net.cuts === 0);
+    return { ok, why: `${stalls ? 'put right by more than a body' : 'put right'} ${perMin.toFixed(1)} times a minute (limit ${t.maxPerMin}), cut ${seen.net.cuts} times` };
   },
 });

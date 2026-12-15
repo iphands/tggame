@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CATCH_MS, HALF_L, HOLD_CAP_MS, TICK_MS } from '../shared/src/constants';
+import { CATCH_MS, CATCH_R, HALF_L, HOLD_CAP_MS, TICK_MS } from '../shared/src/constants';
 import type { Fx } from '../shared/src/types';
 import { court, place, steps } from './helpers';
 
@@ -79,6 +79,18 @@ describe('a landing', () => {
     expect(a.jailed).toBe(true);
     expect(stats.get('b')!.catches).toBe(1);
     expect(kinds(w.fx, 'c')).toEqual([['c', 1, 'b', 'a', '']]);
+  });
+
+  it('on the edge of its splash is a hit even with arms out: a catch needs it right on you', () => {
+    const { w, tick } = court();
+    const a = place(w, 'a', -300, 0);
+    const b = place(w, 'b', 300, CATCH_R + 12);
+    const t1 = lob(w, tick, 'a', { x: 300, y: 0 });
+    steps(w, tick, (t1 - tick.n) * TICK_MS - CATCH_MS / 2);
+    w.command('b', { k: 'catch' }, tick.n, true);
+    steps(w, tick, CATCH_MS);
+    expect(b.jailed).toBe(true);
+    expect(a.jailed).toBe(false);
   });
 
   it('caught frees the catcher\'s teammate who has been in jail longest', () => {

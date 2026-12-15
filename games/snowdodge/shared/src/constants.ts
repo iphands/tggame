@@ -55,8 +55,9 @@ export const WIND_SLOW = 0.55;
 /** Holding the wind-up this long gives a throw its full charge. */
 export const CHARGE_MS = 700;
 
-/** Standing still with empty hands this long packs a snowball. */
+/** Standing still with empty hands this long packs a snowball; in jail, where the snow is trodden flat, this long. */
 export const SCOOP_MS = 420;
+export const JAIL_SCOOP_MS = 900;
 /** Slower than this counts as standing still, for scooping. */
 export const SCOOP_STILL = 40;
 
@@ -65,8 +66,8 @@ export const DIVE_SPEED = 1000;
 export const DIVE_MS = 200;
 export const DIVE_WAIT_MS = 2200;
 
-/** A catch: feet planted and arms out for this long; a ball landing on you meanwhile is caught. */
-export const CATCH_MS = 300;
+/** A catch: feet planted and arms out for this long; a ball coming down right on you meanwhile is caught. */
+export const CATCH_MS = 240;
 /** After a catch attempt, this long before the next (counted from the press). */
 export const CATCH_WAIT_MS = 1000;
 
@@ -74,16 +75,21 @@ export const CATCH_WAIT_MS = 1000;
 
 /** A ball lands on whoever is this close to where it comes down (plus their own radius). */
 export const HIT_R = 32;
+/**
+ * To catch one it has to come down this close to your middle: a ball on the edge of the splash
+ * still hits a kid with their arms out.
+ */
+export const CATCH_R = 30;
 /** No throw goes further than this. */
 export const RANGE = 1150;
 /** No throw goes shorter than this (a throw at your own feet lands just ahead of them). */
 export const MIN_THROW = 60;
 /** How long a lob is in the air: a base, plus this much per unit of distance… */
-export const FLIGHT_BASE_MS = 520;
-export const FLIGHT_PER_UNIT_MS = 0.48;
+export const FLIGHT_BASE_MS = 650;
+export const FLIGHT_PER_UNIT_MS = 0.55;
 /** …cut by up to this share by a full charge, and never shorter than `FLIGHT_MIN_MS`. */
-export const CHARGE_CUT = 0.38;
-export const FLIGHT_MIN_MS = 480;
+export const CHARGE_CUT = 0.3;
+export const FLIGHT_MIN_MS = 600;
 /** How high an uncharged lob goes at the top of its arc, per unit of distance (a charged one is flatter). */
 export const ARC_PER_UNIT = 0.32;
 export const ARC_FLAT = 0.6;
@@ -121,7 +127,9 @@ export const DEFAULT_ROUNDS = 3;
 
 export const BOT_THINK_MS = 100;
 /** How likely a bot is to try a catch instead of getting out of the way, when it could. */
-export const BOT_CATCH_CHANCE = 0.3;
+export const BOT_CATCH_CHANCE = 0.1;
+/** How long a bot takes to notice a ball in the air: about what a player a trip away loses to the line, plus a blink. */
+export const BOT_REACT_MS = [180, 420] as const;
 
 // ---- looks
 

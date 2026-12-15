@@ -7,6 +7,7 @@ import { CATCH_MS, HOLD_CAP_MS, TICK_MS, halfAt } from '../../shared/src/constan
 import {
   F_AWAY,
   applyCmd,
+  catchable,
   landsOn,
   moverFlags,
   newMover,
@@ -43,7 +44,7 @@ type Held = {
   victim: string;
   /** The tick it is settled on at the latest. */
   until: number;
-  /** They could have caught it, had they pressed in time. */
+  /** They could have caught it, had they pressed in time: it came down right on them, and nothing stopped their arms. */
   couldCatch: boolean;
 };
 
@@ -159,9 +160,10 @@ export class World {
       this.fx.push(['l', ball.id]);
       return;
     }
-    if (victim.catchMs > 0) return this.caught(ball, victim, tick);
+    const close = catchable(ball.x1, ball.y1, victim.x, victim.y);
+    if (victim.catchMs > 0 && close) return this.caught(ball, victim, tick);
     if (this.heard(victim.id) <= ball.t1) {
-      this.held.push({ ball, victim: victim.id, until: tick + HOLD_CAP_TICKS, couldCatch: victim.diveMs <= 0 && victim.catchWaitMs <= 0 });
+      this.held.push({ ball, victim: victim.id, until: tick + HOLD_CAP_TICKS, couldCatch: close && victim.diveMs <= 0 && victim.catchWaitMs <= 0 });
       return;
     }
     this.hit(ball, victim, tick);

@@ -21,7 +21,7 @@ import { createFpsLine } from '@tggame/base/client/fps';
 import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
 import { guardDrawing, noGlScreen } from '@tggame/base/client/gl/guard';
 import { createTrace } from '@tggame/base/client/trace';
-import { BODY_R, CATCH_WAIT_MS, CHARGE_MS, COURT_W, DIVE_WAIT_MS, HALF_L, HEARTBEAT_MS, JAIL_D, RANGE, SCOOP_MS, TEAMS, TICK_MS, halfAt, sideOf } from '../../../shared/src/constants';
+import { BODY_R, CATCH_R, CATCH_WAIT_MS, CHARGE_MS, COURT_W, DIVE_WAIT_MS, HALF_L, HEARTBEAT_MS, JAIL_D, JAIL_SCOOP_MS, RANGE, SCOOP_MS, TEAMS, TICK_MS, halfAt, sideOf } from '../../../shared/src/constants';
 import { DID_CATCH, DID_DIVE, DID_SCOOP, DID_THROW, F_AWAY, F_BALL, F_CATCH, F_DIVE, F_JAIL, F_SCOOP, F_TEAM1, F_WIND, ballAt, type Cmd } from '../../../shared/src/sim';
 import type { Fx } from '../../../shared/src/types';
 import { PAPER, SUN, type Pose } from '../art';
@@ -91,7 +91,7 @@ export function playScreen(): Screen {
   const floats: Float[] = [];
   /** Balls that came down on us while our arms were out: was the catch the server's too? (for the lag run) */
   const expectCatch = new Set<number>();
-  const tally = { caught: 0, missedCatch: 0, hitsOnUs: 0, thrown: 0 };
+  const tally = live.tally;
   const sent = { x: 0, y: 0, at: 0 };
   const sentAt: number[] = [];
   let raf = 0;
@@ -330,7 +330,7 @@ export function playScreen(): Screen {
       const f = turn(own.fx, own.fy, rot);
       kids.push({
         x: p.x, y: p.y, fx: f.x, fy: f.y, pose: poseOf(own.flags), charge: own.windMs > 0 ? own.windMs / CHARGE_MS : 0, team: own.team, hat: colorOf(me), self: true, name: '',
-        jailed: own.jailed, flash: flashOf(me), scoop: own.scoopMs / SCOOP_MS, away: false,
+        jailed: own.jailed, flash: flashOf(me), scoop: own.scoopMs / (own.jailed ? JAIL_SCOOP_MS : SCOOP_MS), away: false,
       });
     }
 
@@ -345,7 +345,7 @@ export function playScreen(): Screen {
         const near = own ? Math.hypot(own.x - b.x1, own.y - b.y1) < 200 : false;
         sfx.splat(near);
         // a ball coming down on us while our arms are out: the server should say it was caught
-        if (own && !own.jailed && b.team !== own.team && own.flags & F_CATCH && Math.hypot(own.x - b.x1, own.y - b.y1) <= 62 && b.end?.kind !== 'c') expectCatch.add(b.id);
+        if (own && !own.jailed && b.team !== own.team && own.flags & F_CATCH && Math.hypot(own.x - b.x1, own.y - b.y1) <= CATCH_R && b.end?.kind !== 'c') expectCatch.add(b.id);
         continue;
       }
       if (t < b.t0) continue;
@@ -537,6 +537,9 @@ export function playScreen(): Screen {
         },
         get worst() {
           return pred.net.worst;
+        },
+        get big() {
+          return pred.net.big;
         },
         get cuts() {
           return pred.net.cuts;
