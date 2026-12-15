@@ -6,9 +6,7 @@ import {
   BOT_THINK_MS,
   COUNTDOWN_MS,
   DEFAULT_ROUNDS,
-  HOLD_CAP_MS,
   LAST_BEAT_MS,
-  LATE_MEMORY_MS,
   MAX_PLAYERS,
   MAX_ROUND_MS,
   MIN_PLAYERS,
@@ -30,8 +28,6 @@ import { World, type Body } from './world.js';
 
 /** Players plus spectators a server will hold on to. */
 const MAX_PEOPLE = 32;
-const HOLD_CAP_TICKS = Math.round(HOLD_CAP_MS / TICK_MS);
-const LATE_MEMORY_TICKS = Math.round(LATE_MEMORY_MS / TICK_MS);
 
 type Player = Seated;
 type Team = 0 | 1;
@@ -61,8 +57,10 @@ export class Game extends Roster<Player> {
   settings: Settings = { rounds: DEFAULT_ROUNDS };
 
   private acc = 0;
-  /** Left of the countdown, or of the pause between rounds. */
+  /** Left of the pause between rounds. */
   private phaseLeftMs = 0;
+  /** Ticks left of the count into the round: whole ticks, so a screen counts the very same ones. */
+  private countLeft = 0;
   private botThinkMs = 0;
   /** Left of the beat after a side's last body was jailed. */
   private beatMs = LAST_BEAT_MS;
@@ -70,8 +68,8 @@ export class Game extends Roster<Player> {
   private champion: -1 | Team = -1;
   /** Each human's stamped commands, waiting for the ticks they name. */
   private readonly lines = new Map<string, Line<Cmd>>();
-  /** How many ticks late each human's commands have lately arrived, and until when that counts. */
-  private readonly late = new Map<string, { by: number; until: number }>();
+  /** The newest tick each human's commands have been stamped for, of those that have arrived. */
+  private readonly heard = new Map<string, number>();
   /** Screens that have just (re)joined: their next snapshot says every ball in the air. */
   private readonly fresh = new Set<string>();
   private readonly minds = new Map<string, Mind>();
@@ -93,7 +91,7 @@ export class Game extends Roster<Player> {
     if (back) {
       // a new page counts its commands from one again, and lets go of the stick
       this.lines.delete(back.id);
-      this.late.delete(back.id);
+      this.heard.delete(back.id);
       this.fresh.add(back.id);
       const b = this.world?.body(back.id);
       if (b) b.ix = b.iy = 0;
@@ -223,24 +221,17 @@ export class Game extends Roster<Player> {
     if (!stamp) return world.command(id, cmd, this.tick, live);
     let line = this.lines.get(id);
     if (!line) this.lines.set(id, (line = newLine()));
-    const slack = stamp.tick - (this.tick + 1);
-    if (slack < 0) {
-      // late: landings on this player wait for them a while, by as much as they were late
-      const was = this.late.get(id);
-      const by = Math.max(-slack, was && was.until >= this.tick ? was.by : 0);
-      this.late.set(id, { by, until: this.tick + LATE_MEMORY_TICKS });
-      if (cmd.k === 'catch' && live) world.lateCatch(id, stamp.tick, this.tick);
-    }
+    // a catch that comes late, for a landing held for it: it is judged as their screen had it
+    if (stamp.tick <= this.tick && cmd.k === 'catch' && live) world.lateCatch(id, stamp.tick, this.tick);
+    this.heard.set(id, Math.max(this.heard.get(id) ?? 0, stamp.tick));
     enqueue(line, this.tick, stamp, cmd);
   }
 
-  /** How many ticks a landing on this player waits for their commands to come in. */
-  private holdTicks(id: string): number {
-    const l = this.late.get(id);
-    if (!l || l.until < this.tick) return 0;
+  /** The newest tick a player's commands have been stamped for: Infinity for anyone not steering from afar (`World.heard`). */
+  private heardUpTo(id: string): number {
     const p = this.players.get(id);
-    if (!p || p.bot || !p.connected) return 0;
-    return Math.min(HOLD_CAP_TICKS, l.by + 2);
+    if (!p || p.bot || !p.connected) return Infinity;
+    return this.heard.get(id) ?? Infinity;
   }
 
   /** Do the stamped commands that are due. */
@@ -264,8 +255,7 @@ export class Game extends Roster<Player> {
       this.applyDue(world, false);
       this.autopilot(world, false);
       world.step(this.tick, false);
-      this.phaseLeftMs -= TICK_MS;
-      if (this.phaseLeftMs <= 0) this.phase = 'play';
+      if (--this.countLeft <= 0) this.phase = 'play';
     } else if (this.phase === 'play' && world) {
       this.applyDue(world, true);
       this.autopilot(world, true);
@@ -321,11 +311,11 @@ export class Game extends Roster<Player> {
       this.stats,
       () => ++this.ballSeq,
     );
-    this.world.holdFor = (id) => this.holdTicks(id);
+    this.world.heard = (id) => this.heardUpTo(id);
     for (const line of this.lines.values()) line.queue.length = 0;
     this.minds.clear();
     this.phase = 'countdown';
-    this.phaseLeftMs = COUNTDOWN_MS;
+    this.countLeft = Math.round(COUNTDOWN_MS / TICK_MS);
     this.botThinkMs = 0;
     this.beatMs = LAST_BEAT_MS;
   }
@@ -353,7 +343,7 @@ export class Game extends Roster<Player> {
     if (!p) return;
     this.players.delete(id);
     this.lines.delete(id);
-    this.late.delete(id);
+    this.heard.delete(id);
     this.fresh.delete(id);
     this.minds.delete(id);
     if (p.spectator || this.phase === 'lobby' || this.phase === 'finale') {
@@ -381,7 +371,7 @@ export class Game extends Roster<Player> {
     this.champion = -1;
     this.teams.clear();
     this.lines.clear();
-    this.late.clear();
+    this.heard.clear();
     this.minds.clear();
     this.settleLobby();
   }
@@ -449,7 +439,7 @@ export class Game extends Roster<Player> {
       type: 'snap',
       simTimeMs: Math.round(this.simTimeMs),
       k: this.tick,
-      cd: this.phase === 'countdown' ? Math.max(0, Math.round(this.phaseLeftMs)) : 0,
+      cd: this.phase === 'countdown' ? Math.round(this.countLeft * TICK_MS) : 0,
       rt: world.steps,
       bodies: frame.bodies,
       me: me ? this.selfFor(me) : null,

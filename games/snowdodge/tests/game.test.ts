@@ -16,6 +16,17 @@ const sizes = (g: Game): [number, number] => {
 function jailAll(g: Game, team: number): void {
   for (const b of g.world!.bodies) if (b.team === team) b.jailed = true;
 }
+/** Keep `team` in jail (a bot in there could free itself) until the round is called. */
+function loseRound(g: Game, team: number): void {
+  runUntil(
+    g,
+    () => {
+      jailAll(g, team);
+      return g.phase === 'roundover';
+    },
+    5_000,
+  );
+}
 
 describe('teams', () => {
   it('one human alone gets a bot on the other side', () => {
@@ -57,8 +68,8 @@ describe('teams', () => {
     const { g, ids } = started(2);
     const late = join(g, 'Late');
     expect(g.players.get(late.id)!.spectator).toBe(true);
-    jailAll(g, 1);
-    run(g, LAST_BEAT_MS + ROUND_END_MS + 2 * TICK_MS);
+    loseRound(g, 1);
+    run(g, ROUND_END_MS + 2 * TICK_MS);
     expect(g.phase).toBe('countdown');
     expect(g.roundNo).toBe(2);
     expect(g.world!.body(late.id)).toBeDefined();
@@ -72,8 +83,8 @@ describe('teams', () => {
     g.start(ids[0]);
     run(g, COUNTDOWN_MS + TICK_MS);
     const late = join(g, 'Late');
-    jailAll(g, 1);
-    run(g, LAST_BEAT_MS + ROUND_END_MS + 2 * TICK_MS);
+    loseRound(g, 1);
+    run(g, ROUND_END_MS + 2 * TICK_MS);
     expect(g.world!.body(late.id)).toBeDefined();
     expect(sizes(g)).toEqual([MAX_PLAYERS / 2, MAX_PLAYERS / 2]);
   });
@@ -96,8 +107,7 @@ describe('rounds and the match', () => {
     g.start(ids[0]);
     for (let r = 0; r < 2; r++) {
       runUntil(g, () => g.phase === 'play', 10_000);
-      jailAll(g, 0);
-      runUntil(g, () => g.phase === 'roundover', 5_000);
+      loseRound(g, 0);
     }
     run(g, ROUND_END_MS + TICK_MS);
     expect(g.phase).toBe('finale');
@@ -158,15 +168,31 @@ describe('commands', () => {
     expect(ball.seq).toBe(7);
   });
 
-  it('late commands make landings on that player wait, never longer than the cap', () => {
+  it('a landing on a player waits until their commands up to its tick are in', () => {
     const { g, ids } = started(2);
     const w = g.world!;
-    // a command that arrives 9 ticks late
-    g.command(ids[1], { k: 'in', x: 0, y: 0 }, { seq: 1, tick: g.tick - 8 });
-    expect(w.holdFor(ids[1])).toBe(11);
-    g.command(ids[1], { k: 'in', x: 0, y: 0 }, { seq: 2, tick: g.tick - 100 });
-    expect(w.holdFor(ids[1])).toBe(18);
-    expect(w.holdFor(ids[0])).toBe(0);
+    const [me, foe] = [w.body(ids[1])!, w.body(ids[0])!];
+    me.x = 300;
+    me.y = 0;
+    foe.ball = true;
+    g.command(ids[1], { k: 'in', x: 0, y: 0 }, { seq: 1, tick: g.tick + 2 });
+    g.command(ids[0], { k: 'throw', x: 300, y: 0 });
+    const ball = w.balls[0];
+    runUntil(g, () => g.tick >= ball.t1 + 3, 5000);
+    expect(me.jailed).toBe(false);
+    expect(w.heard(ids[0])).toBe(Infinity); // the thrower sent nothing stamped
+    // their next word is for a tick past the landing: nothing more can change it
+    g.command(ids[1], { k: 'in', x: 0, y: 0 }, { seq: 2, tick: g.tick + 2 });
+    run(g, TICK_MS);
+    expect(me.jailed).toBe(true);
+  });
+
+  it('nobody is waited for when they are a bot, or dropped off', () => {
+    const { g, ids } = started(2);
+    g.command(ids[1], { k: 'in', x: 0, y: 0 }, { seq: 1, tick: g.tick + 2 });
+    expect(g.world!.heard(ids[1])).toBe(g.tick + 2);
+    g.drop(ids[1]);
+    expect(g.world!.heard(ids[1])).toBe(Infinity);
   });
 
   it('a late catch, stamped in time for a landing held for it, is a catch', () => {
@@ -177,8 +203,8 @@ describe('commands', () => {
     me.y = 0;
     me.ix = me.iy = 0;
     foe.ball = true;
-    // the player's line has been late lately
-    g.command(ids[1], { k: 'in', x: 0, y: 0 }, { seq: 1, tick: g.tick - 6 });
+    // the player has been heard from up to here, and no further
+    g.command(ids[1], { k: 'in', x: 0, y: 0 }, { seq: 1, tick: g.tick + 2 });
     g.command(ids[0], { k: 'throw', x: 300, y: 0 });
     const ball = w.balls[0];
     runUntil(g, () => g.tick >= ball.t1 + 3, 5000);

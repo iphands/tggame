@@ -1,0 +1,409 @@
+/* Snow Dodge: a snowy court at dusk, on the same paper and ink as the other games. */
+@import '@tggame/base/css/party.css';
+@import '@tggame/base/css/party-ranking.css';
+@import '@tggame/base/css/party-paper.css';
+@import '@tggame/base/css/party-canvas.css';
+
+:root {
+  --desk: #1d3b6e;
+  --desk-deep: #0f2244;
+  --paper: #fff6e8;
+  --ink: #1f2440;
+  --muted: #6b6f8d;
+  --sun: #ffd23f;
+  --coral: #ff5d73;
+  --mint: #3ddc97;
+  --accent: #5ab4ff;
+  --frost: #3d8bff;
+  --ember: #ff6a3d;
+  --line: 3px solid var(--ink);
+  --shadow: 5px 6px 0 rgba(6, 14, 34, 0.45);
+  --hand: 'Patrick Hand', 'Comic Sans MS', 'Segoe Print', 'Bradley Hand', cursive;
+  --display: 'Chewy', 'Patrick Hand', 'Comic Sans MS', cursive;
+  /* slightly uneven corners read as hand-cut */
+  --wobble: 20px 14px 22px 13px / 13px 22px 14px 20px;
+  --dots: radial-gradient(rgba(31, 36, 64, 0.14) 1.3px, transparent 1.5px);
+}
+
+body {
+  font-family: var(--hand);
+  font-size: 20px;
+  line-height: 1.25;
+  color: var(--ink);
+  background-color: var(--desk);
+  /* snowflakes drifting over the desk */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' fill='none' stroke='%23ffffff' stroke-opacity='.12' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M52 30v44M33 41l38 22M33 63l38-22'/%3E%3Cpath d='M160 120v28M148 127l24 14M148 141l24-14'/%3E%3Ccircle cx='160' cy='40' r='5'/%3E%3Ccircle cx='60' cy='170' r='4'/%3E%3Ccircle cx='110' cy='96' r='3'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 50% 0%, #3a64a8 0%, var(--desk) 55%, var(--desk-deep) 100%);
+  background-attachment: fixed;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.tagline {
+  text-align: center;
+  font-size: 1.5em;
+  color: var(--paper);
+  transform: rotate(-1deg);
+}
+.fineprint {
+  color: #cfe0f7;
+  font-size: 0.95em;
+  text-align: center;
+}
+.note {
+  background: var(--c, var(--sun));
+  border: var(--line);
+  box-shadow: 3px 4px 0 rgba(6, 14, 34, 0.38);
+  rotate: var(--tilt, 0deg);
+}
+.pencil-spin {
+  font-size: 3em;
+  animation: bob 0.9s ease-in-out infinite;
+}
+#top {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  color: var(--paper);
+  background: rgba(8, 20, 46, 0.6);
+  border-bottom: 2px solid rgba(4, 10, 28, 0.5);
+}
+
+/* ---- lobby: the host's picker */
+
+.setting {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.setting > span {
+  color: var(--muted);
+  font-size: 0.85em;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+/* ---- join */
+
+.demo {
+  height: 96px;
+}
+.demo canvas {
+  width: 320px;
+  height: 96px;
+}
+
+/* ---- play: the canvas fills the screen and the HUD floats over it */
+
+.screen.play {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  animation: none;
+  touch-action: none;
+  cursor: crosshair;
+}
+.hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: var(--ink);
+}
+/* the score across the top: Frost, the round, Ember */
+.score {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  font-family: var(--display);
+  font-size: 1.15em;
+  line-height: 1.4;
+  color: var(--paper);
+  background: rgba(8, 20, 46, 0.65);
+  border-radius: 99px;
+  white-space: nowrap;
+}
+.score .team {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--c);
+  -webkit-text-stroke: 0.5px var(--ink);
+}
+.score .team b {
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  color: var(--sun);
+}
+.score .round {
+  font-size: 0.8em;
+  opacity: 0.85;
+}
+.sides {
+  position: absolute;
+  top: 44px;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  gap: 8px;
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+.sides span {
+  padding: 0 10px;
+  color: var(--paper);
+  background: rgba(8, 20, 46, 0.6);
+  border-left: 6px solid var(--c);
+  border-radius: 99px;
+}
+.count {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--display);
+  font-size: min(26vw, 26vh);
+  color: var(--paper);
+  -webkit-text-stroke: 4px var(--ink);
+  text-shadow: 6px 8px 0 rgba(6, 14, 34, 0.45);
+}
+.count span {
+  animation: count-in 0.9s ease-out both;
+}
+.hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  translate: -50% 0;
+  max-width: calc(100% - 260px);
+  padding: 0 12px;
+  font-size: 0.95em;
+  color: var(--ink);
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 99px;
+  text-align: center;
+}
+.hint:empty {
+  display: none;
+}
+.watching {
+  position: absolute;
+  left: 50%;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  translate: -50% 0;
+  padding: 2px 14px;
+  color: var(--paper);
+  background: rgba(8, 20, 46, 0.75);
+  border-radius: 99px;
+  white-space: nowrap;
+}
+
+/* CATCH and DIVE: big round buttons, pressed not clicked, each with its wait filling over it */
+.acts {
+  position: absolute;
+  right: calc(12px + env(safe-area-inset-right));
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+.act {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  touch-action: none;
+  font-family: var(--display);
+  font-size: 1.05em;
+  color: var(--paper);
+  border: var(--line);
+  border-radius: 50%;
+  box-shadow: 4px 5px 0 rgba(6, 14, 34, 0.45);
+  overflow: hidden;
+}
+.act.catch {
+  background: var(--mine, var(--frost));
+}
+.act.dive {
+  width: 68px;
+  height: 68px;
+  background: #7b8bb5;
+}
+.act small {
+  position: relative;
+  z-index: 1;
+  font-size: 0.8em;
+  letter-spacing: 0.14em;
+  -webkit-text-stroke: 0.4px var(--ink);
+}
+.act .cdfill {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 0;
+  height: 100%;
+  background: rgba(27, 36, 64, 0.55);
+}
+.act.cooling {
+  filter: saturate(0.5);
+}
+.act[hidden] {
+  display: none;
+}
+
+/* ---- the thumb stick (from Hilderbeast): it appears under the thumb and pushes the body */
+
+.stick {
+  position: absolute;
+  width: 110px;
+  height: 110px;
+  margin: -55px 0 0 -55px;
+  border: 3px solid rgba(255, 255, 255, 0.55);
+  border-radius: 50%;
+  background: rgba(31, 36, 64, 0.3);
+  pointer-events: none;
+}
+.stick i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border-radius: 50%;
+  background: rgba(255, 246, 232, 0.85);
+  border: 2px solid var(--ink);
+}
+
+@keyframes count-in {
+  from {
+    scale: 1.8;
+    opacity: 0;
+  }
+  30% {
+    scale: 1;
+    opacity: 1;
+  }
+  to {
+    scale: 0.9;
+    opacity: 0.2;
+  }
+}
+
+/* ---- between rounds, and the end */
+
+.nextbar {
+  width: min(100%, 320px);
+  height: 12px;
+  border: 2px solid var(--ink);
+  border-radius: 99px;
+  overflow: hidden;
+  background: #fff;
+}
+.nextbar i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: var(--accent);
+}
+@keyframes drain {
+  from {
+    width: 100%;
+  }
+  to {
+    width: 0;
+  }
+}
+
+.roundover .sheet,
+.finale .sheet {
+  width: 100%;
+  max-width: 560px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.crew {
+  width: 100%;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+}
+.crew li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 8px;
+  border-radius: 10px;
+}
+.crew li.me {
+  outline: 2px dashed var(--coral);
+}
+.crew .who {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.crew .medals {
+  font-size: 0.8em;
+  color: var(--muted);
+  display: block;
+}
+.pips {
+  font-size: 1.05em;
+  letter-spacing: 0.1em;
+  color: var(--sun);
+  -webkit-text-stroke: 0.6px var(--ink);
+  white-space: nowrap;
+}
+.award {
+  color: var(--paper);
+  font-size: 1.2em;
+  text-align: center;
+}
+
+
+.roundover .headline,
+.finale .headline {
+  color: var(--c, var(--paper));
+  -webkit-text-stroke: 1.5px var(--ink);
+}
+
+@media (max-width: 520px) {
+  .score {
+    font-size: 0.95em;
+  }
+  .act {
+    width: 74px;
+    height: 74px;
+  }
+  .act.dive {
+    width: 60px;
+    height: 60px;
+  }
+  .hint {
+    max-width: calc(100% - 110px);
+    left: calc(50% - 40px);
+    font-size: 0.85em;
+  }
+}

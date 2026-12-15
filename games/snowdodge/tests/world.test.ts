@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CATCH_MS, HALF_L, TICK_MS } from '../shared/src/constants';
+import { CATCH_MS, HALF_L, HOLD_CAP_MS, TICK_MS } from '../shared/src/constants';
 import type { Fx } from '../shared/src/types';
 import { court, place, steps } from './helpers';
 
@@ -126,11 +126,11 @@ describe('a landing', () => {
     expect(kinds(w.fx, 'h').at(-1)).toEqual(['h', 2, 'a', 'b']);
   });
 
-  it('waits for a player whose commands come late, and a catch stamped in time is a catch', () => {
+  it('waits for a player whose commands up to it are not all in, and a late catch stamped in time is a catch', () => {
     const { w, tick } = court();
     const a = place(w, 'a', -300, 0);
     const b = place(w, 'b', 300, 0);
-    w.holdFor = (id) => (id === 'b' ? 12 : 0);
+    w.heard = (id) => (id === 'b' ? 0 : Infinity);
     const t1 = lob(w, tick, 'a', { x: 300, y: 0 });
     steps(w, tick, (t1 - tick.n) * TICK_MS);
     expect(b.jailed).toBe(false); // held
@@ -144,17 +144,36 @@ describe('a landing', () => {
     expect(kinds(w.fx, 'c')).toHaveLength(1);
   });
 
-  it('held, is a hit once the wait is over, and a catch stamped too early or too late does not count', () => {
+  it('held, is settled the moment their commands reach its tick', () => {
     const { w, tick } = court();
     place(w, 'a', -300, 0);
     const b = place(w, 'b', 300, 0);
-    w.holdFor = () => 12;
+    let heard = 0;
+    w.heard = () => heard;
+    const t1 = lob(w, tick, 'a', { x: 300, y: 0 });
+    steps(w, tick, (t1 - tick.n + 3) * TICK_MS);
+    expect(b.jailed).toBe(false);
+    heard = t1;
+    steps(w, tick, TICK_MS);
+    expect(b.jailed).toBe(false); // a command for the landing's own tick could still be behind this one
+    heard = t1 + 1;
+    steps(w, tick, TICK_MS);
+    expect(b.jailed).toBe(true);
+  });
+
+  it('held, is a hit once the cap runs out, and a catch stamped too early or too late does not count', () => {
+    const { w, tick } = court();
+    place(w, 'a', -300, 0);
+    const b = place(w, 'b', 300, 0);
+    w.heard = () => 0;
     const t1 = lob(w, tick, 'a', { x: 300, y: 0 });
     steps(w, tick, (t1 - tick.n) * TICK_MS);
     w.lateCatch('b', t1 - Math.ceil(CATCH_MS / TICK_MS) - 2, tick.n);
     w.lateCatch('b', t1 + 1, tick.n);
     expect(b.jailed).toBe(false);
-    steps(w, tick, 12 * TICK_MS);
+    steps(w, tick, HOLD_CAP_MS - 2 * TICK_MS);
+    expect(b.jailed).toBe(false);
+    steps(w, tick, 3 * TICK_MS);
     expect(b.jailed).toBe(true);
   });
 

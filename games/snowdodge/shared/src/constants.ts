@@ -97,13 +97,13 @@ export function flightTicks(dist: number, charge: number): number {
 // ---- landings and the slow line
 
 /**
- * A landing on somebody whose commands have lately been arriving late waits for them, by as much
- * as they were late, and never longer than this: a catch pressed in time on their screen is not
- * beaten by its own trip to the server (AGENTS.md rule 8).
+ * A landing on a player waits until their commands up to its tick are all in, and never longer
+ * than this: a catch or a step made in time on their screen is not beaten by its own trip to the
+ * server (AGENTS.md rule 8).
  */
 export const HOLD_CAP_MS = 300;
-/** How long a late command keeps its sender's landings waiting. */
-export const LATE_MEMORY_MS = 3000;
+/** While on the court, a page says where its stick is at least this often, so the server knows nothing more is on its way. */
+export const HEARTBEAT_MS = 100;
 
 // ---- the match
 

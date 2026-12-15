@@ -3,7 +3,7 @@
  * sends somebody to jail, a catch sends the thrower there and lets a teammate out, a hit from jail
  * frees the thrower). Pure: no sockets, no clocks, no chance. `Game` owns the ticks.
  */
-import { CATCH_MS, TICK_MS, halfAt } from '../../shared/src/constants.js';
+import { CATCH_MS, HOLD_CAP_MS, TICK_MS, halfAt } from '../../shared/src/constants.js';
 import {
   F_AWAY,
   applyCmd,
@@ -34,11 +34,22 @@ export type Ball = Flight & {
   team: 0 | 1;
 };
 
-/** A landing on somebody that waits for their commands to catch up (`holdFor`). */
-type Held = { ball: Ball; victim: string; until: number; /** They could have caught it, had they pressed in time. */ couldCatch: boolean };
+/**
+ * A landing on a player whose commands up to its tick are not all in yet: it waits for them
+ * (`heard`), never longer than `HOLD_CAP_MS`.
+ */
+type Held = {
+  ball: Ball;
+  victim: string;
+  /** The tick it is settled on at the latest. */
+  until: number;
+  /** They could have caught it, had they pressed in time. */
+  couldCatch: boolean;
+};
 
 /** A catch pressed this many ticks before a landing (or on it) is in time for it. */
 const CATCH_TICKS = Math.ceil(CATCH_MS / TICK_MS);
+const HOLD_CAP_TICKS = Math.round(HOLD_CAP_MS / TICK_MS);
 
 export class World {
   readonly bodies: Body[] = [];
@@ -48,10 +59,12 @@ export class World {
   fx: Fx[] = [];
   private held: Held[] = [];
   /**
-   * How many ticks a landing on this body waits for its commands (0: none). `Game` sets this from
-   * how late each human's commands have lately been arriving.
+   * The newest tick a player's commands have been stamped for, of those the server has (Infinity
+   * for a body nobody steers from afar: a bot, a dropped player). Stamps never go down and the
+   * line keeps them in order, so once this passes a landing's tick nothing of theirs that could
+   * change it is still on its way. `Game` keeps it.
    */
-  holdFor: (id: string) => number = () => 0;
+  heard: (id: string) => number = () => Infinity;
 
   constructor(
     teams: readonly { id: string; team: 0 | 1 }[],
@@ -122,12 +135,12 @@ export class World {
     }
     for (let i = 0; i < this.held.length; ) {
       const h = this.held[i];
-      if (h.until > tick) {
+      const victim = this.body(h.victim);
+      if (victim && !victim.jailed && h.until > tick && this.heard(h.victim) <= h.ball.t1) {
         i++;
         continue;
       }
       this.held.splice(i, 1);
-      const victim = this.body(h.victim);
       if (victim && !victim.jailed) this.hit(h.ball, victim, tick);
       else this.fx.push(['l', h.ball.id]);
     }
@@ -147,9 +160,8 @@ export class World {
       return;
     }
     if (victim.catchMs > 0) return this.caught(ball, victim, tick);
-    const wait = this.holdFor(victim.id);
-    if (wait > 0) {
-      this.held.push({ ball, victim: victim.id, until: tick + wait, couldCatch: victim.diveMs <= 0 && victim.catchWaitMs <= 0 });
+    if (this.heard(victim.id) <= ball.t1) {
+      this.held.push({ ball, victim: victim.id, until: tick + HOLD_CAP_TICKS, couldCatch: victim.diveMs <= 0 && victim.catchWaitMs <= 0 });
       return;
     }
     this.hit(ball, victim, tick);
