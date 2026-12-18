@@ -470,6 +470,8 @@ input[type='text']::placeholder {
   color: var(--paper);
 }
 
+/* One element per li, a span: the grid makes every child of an li — text runs included — its own
+   item, so anything else lands alone in the 26px number column. Base's `howto()` builds the list. */
 .howto li {
   counter-increment: step;
   display: grid;

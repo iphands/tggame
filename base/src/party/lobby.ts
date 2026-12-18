@@ -1,10 +1,26 @@
 /** The parts of a lobby every party game has: who is in, the host's buttons, where friends join. */
-import { h, tilt } from '../client/dom.js';
+import { h, tilt, type Child } from '../client/dom.js';
 import { NO_GL } from '../client/gl/guard.js';
 import { watchRow } from './watchRow.js';
 
 type LobbyOut = { type: 'start' } | { type: 'addBot' } | { type: 'removeBot' } | { type: 'watch'; on: boolean };
 type Seat = { id: string; name: string; color: string; bot: boolean; spectator: boolean; watcher: boolean };
+
+/**
+ * The numbered rules list under a lobby. One li per step, and every step's content wrapped in a
+ * single span. The reason for the span: `.howto li` in party.css is a two-column grid (the number,
+ * the text), and a grid makes every child of an li — contiguous text runs included — its own item,
+ * so a step written as mixed children would drop its `<b>` alone into the 26px number column and
+ * wrap it one word per line. A step is one array of children; a lone node or string is a step of
+ * its own. A step must carry content: falsy steps and empty arrays are skipped rather than
+ * numbered, so an undecided rule leaves no blank circle.
+ */
+export function howto(...steps: (Child | Child[])[]): HTMLElement {
+  // a step that was not decided (`cond && [...]`), or decided empty, is skipped rather than
+  // numbered: an empty li would still count, and leave a blank circle in the list
+  const real = steps.filter((s) => s !== null && s !== undefined && s !== false && !(Array.isArray(s) && s.length === 0));
+  return h('ol', { class: 'howto' }, ...real.map((step) => h('li', null, h('span', null, ...(Array.isArray(step) ? step : [step])))));
+}
 
 export type LobbyKitOptions = {
   send: (msg: LobbyOut) => void;

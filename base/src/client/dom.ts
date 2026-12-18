@@ -1,6 +1,6 @@
 /** Tiny DOM helpers: the whole UI is plain elements, no framework. */
 
-type Child = Node | string | number | null | undefined | false;
+export type Child = Node | string | number | null | undefined | false;
 type Props = Record<string, unknown> | null;
 
 /** Create an element. `class`, `style`, `on*` handlers and `data-*`/attributes are all accepted in `props`. */
