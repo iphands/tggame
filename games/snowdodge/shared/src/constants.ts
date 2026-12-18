@@ -127,9 +127,13 @@ export const DEFAULT_ROUNDS = 3;
 
 export const BOT_THINK_MS = 100;
 /** How likely a bot is to try a catch instead of getting out of the way, when it could. */
-export const BOT_CATCH_CHANCE = 0.1;
+export const BOT_CATCH_CHANCE = 0.09;
 /** How long a bot takes to notice a ball in the air: about what a player a trip away loses to the line, plus a blink. */
-export const BOT_REACT_MS = [180, 420] as const;
+export const BOT_REACT_MS = [198, 462] as const;
+/** How likely a bot is to dive out of a landing instead of running from it. */
+export const BOT_DIVE_CHANCE = 0.45;
+/** A bot's throw lands this many hit radii off its lead point at most: bots are good, not perfect. */
+export const BOT_AIM_SCATTER = 1.76;
 
 // ---- looks
 

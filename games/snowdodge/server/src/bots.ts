@@ -3,7 +3,7 @@
  * from under a ball coming down on it (or now and then stand and catch it), pack a snowball,
  * wind up, and lob it where an enemy is going. Bots use the same commands a player sends.
  */
-import { BODY_R, BOT_CATCH_CHANCE, BOT_REACT_MS, CATCH_MS, COURT_W, DIVE_MS, HIT_R, RANGE, TICK_MS } from '../../shared/src/constants.js';
+import { BODY_R, BOT_AIM_SCATTER, BOT_CATCH_CHANCE, BOT_DIVE_CHANCE, BOT_REACT_MS, CATCH_MS, COURT_W, DIVE_MS, HIT_R, RANGE, TICK_MS } from '../../shared/src/constants.js';
 import { aimThrow, boxOf, chargeOf, type Cmd } from '../../shared/src/sim.js';
 import type { Ball, Body, World } from './world.js';
 
@@ -83,7 +83,7 @@ export function botThink(world: World, b: Body, mind: Mind, rng: () => number, l
     if ((b.x < box.x0 + BODY_R && ux < 0) || (b.x > box.x1 - BODY_R && ux > 0)) ux = 0;
     const n = Math.hypot(ux, uy) || 1;
     stick(ux / n, uy / n);
-    if (left < 320 && left > DIVE_MS * 0.5 && b.diveWaitMs <= 0 && rng() < 0.5) out.push({ k: 'dive' });
+    if (left < 320 && left > DIVE_MS * 0.5 && b.diveWaitMs <= 0 && rng() < BOT_DIVE_CHANCE) out.push({ k: 'dive' });
     return out;
   }
 
@@ -109,8 +109,8 @@ export function botThink(world: World, b: Body, mind: Mind, rng: () => number, l
       const first = aimThrow(b.x, b.y, foe.x, foe.y, b.fx, b.fy, chargeOf(b));
       const flight = first.ticks * TICK_MS;
       const lead = (0.45 + rng() * 0.6) * (flight / 1000);
-      const miss = (rng() - 0.5) * 2 * HIT_R * 1.6;
-      out.push({ k: 'throw', x: foe.x + foe.vx * lead + miss, y: foe.y + foe.vy * lead + (rng() - 0.5) * 2 * HIT_R * 1.6 });
+      const miss = (rng() - 0.5) * 2 * HIT_R * BOT_AIM_SCATTER;
+      out.push({ k: 'throw', x: foe.x + foe.vx * lead + miss, y: foe.y + foe.vy * lead + (rng() - 0.5) * 2 * HIT_R * BOT_AIM_SCATTER });
       mind.idleUntil = tick + Math.round((200 + rng() * 900) / TICK_MS);
       mind.wanderUntil = 0;
     }
