@@ -224,6 +224,7 @@ body {
   position: relative;
   width: 84px;
   height: 84px;
+  padding: 0; /* the shared .btn padding would squeeze the circle's content box */
   display: grid;
   place-items: center;
   pointer-events: auto;
