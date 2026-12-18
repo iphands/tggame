@@ -48,8 +48,15 @@ export function lobbyScreen(): Screen {
       const seated = kit.update(s, host, online);
       const goal = s.settings.rounds;
       const skill = s.settings.botSkill;
+      // the clause promises opponents: only say it when a bot will actually play. balance() lets a
+      // lone bot among even (>= 2) humans go and adds none, but an odd count evenings with one, and
+      // a dropped seat's body is steered by a bot all the same.
+      const humans = seated.filter((p) => !p.bot).length;
+      const bots = seated.length - humans;
+      const botPlay = seated.some((p) => !p.connected)
+        || (bots > 0 ? !(bots === 1 && humans % 2 === 0 && humans >= 2) : humans % 2 === 1);
       settings.hidden = !host;
-      summary.textContent = `First team to ${goal} round wins takes the match, against ${skillLabel[skill]} bots.`;
+      summary.textContent = `First team to ${goal} round wins takes the match${botPlay ? `, against ${skillLabel[skill]} bots` : ''}.`;
       goalBtns.forEach((b, i) => b.classList.toggle('primary', ROUND_GOALS[i] === goal));
       skillBtns.forEach((b, i) => b.classList.toggle('primary', BOT_SKILL_LEVELS[i] === skill));
       const sides = seated.length <= 1 ? 'A bot takes the other side.' : 'Sides are dealt when it starts, and bots even them up.';
