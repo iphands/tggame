@@ -35,7 +35,7 @@ export function lobbyScreen(): Screen {
   const el = h(
     'section',
     { class: 'screen lobby' },
-    h('div', { class: 'sheet spiral' }, h('h2', null, "Who's in the house?"), notes, status, settings, summary, mapRow, mapPic, hostRow, start, kit.tv, kit.gl, share),
+    h('div', { class: 'sheet spiral' }, h('h2', null, "Who's in the house?"), hostRow, notes, status, settings, summary, mapRow, mapPic, start, kit.tv, kit.gl, share),
     h(
       'ol',
       { class: 'howto' },

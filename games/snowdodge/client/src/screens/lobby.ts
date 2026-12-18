@@ -25,7 +25,7 @@ export function lobbyScreen(): Screen {
   const el = h(
     'section',
     { class: 'screen lobby' },
-    h('div', { class: 'sheet spiral' }, h('h2', null, 'Who wants a snowball fight?'), notes, status, settings, summary, hostRow, start, kit.tv, kit.gl, share),
+    h('div', { class: 'sheet spiral' }, h('h2', null, 'Who wants a snowball fight?'), hostRow, notes, status, settings, summary, start, kit.tv, kit.gl, share),
     howto(
       ['Two teams, ', h('b', null, 'Frost'), ' and ', h('b', null, 'Ember'), ', either side of a fence. Bots even the sides up.'],
       [h('b', null, 'Stand still'), ' for a moment to pack a snowball.'],
