@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Game } from '../server/src/game';
-import { COUNTDOWN_MS, LAST_BEAT_MS, MAX_PLAYERS, MAX_ROUND_MS, ROUND_END_MS, TICK_MS } from '../shared/src/constants';
+import { COUNTDOWN_MS, type BotSkill, LAST_BEAT_MS, MAX_PLAYERS, MAX_ROUND_MS, ROUND_END_MS, TICK_MS } from '../shared/src/constants';
 import { join, run, runUntil, seeded, started, table } from './helpers';
 
 const teamOf = (g: Game, id: string): number => g.teams.get(id) ?? -1;
@@ -115,7 +115,7 @@ describe('rounds and the match', () => {
     expect(g.result!.standings.map((s) => s.id).sort()).toEqual([...ids].sort());
   });
 
-  it('only the host picks the number of rounds, from the list, in the lobby', () => {
+  it('only the host picks the match settings, from the lists, in the lobby', () => {
     const { g, ids } = table(2);
     g.configure(ids[1], 5);
     expect(g.settings.rounds).toBe(3);
@@ -123,6 +123,12 @@ describe('rounds and the match', () => {
     expect(g.settings.rounds).toBe(3);
     g.configure(ids[0], 5);
     expect(g.settings.rounds).toBe(5);
+    g.configure(ids[1], undefined, 'high');
+    expect(g.settings.botSkill).toBe('med');
+    g.configure(ids[0], undefined, 'nope' as BotSkill);
+    expect(g.settings.botSkill).toBe('med');
+    g.configure(ids[0], undefined, 'high');
+    expect(g.settings.botSkill).toBe('high');
   });
 
   it('the guard ends a round that will not end, for the side with more left', () => {

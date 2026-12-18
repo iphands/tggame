@@ -16,6 +16,7 @@ describe('isClientMessage', () => {
     expect(isClientMessage({ type: 'start' })).toBe(true);
     expect(isClientMessage({ type: 'join', name: 'Ann' })).toBe(true);
     expect(isClientMessage({ type: 'settings', rounds: 5 })).toBe(true);
+    expect(isClientMessage({ type: 'settings', botSkill: 'low' })).toBe(true);
     expect(isClientMessage({ type: 'settings' })).toBe(true);
   });
 
@@ -28,6 +29,7 @@ describe('isClientMessage', () => {
     expect(isClientMessage({ type: 'dive', seq: -1 })).toBe(false);
     expect(isClientMessage({ type: 'catch', tick: 1.5 })).toBe(false);
     expect(isClientMessage({ type: 'settings', rounds: 4 })).toBe(false);
+    expect(isClientMessage({ type: 'settings', botSkill: 'nope' })).toBe(false);
     expect(isClientMessage({ type: 'nonsense' })).toBe(false);
   });
 });

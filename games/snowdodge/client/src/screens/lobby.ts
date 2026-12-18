@@ -1,4 +1,4 @@
-import { MAX_PLAYERS, MIN_PLAYERS, ROUND_GOALS } from '../../../shared/src/constants';
+import { BOT_SKILL_LEVELS, MAX_PLAYERS, MIN_PLAYERS, ROUND_GOALS } from '../../../shared/src/constants';
 import { sfx } from '../audio';
 import { h } from '@tggame/base/client/dom';
 import { glCan } from '../gl/renderer';
@@ -14,7 +14,12 @@ export function lobbyScreen(): Screen {
   const goalBtns = ROUND_GOALS.map((n) =>
     h('button', { class: 'btn small', type: 'button', 'data-rounds': String(n), onclick: () => send({ type: 'settings', rounds: n }) }, `First to ${n}`),
   );
-  const settings = h('div', { class: 'settings' }, h('span', { class: 'setting' }, h('span', null, 'Match'), goalBtns));
+  // how sharp the bots are: the host chooses, everybody else reads it in the summary
+  const skillLabel: Record<string, string> = { low: 'Easy', med: 'Normal', high: 'Hard' };
+  const skillBtns = BOT_SKILL_LEVELS.map((k) =>
+    h('button', { class: 'btn small', type: 'button', 'data-skill': k, onclick: () => send({ type: 'settings', botSkill: k }) }, skillLabel[k]),
+  );
+  const settings = h('div', { class: 'settings' }, h('span', { class: 'setting' }, h('span', null, 'Match'), goalBtns), h('span', { class: 'setting' }, h('span', null, 'Bots'), skillBtns));
   const summary = h('p', { class: 'share' });
 
   const el = h(
@@ -42,9 +47,11 @@ export function lobbyScreen(): Screen {
       const online = store.status === 'connected';
       const seated = kit.update(s, host, online);
       const goal = s.settings.rounds;
+      const skill = s.settings.botSkill;
       settings.hidden = !host;
-      summary.textContent = `First team to ${goal} round wins takes the match.`;
+      summary.textContent = `First team to ${goal} round wins takes the match, against ${skillLabel[skill]} bots.`;
       goalBtns.forEach((b, i) => b.classList.toggle('primary', ROUND_GOALS[i] === goal));
+      skillBtns.forEach((b, i) => b.classList.toggle('primary', BOT_SKILL_LEVELS[i] === skill));
       const sides = seated.length <= 1 ? 'A bot takes the other side.' : 'Sides are dealt when it starts, and bots even them up.';
       status.textContent = host
         ? `${seated.length} of ${MAX_PLAYERS} in. ${sides} Add bots or invite friends, then start!`

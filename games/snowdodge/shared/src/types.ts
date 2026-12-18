@@ -1,4 +1,5 @@
 import type { SeatView } from '@tggame/base/party/types';
+import type { BotSkill } from './constants.js';
 
 /**
  * `countdown`: the round is being stepped into: bodies walk and scoop, nothing is thrown.
@@ -7,8 +8,8 @@ import type { SeatView } from '@tggame/base/party/types';
  */
 export type Phase = 'lobby' | 'countdown' | 'play' | 'roundover' | 'finale';
 
-/** What the host picks in the lobby: how many round wins take the match. */
-export type Settings = { rounds: number };
+/** What the host picks in the lobby: how many round wins take the match, and how sharp the bots are. */
+export type Settings = { rounds: number; botSkill: BotSkill };
 
 /** A person at the table, and their team (-1: none yet, or only watching). */
 export type PlayerView = SeatView & { team: -1 | 0 | 1 };

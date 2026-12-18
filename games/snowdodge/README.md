@@ -34,6 +34,8 @@ Phones on the same Wi-Fi join at `http://<your-ip>:5183`.
   the splash still hits you.
 - **Jail.** From jail you can still pack and throw, at the other side from behind. Hit one of them
   and you are free again.
+- **Bot skill.** The host picks **Easy**, **Normal** or **Hard** in the lobby: Normal is the tuning
+  players settled on, Hard the old sharp bots, Easy a tenth worse again on every facet.
 - **The round.** A side with nobody left on the court loses it. After 50 s the back lines start to
   creep in toward the fence, so nobody can hide at the back. The first side to the host's number of
   round wins (2, 3 or 5) takes the match.

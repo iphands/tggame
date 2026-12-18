@@ -11,6 +11,9 @@ import {
   MAX_ROUND_MS,
   MIN_PLAYERS,
   PLAYER_COLORS,
+  BOT_SKILL_LEVELS,
+  type BotSkill,
+  DEFAULT_BOT_SKILL,
   ROUND_END_MS,
   ROUND_GOALS,
   TICK_MS,
@@ -54,7 +57,7 @@ export class Game extends Roster<Player> {
   readonly stats = new Map<string, Standing>();
   roundResult: RoundResult | null = null;
   result: ResultView | null = null;
-  settings: Settings = { rounds: DEFAULT_ROUNDS };
+  settings: Settings = { rounds: DEFAULT_ROUNDS, botSkill: DEFAULT_BOT_SKILL };
 
   private acc = 0;
   /** Left of the pause between rounds. */
@@ -146,10 +149,11 @@ export class Game extends Roster<Player> {
 
   // ---- the match
 
-  /** The host picks how many round wins take the match: in the lobby only. */
-  configure(by: string, rounds?: number): void {
+  /** The host picks how many round wins take the match and how sharp the bots are: in the lobby only. */
+  configure(by: string, rounds?: number, botSkill?: BotSkill): void {
     if (this.phase !== 'lobby' || by !== this.hostId()) return;
     if (rounds !== undefined && (ROUND_GOALS as readonly number[]).includes(rounds)) this.settings.rounds = rounds;
+    if (botSkill !== undefined && (BOT_SKILL_LEVELS as readonly string[]).includes(botSkill)) this.settings.botSkill = botSkill;
   }
 
   start(by: string): void {
@@ -293,7 +297,7 @@ export class Game extends Roster<Player> {
       if (!p || !(p.bot || !p.connected)) continue;
       let mind = this.minds.get(body.id);
       if (!mind) this.minds.set(body.id, (mind = newMind()));
-      for (const cmd of botThink(world, body, mind, this.rng, live, this.tick)) world.command(body.id, cmd, this.tick, live);
+      for (const cmd of botThink(world, body, mind, this.rng, live, this.tick, this.settings.botSkill)) world.command(body.id, cmd, this.tick, live);
     }
   }
 

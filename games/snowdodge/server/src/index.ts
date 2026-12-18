@@ -40,7 +40,7 @@ serveParty({
         game.command(id, { k: msg.type }, stampOf(msg));
         break;
       case 'settings':
-        game.configure(id, msg.rounds);
+        game.configure(id, msg.rounds, msg.botSkill);
         break;
     }
   },

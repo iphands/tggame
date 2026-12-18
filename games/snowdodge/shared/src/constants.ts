@@ -126,14 +126,20 @@ export const DEFAULT_ROUNDS = 3;
 // ---- bots
 
 export const BOT_THINK_MS = 100;
-/** How likely a bot is to try a catch instead of getting out of the way, when it could. */
-export const BOT_CATCH_CHANCE = 0.09;
-/** How long a bot takes to notice a ball in the air: about what a player a trip away loses to the line, plus a blink. */
-export const BOT_REACT_MS = [198, 462] as const;
-/** How likely a bot is to dive out of a landing instead of running from it. */
-export const BOT_DIVE_CHANCE = 0.45;
-/** A bot's throw lands this many hit radii off its lead point at most: bots are good, not perfect. */
-export const BOT_AIM_SCATTER = 1.76;
+/** The bot skill the host picks in the lobby: a step down the list is a facet a tenth worse. */
+export const BOT_SKILL_LEVELS = ['low', 'med', 'high'] as const;
+export type BotSkill = (typeof BOT_SKILL_LEVELS)[number];
+export const DEFAULT_BOT_SKILL: BotSkill = 'med';
+/** What each skill does to a bot: how long it takes to notice a ball in the air (about what a player
+    a trip away loses to the line, plus a blink), how likely it is to try a catch instead of getting
+    out of the way, how likely it is to dive out of a landing instead of running, and how many hit
+    radii its throw lands off its lead point at most. High is the old sharp tuning, med a tenth worse,
+    low a tenth worse again. */
+export const BOT_SKILLS: Record<BotSkill, { reactMs: readonly [number, number]; catchChance: number; diveChance: number; aimScatter: number }> = {
+  high: { reactMs: [180, 420], catchChance: 0.1, diveChance: 0.5, aimScatter: 1.6 },
+  med: { reactMs: [198, 462], catchChance: 0.09, diveChance: 0.45, aimScatter: 1.76 },
+  low: { reactMs: [218, 508], catchChance: 0.081, diveChance: 0.405, aimScatter: 1.94 },
+};
 
 // ---- looks
 

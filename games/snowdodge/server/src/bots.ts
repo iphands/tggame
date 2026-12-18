@@ -3,7 +3,7 @@
  * from under a ball coming down on it (or now and then stand and catch it), pack a snowball,
  * wind up, and lob it where an enemy is going. Bots use the same commands a player sends.
  */
-import { BODY_R, BOT_AIM_SCATTER, BOT_CATCH_CHANCE, BOT_DIVE_CHANCE, BOT_REACT_MS, CATCH_MS, COURT_W, DIVE_MS, HIT_R, RANGE, TICK_MS } from '../../shared/src/constants.js';
+import { BODY_R, BOT_SKILLS, CATCH_MS, COURT_W, DIVE_MS, HIT_R, RANGE, TICK_MS, type BotSkill } from '../../shared/src/constants.js';
 import { aimThrow, boxOf, chargeOf, type Cmd } from '../../shared/src/sim.js';
 import type { Ball, Body, World } from './world.js';
 
@@ -35,8 +35,9 @@ export const newMind = (): Mind => ({ catching: 0, catchLeadMs: 0, dodged: new S
 const WARY = 26;
 
 /** What a bot does now: the commands to apply, in order. */
-export function botThink(world: World, b: Body, mind: Mind, rng: () => number, live: boolean, tick: number): Cmd[] {
+export function botThink(world: World, b: Body, mind: Mind, rng: () => number, live: boolean, tick: number, skill: BotSkill): Cmd[] {
   const out: Cmd[] = [];
+  const sk = BOT_SKILLS[skill];
   const stick = (x: number, y: number): void => {
     if (x === mind.sx && y === mind.sy) return;
     mind.sx = x;
@@ -45,12 +46,12 @@ export function botThink(world: World, b: Body, mind: Mind, rng: () => number, l
   };
 
   // ---- a ball coming down on it
-  notice(world, mind, rng, tick);
+  notice(world, mind, rng, tick, skill);
   const threat = b.jailed ? null : nearestThreat(world, b, mind, tick);
   if (threat && live) {
     const left = (threat.t1 - tick) * TICK_MS;
     if (mind.catching !== threat.id && !mind.dodged.has(threat.id)) {
-      if (b.catchWaitMs <= 0 && rng() < (b.ball ? BOT_CATCH_CHANCE / 2 : BOT_CATCH_CHANCE)) {
+      if (b.catchWaitMs <= 0 && rng() < (b.ball ? sk.catchChance / 2 : sk.catchChance)) {
         mind.catching = threat.id;
         // its timing is a guess: too early and its arms are down again before the ball arrives
         mind.catchLeadMs = 40 + rng() * (CATCH_MS + 140);
@@ -83,7 +84,7 @@ export function botThink(world: World, b: Body, mind: Mind, rng: () => number, l
     if ((b.x < box.x0 + BODY_R && ux < 0) || (b.x > box.x1 - BODY_R && ux > 0)) ux = 0;
     const n = Math.hypot(ux, uy) || 1;
     stick(ux / n, uy / n);
-    if (left < 320 && left > DIVE_MS * 0.5 && b.diveWaitMs <= 0 && rng() < BOT_DIVE_CHANCE) out.push({ k: 'dive' });
+    if (left < 320 && left > DIVE_MS * 0.5 && b.diveWaitMs <= 0 && rng() < sk.diveChance) out.push({ k: 'dive' });
     return out;
   }
 
@@ -109,8 +110,8 @@ export function botThink(world: World, b: Body, mind: Mind, rng: () => number, l
       const first = aimThrow(b.x, b.y, foe.x, foe.y, b.fx, b.fy, chargeOf(b));
       const flight = first.ticks * TICK_MS;
       const lead = (0.45 + rng() * 0.6) * (flight / 1000);
-      const miss = (rng() - 0.5) * 2 * HIT_R * BOT_AIM_SCATTER;
-      out.push({ k: 'throw', x: foe.x + foe.vx * lead + miss, y: foe.y + foe.vy * lead + (rng() - 0.5) * 2 * HIT_R * BOT_AIM_SCATTER });
+      const miss = (rng() - 0.5) * 2 * HIT_R * sk.aimScatter;
+      out.push({ k: 'throw', x: foe.x + foe.vx * lead + miss, y: foe.y + foe.vy * lead + (rng() - 0.5) * 2 * HIT_R * sk.aimScatter });
       mind.idleUntil = tick + Math.round((200 + rng() * 900) / TICK_MS);
       mind.wanderUntil = 0;
     }
@@ -123,9 +124,10 @@ export function botThink(world: World, b: Body, mind: Mind, rng: () => number, l
 }
 
 /** Note each new ball in the air, for a moment from now; forget the ones that have come down. */
-function notice(world: World, mind: Mind, rng: () => number, tick: number): void {
+function notice(world: World, mind: Mind, rng: () => number, tick: number, skill: BotSkill): void {
+  const sk = BOT_SKILLS[skill];
   for (const ball of world.balls) {
-    if (!mind.seen.has(ball.id)) mind.seen.set(ball.id, tick + Math.round((BOT_REACT_MS[0] + rng() * (BOT_REACT_MS[1] - BOT_REACT_MS[0])) / TICK_MS));
+    if (!mind.seen.has(ball.id)) mind.seen.set(ball.id, tick + Math.round((sk.reactMs[0] + rng() * (sk.reactMs[1] - sk.reactMs[0])) / TICK_MS));
   }
   if (mind.seen.size > world.balls.length + 8) {
     const up = new Set(world.balls.map((o) => o.id));

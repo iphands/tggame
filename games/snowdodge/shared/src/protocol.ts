@@ -1,5 +1,5 @@
 import type { BallSnap, BodySnap, Fx, SelfSnap, StateView } from './types.js';
-import { ROUND_GOALS } from './constants.js';
+import { BOT_SKILL_LEVELS, ROUND_GOALS, type BotSkill } from './constants.js';
 import { LOBBY_NO_ARGS, isLobbyMessage, type LobbyMessage } from '@tggame/base/party/protocol';
 import { isCount } from '@tggame/base/shared/stamp';
 
@@ -13,7 +13,7 @@ type Stamped = { seq?: number; tick?: number };
 export type ClientMessage =
   | LobbyMessage
   /** What the host picks in the lobby; ignored from anybody else, and once a match is on. */
-  | { type: 'settings'; rounds?: number }
+  | { type: 'settings'; rounds?: number; botSkill?: BotSkill }
   /** The stick, each axis within -1..1. Sent whenever it changes. */
   | ({ type: 'in'; x: number; y: number } & Stamped)
   /** Dive the way the stick points (or the way the body faces). */
@@ -65,7 +65,8 @@ export function isClientMessage(x: unknown): x is ClientMessage {
   if (BARE.has(m.type)) return isCount(m.seq) && isCount(m.tick);
   switch (m.type) {
     case 'settings':
-      return m.rounds === undefined || (ROUND_GOALS as readonly unknown[]).includes(m.rounds);
+      return (m.rounds === undefined || (ROUND_GOALS as readonly unknown[]).includes(m.rounds))
+        && (m.botSkill === undefined || (BOT_SKILL_LEVELS as readonly unknown[]).includes(m.botSkill));
     case 'in':
       return axis(m.x) && axis(m.y) && isCount(m.seq) && isCount(m.tick);
     case 'throw':
