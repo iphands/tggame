@@ -3,7 +3,7 @@ import { sfx } from '../audio';
 import { h } from '@tggame/base/client/dom';
 import { glCan } from '../gl/renderer';
 import { isHost, nameOf, send, store, watching } from '../store';
-import { lobbyKit } from '@tggame/base/party/lobby';
+import { howto, lobbyKit } from '@tggame/base/party/lobby';
 import type { Screen } from './index';
 
 export function lobbyScreen(): Screen {
@@ -26,16 +26,14 @@ export function lobbyScreen(): Screen {
     'section',
     { class: 'screen lobby' },
     h('div', { class: 'sheet spiral' }, h('h2', null, 'Who wants a snowball fight?'), notes, status, settings, summary, hostRow, start, kit.tv, kit.gl, share),
-    h(
-      'ol',
-      { class: 'howto' },
-      h('li', null, 'Two teams, ', h('b', null, 'Frost'), ' and ', h('b', null, 'Ember'), ', either side of a fence. Bots even the sides up.'),
-      h('li', null, h('b', null, 'Stand still'), ' for a moment to pack a snowball.'),
-      h('li', null, h('b', null, 'Touch their side'), ' (or click) to throw it there. Hold first to wind up: a faster, flatter throw.'),
-      h('li', null, 'A ball lands where its ', h('b', null, 'shadow'), ' is. Get out from under it! ', h('b', null, 'DIVE'), ' (or Shift) gets you out fast.'),
-      h('li', null, h('b', null, 'CATCH'), ' (or Space) as it comes down on you: the thrower goes to jail and a teammate comes back.'),
-      h('li', null, 'Hit? You go to ', h('b', null, 'jail'), ' behind their back line. Hit one of them from there and you are free.'),
-      h('li', null, 'Jail the whole other team to take the round. The back lines ', h('b', null, 'creep in'), ' if it drags on.'),
+    howto(
+      ['Two teams, ', h('b', null, 'Frost'), ' and ', h('b', null, 'Ember'), ', either side of a fence. Bots even the sides up.'],
+      [h('b', null, 'Stand still'), ' for a moment to pack a snowball.'],
+      [h('b', null, 'Touch their side'), ' (or click) to throw it there. Hold first to wind up: a faster, flatter throw.'],
+      ['A ball lands where its ', h('b', null, 'shadow'), ' is. Get out from under it! ', h('b', null, 'DIVE'), ' (or Shift) gets you out fast.'],
+      [h('b', null, 'CATCH'), ' (or Space) as it comes down on you: the thrower goes to jail and a teammate comes back.'],
+      ['Hit? You go to ', h('b', null, 'jail'), ' behind their back line. Hit one of them from there and you are free.'],
+      ['Jail the whole other team to take the round. The back lines ', h('b', null, 'creep in'), ' if it drags on.'],
     ),
   );
 
