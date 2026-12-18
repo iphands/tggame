@@ -57,7 +57,9 @@ export function playerNote(p: Seat, selfId: string, hostId: string | null, maxTi
 
 /**
  * Builds the elements; the game lays them out among its own (settings, how to play) and calls
- * `update` on every state change, which hands back the seated players.
+ * `update` on every state change, which hands back the seated players. Put `hostRow` (the bot ±
+ * buttons, − on the left) directly under the title, above `notes`: the list grows and shrinks,
+ * the buttons must not move.
  */
 export function lobbyKit(opts: LobbyKitOptions) {
   const { send, pop } = opts;
@@ -66,7 +68,7 @@ export function lobbyKit(opts: LobbyKitOptions) {
   const start = h('button', { class: 'btn primary big', type: 'button', onclick: () => (pop(), send({ type: 'start' })) }, opts.startLabel);
   const addBot = h('button', { class: 'btn', type: 'button', onclick: () => (pop(), send({ type: 'addBot' })) }, `+ ${opts.botLabel}`);
   const removeBot = h('button', { class: 'btn', type: 'button', onclick: () => send({ type: 'removeBot' }) }, `− ${opts.botLabel}`);
-  const hostRow = h('div', { class: 'row host-row' }, addBot, removeBot);
+  const hostRow = h('div', { class: 'row host-row' }, removeBot, addBot);
   const share = h('p', { class: 'share' }, 'Friends join at ', h('b', null, location.host || 'this address'));
   const tv = watchRow(opts.watching, (on) => send({ type: 'watch', on }));
 
