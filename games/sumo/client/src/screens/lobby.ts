@@ -3,7 +3,7 @@ import { sfx } from '../audio';
 import { h } from '@tggame/base/client/dom';
 import { glCan } from '../gl/renderer';
 import { isHost, nameOf, send, store, watching } from '../store';
-import { lobbyKit } from '@tggame/base/party/lobby';
+import { howto, lobbyKit } from '@tggame/base/party/lobby';
 import type { Screen } from './index';
 
 export function lobbyScreen(): Screen {
@@ -60,17 +60,15 @@ export function lobbyScreen(): Screen {
       kit.gl,
       share,
     ),
-    h(
-      'ol',
-      { class: 'howto' },
-      h('li', null, h('span', null, h('b', null, 'Drag'), ' (or point the mouse, or use WASD) to steer your body.')),
-      h('li', null, h('span', null, h('b', null, 'DASH'), ' — the button, or Space — to lunge at your rival.')),
-      h('li', null, 'Shove everybody else ', h('b', null, 'past the rim'), '. Last one in the ring wins the round.'),
-      h('li', null, 'The ring ', h('b', null, 'starts closing'), ' after a while, and it will not wait for you.'),
-      h('li', null, 'Once it does, ', h('b', null, 'bumpers'), ' drop onto the clay — they fire whoever touches them.'),
-      h('li', null, h('b', null, 'Power-ups'), ': Heavy, Grease, Overcharge, Feather. Grab them before your rivals do.'),
-      h('li', null, 'The host picks the ', h('b', null, 'knockback rule'), ': how much of a bump each body takes.'),
-      h('li', null, h('b', null, `First to ${ROUNDS_TO_WIN} round wins`), ' takes the match. Bots fill any empty seats.'),
+    howto(
+      [h('b', null, 'Drag'), ' (or point the mouse, or use WASD) to steer your body.'],
+      [h('b', null, 'DASH'), ' — the button, or Space — to lunge at your rival.'],
+      ['Shove everybody else ', h('b', null, 'past the rim'), '. Last one in the ring wins the round.'],
+      ['The ring ', h('b', null, 'starts closing'), ' after a while, and it will not wait for you.'],
+      ['Once it does, ', h('b', null, 'bumpers'), ' drop onto the clay — they fire whoever touches them.'],
+      [h('b', null, 'Power-ups'), ': Heavy, Grease, Overcharge, Feather. Grab them before your rivals do.'],
+      ['The host picks the ', h('b', null, 'knockback rule'), ': how much of a bump each body takes.'],
+      [h('b', null, `First to ${ROUNDS_TO_WIN} round wins`), ' takes the match. Bots fill any empty seats.'],
     ),
   );
 
