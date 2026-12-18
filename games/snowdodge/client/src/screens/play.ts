@@ -322,7 +322,7 @@ export function playScreen(): Screen {
       const f = turn(Math.cos(o.facing), Math.sin(o.facing), rot);
       kids.push({
         x: p.x, y: p.y, fx: f.x, fy: f.y, pose: poseOf(o.flags), charge: 0.6, team: o.flags & F_TEAM1 ? 1 : 0, hat: colorOf(o.id), self: false, name: player(o.id)?.name ?? '',
-        jailed: (o.flags & F_JAIL) !== 0, flash: flashOf(o.id), scoop: o.flags & F_SCOOP ? (now % SCOOP_MS) / SCOOP_MS : 0, away: (o.flags & F_AWAY) !== 0,
+        jailed: (o.flags & F_JAIL) !== 0, flash: flashOf(o.id), scoop: o.flags & F_SCOOP ? (now % SCOOP_MS) / SCOOP_MS : 0, empty: (o.flags & F_BALL) === 0, away: (o.flags & F_AWAY) !== 0,
       });
     }
     if (own) {
@@ -330,7 +330,7 @@ export function playScreen(): Screen {
       const f = turn(own.fx, own.fy, rot);
       kids.push({
         x: p.x, y: p.y, fx: f.x, fy: f.y, pose: poseOf(own.flags), charge: own.windMs > 0 ? own.windMs / CHARGE_MS : 0, team: own.team, hat: colorOf(me), self: true, name: '',
-        jailed: own.jailed, flash: flashOf(me), scoop: own.scoopMs / (own.jailed ? JAIL_SCOOP_MS : SCOOP_MS), away: false,
+        jailed: own.jailed, flash: flashOf(me), scoop: own.scoopMs / (own.jailed ? JAIL_SCOOP_MS : SCOOP_MS), empty: !own.ball, away: false,
       });
     }
 
@@ -417,7 +417,7 @@ export function playScreen(): Screen {
       ? ''
       : own.jailed
         ? 'In jail: hit one of them from here to get out!'
-        : !own.ball && s.round === 1 && own.live
+        : !own.ball && own.live && own.scoopMs === 0
           ? 'Stand still to pack a snowball'
           : own.ball && s.round === 1
             ? `${matchMedia('(pointer: coarse)').matches ? 'Touch' : 'Click'} their side to throw — hold to wind up`

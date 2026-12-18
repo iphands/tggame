@@ -123,7 +123,9 @@ export function createGlRenderer(): Renderer | null {
   function kid(o: SceneKid): void {
     const alpha = o.away ? 0.55 : 1;
     const at = kidLayout(r, o.fx, o.fy, o.pose, o.charge);
-    // packing a ball: a ring filling round it
+    // packing a ball: a ring filling round it; while the hands are empty its faint track shows,
+    // so standing still to pack is visible before it begins, and the fill reads on the track
+    if (o.self && o.empty) st.ring(o.x, o.y, r + 7, 5, INK, 0.22 * alpha);
     if (o.scoop > 0) st.ring(o.x, o.y, r + 7, 5, SNOW, 0.9 * alpha, -Math.PI / 2, -Math.PI / 2 + o.scoop * Math.PI * 2);
     const mitt = S.mitt(o.team);
     st.put(mitt, o.x + at.left.x, o.y + at.left.y, 1, alpha);

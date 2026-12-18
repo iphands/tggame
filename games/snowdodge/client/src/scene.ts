@@ -51,6 +51,8 @@ export type SceneKid = {
   flash: number;
   /** 0 to 1: how far through packing a snowball. */
   scoop: number;
+  /** Empty hands: the faint pack track shows round yours, so standing still to pack is visible before it starts. */
+  empty: boolean;
   /** Their player has dropped off. */
   away: boolean;
 };
