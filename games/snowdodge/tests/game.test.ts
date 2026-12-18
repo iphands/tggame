@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Game } from '../server/src/game';
-import { COUNTDOWN_MS, type BotSkill, LAST_BEAT_MS, MAX_PLAYERS, MAX_ROUND_MS, ROUND_END_MS, TICK_MS } from '../shared/src/constants';
+import { COUNTDOWN_MS, type BotSkill, FINALE_MS, LAST_BEAT_MS, MAX_PLAYERS, MAX_ROUND_MS, ROUND_END_MS, TICK_MS } from '../shared/src/constants';
 import { join, run, runUntil, seeded, started, table } from './helpers';
 
 const teamOf = (g: Game, id: string): number => g.teams.get(id) ?? -1;
@@ -113,6 +113,27 @@ describe('rounds and the match', () => {
     expect(g.phase).toBe('finale');
     expect(g.result).toMatchObject({ winner: 1, rounds: 2, wins: [0, 2] });
     expect(g.result!.standings.map((s) => s.id).sort()).toEqual([...ids].sort());
+  });
+
+  it('the finale counts itself out and puts everybody back in the lobby', () => {
+    const { g, ids } = table(2);
+    g.configure(ids[0], 2);
+    g.start(ids[0]);
+    for (let r = 0; r < 2; r++) {
+      runUntil(g, () => g.phase === 'play', 10_000);
+      loseRound(g, 0);
+      run(g, ROUND_END_MS + TICK_MS);
+    }
+    expect(g.phase).toBe('finale');
+    // a tick is 1000/60, so keep a margin either side of the count-out
+    run(g, FINALE_MS - 2 * TICK_MS);
+    expect(g.phase).toBe('finale');
+    expect(g.result).not.toBeNull();
+    // a socket dropping mid-countdown must not break the carry
+    g.leave(ids[1]);
+    run(g, 3 * TICK_MS);
+    expect(g.phase).toBe('lobby');
+    expect(g.result).toBeNull();
   });
 
   it('only the host picks the match settings, from the lists, in the lobby', () => {

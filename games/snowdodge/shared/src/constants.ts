@@ -119,6 +119,8 @@ export const COUNTDOWN_MS = 3000;
 export const LAST_BEAT_MS = 1100;
 /** The pause between rounds. */
 export const ROUND_END_MS = 3500;
+/** How long the match's results stay up before the lobby takes everybody back: a rematch is started from there, like in every other game's lobby. */
+export const FINALE_MS = 8000;
 /** How many round wins take a match: the host picks one of these. */
 export const ROUND_GOALS = [2, 3, 5] as const;
 export const DEFAULT_ROUNDS = 3;

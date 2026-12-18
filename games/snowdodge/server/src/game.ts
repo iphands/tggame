@@ -14,6 +14,7 @@ import {
   BOT_SKILL_LEVELS,
   type BotSkill,
   DEFAULT_BOT_SKILL,
+  FINALE_MS,
   ROUND_END_MS,
   ROUND_GOALS,
   TICK_MS,
@@ -271,6 +272,11 @@ export class Game extends Roster<Player> {
         if (this.champion >= 0) this.finish();
         else this.nextRound();
       }
+    } else if (this.phase === 'finale') {
+      // the results stay up for a read, then the lobby takes everybody back: a rematch is
+      // started from there, so no rematch button is needed on the screen
+      this.phaseLeftMs -= TICK_MS;
+      if (this.phaseLeftMs <= 0) this.toLobby();
     }
   }
 
@@ -336,6 +342,7 @@ export class Game extends Roster<Player> {
 
   private finish(): void {
     this.phase = 'finale';
+    this.phaseLeftMs = FINALE_MS;
     const standings = [...this.stats.values()]
       .filter((s) => this.players.has(s.id))
       .sort((a, b) => b.hits + b.catches - (a.hits + a.catches) || a.outs - b.outs);

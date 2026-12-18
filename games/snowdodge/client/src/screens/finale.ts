@@ -2,8 +2,8 @@ import { TEAMS } from '../../../shared/src/constants';
 import { h } from '@tggame/base/client/dom';
 import { confetti } from '@tggame/base/client/fx';
 import { sfx } from '../audio';
-import { finaleBar, most } from '@tggame/base/party/finale';
-import { isHost, nameOf, send, store } from '../store';
+import { most } from '@tggame/base/party/finale';
+import { store } from '../store';
 import { pips, type Screen } from './index';
 
 /** The winning side, and how everybody played. */
@@ -27,8 +27,6 @@ export function finaleScreen(): Screen {
     const clean = standings.filter((s) => s.outs === 0);
     if (clean.length === 1) give(clean[0].id, '❄️ never hit');
   }
-
-  const bar = finaleBar({ send, label: 'Rematch', waitingText: (name) => `Waiting for ${name} to call the next match…` });
 
   const el = h(
     'section',
@@ -59,8 +57,9 @@ export function finaleScreen(): Screen {
         }),
       ),
     ),
-    bar.again,
-    bar.waiting,
+    // no rematch button: the server counts itself out and the lobby takes everybody back,
+    // where starting a new match is one click
+    h('p', { class: 'share' }, 'Match over — back to the lobby shortly. Starting a new match is one click.'),
   );
 
   if (iWon) {
@@ -70,9 +69,8 @@ export function finaleScreen(): Screen {
 
   return {
     el,
-    update() {
-      const s = store.state!;
-      bar.update(isHost(), store.status === 'connected', nameOf(s.hostId));
-    },
+    // nothing re-renders here: the results are fixed once built, and the carry to the lobby is a
+    // phase change, which rebuilds the screen
+    update() {},
   };
 }
