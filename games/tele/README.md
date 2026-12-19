@@ -44,7 +44,7 @@ origin; `?ws=ws://host:port` overrides it.
      with an odd number of players each book stops one player short of a full lap.
    - Someone stuck or gone? The host can **Skip** them (they hand in a blank page).
    - Done and bored? **Heckle** whoever is still busy, once every 5 seconds. Everyone sees it, and
-     the more one player gets, the louder it becomes (their phone buzzes and their screen shakes).
+     the more one player gets, the louder it becomes. It floats over the slow player's page and moves nothing on it.
 4. **Reveal.** One book at a time; the host flips the pages — and so does the book's owner, unless
    EasyE is the one hosting, when the host alone does. Drawings replay stroke by stroke. Tap ♥ on
    pages you love. Each book ends with a verdict: *It survived!* or *Lost in translation*.

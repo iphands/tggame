@@ -251,6 +251,7 @@ export function waitScreen(): Screen {
     const s = store.state!;
     return s.seats.filter((id) => id !== s.selfId && s.players.some((p) => p.id === id && !p.done));
   };
+  const restingFor = h('span', { class: 'resting-for' });
   // This button is never rebuilt, so a press survives other players' heckles changing the list above it.
   const heckleAll = h(
     'button',
@@ -263,13 +264,16 @@ export function waitScreen(): Screen {
         rest();
       },
     },
+    h('span', { class: 'ready' }, '📣 Heckle the slowpokes!'),
+    restingFor,
   );
   /** Heckle buttons sit out the cooldown; the big one counts it down. */
   function rest(): void {
     const wait = heckleWait();
     const off = wait > 0 || store.status !== 'connected';
-    const label = wait > 0 ? `📣 Heckle again in ${Math.ceil(wait / 1000)}…` : '📣 Heckle the slowpokes!';
-    if (heckleAll.textContent !== label) heckleAll.textContent = label;
+    const label = wait > 0 ? `📣 Heckle again in ${Math.ceil(wait / 1000)}…` : '';
+    if (restingFor.textContent !== label) restingFor.textContent = label;
+    heckleAll.classList.toggle('resting', wait > 0);
     heckleAll.disabled = off;
     for (const btn of list.querySelectorAll<HTMLButtonElement>('[data-heckle]')) btn.disabled = off;
   }

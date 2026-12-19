@@ -3,7 +3,7 @@ import { HECKLE_COOLDOWN_MS, HECKLE_SHOW_MS } from '../../shared/src/constants';
 import type { Heckle } from '../../shared/src/types';
 import { sfx } from './audio';
 import { clock, serverNow } from '@tggame/base/client/clock';
-import { h, reducedMotion } from '@tggame/base/client/dom';
+import { h } from '@tggame/base/client/dom';
 import { nameOf, send, store } from './store';
 
 /** On top of the round trip, how long a heckle of ours may go unanswered before we stop counting on it. */
@@ -62,14 +62,7 @@ export function heckleSeen(heckle: Heckle | null): void {
   clearTimeout(hideTimer);
   hideTimer = window.setTimeout(() => banner && (banner.hidden = true), HECKLE_SHOW_MS);
 
-  // the slow player gets the full treatment; everyone else just hears the louder ones
+  // the slow player hears every one, and feels a short buzz; everyone else just hears the louder ones
   if (forMe || heckle.level > 1) sfx.heckle(forMe ? heckle.level : 1);
-  if (forMe) {
-    navigator.vibrate?.(heckle.level > 2 ? [120, 60, 120] : heckle.level > 1 ? 120 : 40);
-    if (!reducedMotion()) {
-      document.body.classList.remove('heckled');
-      void document.body.offsetWidth;
-      document.body.classList.add('heckled');
-    }
-  }
+  if (forMe) navigator.vibrate?.(40);
 }

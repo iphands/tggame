@@ -746,9 +746,27 @@
     heckle-in 0.25s cubic-bezier(0.2, 1.8, 0.5, 1),
     heckle-nag 0.25s ease-in-out 0.25s infinite;
 }
+/* On the slow player's own screen: smaller, and it floats in without a bounce or a wobble. They are
+   in the middle of a drawing, so nothing but this banner may move (never animate #screen: that
+   drags the pad from under the pen, and what it pushes off the page brings up scrollbars). */
 .heckle-banner.me {
-  outline: 4px solid var(--coral);
-  outline-offset: 3px;
+  padding: 4px 13px 6px;
+  font-size: clamp(16px, 4.4vw, 26px);
+  outline: 3px solid var(--coral);
+  outline-offset: 2px;
+  animation: heckle-float 0.3s ease-out;
+}
+.heckle-banner.me.l2 {
+  font-size: clamp(18px, 4.9vw, 29px);
+}
+.heckle-banner.me.l3 {
+  font-size: clamp(20px, 5.4vw, 32px);
+}
+@keyframes heckle-float {
+  from {
+    translate: -50% -10px;
+    opacity: 0;
+  }
 }
 @keyframes heckle-in {
   from {
@@ -761,21 +779,6 @@
     rotate: 2deg;
   }
 }
-/* the slow player's own screen rattles */
-body.heckled #screen {
-  animation: heckle-shake 0.5s linear;
-}
-@keyframes heckle-shake {
-  10%,
-  50%,
-  90% {
-    translate: -7px 2px;
-  }
-  30%,
-  70% {
-    translate: 7px -2px;
-  }
-}
 .wait-row.heckled {
   background: #ffe1c2;
   border-color: var(--coral);
@@ -784,8 +787,21 @@ body.heckled #screen {
   flex: none;
   padding-inline: 10px;
 }
+/* both labels share one cell, so the button keeps its size while it counts down */
 .heckle-all {
+  display: inline-grid;
+  justify-items: center;
   font-size: 1.15em;
+}
+.heckle-all[hidden] {
+  display: none;
+}
+.heckle-all > span {
+  grid-area: 1 / 1;
+}
+.heckle-all.resting > .ready,
+.heckle-all:not(.resting) > .resting-for {
+  visibility: hidden;
 }
 
 /* ---- lobby: the passing-order choice */
