@@ -43,7 +43,7 @@ origin; `?ws=ws://host:port` overrides it.
    - You always draw the word you picked, then pass the book on. Every book ends on a guess, so
      with an odd number of players each book stops one player short of a full lap.
    - Someone stuck or gone? The host can **Skip** them (they hand in a blank page).
-   - Done and bored? **Heckle** whoever is still busy, as often as you like. Everyone sees it, and
+   - Done and bored? **Heckle** whoever is still busy, once every 5 seconds. Everyone sees it, and
      the more one player gets, the louder it becomes (their phone buzzes and their screen shakes).
 4. **Reveal.** One book at a time; the host flips the pages — and so does the book's owner, unless
    EasyE is the one hosting, when the host alone does. Drawings replay stroke by stroke. Tap ♥ on
@@ -93,7 +93,7 @@ tests/        vitest unit tests        scripts/  icon generator, smoke test
 | `pick {index}` `write {text}` `draw {strokes}` `guess {text}` | hand in this turn's page (`write`: your own starting word) |
 | `skip {playerId}` | host: blank page for a stalled player |
 | `settings {order}` | host, in the lobby: `fixed`, `round` (default) or `turn`; shows as `state.settings` |
-| `heckle {playerId}` | a player who has handed in shouts at one who has not; arrives as `state.heckle` |
+| `heckle {playerId}` | a player who has handed in shouts at one who has not; arrives as `state.heckle`. One per player every 5 s; `state.heckleReadyAt` (server time) says when they may again |
 | `next` | reveal: flip (host alone when EasyE hosts; else book owner or host) |
 | `heart {book, page}` | toggle a heart on a revealed page |
 | `again` `abort` | host: back to the lobby (after the finale / any time) |

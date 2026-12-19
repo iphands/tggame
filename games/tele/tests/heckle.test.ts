@@ -41,14 +41,40 @@ describe('heckling', () => {
     expect(g.viewFor(ids[0]).heckle).toBeNull();
   });
 
-  it('can be spammed, but not faster than the cooldown', () => {
+  it('allows one heckle per player every five seconds, whoever it is aimed at', () => {
+    expect(STEP).toBe(5_000);
     const { g, ids } = waiting();
     g.heckle(ids[0], ids[1], T);
     g.heckle(ids[0], ids[1], T + STEP - 1);
+    g.heckle(ids[0], ids[2], T + STEP - 1);
     expect(g.viewFor(ids[0]).heckle!.seq).toBe(1);
     g.heckle(ids[0], ids[2], T + STEP);
     g.heckle(ids[0], ids[3], T + 2 * STEP);
     expect(g.viewFor(ids[0]).heckle).toMatchObject({ seq: 3, targetId: ids[3] });
+  });
+
+  it('keeps a cooldown of their own for each player, and tells only them when it ends', () => {
+    const { g, ids } = waiting();
+    g.pick(ids[1], 0);
+    expect(g.viewFor(ids[0]).heckleReadyAt).toBe(0);
+    g.heckle(ids[0], ids[2], T);
+    expect(g.viewFor(ids[0]).heckleReadyAt).toBe(T + STEP);
+    expect(g.viewFor(ids[1]).heckleReadyAt).toBe(0);
+    g.heckle(ids[0], ids[2], T + 100); // dropped, and does not start the wait again
+    expect(g.viewFor(ids[0]).heckleReadyAt).toBe(T + STEP);
+    g.heckle(ids[1], ids[2], T + 100); // somebody else may pile on
+    expect(g.viewFor(ids[0]).heckle).toMatchObject({ seq: 2, byId: ids[1] });
+  });
+
+  it('keeps the cooldown running into the next turn', () => {
+    const { g, ids } = waiting();
+    g.heckle(ids[0], ids[1], T);
+    playTurn(g, ids);
+    g.draw(ids[0], [{ c: 0, w: 5, p: [10, 10, 60, 60] }]);
+    g.heckle(ids[0], ids[1], T + STEP - 1);
+    expect(g.viewFor(ids[0]).heckle).toBeNull();
+    g.heckle(ids[0], ids[1], T + STEP);
+    expect(g.viewFor(ids[0]).heckle).toMatchObject({ seq: 2 });
   });
 
   it('gets louder the more one player is heckled, and never repeats a line back to back', () => {

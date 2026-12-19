@@ -67,6 +67,8 @@ export type StateView = {
   myHearts: string[];
   /** The latest heckle of this turn, if any. */
   heckle: Heckle | null;
+  /** Server time (epoch ms) from which this player may heckle again; 0 if they have not heckled this game. */
+  heckleReadyAt: number;
   settings: Settings;
 };
 

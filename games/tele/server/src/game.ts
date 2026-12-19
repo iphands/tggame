@@ -41,7 +41,7 @@ export class Game extends Roster<Player> {
   private heckleSeq = 0;
   /** Heckles each player has taken this turn. */
   private heckleCounts = new Map<string, number>();
-  /** When each player last heckled, for the cooldown. */
+  /** When each player last heckled, for the cooldown. Outlives the turn: a new page is no way round it. */
   private lastHeckleAt = new Map<string, number>();
   private reveal = { book: 0, shown: 0 };
   private hearts = new Map<string, Set<string>>();
@@ -157,8 +157,8 @@ export class Game extends Roster<Player> {
   }
 
   /**
-   * A player who has handed in their page shouts at one who has not. Spamming is the point, so
-   * the only brake is a short cooldown; the more one player is heckled in a turn, the louder it gets.
+   * A player who has handed in their page shouts at one who has not, and must then hold
+   * their tongue for a cooldown; the more one player is heckled in a turn, the louder it gets.
    */
   heckle(by: string, targetId: string, now: number): void {
     if (!this.isTurnPhase()) return;
@@ -243,6 +243,7 @@ export class Game extends Roster<Player> {
         done: inTurn && s >= 0 && this.pending[s] !== null,
       };
     });
+    const heckledAt = this.lastHeckleAt.get(id);
     const hearts: Record<string, number> = {};
     const myHearts: string[] = [];
     for (const [key, set] of this.hearts) {
@@ -271,6 +272,7 @@ export class Game extends Roster<Player> {
       hearts,
       myHearts,
       heckle: inTurn ? this.lastHeckle : null,
+      heckleReadyAt: heckledAt === undefined ? 0 : heckledAt + HECKLE_COOLDOWN_MS,
       settings: this.settings,
     };
   }
@@ -334,7 +336,6 @@ export class Game extends Roster<Player> {
   private quietDown(): void {
     this.lastHeckle = null;
     this.heckleCounts.clear();
-    this.lastHeckleAt.clear();
   }
 
   private submit(seat: number, page: Page): void {
@@ -362,6 +363,7 @@ export class Game extends Roster<Player> {
     this.cards = [];
     this.pending = [];
     this.quietDown();
+    this.lastHeckleAt.clear();
     this.hearts.clear();
     this.settleLobby();
   }

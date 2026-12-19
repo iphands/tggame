@@ -48,14 +48,14 @@ export const PLAYER_COLORS = [
   '#90e0ef',
 ] as const;
 
-/** Bot think time (ms) is drawn uniformly from this range by the server. */
-/** A finished player may heckle this often; faster taps are dropped. */
-export const HECKLE_COOLDOWN_MS = 300;
+/** Shortest gap between two heckles from one player, whoever they are aimed at; sooner ones are dropped. */
+export const HECKLE_COOLDOWN_MS = 5_000;
 /** A slow player's heckles get louder every this many, within one turn. */
 export const HECKLES_PER_LEVEL = 3;
 /** How long a heckle stays on everyone's screen. */
 export const HECKLE_SHOW_MS = 2600;
 
+/** Bot think time (ms) is drawn uniformly from this range by the server. */
 export const BOT_DELAY_MS = { min: 900, max: 2600 };
 
 /** Largest WebSocket frame a client may send (a full drawing fits comfortably). */

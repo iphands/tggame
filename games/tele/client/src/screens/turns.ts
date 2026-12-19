@@ -3,6 +3,7 @@ import { GUESS_MAX } from '../../../shared/src/constants';
 import { hasInk, sanitizeGuess } from '../../../shared/src/drawing';
 import type { Drawing } from '../../../shared/src/types';
 import { sfx } from '../audio';
+import { heckle, heckleWait } from '../heckle';
 import { h, tilt } from '@tggame/base/client/dom';
 import { toast } from '@tggame/base/client/fx';
 import { DrawPad } from '../pad';
@@ -250,7 +251,7 @@ export function waitScreen(): Screen {
     const s = store.state!;
     return s.seats.filter((id) => id !== s.selfId && s.players.some((p) => p.id === id && !p.done));
   };
-  // This button is never rebuilt, so it survives being mashed while heckles change the list above it.
+  // This button is never rebuilt, so a press survives other players' heckles changing the list above it.
   const heckleAll = h(
     'button',
     {
@@ -258,15 +259,27 @@ export function waitScreen(): Screen {
       type: 'button',
       onclick: () => {
         const ids = slowpokes();
-        if (ids.length) send({ type: 'heckle', playerId: ids[nextTarget++ % ids.length] });
+        if (ids.length && heckle(ids[nextTarget % ids.length])) nextTarget++;
+        rest();
       },
     },
-    '📣 Heckle the slowpokes!',
   );
+  /** Heckle buttons sit out the cooldown; the big one counts it down. */
+  function rest(): void {
+    const wait = heckleWait();
+    const off = wait > 0 || store.status !== 'connected';
+    const label = wait > 0 ? `📣 Heckle again in ${Math.ceil(wait / 1000)}…` : '📣 Heckle the slowpokes!';
+    if (heckleAll.textContent !== label) heckleAll.textContent = label;
+    heckleAll.disabled = off;
+    for (const btn of list.querySelectorAll<HTMLButtonElement>('[data-heckle]')) btn.disabled = off;
+  }
+  const resting = window.setInterval(rest, 100);
   // The rows are rebuilt on every update, so a row's button reacts on press, not on release.
   list.addEventListener('pointerdown', (ev) => {
     const btn = (ev.target as HTMLElement).closest<HTMLElement>('[data-heckle]');
-    if (btn) send({ type: 'heckle', playerId: btn.dataset.heckle! });
+    if (!btn) return;
+    heckle(btn.dataset.heckle!);
+    rest();
   });
   const el = h(
     'section',
@@ -320,6 +333,8 @@ export function waitScreen(): Screen {
           ),
         ),
       );
+      rest();
     },
+    destroy: () => clearInterval(resting),
   };
 }
