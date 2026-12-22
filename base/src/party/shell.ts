@@ -14,6 +14,7 @@ import { blockTouchZoom } from '../client/noZoom.js';
 import { trackTall } from '../client/tall.js';
 import { SocketClient, type ConnectionStatus } from '../client/net.js';
 import { askName } from '../client/rename.js';
+import { playerName, setPlayerName } from '../client/storage.js';
 import { NAME_MAX, sanitizeName } from '../shared/text.js';
 
 /** A mounted screen: `update` is called on every state change while its key stays the same. */
@@ -43,7 +44,7 @@ export type ShellOptions<C extends { type: string }, S extends { type: string },
   me: () => { name: string } | undefined;
   isHost: () => boolean;
   isSeated: () => boolean;
-  saved: { name(): string; setName(v: string): void; token(): string | undefined; setToken(v: string | null): void };
+  saved: { seatName(): string; setSeatName(v: string): void; token(): string | undefined; setToken(v: string | null): void };
   watching: { on(): boolean; set(next: boolean): void; straightIn: boolean };
   audio: { isMuted(): boolean; setMuted(m: boolean): void; unlockAudio(): void; pop(): void };
   /** Everything the server says. The game stores it and calls the shell's `render` itself. */
@@ -97,7 +98,10 @@ export function partyShell<C extends { type: string }, S extends { type: string 
 
   function connect(name: string): void {
     client?.disconnect();
-    client = new SocketClient<C, S>({ url: opts.url, name, token: saved.token, watch: watching.on, onMessage: opts.onMessage, onStatus });
+    // the name may have been changed on the Game Night page or in another game since this seat was taken
+    const renamed = !!saved.token() && saved.seatName() !== name;
+    saved.setSeatName(name);
+    client = new SocketClient<C, S>({ url: opts.url, name, renamed, token: saved.token, watch: watching.on, onMessage: opts.onMessage, onStatus });
     opts.wire((msg) => client?.send(msg), render);
     client.connect();
   }
@@ -200,9 +204,10 @@ export function partyShell<C extends { type: string }, S extends { type: string 
   });
   document.addEventListener('click', () => (menuEl.hidden = true));
   $('rename').addEventListener('click', () => {
-    const name = askName(opts.me()?.name ?? saved.name());
+    const name = askName(opts.me()?.name ?? playerName());
     if (!name) return;
-    saved.setName(name);
+    setPlayerName(name);
+    saved.setSeatName(name);
     client?.setName(name);
     send({ type: 'rename', name });
   });
@@ -240,8 +245,9 @@ export function partyShell<C extends { type: string }, S extends { type: string 
   // ---- joining
 
   function join(watch: boolean): void {
-    const name = sanitizeName(nameInput.value) || (watch ? 'TV' : texts.defaultName);
-    saved.setName(name);
+    const typed = sanitizeName(nameInput.value);
+    setPlayerName(typed);
+    const name = typed || (watch ? 'TV' : texts.defaultName);
     watching.set(watch);
     joinError.textContent = '';
     audio.unlockAudio();
@@ -251,7 +257,7 @@ export function partyShell<C extends { type: string }, S extends { type: string 
   }
 
   nameInput.maxLength = NAME_MAX;
-  nameInput.value = saved.name();
+  nameInput.value = playerName();
   $<HTMLFormElement>('join-form').addEventListener('submit', (e) => {
     e.preventDefault();
     join(false);
@@ -260,9 +266,9 @@ export function partyShell<C extends { type: string }, S extends { type: string 
   $('watch').addEventListener('click', () => join(true));
 
   // A saved seat means a reload mid-game: go straight back in.
-  if (saved.token() && saved.name()) connect(saved.name());
+  if (saved.token() && saved.seatName()) connect(playerName() || saved.seatName());
   // a TV sent here with ?watch=1 needs nobody to press anything
-  else if (watching.straightIn) connect(saved.name() || 'TV');
+  else if (watching.straightIn) connect(playerName() || 'TV');
   render();
 
   return { render, backToJoin };

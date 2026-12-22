@@ -3,7 +3,7 @@
  * Phaser game. The game's `main.ts` imports its `prefs` first, then calls this with its parts.
  */
 import Phaser from 'phaser';
-import { getItem, setItem } from '../../client/storage.js';
+import { getItem, playerName, setItem } from '../../client/storage.js';
 import { watchPref } from '../../client/watch.js';
 import { unlockAudio } from '../audio.js';
 import { initTouchControls, isTouchDevice, setTouchControlsVisible } from '../controls.js';
@@ -102,6 +102,8 @@ export function startPlatformer<X extends { type: string }, S extends { type: st
     store.selfId = null;
     store.name = name;
     store.joined = true;
+    // the name may have been changed on the Game Night page or in another game since this seat was taken
+    const renamed = !!name && !!seat() && getItem(prefKey('name')) !== name;
     setItem(prefKey('name'), name);
     store.client?.disconnect();
     store.buffer.clear();
@@ -109,6 +111,7 @@ export function startPlatformer<X extends { type: string }, S extends { type: st
     const client = new PlatformerClient<X, S, Snap>({
       url: opts.url,
       name,
+      renamed,
       watch: watching.on,
       token: seat,
       onWelcome: (id, token) => {
@@ -142,7 +145,7 @@ export function startPlatformer<X extends { type: string }, S extends { type: st
 
   opts.initLobbyDom(join);
   // a TV sent here with ?watch=1 needs nobody to press anything
-  if (watching.straightIn) join(getItem(prefKey('name')) || 'TV', true);
+  if (watching.straightIn) join(playerName() || 'TV', true);
 
   const game = new Phaser.Game({
     type: Phaser.AUTO,

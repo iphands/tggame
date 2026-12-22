@@ -35,6 +35,11 @@ export function wsUrl(loc: LocationLike, devPort: string, serverPort: number): s
 export type SocketClientOptions<S> = {
   url: string;
   name: string;
+  /**
+   * The seat behind the token may still go by an older name: a server gives a returning player
+   * their seat as it was, so say the new name right after the first join.
+   */
+  renamed?: boolean;
   /** Seat token from an earlier welcome, for games that hand them out. */
   token?: () => string | undefined;
   /** True for a screen that only watches (`client/watch.ts`). Asked afresh at every join. */
@@ -56,6 +61,7 @@ export class SocketClient<C extends { type: string }, S extends { type: string }
   private build: string | null = null;
   /** The name a reconnect joins under. */
   private name: string;
+  private tellName: boolean;
   private pingTimer: ReturnType<typeof setTimeout> | null = null;
   private pingsLeft = 0;
   /** The pretend bad line (`?lag=`), one queue per direction; null on an honest connection. */
@@ -74,6 +80,7 @@ export class SocketClient<C extends { type: string }, S extends { type: string }
 
   constructor(private readonly opts: SocketClientOptions<S>) {
     this.name = opts.name;
+    this.tellName = !!opts.renamed;
     const search = typeof location === 'undefined' ? '' : location.search;
     this.lag = lagSettings(search);
     if (this.lag) {
@@ -149,6 +156,8 @@ export class SocketClient<C extends { type: string }, S extends { type: string }
       this.opts.onStatus?.('connected');
       // an absent token is left out of the JSON, so games without tokens see a plain join
       this.send({ type: 'join', name: this.name, token: this.opts.token?.(), watch: this.opts.watch?.() || undefined } as unknown as C);
+      if (this.tellName) this.send({ type: 'rename', name: this.name } as unknown as C);
+      this.tellName = false;
       clock.reset();
       this.startPings();
     };

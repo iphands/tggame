@@ -8,6 +8,8 @@ export type PlatformerClientOptions<S, Snap> = {
   name: string;
   url: string;
   onWelcome?: (selfId: string, token: string) => void;
+  /** Say the name again after joining: the seat behind the token may still go by an older one. */
+  renamed?: boolean;
   /** The seat token of an earlier welcome, if any: a reconnect gets the same body back with it. */
   token?: () => string | undefined;
   /** True for a screen that only watches: asked at every join. */
@@ -32,6 +34,7 @@ export class PlatformerClient<X extends { type: string }, S extends { type: stri
     super({
       url: opts.url,
       name: opts.name,
+      renamed: opts.renamed,
       token: opts.token,
       watch: opts.watch,
       onStatus: opts.onStatus,

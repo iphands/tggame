@@ -2,7 +2,7 @@
 import { gameNightLink } from '../../client/gameNight.js';
 import { debugToggle } from '../../client/debugToggle.js';
 import { askName } from '../../client/rename.js';
-import { getItem, setItem } from '../../client/storage.js';
+import { getItem, playerName, setItem, setPlayerName } from '../../client/storage.js';
 import { applyTextEdit } from '../../client/textedit.js';
 import { isMuted, play, setMuted, unlockAudio } from '../audio.js';
 import { canFullscreen, enterFullscreen, isFullscreen, isIOS, isStandalone, toggleFullscreen } from '../fullscreen.js';
@@ -113,8 +113,13 @@ export function platformerLobby<Snap extends LobbySnapshot>(deps: LobbyDeps<Snap
   /** Wire lobby buttons. `onJoin` receives the chosen name. */
   function initLobbyDom(onJoin: (name: string, watch?: boolean) => void): void {
     const input = $('name-input') as HTMLInputElement | null;
-    const saved = getItem(prefKey('name'));
-    if (input && saved) input.value = saved;
+    if (input) input.value = playerName();
+    /** What was typed, kept as the player's name in every game. '' when they left it empty. */
+    const typedName = (): string => {
+      const name = (input?.value ?? '').trim();
+      setPlayerName(name);
+      return name;
+    };
     // Typing natively would leave "Undo Typing" armed on iPadOS for the whole
     // session (shake / three-finger gestures), so apply the edits ourselves.
     input?.addEventListener('beforeinput', (e) => {
@@ -141,7 +146,7 @@ export function platformerLobby<Snap extends LobbySnapshot>(deps: LobbyDeps<Snap
       e.preventDefault();
       unlockAudio();
       if (store.touchMode) void enterFullscreen(); // the PLAY tap is our user gesture
-      const name = (input?.value ?? '').trim();
+      const name = typedName();
       input?.blur();
       onJoin(name);
     });
@@ -166,7 +171,7 @@ export function platformerLobby<Snap extends LobbySnapshot>(deps: LobbyDeps<Snap
     click('bot-add', () => store.client?.send({ type: 'addBot' }));
     click('bot-remove', () => store.client?.send({ type: 'removeBot' }));
     // a screen that only watches (a TV), and the way back
-    click('watch-join', () => onJoin((input?.value ?? '').trim() || 'TV', true));
+    click('watch-join', () => onJoin(typedName() || 'TV', true));
     click('watch-btn', () => onJoin(store.name, !store.watching));
     click('go-btn', () => store.client?.send({ type: 'restart' }));
     click('restart-btn', () => store.client?.send({ type: 'restart' }));
@@ -175,6 +180,7 @@ export function platformerLobby<Snap extends LobbySnapshot>(deps: LobbyDeps<Snap
       const name = askName(current);
       if (!name) return;
       store.name = name;
+      setPlayerName(name);
       setItem(prefKey('name'), name);
       store.client?.setName(name);
       store.client?.send({ type: 'rename', name });
