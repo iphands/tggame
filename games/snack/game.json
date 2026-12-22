@@ -1,0 +1,15 @@
+{
+  "title": "Midnight Snack",
+  "tagline": "Obie and Jean Ralphio have a plan. It needs mice.",
+  "port": 8102,
+  "players": "1–16 players, all on one side",
+  "accent": "#ffb347",
+  "order": 12,
+  "phases": {
+    "lobby": "Lobby open",
+    "countdown": "Lights out",
+    "play": "On the job",
+    "roundover": "Counting crumbs",
+    "finale": "Feasting"
+  }
+}
