@@ -4,6 +4,7 @@ import { h, tilt } from '@tggame/base/client/dom';
 import { confetti } from '@tggame/base/client/fx';
 import { finaleBar } from '@tggame/base/party/finale';
 import { isHost, nameOf, send, store } from '../store';
+import { headline } from '../standings';
 import type { Screen } from './index';
 
 /** Final standings: equal scores share a place. */
@@ -18,7 +19,7 @@ export function finaleScreen(): Screen {
   const el = h(
     'section',
     { class: 'screen finale' },
-    h('h2', { class: 'headline big' }, top && top.score > 0 ? `${top.id === s0.selfId ? 'You win' : `${top.name} wins`}!` : 'Nobody scored!'),
+    h('h2', { class: 'headline big' }, headline(ranked, s0.selfId)),
     h(
       'ol',
       { class: 'ranking sheet spiral' },
