@@ -75,5 +75,14 @@ export function penTools(pad: ToolPad) {
     clear.disabled = !pad.canUndo;
   }
 
-  return { swatches, eraser, nibs, bucket, undo, redo, clear, sync };
+  /** What everyone starts a drawing with: the pen, in black, with the middle nib. */
+  function reset(): void {
+    pad.color = 0;
+    pad.nib = 1;
+    pad.erasing = false;
+    pad.filling = false;
+    sync();
+  }
+
+  return { swatches, eraser, nibs, bucket, undo, redo, clear, sync, reset };
 }
