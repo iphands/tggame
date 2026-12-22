@@ -5,6 +5,7 @@
   "players": "1–16 players, bots welcome",
   "accent": "#8bd450",
   "order": 12,
+  "hidden": true,
   "phases": {
     "lobby": "Lobby open",
     "countdown": "Getting itchy",

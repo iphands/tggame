@@ -16,6 +16,8 @@ export type Manifest = {
   order: number;
   /** Friendly names for the phases the game's `/health` reports. */
   phases: Record<string, string>;
+  /** Built and playable at its address, but not on the shelf. */
+  hidden: boolean;
   /** File name of the cover picture inside the game's directory, or '' when there is none. */
   cover: string;
 };
@@ -58,6 +60,7 @@ export function parseManifest(id: string, raw: unknown, cover = ''): Manifest | 
     accent: /^#[0-9a-f]{3,8}$/i.test(accent) ? accent : '#ffd23f',
     order: typeof r.order === 'number' && Number.isFinite(r.order) ? r.order : 1000,
     phases,
+    hidden: r.hidden === true,
     cover,
   };
 }

@@ -92,7 +92,8 @@ a few seconds.
 ```
 
 Only `title` and `port` are required. `accent` colours the card, `order` places it, and `phases`
-gives friendly names to the phases the game reports.
+gives friendly names to the phases the game reports. `"hidden": true` keeps a game off the page
+while it still runs and can be played at `/play/<game>/`.
 
 `cover.svg` (or `.png`, `.webp`, `.jpg`): the picture people tap, drawn for 16:10. It is cropped
 to fit, so keep the important parts away from the edges.

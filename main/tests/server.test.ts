@@ -77,6 +77,10 @@ describe('the landing page server', () => {
     fs.mkdirSync(path.join(gamesDir, 'gamma'));
     fs.writeFileSync(path.join(gamesDir, 'gamma', 'game.json'), JSON.stringify({ title: 'Gamma', port: deadPort, order: 1 }));
 
+    // up, but kept off the shelf
+    fs.mkdirSync(path.join(gamesDir, 'delta'));
+    fs.writeFileSync(path.join(gamesDir, 'delta', 'game.json'), JSON.stringify({ title: 'Delta', port: stubPort, order: 3, hidden: true }));
+
     landingPort = await freePort();
     child = spawn('npx', ['tsx', 'server/src/index.ts'], {
       cwd: MAIN,
@@ -148,6 +152,12 @@ describe('the landing page server', () => {
     const { status, body } = await req('GET', '/play/beta/some/path');
     expect(status).toBe(200);
     expect(body).toBe('stub:/some/path');
+  });
+
+  it('still plays a game that is kept off the shelf', async () => {
+    const listing = JSON.parse((await req('GET', '/api/games')).body) as { games: Record<string, unknown>[] };
+    expect(listing.games.some((g) => g.id === 'delta')).toBe(false);
+    expect((await req('GET', '/play/delta/some/path')).body).toBe('stub:/some/path');
   });
 
   it('carries a request body through as well', async () => {

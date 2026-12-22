@@ -39,7 +39,7 @@ const MIME: Record<string, string> = {
   '.woff2': 'font/woff2',
 };
 
-type Listing = { games: (Omit<Manifest, 'cover'> & Status & { cover: string; url: string })[] };
+type Listing = { games: (Omit<Manifest, 'cover' | 'hidden'> & Status & { cover: string; url: string })[] };
 
 let cached: { at: number; body: Promise<string> } | null = null;
 let found: { at: number; games: Manifest[] } | null = null;
@@ -117,10 +117,10 @@ function proxyUpgrade(req: http.IncomingMessage, socket: Duplex, head: Buffer): 
 function listing(): Promise<string> {
   const now = Date.now();
   if (cached && now - cached.at < STATUS_TTL_MS) return cached.body;
-  const games = manifests();
+  const games = manifests().filter((g) => !g.hidden);
   const body = Promise.all(games.map((g) => probe(g.port, PROBE_HOST))).then((statuses) => {
     const out: Listing = {
-      games: games.map((g, i) => ({ ...g, ...statuses[i], cover: g.cover ? `covers/${g.id}` : '', url: `play/${g.id}/` })),
+      games: games.map(({ hidden: _, ...g }, i) => ({ ...g, ...statuses[i], cover: g.cover ? `covers/${g.id}` : '', url: `play/${g.id}/` })),
     };
     return JSON.stringify(out);
   });

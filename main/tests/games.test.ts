@@ -17,6 +17,11 @@ describe('parseManifest', () => {
     expect(parseManifest('x', { title: 'X', port: 9000 })).toMatchObject({ tagline: '', players: '', accent: '#ffd23f', order: 1000, phases: {}, cover: '' });
   });
 
+  it('knows a game that is kept off the shelf', () => {
+    expect(parseManifest('x', { title: 'X', port: 9000, hidden: true })?.hidden).toBe(true);
+    expect(parseManifest('x', { title: 'X', port: 9000, hidden: 'no' })?.hidden).toBe(false);
+  });
+
   it('refuses a manifest without a title or a real port', () => {
     expect(parseManifest('x', { port: 9000 })).toBeNull();
     expect(parseManifest('x', { title: 'X' })).toBeNull();
