@@ -10,6 +10,11 @@ import { MAX_PLAYERS, MAX_PAYLOAD_BYTES, TICK_MS } from '../../shared/src/consta
 const PORT = Number(process.env.PORT ?? 8093);
 /** Max messages a socket may send per second before extras are dropped. */
 const MSG_BUDGET_PER_SEC = 60;
+/**
+ * …and how many it may send at once after a quiet spell. A pen sends some 22 pieces of ink a second
+ * and each one lost is a hole in the drawing, so this covers a line that stalled for ten seconds.
+ */
+const MSG_BURST = 300;
 
 type Peer = PartyPeer & {
   /** The turn whose canvas this socket holds; a different turn means "send the whole canvas". */
@@ -76,6 +81,7 @@ serveParty({
   sync,
   timed: true,
   budgetPerSec: MSG_BUDGET_PER_SEC,
+  burst: MSG_BURST,
   isMessage: isClientMessage,
   open: () => ({ lastState: '', lastTask: '', canvasTurn: -1, chatSeq: 0 }),
   onJoined: (p) => {

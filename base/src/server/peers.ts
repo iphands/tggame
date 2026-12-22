@@ -63,6 +63,13 @@ export type PumpOptions<M, P extends Peer> = {
   peers: Map<WebSocket, P>;
   /** Max messages a socket may send per second before extras are dropped. */
   budgetPerSec: number;
+  /**
+   * How much unused budget a socket may save up (a second's worth, unless told). A line that
+   * stalls lets go of everything at once: a game where each message is a piece of something, and
+   * a lost one leaves a hole, allows for the longest stall it means to survive. The rate over
+   * time stays `budgetPerSec`.
+   */
+  burst?: number;
   /** The game's own check of a parsed message. */
   isMessage: (msg: unknown) => msg is M;
   /** A new socket's peer, less the two fields every peer has. */
@@ -78,10 +85,10 @@ export type PumpOptions<M, P extends Peer> = {
  * handler. The handlers are bound here, once; per message nothing is looked up.
  */
 export function pump<M, P extends Peer>(wss: WebSocketServer, opts: PumpOptions<M, P>): void {
-  const { peers, budgetPerSec, isMessage, open, message, closed } = opts;
+  const { peers, budgetPerSec, burst = budgetPerSec, isMessage, open, message, closed } = opts;
 
   wss.on('connection', (ws) => {
-    const peer = { ...open(), id: null, budget: budgetPerSec } as P;
+    const peer = { ...open(), id: null, budget: burst } as P;
     peers.set(ws, peer);
 
     ws.on('message', (raw) => {
@@ -106,6 +113,6 @@ export function pump<M, P extends Peer>(wss: WebSocketServer, opts: PumpOptions<
   });
 
   setInterval(() => {
-    for (const peer of peers.values()) peer.budget = budgetPerSec;
+    for (const peer of peers.values()) peer.budget = Math.min(burst, peer.budget + budgetPerSec);
   }, 1000);
 }

@@ -78,6 +78,8 @@ export type ServePartyDeps<Msg extends { type: string }, P extends PartyPeer> = 
   capacity: number;
   /** Max messages a socket may send per second before extras are dropped. */
   budgetPerSec: number;
+  /** How much unused budget a socket may save up for a stall letting go (see `PumpOptions.burst`). */
+  burst?: number;
   /** The game's own check of a parsed message. */
   isMessage: (msg: unknown) => msg is Msg;
   /** A new socket's peer, less the two fields every peer has. */
@@ -90,7 +92,7 @@ export type ServePartyDeps<Msg extends { type: string }, P extends PartyPeer> = 
  * snapshot, a bot's turn — stays in the game's own file; `realtimeLoop` is the shared shape of one.
  */
 export function serveParty<Msg extends { type: string }, P extends PartyPeer>(deps: ServePartyDeps<Msg, P>): void {
-  const { server, capacity, game, peers, budgetPerSec, isMessage, open } = deps;
+  const { server, capacity, game, peers, budgetPerSec, burst, isMessage, open } = deps;
   const { wss, listen } = createGameServer({
     title: server.title,
     port: server.port,
@@ -104,6 +106,7 @@ export function serveParty<Msg extends { type: string }, P extends PartyPeer>(de
   pump<Msg, P>(wss, {
     peers,
     budgetPerSec,
+    burst,
     isMessage,
     open,
     message: partyMessage(deps),
