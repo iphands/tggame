@@ -3,7 +3,7 @@ import { h } from '@tggame/base/client/dom';
 import { confetti } from '@tggame/base/client/fx';
 import { most } from '@tggame/base/party/finale';
 import { sfx } from '../audio';
-import { portrait } from '../portrait';
+import { portrait } from '@tggame/base/client/pals';
 import { store } from '../store';
 import type { Screen } from './index';
 

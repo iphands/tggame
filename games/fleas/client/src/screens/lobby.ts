@@ -2,7 +2,7 @@ import { BOT_SKILL_LEVELS, CAT, DOG, MAX_PLAYERS, MIN_FLEAS, MIN_PLAYERS, PETS, 
 import { sfx } from '../audio';
 import { h } from '@tggame/base/client/dom';
 import { glCan } from '../gl/renderer';
-import { portrait } from '../portrait';
+import { portrait } from '@tggame/base/client/pals';
 import { isHost, nameOf, send, store, watching } from '../store';
 import { howto, lobbyKit } from '@tggame/base/party/lobby';
 import type { Screen } from './index';

@@ -17,7 +17,7 @@ The skeleton (roster, lobby, screens, GPU drawing, stamped commands, replaying p
 | `client/src/live.ts` | the round as the page knows it: the snapshot buffer, events held until the others are drawn at them |
 | `client/src/screens/play.ts` | camera, sending, buttons, HUD and hints, `scene()`, the lag run's `window.fleas` |
 | `client/src/scene.ts`, `gl/renderer.ts` | what a frame is, and drawing it on base's `gl/stage.ts` |
-| `client/src/art.ts` | Jean Ralphio, Obie and the fleas, as canvas code |
+| `client/src/art.ts` | the fleas, as canvas code; Jean Ralphio and Obie are `base/src/client/pals.ts` |
 
 ## Rules that must hold
 

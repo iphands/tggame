@@ -1,7 +1,7 @@
 import { CAT, DOG, PETS, ROUND_END_MS } from '../../../shared/src/constants';
 import { h } from '@tggame/base/client/dom';
 import { sfx } from '../audio';
-import { portrait } from '../portrait';
+import { portrait } from '@tggame/base/client/pals';
 import { store } from '../store';
 import type { Screen } from './index';
 
