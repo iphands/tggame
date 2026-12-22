@@ -1,0 +1,15 @@
+{
+  "title": "Fleas!",
+  "tagline": "One cat, one dog, best friends. Everybody else is a flea.",
+  "port": 8101,
+  "players": "1–16 players, bots welcome",
+  "accent": "#8bd450",
+  "order": 12,
+  "phases": {
+    "lobby": "Lobby open",
+    "countdown": "Getting itchy",
+    "play": "Scratching",
+    "roundover": "Bath time",
+    "finale": "Winners"
+  }
+}
