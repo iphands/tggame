@@ -186,13 +186,17 @@ export class Game extends Roster<Player> {
       return;
     }
     if (this.phase !== 'draw') return;
-    this.settleGuess(now, now - this.startedAt >= ROUND_MS);
+    const elapsed = now - this.startedAt;
+    // a guess sent before the time ran out may still be on its way from the slowest line
+    const over = elapsed >= ROUND_MS + this.guessWait();
+    this.settleGuess(now, over);
     if (this.phase !== 'draw') return;
-    if (now - this.startedAt >= ROUND_MS) {
+    if (over) {
       this.info(`Time's up! It was “${this.word}”.`);
       this.endRound(null, 0, now);
       return;
     }
+    if (elapsed >= ROUND_MS) return; // time is up: only waiting for that
     const drawer = this.players.get(this.drawerId!);
     if (drawer && !drawer.connected && !this.claim && now - drawer.goneAt >= DRAWER_GRACE_MS) {
       const next = this.nextDrawer(drawer.id);
@@ -345,6 +349,10 @@ export class Game extends Roster<Player> {
     if (live && !p.spectator && id !== this.drawerId && sameWord(text, this.word)) {
       // word of it took this player's line to get here: take that off, and it is when they sent it
       const at = Math.max(this.startedAt, now - (p.bot ? 0 : (this.lag.get(id) ?? 0)));
+      if (at - this.startedAt >= ROUND_MS) {
+        this.info('Too late, time was up!', [id]);
+        return;
+      }
       if (!this.claim || at < this.claim.at) this.claim = { id, at };
       this.settleGuess(now);
       return;

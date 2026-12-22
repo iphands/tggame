@@ -123,6 +123,7 @@ serveParty({
 // The game has no clock of its own: round time-outs, hints and bots all happen here.
 setInterval(() => {
   if (game.phase === 'lobby' || game.phase === 'finale') return;
+  notePings(peers, game); // the end of a round waits for the slowest line
   game.tick(Date.now());
   sync();
 }, TICK_MS);

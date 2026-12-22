@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Game } from '../server/src/game';
-import { BETWEEN_MS, CHAT_BURST, CHAT_GAP_MS, DRAWER_GRACE_MS, DRAW_LIMITS, MAX_PLAYERS, ROUND_MS } from '../shared/src/constants';
+import { BETWEEN_MS, CHAT_BURST, CHAT_GAP_MS, DRAWER_GRACE_MS, DRAW_LIMITS, GUESS_FAIR_CAP_MS, MAX_PLAYERS, ROUND_MS } from '../shared/src/constants';
 import { chatOf, join, seeded, T0, table, wordOf } from './helpers';
 
 const score = (g: Game, id: string): number => g.viewFor(id).players.find((p) => p.id === id)!.score;
@@ -142,6 +142,28 @@ describe('a round', () => {
     expect(g.phase).toBe('between');
     expect(g.viewFor(ids[1]).result).toEqual({ word, drawerId: ids[0], winnerId: null, award: 0 });
     expect(ids.map((id) => score(g, id))).toEqual([0, 0, 0]);
+  });
+
+  it('a guess sent before the time ran out counts, though it arrives after', () => {
+    const { g, ids } = table(4);
+    g.start(ids[0], T0);
+    const word = wordOf(g);
+    g.notePing(ids[1], 250);
+    g.notePing(ids[2], 40);
+    g.tick(T0 + ROUND_MS + 100);
+    expect(g.phase).toBe('draw');
+    g.chat(ids[2], word, undefined, T0 + ROUND_MS + 100); // sent 60 ms too late: told so, and nobody else is
+    expect(chatOf(g, ids[2]).at(-1)).toMatch(/too late/i);
+    expect(chatOf(g, ids[3]).join()).not.toMatch(/too late/i);
+    g.chat(ids[1], word, undefined, T0 + ROUND_MS + 200); // sent 50 ms before the end
+    g.tick(T0 + ROUND_MS + 250);
+    expect(g.viewFor(ids[3]).result).toMatchObject({ winnerId: ids[1], award: 10 });
+
+    const quiet = table(3);
+    quiet.g.start(quiet.ids[0], T0);
+    quiet.g.notePing(quiet.ids[1], 5_000); // however slow a line says it is, the wait is capped
+    quiet.g.tick(T0 + ROUND_MS + GUESS_FAIR_CAP_MS);
+    expect(quiet.g.viewFor(quiet.ids[0]).result).toMatchObject({ winnerId: null });
   });
 
   it('a pass hands the pen on with a new word and keeps the round number', () => {
