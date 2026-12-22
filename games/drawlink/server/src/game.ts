@@ -122,6 +122,7 @@ export class Game extends Roster<Player> {
     if (!p) return;
     this.info(`${p.name} left.`);
     this.remove(id, now);
+    this.carryVotes(now);
   }
 
   addBot(by: string): void {
@@ -176,6 +177,7 @@ export class Game extends Roster<Player> {
   /** Advance the clock: time-outs, the pause between rounds, absent drawers, bots. */
   tick(now: number): void {
     this.clock = now;
+    this.carryVotes(now);
     if (this.phase === 'between') {
       if (now < this.betweenUntil) return;
       if (this.round >= this.settings.rounds) return this.finish();
@@ -381,13 +383,39 @@ export class Game extends Roster<Player> {
     if (!set.delete(by)) set.add(by);
     if (set.size) this.boots.set(target, set);
     else this.boots.delete(target);
-    if (set.size < this.bootNeed()) return;
+    if (this.votesOn(target) >= this.bootNeed()) this.voteOut(t, now);
+  }
+
+  /**
+   * Votes that were too few become enough when others leave. Somebody who is away is not put out
+   * like this: with one player left to vote, their own absence is what would have done it.
+   */
+  private carryVotes(now: number): void {
+    for (const id of [...this.boots.keys()]) {
+      const t = this.players.get(id);
+      if (t?.connected && this.votesOn(id) >= this.bootNeed()) this.voteOut(t, now);
+    }
+  }
+
+  private voteOut(t: Player, now: number): void {
     if (!t.bot) {
       this.banned.add(t.token);
-      this.kicked.push(target);
+      this.kicked.push(t.id);
     }
     this.info(`${t.name} was voted out.`);
-    this.remove(target, now);
+    this.remove(t.id, now);
+  }
+
+  /** The votes against `target` from players who are here: only they count toward `bootNeed` too. */
+  private votesOn(target: string): number {
+    let n = 0;
+    for (const id of this.boots.get(target) ?? []) if (this.isHere(this.players.get(id))) n++;
+    return n;
+  }
+
+  /** Connected, or gone so briefly that a locked phone or a tunnel explains it. */
+  private isHere(p: Player | undefined): boolean {
+    return !!p && (p.connected || this.clock - p.goneAt < DRAWER_GRACE_MS);
   }
 
   /** Ids voted out since the last call; their sockets must be told and let go. */
@@ -404,7 +432,7 @@ export class Game extends Roster<Player> {
     const players: PlayerView[] = [...this.players.values()].map((p) => ({
       ...seatView(p),
       score: p.score,
-      boots: this.boots.get(p.id)?.size ?? 0,
+      boots: this.votesOn(p.id),
     }));
     const myBoots: string[] = [];
     for (const [target, set] of this.boots) if (set.has(id)) myBoots.push(target);
@@ -444,7 +472,7 @@ export class Game extends Roster<Player> {
   }
 
   private bootNeed(): number {
-    const voters = this.participants().filter((p) => !p.bot && p.connected).length;
+    const voters = this.participants().filter((p) => !p.bot && this.isHere(p)).length;
     return Math.floor(voters / 2) + 1;
   }
 

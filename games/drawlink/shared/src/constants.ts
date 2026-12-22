@@ -24,7 +24,7 @@ export const GUESS_FAIR_CAP_MS = 300;
 export const ROUND_MS = (MAX_AWARD / AWARD_STEP) * AWARD_STEP_MS;
 /** How long the answer stays on screen before the next round. */
 export const BETWEEN_MS = 6_000;
-/** A drawer whose connection is gone this long passes automatically. */
+/** A drawer whose connection is gone this long passes automatically; nobody gone this long counts in a vote. */
 export const DRAWER_GRACE_MS = 12_000;
 
 /** Letter hints: a blank per letter from this moment (0 = as soon as the round starts)… */

@@ -442,6 +442,44 @@ describe('voting someone out', () => {
     expect(g.drawerId).toBe(ids[1]);
   });
 
+  it('votes that become enough when others leave are carried', () => {
+    const { g, ids } = table(5);
+    g.start(ids[0], T0);
+    g.boot(ids[0], ids[1], T0);
+    g.boot(ids[2], ids[1], T0);
+    g.leave(ids[3], T0 + 1_000);
+    expect(g.players.has(ids[1])).toBe(true); // 2 of the 3 needed
+    g.leave(ids[4], T0 + 2_000);
+    expect(g.players.has(ids[1])).toBe(false); // 2 of 2
+    expect(g.takeKicked()).toEqual([ids[1]]);
+  });
+
+  it('a dropped connection changes no vote until it has been gone a while, and never puts out the one who dropped', () => {
+    const { g, ids } = table(4);
+    g.start(ids[0], T0);
+    g.boot(ids[0], ids[1], T0);
+    g.boot(ids[2], ids[1], T0);
+    g.drop(ids[3], T0 + 1_000);
+    g.tick(T0 + 1_000 + DRAWER_GRACE_MS - 1);
+    expect(g.viewFor(ids[0]).bootNeed).toBe(3);
+    expect(g.players.has(ids[1])).toBe(true);
+    g.tick(T0 + 1_000 + DRAWER_GRACE_MS);
+    expect(g.players.has(ids[1])).toBe(false);
+
+    const duo = table(2);
+    duo.g.addBot(duo.ids[0]);
+    duo.g.start(duo.ids[0], T0);
+    duo.g.boot(duo.ids[0], duo.ids[1], T0);
+    duo.g.drop(duo.ids[1], T0 + 1_000);
+    duo.g.tick(T0 + 60_000);
+    expect(duo.g.join('back', duo.tokens[1], T0 + 61_000)).toMatchObject({ id: duo.ids[1], resumed: true });
+    expect(duo.g.players.has(duo.ids[1])).toBe(true);
+    // and the vote of one who is away does not count against those who stayed
+    duo.g.drop(duo.ids[0], T0 + 62_000);
+    duo.g.tick(T0 + 90_000);
+    expect(duo.g.players.has(duo.ids[1])).toBe(true);
+  });
+
   it('a vote leaves with its voter, and spectators have none', () => {
     const { g, ids } = table(MAX_PLAYERS);
     const watcher = join(g, 'Watcher').id;
