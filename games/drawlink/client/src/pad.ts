@@ -6,7 +6,7 @@
 import { DRAW_LIMITS, ERASER, ERASER_NIBS, NIBS, PAGE_H, PAGE_W } from '../../shared/src/constants';
 import type { Drawing, Stroke } from '../../shared/src/types';
 import { isFill } from '@tggame/base/party/draw/fill';
-import { paint, paintFill, paintStroke } from '@tggame/base/party/draw/paint';
+import { paint, paintFill, paintStroke, pourFill } from '@tggame/base/party/draw/paint';
 
 /** Ink is sent at most this often while a stroke is in progress. */
 const FLUSH_MS = 45;
@@ -169,8 +169,7 @@ export class DrawPad {
   /** Bucket tap: one fill stroke, painted and sent at once. */
   private pour(x: number, y: number): void {
     if (this.strokes.length >= DRAW_LIMITS.maxStrokes || this.strokes.filter(isFill).length >= DRAW_LIMITS.maxFills) return this.onFull();
-    const s: Stroke = { c: this.color, w: NIBS[0], p: [x, y], f: 1 };
-    paintFill(this.ctx, this.strokes, s, this.scale);
+    const s = pourFill(this.ctx, this.strokes, this.color, x, y, this.scale);
     this.strokes.push(s);
     this.undone = [];
     this.onInk(this.strokes.length - 1, s.c, s.w, s.p, 1);

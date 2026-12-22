@@ -87,6 +87,9 @@ tests/        vitest unit tests        scripts/  icon generator, smoke test
 - **Bucket fills** are one-point strokes with `f: 1`. Every client works the flood out on a copy of
   the page at one pixel per page unit (`@tggame/base/party/draw/fill`) and stamps the result at its
   own scale, so a fill covers the same area on a phone as on a monitor.
+  A shape that is not quite closed still holds its colour: when a fill would leak, the drawer's
+  page finds the narrowest gap (24 units at most) that has to be closed and sends it as the
+  fill's `w`; 5 closes nothing (`@tggame/base/party/draw/gap`).
 - **The server keeps time.** `Game` has no clock: every action and a 4 Hz tick pass in `now`.
   Clients learn the server's clock on `welcome` and run the countdown locally from `startedAt`.
 - **No assets in git.** Icons are generated (`scripts/make-icons.mjs`), sounds are synthesized, fonts
@@ -100,7 +103,7 @@ Every number above (points, step, hint times, pause, seats) is a constant in `sh
 |---|---|
 | `join {name?, token?}` | sit down, or reclaim a seat with its token |
 | `addBot` `removeBot` `settings {rounds?, hints?}` `start` | host, in the lobby |
-| `ink {i, c, w, p, f?}` | drawer: append points to stroke `i` (the last stroke, or a new one); `f: 1` = a bucket fill |
+| `ink {i, c, w, p, f?}` | drawer: append points to stroke `i` (the last stroke, or a new one); `f: 1` = a bucket fill, `w` = the widest gap it closes |
 | `undo` `clear` `pass` | drawer |
 | `chat {text, to?}` | a guess or a chat line; with `to`, a whisper |
 | `boot {playerId}` | toggle a vote to remove a player |
