@@ -55,7 +55,9 @@ Add a draft to `houses.ts`, its prize to `art.ts`, and its floors, rugs and wind
 a squeaky board: they look alike). `tests/houses.test.ts` walks every thing to its
 outline, every mouse to the cheese and both animals through their plan. The bots in `tests/game.test.ts`
 must get it home; look at how long that takes and how loud it gets before choosing `ms`. Bots alone
-should have about a third of the night left.
+should have about a third of the night left. On **med** they should lose the last night about as often as they win
+it and hardly ever lose the first; what nobody could have prevented must stay cheap (`CREAK_OUT`: until the prize
+is down the two step lightly).
 
 ## Adding a client → server message
 

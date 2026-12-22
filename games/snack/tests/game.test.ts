@@ -115,18 +115,21 @@ function join2(g: ReturnType<typeof table>['g'], name: string): string {
 }
 
 describe('bots by themselves', () => {
+  // (whoever sleeps deeply: it is the houses that are on trial here, not how quiet a bot is)
   it.each([3, 12])('%i of them get every prize home', (n) => {
     const { g, ids } = table(1, 7);
     for (let i = 1; i < n; i++) g.addBot(ids[0]);
+    g.settings.level = 'low';
     g.start(ids[0]);
     g.drop(ids[0]);
     const token = g.players.get(ids[0]);
     expect(token).toBeTruthy();
-    for (let night = 1; night <= NIGHTS; night++) {
+    // (a night may be lost and played again: three lives are what a crew has)
+    for (let go = 0; go < NIGHTS + LIVES && g.phase !== 'finale'; go++) {
       runUntil(g, () => g.phase === 'roundover', NIGHT);
-      expect(g.nightResult, `night ${night}`).toMatchObject({ no: night, how: 'home' });
       runUntil(g, () => g.phase !== 'roundover', ROUND_END_MS + 100);
     }
+    expect(g.nights.map((x) => x.how)).toEqual(Array(NIGHTS).fill('home'));
     expect(g.phase).toBe('finale');
   }, 60_000);
 });

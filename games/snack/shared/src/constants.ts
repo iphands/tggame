@@ -60,28 +60,32 @@ export const SLOT_R = 32;
 
 export const NOISE_MAX = 100;
 /** It dies down by this much a second, once it has been quiet for `NOISE_REST_MS`. */
-export const NOISE_FADE = 1.7;
-export const NOISE_REST_MS = 900;
+export const NOISE_FADE = 0.8;
+export const NOISE_REST_MS = 1500;
 /** What each thing costs. `mine` in a comment: one mouse's slip, shared out in a big crew (`slip`). */
 export const NOISE = {
   /** The prize hits the floor with nothing under it, or lands on something soft. */
-  crash: 38,
-  soft: 2,
+  crash: 55,
+  soft: 5,
   /** An animal treads on a squeaky board. */
-  creak: 13,
+  creak: 22,
   /** A running mouse does. (mine) */
-  squeak: 2.5,
+  squeak: 8,
   /** A second of dragging something too heavy. */
-  scrape: 5,
+  scrape: 11,
   /** Caught moving with the light on. (mine) */
-  spotted: 7,
+  spotted: 18,
   /** Bowled over by the robot vacuum. (mine) */
-  bonk: 4,
+  bonk: 12,
   /** An animal has had to wait too long, and says so. */
-  meow: 4,
+  meow: 8,
+  /** A second of the whole crew running about with empty hands: half of them, half of it. It is not loud enough to keep the rest from dying down. */
+  patter: 3.6,
 } as const;
-/** One mouse's slip costs this share of its price in a crew of `n`. */
-export const slip = (n: number): number => Math.min(1, 4 / Math.max(1, n));
+/** Until the prize is down the two step lightly, and a creak costs this share: nobody has had time to lay a rug yet. */
+export const CREAK_OUT = 0.3;
+/** One mouse's slip costs this share of its price in a crew of `n`: less in a big one, but never so little that nobody minds. */
+export const slip = (n: number): number => Math.max(0.4, Math.min(1, 4 / Math.max(1, n)));
 
 /** An animal that waits this long complains, and again every `MEOW_AGAIN_MS`. */
 export const MEOW_AFTER_MS = 16000;
@@ -159,7 +163,7 @@ export const LEVELS = ['low', 'med', 'high'] as const;
 /** How lightly the humans sleep: everything's noise is times this. */
 export type Level = (typeof LEVELS)[number];
 export const DEFAULT_LEVEL: Level = 'med';
-export const LEVEL_NOISE: Record<Level, number> = { low: 0.65, med: 1, high: 1.4 };
+export const LEVEL_NOISE: Record<Level, number> = { low: 0.65, med: 1, high: 1.35 };
 /** A star for getting it home, one with this share of the night to spare, one for never passing this much noise. */
 export const STAR_LEFT = 0.3;
 export const STAR_NOISE = 60;
@@ -168,6 +172,8 @@ export const BOT_THINK_MS = 150;
 /** How long a bot takes to notice the stairs creak (between the two), and how often it does not notice at all. */
 export const BOT_FREEZE_MS = [350, 1100] as const;
 export const BOT_LAPSE = 0.25;
+/** Louder than this and a bot goes on tiptoe. */
+export const BOT_HUSH = 50;
 /** Bots work at this share of a player's speed, so the humans are the quick ones. */
 export const BOT_PACE = 0.66;
 /** And stop to wash their whiskers between jobs, for up to this long. */

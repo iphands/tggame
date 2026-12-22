@@ -3,7 +3,7 @@
  * little slower than a person would. They freeze for the light, mostly. The same mind looks after
  * the mouse of anybody whose line has dropped.
  */
-import { BOT_DAWDLE_MS, BOT_FREEZE_MS, BOT_LAPSE, BOT_PACE, CHEESE_QUIET, GRAB_REACH, HEAVE_R, ITEMS, STUN_THROW, TICK_MS, VAC_R } from '../../shared/src/constants.js';
+import { BOT_DAWDLE_MS, BOT_FREEZE_MS, BOT_HUSH, BOT_LAPSE, BOT_PACE, CHEESE_QUIET, GRAB_REACH, HEAVE_R, ITEMS, STUN_THROW, TICK_MS, TIPTOE, VAC_R } from '../../shared/src/constants.js';
 import { heading, type Spot } from '../../shared/src/nav.js';
 import { heaveNeed, padNeed } from '../../shared/src/houses.js';
 import { counts, goodMoment, needOf, vacAt, type Cmd } from '../../shared/src/sim.js';
@@ -98,7 +98,7 @@ export function think(w: World, me: Crew, minds: Map<string, Mind>, rng: () => n
     const h = heading(house, me.x, me.y, to, r);
     const d = Math.hypot(h.x - me.x, h.y - me.y);
     if (d < 6) return stop;
-    const k = BOT_PACE * slow * Math.min(1, d / 30);
+    const k = (w.noise > BOT_HUSH ? TIPTOE * 0.95 : BOT_PACE * slow) * Math.min(1, d / 30);
     return { k: 'in', x: ((h.x - me.x) / d) * k, y: ((h.y - me.y) / d) * k };
   };
   // out of the vacuum's way

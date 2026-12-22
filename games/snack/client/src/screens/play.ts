@@ -442,7 +442,7 @@ export function playScreen(): Screen {
     if (view.prize.state > PRIZE_UP) return n.some((k, i) => k < house.slots[i].n && house.slots[i].takes === 'mat') ? 'Cover the squeaky boards before Obie gets there' : '';
     const stuck = view.mice.find((m) => m.id !== selfId() && m.cage > 1500);
     if (stuck) return `${nameOf(stuck.id)} is in the cage: touch it to let them out`;
-    if (live.snap!.noise > 45 && live.snap!.cheese.includes('1')) return 'It is getting loud: eat some cheese';
+    if (live.snap!.noise > 45) return live.snap!.cheese.includes('1') ? 'It is getting loud: TIPTOE, and eat some cheese' : 'It is getting loud: TIPTOE!';
     if (toHand(me, things()) >= 0) return 'GRAB it, and carry it to its outline';
     return n.some((k, i) => k < house.slots[i].n) ? 'Find something with an outline waiting for it' : 'All set. Save the cheese for when it gets loud';
   }

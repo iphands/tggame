@@ -4,7 +4,7 @@
  * from the injected RNG.
  */
 import {
-  CAGE_MS, CAGE_TOUCH, CAT, CHEESE_QUIET, CHEESE_R, DOG, FALL_MS, HEAVE_MS, HEAVE_R, ITEMS, LEAP_MS, LEVEL_NOISE, LIGHT_MS, MEOW_AFTER_MS, MEOW_AGAIN_MS, MOUSE_R, NOISE, NOISE_FADE, NOISE_MAX, NOISE_REST_MS, NUDGE_MS, PET_CARRY_SPEED, PET_CLEAR, PET_SPEED, PET_TURN, RUN, SEEN_CAP_TICKS, SIGNAL_EARLY_MS, STIR_AT_NOISE,
+  CAGE_MS, CAGE_TOUCH, CAT, CHEESE_QUIET, CHEESE_R, CREAK_OUT, DOG, FALL_MS, HEAVE_MS, HEAVE_R, ITEMS, LEAP_MS, LEVEL_NOISE, LIGHT_MS, MEOW_AFTER_MS, MEOW_AGAIN_MS, MOUSE_R, NOISE, NOISE_FADE, NOISE_MAX, NOISE_REST_MS, NUDGE_MS, PET_CARRY_SPEED, PET_CLEAR, PET_SPEED, PET_TURN, RUN, SEEN_CAP_TICKS, SIGNAL_EARLY_MS, STIR_AT_NOISE,
   STIR_EVERY_MS, STUN_SAFE_MS, TICK_MS, TIPTOE, WARN_MS, slip, type Kind, type Level,
 } from '../../shared/src/constants.js';
 import { heaveNeed, padNeed, type Beat, type Board, type House } from '../../shared/src/houses.js';
@@ -147,11 +147,12 @@ export class World {
     if (st) st[what]++;
   }
 
-  private loud(amount: number): void {
+  /** `faint`: it adds up, but does not keep the rest from dying down. */
+  private loud(amount: number, faint = false): void {
     if (this.ending || chimeAt(this.house, this.playMs).on) return;
     this.noise = Math.min(NOISE_MAX, this.noise + amount * LEVEL_NOISE[this.level]);
     this.peak = Math.max(this.peak, this.noise);
-    this.quietMs = 0;
+    if (!faint) this.quietMs = 0;
     for (const at of this.stirsAt) {
       if (this.noise < at) continue;
       this.stirsAt.delete(at);
@@ -181,6 +182,7 @@ export class World {
     const { house } = this;
     const crew = this.mice.size;
     const share = slip(crew);
+    let running = 0;
     let filled = counts(house, this.items);
 
     // what is being carried, then the mice: the same order as on a player's own page
@@ -226,6 +228,7 @@ export class World {
       }
       if (!live || this.ending || m.cage > 0) continue;
       const pace = Math.hypot(m.ix, m.iy);
+      if (m.hold < 0 && m.stun <= 0 && pace > TIPTOE) running++;
       const board = this.onBoard(m, filled);
       if (board !== m.board) {
         m.board = board;
@@ -253,6 +256,7 @@ export class World {
         this.fx.push(['c', i, m.id, Math.round(quiet)]);
       });
     }
+    if (running) this.loud((NOISE.patter * DT * running) / crew, true);
     if (live && !this.ending) this.rescues();
     this.doorMs.forEach((ms, i) => (this.doorMs[i] = Math.max(0, ms - TICK_MS)));
 
@@ -359,7 +363,7 @@ export class World {
         const board = this.onBoard(p, filled);
         if (board !== p.board) {
           p.board = board;
-          if (board >= 0) this.noisy('creak', p.x, p.y, String(p.kind));
+          if (board >= 0) this.noisy('creak', p.x, p.y, String(p.kind), this.prize.state === PRIZE_UP ? CREAK_OUT : 1);
         }
         return;
       }

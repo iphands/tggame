@@ -27,8 +27,11 @@ Phones on the same Wi-Fi join at `http://<your-ip>:5185`.
   Stools and crates are heavy: alone you drag them, slowly, and they scrape. Together you lift, and that
   is silent. LET GO is the same button.
 - **Noise** fills the meter, and at the top somebody wakes. A crash is the worst, so put the cushion
-  under the prize. An animal on a **squeaky board** creaks: cover it with a rug. A running mouse squeaks
-  a little; hold **TIPTOE** (Shift) to cross quietly.
+  under the prize. An animal on a **squeaky board** creaks, a little on the way out and a lot once the
+  prize is down: cover it with a rug. So does a running
+  mouse, a little; hold **TIPTOE** (Shift) to cross quietly.
+- **Running feet patter.** The more of the crew is running about with empty hands, the faster the meter
+  creeps up; when most of you tiptoe, stand still or carry, it dies down again.
 - **FREEZE!** The stairs creak, and a moment later the landing light comes on. Whoever moves is seen:
   that is noise, and thirty seconds in a **cage** by the mouse hole. A friend who touches the cage lets you
   out. It happens by chance, and when you have been loud. The furniture throws long shadows, but you

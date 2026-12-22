@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CAGE_MS, CHEESE_QUIET, CHIME_EVERY_MS, CHIME_MS, DOG, FALL_MS, HEAVE_MS, LIGHT_GRACE_MS, NOISE, NUDGE_MS, STIR_EVERY_MS, TICK_MS, WARN_MS } from '../shared/src/constants';
+import { CAGE_MS, CHEESE_QUIET, CHIME_EVERY_MS, CHIME_MS, CREAK_OUT, DOG, FALL_MS, HEAVE_MS, LIGHT_GRACE_MS, NOISE, NUDGE_MS, STIR_EVERY_MS, TICK_MS, WARN_MS } from '../shared/src/constants';
 import { houseOf } from '../shared/src/houses';
 import { NEED_HEAVE, PRIZE_CARRIED, PRIZE_DOWN, PRIZE_UP } from '../shared/src/types';
 import { PATIENCE_MS, type World } from '../server/src/world';
@@ -34,6 +34,31 @@ describe('jobs', () => {
     };
     expect(haul(['a'])).toBeGreaterThan(NOISE.scrape);
     expect(haul(['a', 'b'])).toBe(0);
+  });
+  it('running feet add up, tiptoes and full hands do not', () => {
+    const after = (x: number, hold: boolean): number => {
+      const { w, tick } = night();
+      for (const [i, id] of ['a', 'b', 'c'].entries()) put(w, id, 900, 860 + i * 30);
+      if (hold) {
+        const i = w.items.findIndex((it) => it.kind === 'cushion');
+        Object.assign(w.items[i], { x: 940, y: 890 });
+        for (const id of ['a', 'b', 'c']) w.command(id, { k: 'grab', i }, true);
+      }
+      for (const id of ['a', 'b', 'c']) w.command(id, { k: 'in', x, y: 0 }, true);
+      steps(w, tick, 1000);
+      return w.noise;
+    };
+    expect(after(1, false)).toBeCloseTo(NOISE.patter, 1);
+    expect(after(0.5, false)).toBe(0);
+    expect(after(1, true)).toBe(0);
+  });
+  it('dies down even while somebody runs, if most do not', () => {
+    const { w, tick } = night();
+    put(w, 'a', 300, 900);
+    w.noise = 40;
+    w.command('a', { k: 'in', x: 1, y: 0 }, true);
+    steps(w, tick, 4000);
+    expect(w.noise).toBeLessThan(40.5);
   });
   it('cheese takes some off the noise, and never below nothing', () => {
     const { w, tick } = night();
@@ -165,12 +190,29 @@ describe('Jean Ralphio and Obie', () => {
     furnish(w);
     expect(until(w, tick, () => w.pets[0].up === 1, 10_000)).toBe(true);
   });
+  it('step lightly over a bare board until the prize is down, and creak in earnest after', () => {
+    const creak = (state: number): number => {
+      const { w, tick } = night();
+      const b = w.house.boards[0];
+      const dog = w.pets[DOG];
+      w.prize.state = state;
+      Object.assign(dog, { x: b.x - 6, y: b.y + b.h / 2, a: 0, beat: w.house.plans[DOG].findIndex((x) => x.do === 'go') });
+      const go = w.house.plans[DOG][dog.beat] as { x: number; y: number };
+      dog.a = Math.atan2(go.y - dog.y, go.x - dog.x);
+      Object.assign(dog, { x: b.x + b.w / 2, y: b.y + b.h / 2 });
+      steps(w, tick, TICK_MS);
+      expect(noises(w)).toContain('creak');
+      return w.noise;
+    };
+    expect(creak(PRIZE_UP)).toBeCloseTo(NOISE.creak * CREAK_OUT, 1);
+    expect(creak(PRIZE_DOWN)).toBeCloseTo(NOISE.creak, 1);
+  });
   it('knock it down softly onto the cushion', () => {
     const { w, tick } = night();
     furnish(w);
     expect(until(w, tick, () => w.prize.state === PRIZE_DOWN)).toBe(true);
     expect(noises(w)).toContain('soft');
-    expect(w.noise).toBeLessThan(5);
+    expect(w.noise).toBeLessThanOrEqual(NOISE.soft);
   });
   it('will not wait for ever: then it is a crash', () => {
     const { w, tick } = night();
