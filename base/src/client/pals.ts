@@ -16,6 +16,8 @@
 export const CAT = 0;
 export const DOG = 1;
 export type Kind = typeof CAT | typeof DOG;
+/** Looking at you; eyes screwed up; smiling with them shut; or shut only for a moment. */
+export type Mood = 'calm' | 'itchy' | 'happy' | 'blink';
 
 /** What they are called, and half the length and half the width of each body, in the units they are drawn in. */
 export const PALS = [
@@ -244,13 +246,27 @@ export function petPaw(g: Ctx, kind: Kind): void {
 }
 
 /** The head from above: the portrait, laid down with its nose toward +x. (`happy`: eyes shut.) */
-export function petHead(g: Ctx, kind: Kind, mood: 'calm' | 'itchy' | 'happy' = 'calm'): void {
+export function petHead(g: Ctx, kind: Kind, mood: Mood = 'calm', ears = true): void {
   g.save();
   g.rotate(-Math.PI / 2);
   g.scale(HEAD_SIZE[kind], HEAD_SIZE[kind]);
-  face(g, kind, mood, false);
+  face(g, kind, mood, false, ears);
   g.restore();
 }
+
+/**
+ * One ear by itself, in the same place about the same point as on the head from above, for a
+ * renderer that moves them (with a `petHead` painted without). His go under the head, Obie's over it.
+ */
+export function petEar(g: Ctx, kind: Kind, side: -1 | 1): void {
+  g.save();
+  g.rotate(-Math.PI / 2);
+  g.scale(HEAD_SIZE[kind], HEAD_SIZE[kind]);
+  (kind === CAT ? catEar : dogEar)(g, side);
+  g.restore();
+}
+/** Where each ear of a head from above is hinged: along, and across toward `side` -1 (the other's is the other way). */
+export const EAR_AT = [[-18, 31], [-25, 31]] as const;
 
 // ---------------------------------------------------------------- portraits: about 180 across, looking at you
 
@@ -258,19 +274,20 @@ export function petHead(g: Ctx, kind: Kind, mood: 'calm' | 'itchy' | 'happy' = '
 export const FACE_BOX = { x0: -92, y0: -92, x1: 92, y1: 92 };
 
 /** `bust`: with the white fur under the chin (from above it is under the head, out of sight). */
-export function face(g: Ctx, kind: Kind, mood: 'calm' | 'itchy' | 'happy' = 'calm', bust = true): void {
-  if (kind === CAT) jeanRalphio(g, mood, bust);
-  else obie(g, mood, bust);
+export function face(g: Ctx, kind: Kind, mood: Mood = 'calm', bust = true, ears = true): void {
+  if (kind === CAT) jeanRalphio(g, mood, bust, ears);
+  else obie(g, mood, bust, ears);
 }
 
-/** A pair of strokes for an eye shut tight (itchy), or in a smile. */
-function shutEyes(g: Ctx, x: number, y: number, happy: boolean): void {
+/** A pair of strokes for eyes shut tight (itchy), in a smile, or only for a moment. */
+function shutEyes(g: Ctx, x: number, y: number, mood: Mood): void {
   g.lineWidth = 5;
   g.lineCap = 'round';
   g.strokeStyle = INK;
   for (const s of [-1, 1]) {
     g.beginPath();
-    if (happy) g.arc(s * x, y + 4, 11, Math.PI * 1.12, Math.PI * 1.88);
+    if (mood === 'happy') g.arc(s * x, y + 4, 11, Math.PI * 1.12, Math.PI * 1.88);
+    else if (mood === 'blink') g.arc(s * x, y - 6, 12, Math.PI * 0.14, Math.PI * 0.86);
     else {
       g.moveTo(s * (x + 11), y - 7);
       g.lineTo(s * (x - 8), y + 1);
@@ -280,34 +297,62 @@ function shutEyes(g: Ctx, x: number, y: number, happy: boolean): void {
   }
 }
 
-function jeanRalphio(g: Ctx, mood: string, bust: boolean): void {
+/** Big ears set wide, with tufts at their tips. */
+function catEar(g: Ctx, s: -1 | 1): void {
   const c = COATS[CAT];
-  // big ears set wide, with tufts at their tips
-  for (const s of [-1, 1]) {
+  g.beginPath();
+  g.moveTo(s * 20, -40);
+  g.quadraticCurveTo(s * 44, -74, s * 66, -82);
+  g.lineTo(s * 72, -90);
+  g.lineTo(s * 73, -76);
+  g.quadraticCurveTo(s * 76, -44, s * 60, -10);
+  g.closePath();
+  inked(g, c.dark, 4);
+  g.beginPath();
+  g.moveTo(s * 36, -42);
+  g.quadraticCurveTo(s * 50, -64, s * 65, -72);
+  g.quadraticCurveTo(s * 67, -46, s * 57, -22);
+  g.closePath();
+  inked(g, '#c9a7a6', 0);
+  // the hair in them
+  g.lineWidth = 2.5;
+  g.strokeStyle = c.light;
+  for (const [x, y] of [[44, -52], [50, -58], [54, -46]]) {
     g.beginPath();
-    g.moveTo(s * 20, -40);
-    g.quadraticCurveTo(s * 44, -74, s * 66, -82);
-    g.lineTo(s * 72, -90);
-    g.lineTo(s * 73, -76);
-    g.quadraticCurveTo(s * 76, -44, s * 60, -10);
-    g.closePath();
-    inked(g, c.dark, 4);
-    g.beginPath();
-    g.moveTo(s * 36, -42);
-    g.quadraticCurveTo(s * 50, -64, s * 65, -72);
-    g.quadraticCurveTo(s * 67, -46, s * 57, -22);
-    g.closePath();
-    inked(g, '#c9a7a6', 0);
-    // the hair in them
-    g.lineWidth = 2.5;
-    g.strokeStyle = c.light;
-    for (const [x, y] of [[44, -52], [50, -58], [54, -46]]) {
-      g.beginPath();
-      g.moveTo(s * (x - 6), y + 22);
-      g.lineTo(s * x, y);
-      g.stroke();
-    }
+    g.moveTo(s * (x - 6), y + 22);
+    g.lineTo(s * x, y);
+    g.stroke();
   }
+}
+
+/** Long ears, nearly black, hanging either side in waves. */
+function dogEar(g: Ctx, s: -1 | 1): void {
+  const c = COATS[DOG];
+  g.beginPath();
+  g.moveTo(s * 34, -44);
+  g.quadraticCurveTo(s * 66, -54, s * 74, -22);
+  g.quadraticCurveTo(s * 88, -4, s * 80, 14);
+  g.quadraticCurveTo(s * 90, 32, s * 76, 42);
+  g.quadraticCurveTo(s * 70, 56, s * 58, 44);
+  g.quadraticCurveTo(s * 46, 44, s * 49, 26);
+  g.quadraticCurveTo(s * 40, 8, s * 46, -10);
+  g.quadraticCurveTo(s * 36, -24, s * 34, -44);
+  g.closePath();
+  inked(g, c.deep, 4);
+  g.strokeStyle = '#5a5b66';
+  g.lineWidth = 3;
+  g.lineCap = 'round';
+  for (const [x, y] of [[56, -28], [66, -8], [58, 14], [70, 22]]) {
+    g.beginPath();
+    g.moveTo(s * x, y - 8);
+    g.quadraticCurveTo(s * (x + 7), y, s * x, y + 9);
+    g.stroke();
+  }
+}
+
+function jeanRalphio(g: Ctx, mood: Mood, bust: boolean, ears: boolean): void {
+  const c = COATS[CAT];
+  if (ears) for (const s of [-1, 1] as const) catEar(g, s);
   // the white ruff under his chin, then the head over it
   if (bust) {
     furry(g, 0, 44, 50, 34, 19, 13, 8, false);
@@ -383,7 +428,7 @@ function jeanRalphio(g: Ctx, mood: string, bust: boolean): void {
   g.ellipse(-3, 12.5, 4, 1.8, 0, 0, Math.PI * 2);
   g.fill();
   // eyes: round, green, all pupil
-  if (mood !== 'calm') shutEyes(g, 28, -8, mood === 'happy');
+  if (mood !== 'calm') shutEyes(g, 28, -8, mood);
   else
     for (const s of [-1, 1]) {
       g.beginPath();
@@ -410,7 +455,7 @@ function jeanRalphio(g: Ctx, mood: string, bust: boolean): void {
   }
 }
 
-function obie(g: Ctx, mood: string, bust: boolean): void {
+function obie(g: Ctx, mood: Mood, bust: boolean, ears: boolean): void {
   const c = COATS[DOG];
   // the bib
   if (bust) {
@@ -424,29 +469,7 @@ function obie(g: Ctx, mood: string, bust: boolean): void {
   g.clip();
   coat(g, 58, 56, 70, 23, true, [c.light, c.dark, c.light, c.deep]);
   g.restore();
-  // long ears, nearly black, hanging either side in waves
-  for (const s of [-1, 1]) {
-    g.beginPath();
-    g.moveTo(s * 34, -44);
-    g.quadraticCurveTo(s * 66, -54, s * 74, -22);
-    g.quadraticCurveTo(s * 88, -4, s * 80, 14);
-    g.quadraticCurveTo(s * 90, 32, s * 76, 42);
-    g.quadraticCurveTo(s * 70, 56, s * 58, 44);
-    g.quadraticCurveTo(s * 46, 44, s * 49, 26);
-    g.quadraticCurveTo(s * 40, 8, s * 46, -10);
-    g.quadraticCurveTo(s * 36, -24, s * 34, -44);
-    g.closePath();
-    inked(g, c.deep, 4);
-    g.strokeStyle = '#5a5b66';
-    g.lineWidth = 3;
-    g.lineCap = 'round';
-    for (const [x, y] of [[56, -28], [66, -8], [58, 14], [70, 22]]) {
-      g.beginPath();
-      g.moveTo(s * x, y - 8);
-      g.quadraticCurveTo(s * (x + 7), y, s * x, y + 9);
-      g.stroke();
-    }
-  }
+  if (ears) for (const s of [-1, 1] as const) dogEar(g, s);
   // the scruffy, paler muzzle, dark round the mouth, with a white wisp on the chin
   furry(g, 0, 46, 14, 11, 9, 5, 5, false);
   inked(g, c.white, 3);
@@ -475,7 +498,7 @@ function obie(g: Ctx, mood: string, bust: boolean): void {
   g.ellipse(-4, 11.5, 5, 2.4, -0.2, 0, Math.PI * 2);
   g.fill();
   // dark round eyes under shaggy brows
-  if (mood !== 'calm') shutEyes(g, 24, -13, mood === 'happy');
+  if (mood !== 'calm') shutEyes(g, 24, -13, mood);
   else
     for (const s of [-1, 1]) {
       g.beginPath();
