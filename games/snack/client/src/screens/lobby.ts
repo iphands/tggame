@@ -1,4 +1,4 @@
-import { LEVELS, LIVES, MAX_PLAYERS, MIN_CREW, MIN_PLAYERS, NIGHTS_CHOICES, PET_NAMES } from '../../../shared/src/constants';
+import { CAGE_MS, LEVELS, LIVES, MAX_PLAYERS, MIN_CREW, MIN_PLAYERS, NIGHTS_CHOICES, PET_NAMES } from '../../../shared/src/constants';
 import { sfx } from '../audio';
 import { h } from '@tggame/base/client/dom';
 import { glCan } from '../gl/renderer';
@@ -28,7 +28,7 @@ export function lobbyScreen(): Screen {
       [h('b', null, 'GRAB'), ' something (Space) and carry it to its ', h('b', null, 'dashed outline'), '. One mouse can drag a heavy thing, but it scrapes. Together you lift it, and that is silent.'],
       ['They run their own errands, and stop when they need you: look at the ', h('b', null, 'bubble'), ' over their heads. A shut door is no trouble for a mouse, but they need you to hold it.'],
       [h('b', null, 'Noise'), ' wakes the house: crashes, squeaky boards, scraping. Put rugs on the boards, and go on ', h('b', null, 'TIPTOE'), ' (Shift) over bare ones. Eating ', h('b', null, 'cheese'), ' quiets things down: save it for after a crash.'],
-      ['The stairs creak, and then the light comes on. ', h('b', { class: 'run' }, 'FREEZE!'), ' Nobody who keeps still is ever seen. Whoever is caught sits in the ', h('b', null, 'cage'), ' for five seconds, unless a friend comes and touches it.'],
+      ['The stairs creak, and then the light comes on. ', h('b', { class: 'run' }, 'FREEZE!'), ' Nobody who keeps still is ever seen. Whoever is caught sits in the ', h('b', null, 'cage'), ` for ${CAGE_MS / 1000} seconds, unless a friend comes and touches it.`],
       [`When the prize gets stuck, gather round ${obie} and `, h('b', { class: 'hold' }, 'HEAVE'), '.'],
     ),
   );

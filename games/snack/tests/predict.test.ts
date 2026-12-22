@@ -5,7 +5,7 @@ import { PretendLine } from '@tggame/base/testing/line';
 import { seat } from '@tggame/base/testing/party';
 import { Predictor, type Drawn } from '../client/src/predict';
 import { Game } from '../server/src/game';
-import { COUNTDOWN_MS, HEARTBEAT_MS, TICK_MS } from '../shared/src/constants';
+import { CAGE_MS, COUNTDOWN_MS, HEARTBEAT_MS, TICK_MS } from '../shared/src/constants';
 import { houseOf } from '../shared/src/houses';
 import { cmdOf, type CmdMessage, type SnapMessage } from '../shared/src/protocol';
 import { DID_BONK, DID_DROP, DID_GRAB, DID_PLACE, lightAt, vacAt, type Cmd } from '../shared/src/sim';
@@ -226,7 +226,7 @@ describe('the landing light, a round trip away', () => {
   });
   it('the cage opens by itself on the tick we thought it would', () => {
     const r = freeze(900);
-    r.run(7000, { x: 0.6, y: 0 });
+    r.run(CAGE_MS + 2000, { x: 0.6, y: 0 });
     expect(r.last!.cage).toBe(0);
     expect(r.pred.net).toMatchObject({ corrections: 0, cuts: 0 });
   });

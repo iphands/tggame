@@ -109,7 +109,7 @@ describe('the landing light', () => {
     expect(200).toBeLessThan(LIGHT_GRACE_MS);
     expect(noises(w)).not.toContain('spotted');
   });
-  it('puts whoever it catches in a cage by the hole, until it is five seconds past the light', () => {
+  it('puts whoever it catches in a cage by the hole, until its time is up, counted from when the light goes off', () => {
     const { w, stats, tick } = night();
     const m = put(w, 'a', 300, 900);
     const i = w.items.findIndex((x) => x.kind === 'mat');

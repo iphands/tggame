@@ -30,7 +30,7 @@ Phones on the same Wi-Fi join at `http://<your-ip>:5185`.
   under the prize. An animal on a **squeaky board** creaks: cover it with a rug. A running mouse squeaks
   a little; hold **TIPTOE** (Shift) to cross quietly.
 - **FREEZE!** The stairs creak, and a moment later the landing light comes on. Whoever moves is seen:
-  that is noise, and five seconds in a **cage** by the mouse hole. A friend who touches the cage lets you
+  that is noise, and thirty seconds in a **cage** by the mouse hole. A friend who touches the cage lets you
   out. It happens by chance, and when you have been loud. The furniture throws long shadows, but you
   cannot hide in one: keep still.
 - **A ring with a paw** wants mice standing in it: to hold a door for the two of them (mice fit under), or

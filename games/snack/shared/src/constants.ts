@@ -95,7 +95,7 @@ export const LIGHT_MS = 2300;
 /** Moving is forgiven for this long after the light comes on. */
 export const LIGHT_GRACE_MS = 300;
 /** Whoever is caught waits in a cage by the mouse hole: this long from when the light goes off, or until a friend touches it. */
-export const CAGE_MS = 5000;
+export const CAGE_MS = 30_000;
 export const CAGE_R = 30;
 export const CAGE_TOUCH = 50;
 /** Somebody stirs this often (between the two, by chance), and when the noise first passes each of these. */
