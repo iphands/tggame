@@ -1,0 +1,645 @@
+/* Midnight Snack: a house in the moonlight, on the same paper and ink as the other games. */
+@import '@tggame/base/css/party.css';
+@import '@tggame/base/css/party-ranking.css';
+@import '@tggame/base/css/party-paper.css';
+@import '@tggame/base/css/party-canvas.css';
+
+:root {
+  --desk: #2c3268;
+  --desk-deep: #14172f;
+  --paper: #fff6e8;
+  --ink: #22242e;
+  --muted: #6b6f8d;
+  --sun: #ffd23f;
+  --coral: #ff5d73;
+  --mint: #3ddc97;
+  --accent: #ffb347;
+  --line: 3px solid var(--ink);
+  --shadow: 5px 6px 0 rgba(8, 9, 28, 0.45);
+  --hand: 'Patrick Hand', 'Comic Sans MS', 'Segoe Print', 'Bradley Hand', cursive;
+  --display: 'Chewy', 'Patrick Hand', 'Comic Sans MS', cursive;
+  /* slightly uneven corners read as hand-cut */
+  --wobble: 20px 14px 22px 13px / 13px 22px 14px 20px;
+  --dots: radial-gradient(rgba(31, 36, 64, 0.14) 1.3px, transparent 1.5px);
+}
+
+body {
+  font-family: var(--hand);
+  font-size: 20px;
+  line-height: 1.25;
+  color: var(--ink);
+  background-color: var(--desk);
+  /* stars, and a crumb or two */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cg fill='%23ffe9a8' fill-opacity='.5'%3E%3Cpath d='M50 40l3 9 9 3-9 3-3 9-3-9-9-3 9-3z'/%3E%3Cpath d='M170 140l2 6 6 2-6 2-2 6-2-6-6-2 6-2z'/%3E%3Ccircle cx='120' cy='70' r='1.6'/%3E%3Ccircle cx='190' cy='40' r='1.6'/%3E%3Ccircle cx='70' cy='160' r='1.6'/%3E%3Ccircle cx='24' cy='110' r='1.6'/%3E%3C/g%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 50% 0%, #474f96 0%, var(--desk) 55%, var(--desk-deep) 100%);
+  background-attachment: fixed;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.tagline {
+  text-align: center;
+  font-size: 1.5em;
+  color: var(--paper);
+  transform: rotate(-1deg);
+}
+.fineprint {
+  color: #cdd3f5;
+  font-size: 0.95em;
+  text-align: center;
+}
+.note {
+  background: var(--c, var(--sun));
+  border: var(--line);
+  box-shadow: 3px 4px 0 rgba(8, 9, 28, 0.38);
+  rotate: var(--tilt, 0deg);
+}
+.pencil-spin {
+  font-size: 3em;
+  animation: bob 0.9s ease-in-out infinite;
+}
+#top {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  color: var(--paper);
+  background: rgba(20, 23, 47, 0.6);
+  border-bottom: 2px solid rgba(8, 9, 28, 0.5);
+}
+
+/* ---- lobby: the host's picker */
+
+.setting {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.setting > span {
+  color: var(--muted);
+  font-size: 0.85em;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+/* ---- join */
+
+.demo {
+  height: 120px;
+}
+.demo canvas {
+  width: 320px;
+  height: 120px;
+}
+
+/* ---- play: the canvas fills the screen and the HUD floats over it */
+
+.screen.play {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  animation: none;
+  touch-action: none;
+  cursor: default;
+}
+.hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: var(--ink);
+}
+/* across the top: how loud it has been, how long is left, and lives */
+.score {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  translate: -50% 0;
+  width: min(62vw, 460px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.meter {
+  position: relative;
+  flex: 1;
+  height: 28px;
+  border: var(--line);
+  border-radius: 99px;
+  background: rgba(255, 246, 232, 0.92);
+  overflow: hidden;
+}
+.meter i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(90deg, #9be7c4, var(--sun) 55%, #ff5d4d);
+  background-size: min(62vw, 460px) 100%;
+}
+.meter span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--display);
+  font-size: 0.85em;
+  line-height: 1;
+  letter-spacing: 0.08em;
+}
+.meter.hot {
+  animation: rattle 0.24s linear infinite;
+}
+@keyframes rattle {
+  25% {
+    translate: -2px 1px;
+  }
+  75% {
+    translate: 2px -1px;
+  }
+}
+.clock {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 1.25em;
+  line-height: 1;
+  color: var(--paper);
+  white-space: nowrap;
+  text-shadow: 0 2px 0 var(--ink), 0 0 5px var(--ink);
+}
+.clock.late {
+  color: #ffb26b;
+  animation: rattle 0.5s linear infinite;
+}
+.lives {
+  white-space: nowrap;
+  font-size: 0.9em;
+  letter-spacing: 0.04em;
+  color: #ff7d8d;
+}
+
+/* the plan, ticked off as it goes */
+.plan {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hud .plan {
+  position: absolute;
+  top: 48px;
+  left: 10px;
+  max-width: 270px;
+  padding: 8px 12px 9px;
+  background: rgba(255, 246, 232, 0.9);
+  border: var(--line);
+  border-radius: 14px;
+  font-size: 0.88em;
+  line-height: 1.22;
+}
+.plan li {
+  position: relative;
+  padding-left: 1.45em;
+}
+.plan li::before {
+  content: '○';
+  position: absolute;
+  left: 0;
+}
+.plan li.done {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+.plan li.done::before {
+  content: '✓';
+}
+.plan li.now {
+  font-weight: bold;
+  color: #b3261e;
+}
+.plan li.last {
+  border-top: 2px dashed rgba(34, 36, 46, 0.35);
+  margin-top: 4px;
+  padding-top: 4px;
+}
+/* nothing above the line: no line */
+@media (max-width: 620px), (max-height: 480px) {
+  .hud .plan.all li.last {
+    border-top: 0;
+    margin-top: 0;
+    padding-top: 0;
+  }
+}
+.plan.big li.cheese::before {
+  content: '🧀';
+  font-size: 0.8em;
+}
+.plan.big {
+  text-align: left;
+}
+.plan.big li.done {
+  opacity: 1;
+  text-decoration: none;
+}
+.plan.big li.done::before {
+  content: '★';
+  color: #e0a100;
+}
+
+/* FREEZE, and the rest of what must not be missed */
+.banner {
+  position: absolute;
+  top: 17%;
+  left: 50%;
+  translate: -50% 0;
+  padding: 4px 22px 6px;
+  font-family: var(--display);
+  font-size: min(9vw, 46px);
+  line-height: 1.1;
+  white-space: nowrap;
+  color: var(--paper);
+  background: rgba(20, 23, 47, 0.78);
+  border-radius: 18px;
+}
+.banner:empty {
+  display: none;
+}
+.banner.warn {
+  color: var(--sun);
+  animation: rattle 0.2s linear infinite;
+}
+.banner.hot {
+  color: var(--paper);
+  background: #e23b2e;
+  border: var(--line);
+}
+.banner.good {
+  color: var(--ink);
+  background: var(--sun);
+  border: var(--line);
+  font-size: min(7vw, 32px);
+}
+
+/* before each night: where, and what is new */
+.card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: min(86vw, 430px);
+  padding: 14px 20px 16px;
+  text-align: center;
+  background: var(--paper);
+  border: var(--line);
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+  transition: opacity 0.25s;
+}
+.card h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 1.9em;
+  line-height: 1.1;
+}
+.card p {
+  margin: 6px 0 2px;
+  font-size: 1.1em;
+}
+.card .n {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 2.6em;
+  line-height: 1;
+  color: #e23b2e;
+}
+.card.gone {
+  opacity: 0;
+}
+.hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  translate: -50% 0;
+  max-width: calc(100% - 260px);
+  padding: 0 12px;
+  font-size: 0.95em;
+  color: var(--ink);
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 99px;
+  text-align: center;
+}
+.hint.now {
+  font-family: var(--display);
+  font-size: 1.35em;
+  background: var(--sun);
+}
+.hint:empty {
+  display: none;
+}
+.watching {
+  position: absolute;
+  left: 50%;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  translate: -50% 0;
+  padding: 2px 14px;
+  color: var(--paper);
+  background: rgba(20, 23, 47, 0.75);
+  border-radius: 99px;
+  white-space: nowrap;
+}
+
+/* the two buttons: pressed, not clicked; the small one's wait fills over it */
+.acts {
+  position: absolute;
+  right: calc(12px + env(safe-area-inset-right));
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+.act {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  padding: 0; /* the shared .btn padding would squeeze the circle's content box */
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  touch-action: none;
+  font-family: var(--display);
+  font-size: 1.05em;
+  color: var(--paper);
+  border: var(--line);
+  border-radius: 50%;
+  box-shadow: 4px 5px 0 rgba(8, 9, 28, 0.45);
+  overflow: hidden;
+}
+.act.main {
+  width: 104px;
+  height: 104px;
+  font-size: 1.2em;
+  background: var(--coral);
+}
+.act.main.held {
+  scale: 0.93;
+  filter: brightness(1.15);
+}
+.act.main.idle {
+  filter: saturate(0.35);
+}
+.act.second {
+  background: #3f8fd0;
+}
+.act small {
+  position: relative;
+  z-index: 1;
+  font-size: 0.8em;
+  letter-spacing: 0.14em;
+  -webkit-text-stroke: 0.4px var(--ink);
+}
+.act .cdfill {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 0;
+  height: 100%;
+  background: rgba(27, 36, 64, 0.55);
+}
+.act[hidden] {
+  display: none;
+}
+
+/* ---- the thumb stick (from Hilderbeast): it appears under the thumb and pushes the body */
+
+.stick {
+  position: absolute;
+  width: 110px;
+  height: 110px;
+  margin: -55px 0 0 -55px;
+  border: 3px solid rgba(255, 255, 255, 0.55);
+  border-radius: 50%;
+  background: rgba(31, 36, 64, 0.3);
+  pointer-events: none;
+}
+.stick i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border-radius: 50%;
+  background: rgba(255, 246, 232, 0.85);
+  border: 2px solid var(--ink);
+}
+
+@keyframes count-in {
+  from {
+    scale: 1.8;
+    opacity: 0;
+  }
+  30% {
+    scale: 1;
+    opacity: 1;
+  }
+  to {
+    scale: 0.9;
+    opacity: 0.2;
+  }
+}
+
+/* ---- between rounds, and the end */
+
+.nextbar {
+  width: min(100%, 320px);
+  height: 12px;
+  border: 2px solid var(--ink);
+  border-radius: 99px;
+  overflow: hidden;
+  background: #fff;
+}
+.nextbar i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: var(--accent);
+}
+@keyframes drain {
+  from {
+    width: 100%;
+  }
+  to {
+    width: 0;
+  }
+}
+
+.roundover .sheet,
+.finale .sheet {
+  width: 100%;
+  max-width: 560px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.crew {
+  width: 100%;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+}
+.crew li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 8px;
+  border-radius: 10px;
+}
+.crew li.me {
+  outline: 2px dashed var(--coral);
+}
+.crew .who {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.crew .medals {
+  font-size: 0.8em;
+  color: var(--muted);
+  display: block;
+}
+.award {
+  color: var(--paper);
+  font-size: 1.2em;
+  text-align: center;
+}
+
+
+.roundover .headline,
+.finale .headline {
+  color: var(--c, var(--paper));
+  -webkit-text-stroke: 1.5px var(--ink);
+}
+
+@media (max-width: 520px) {
+  .act {
+    width: 78px;
+    height: 78px;
+  }
+  .act.main {
+    width: 94px;
+    height: 94px;
+  }
+  .hint {
+    max-width: calc(100% - 110px);
+    left: calc(50% - 40px);
+    font-size: 0.85em;
+  }
+}
+
+/* ---- the two of them */
+
+.pals {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  color: var(--paper);
+  text-align: center;
+}
+.pals figure {
+  margin: 0;
+}
+.pals figcaption {
+  font-family: var(--display);
+  font-size: 1.15em;
+  -webkit-text-stroke: 0.4px var(--ink);
+}
+.pals small {
+  display: block;
+  font-family: var(--hand);
+  font-size: 0.8em;
+  -webkit-text-stroke: 0;
+}
+.pals .amp {
+  font-family: var(--display);
+  font-size: 2.2em;
+  color: var(--sun);
+}
+.portrait {
+  display: block;
+  margin: 0 auto;
+}
+.howto .run {
+  color: #c62828;
+}
+.howto .hold {
+  background: var(--sun);
+  padding: 0 4px;
+  border-radius: 6px;
+}
+
+.plate {
+  display: block;
+  margin: 0 auto;
+}
+.stars {
+  display: block;
+  text-align: center;
+  font-size: 2em;
+  line-height: 1;
+}
+.stars i {
+  font-style: normal;
+  color: rgba(255, 246, 232, 0.28);
+}
+.stars i.on {
+  color: var(--sun);
+  text-shadow: 0 2px 0 var(--ink);
+}
+.roundover .lives {
+  color: #c22f45;
+  margin: 8px 0 0;
+  text-align: center;
+  letter-spacing: 0;
+}
+.haul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 18px;
+}
+.haul figure {
+  margin: 0;
+}
+.haul .stars {
+  font-size: 1.15em;
+}
+
+/* a phone: only what is still to do, and small */
+@media (max-width: 620px), (max-height: 480px) {
+  .hud .plan {
+    max-width: 180px;
+    padding: 4px 8px 5px;
+    font-size: 0.68em;
+    border-width: 2px;
+  }
+  .hud .plan li.done,
+  .hud .plan li.later {
+    display: none;
+  }
+  .hint.now {
+    font-size: 1em;
+    padding: 4px 14px;
+    border-radius: 16px;
+  }
+}
