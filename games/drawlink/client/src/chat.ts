@@ -78,9 +78,21 @@ export function chatPanel(): { el: HTMLElement; input: HTMLInputElement; form: H
 
   // Follow the newest line unless the reader has scrolled up to look at something.
   let stick = true;
-  log.addEventListener('scroll', () => (stick = log.scrollHeight - log.scrollTop - log.clientHeight < 40));
+  // A scroll event that comes with a new height is the page making room for the keyboard, not the reader.
+  let sized = 0;
+  log.addEventListener('scroll', () => {
+    if (log.clientHeight === sized) stick = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+  });
   const toEnd = () => stick && (log.scrollTop = log.scrollHeight);
-  new ResizeObserver(toEnd).observe(log);
+  new ResizeObserver(() => {
+    sized = log.clientHeight;
+    toEnd();
+  }).observe(log);
+  // typing leaves room for a few lines only: they are the newest, wherever the log was scrolled to
+  input.addEventListener('focus', () => {
+    stick = true;
+    toEnd();
+  });
 
   let epoch = -1;
   let lastSeq = 0;

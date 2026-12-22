@@ -6,6 +6,8 @@ export function playersPanel(): { el: HTMLElement; update(): void } {
   const el = h('div', { class: 'people' });
   /** The player whose action buttons are showing. */
   let open: string | null = null;
+  /** It was opened by a tap just now: the next update brings its buttons into view. */
+  let reveal = false;
 
   return {
     el,
@@ -26,6 +28,7 @@ export function playersPanel(): { el: HTMLElement; update(): void } {
                 ? null
                 : () => {
                     open = open === p.id ? null : p.id;
+                    reveal = open !== null;
                     refresh();
                   },
             },
@@ -75,6 +78,15 @@ export function playersPanel(): { el: HTMLElement; update(): void } {
           );
         }),
       );
+      if (!reveal) return;
+      reveal = false;
+      // in the strip the buttons open to the right of the name, often past the edge. Not
+      // scrollIntoView: that may move the page too, which typing mode has pinned.
+      const wrap = el.querySelector('.person-wrap')?.getBoundingClientRect();
+      if (!wrap) return;
+      const box = el.getBoundingClientRect();
+      if (wrap.right > box.right || wrap.left < box.left) el.scrollLeft += wrap.left - box.left - 6;
+      if (wrap.bottom > box.bottom || wrap.top < box.top) el.scrollTop += wrap.top - box.top - 6;
     },
   };
 }

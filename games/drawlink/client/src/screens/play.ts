@@ -130,8 +130,8 @@ export function playScreen(): Screen {
     typing = on;
     (typing ? chat.form : status).append(points);
   });
-  // Send, whisper and the player list are used with the keyboard up: a tap there keeps it up.
-  keepKeyboard(chat.form, chat.input);
+  // The chat and the player list are used with the keyboard up: a tap there keeps it up.
+  keepKeyboard(chat.el, chat.input);
   keepKeyboard(people.el, chat.input);
 
   /** Put the keyboard away and the page back. A half-typed line stays in the box; a desktop, where nothing shrank, keeps its focus. */

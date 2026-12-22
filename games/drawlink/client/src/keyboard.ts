@@ -1,7 +1,7 @@
 /**
  * Typing mode: when the on-screen keyboard covers the page, the game reflows into a compact
- * layout — the top bar and the chat log hide, the sheet shrinks, the scores drop below the
- * typing line — so the drawing stays in view while a guess is being typed.
+ * layout — the top bar hides, the sheet shrinks, the chat keeps its newest few lines, the scores
+ * drop below the typing line — so the drawing stays in view while a guess is being typed.
  *
  * The game is pinned to the visual viewport, not fought into it. As soon as a field on a touch
  * screen takes focus the page goes compact, and `#game` is laid over exactly the visible area:
@@ -68,13 +68,14 @@ function debugReadout(get: () => string): (() => void) | null {
 /**
  * Let `el` be tapped without the keyboard closing. A tap takes the focus off the field at
  * `mousedown`, the page grows back at once, and whatever was under the finger has moved by the
- * time of the `click`: the first tap on Send only closed the keyboard. While `input` has the
- * focus, a press anywhere else in `el` leaves it there. (A disabled button swallows the press
+ * time of the `click`: the first tap on Send only closed the keyboard. In typing mode a press
+ * anywhere in `el` but on `input` leaves the focus where it is; out of it (a desktop, say) nothing
+ * changes, so chat can still be selected with a mouse. (A disabled button swallows the press
  * instead of passing it up: give it `pointer-events: none`.)
  */
 export function keepKeyboard(el: HTMLElement, input: HTMLInputElement): void {
   el.addEventListener('mousedown', (e) => {
-    if (e.target !== input && document.activeElement === input) e.preventDefault();
+    if (e.target !== input && document.documentElement.classList.contains('typing')) e.preventDefault();
   });
 }
 

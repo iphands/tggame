@@ -68,6 +68,8 @@ node scripts/smoke.mjs ws://localhost:8193    # needs an empty lobby
 - **A tap must not move the page under itself.** Losing the chat's focus ends typing mode and the page
   grows back at `mousedown`, so the `click` lands on something else. Anything meant to be tapped with
   the keyboard up sits inside a `keepKeyboard` element (`client/src/keyboard.ts`).
+- **Typing mode keeps the newest chat lines** above the typing line, and the drawing gets the rest.
+  Check a change to it at 390x415, 375x293 and 844x200: what a phone's keyboard leaves.
 - **The drawer never stays in typing mode**, which hides the pen tools. `play.ts` ends it when a round
   ends, when the pen arrives, and when the drawer sends a line or touches the page.
 - **No binary assets.** Art is CSS/SVG/canvas, sounds are WebAudio, icons are generated.

@@ -360,7 +360,7 @@
   gap: 8px;
   padding: 8px;
 }
-:where(.tall) .people {
+:where(.tall, .typing) .people {
   flex: none;
   max-height: none;
   flex-direction: row;
@@ -368,18 +368,18 @@
   padding: 4px;
   gap: 4px;
 }
-:where(.tall) .person,
-:where(.tall) .person-wrap {
+:where(.tall, .typing) .person,
+:where(.tall, .typing) .person-wrap {
   flex: none;
 }
-:where(.tall) .person-wrap {
+:where(.tall, .typing) .person-wrap {
   display: flex;
   align-items: center;
 }
-:where(.tall) .person-name {
+:where(.tall, .typing) .person-name {
   max-width: 7em;
 }
-:where(.tall) .person-actions {
+:where(.tall, .typing) .person-actions {
   padding: 0 6px;
   flex-wrap: nowrap;
 }
@@ -468,6 +468,7 @@ html.typing #game {
   right: 0;
   top: var(--vv-top, 0px);
   height: var(--vv-h, 100dvh);
+  container: typing / size;
 }
 html.typing #top {
   display: none;
@@ -499,23 +500,34 @@ html.typing #top {
   height: 6px;
 }
 
-/* the log and the pen tools go; the typing line stays, and the scores sit below it */
-.typing .chat-log {
+/* two words of blanks take two rows: whose drawing it is shows in the strip of players anyway */
+.typing .word-label:has(+ .hint > .hint-count) {
   display: none;
 }
+
+/* the pen tools go; the newest few lines of chat sit right above the typing line, and the
+   players are one strip below it */
 .typing .tools {
   display: none;
 }
 .typing .side {
   gap: 6px;
-  justify-content: flex-end;
 }
 .typing .chat {
   order: 1;
-  flex: none;
+  flex: 1 0 auto;
+}
+/* its basis is what the log asks for (two lines on a small phone, more with more room); it grows
+   into whatever a full-width drawing leaves over */
+.typing .chat-log {
+  flex: 1 0 clamp(2.7em, var(--vv-h, 100dvh) * 0.16, 7em);
+  padding: 3px 8px;
+  font-size: 0.86em;
 }
 .typing .people {
   order: 2;
+  flex: none;
+  max-height: none;
 }
 .typing .chat-form {
   padding: 4px 6px;
@@ -531,16 +543,39 @@ html.typing #top {
   font-size: 13px;
 }
 
-/* Typing always collapses to one column, at any aspect: the keyboard shrinking the layout
-   viewport is exactly what can push the viewport past the portrait threshold, and the
-   two-column grid is a squeeze-box (dead space, misplaced blocks) there. The single column is
-   what fits above the keyboard however the viewport ends up shaped. */
+/* Typing has its own grid, whatever the page around it is: the keyboard shrinking the layout
+   viewport is exactly what can push it past the portrait threshold. One column, the drawing at
+   most as tall as it is at full width. */
 .typing .screen.play {
   grid-template:
     'status' auto
-    'stage' minmax(0, 1fr)
-    'side' auto / minmax(0, 1fr);
+    'stage' minmax(0, calc((100vw - 28px) * 0.75))
+    'side' minmax(min-content, 1fr) / minmax(0, 1fr);
   gap: 6px;
+}
+/* The smallest phones: the drawing needs the height more than the scores do. */
+@container typing (max-height: 340px) and (max-aspect-ratio: 3/2) {
+  .typing .people {
+    display: none;
+  }
+}
+/* What is left is far wider than tall (a phone on its side): one column would leave the drawing
+   no height at all, so it goes beside the chat. */
+@container typing (min-aspect-ratio: 3/2) {
+  .typing .screen.play {
+    grid-template:
+      'status side' auto
+      'stage side' minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .typing .hint {
+    font-size: min(0.9em, 40vw / (var(--n, 8) * 1.35));
+  }
+  .typing .chat {
+    flex: 1 1 0;
+  }
+  .typing .chat-log {
+    flex: 1 1 0;
+  }
 }
 
 /* ---- overlays */
