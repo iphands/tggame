@@ -140,6 +140,8 @@ export function playScreen(): Screen {
   /** The phase and the pen as of the last update, to notice a round ending or the pen arriving. */
   let wasPhase = '';
   let wasDrawing = false;
+  /** The last turn this player drew: the pad lives as long as the game, the tools start afresh every turn. */
+  let drewTurn = -1;
 
   return {
     el,
@@ -157,6 +159,10 @@ export function playScreen(): Screen {
       chat.el.hidden = drawing;
       wasPhase = s.phase;
       wasDrawing = drawing;
+      if (drawing && r.turn !== drewTurn) {
+        drewTurn = r.turn;
+        pens.reset();
+      }
 
       const res = s.phase === 'between' ? s.result : null;
       if (res) {
