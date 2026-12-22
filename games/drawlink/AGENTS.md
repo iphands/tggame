@@ -53,6 +53,10 @@ node scripts/smoke.mjs ws://localhost:8193    # needs an empty lobby
   (measured by the server, told to `Game.notePing`, capped at `GUESS_FAIR_CAP_MS`) is taken off
   their correct guess, which is then held in `settleGuess` until nobody on a slower line could
   still have been first; the award is for when it was sent. Never end a round on arrival order.
+  The clock running out is judged the same way: the round stays open for the slowest guesser's trip,
+  and whatever takes the drawer away (a pass, a leave, a vote) settles a held guess first.
+- **A stall delivers everything at once, and none of it may be dropped.** Chat has `CHAT_BURST`, the
+  socket's budget has `MSG_BURST`; a limit that only looks at the gap to the last message loses guesses.
 - **`Game` is pure.** No sockets, timers, `Date.now()` or bare `Math.random()` in `game.ts`; time
   comes in as `now` on every action and on `tick`, randomness from the injected RNG.
 - **Never trust a client.** Ink goes through `sanitizeStroke` and the `DRAW_LIMITS`, strings through
