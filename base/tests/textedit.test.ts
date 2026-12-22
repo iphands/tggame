@@ -29,6 +29,17 @@ describe('undo-free name editing', () => {
     expect(applyTextEdit('abcd', 1, 3, 'deleteByCut', null, MAX)).toEqual({ value: 'ad', caret: 1 });
   });
 
+  it('deletes a whole emoji, never half of one', () => {
+    for (const e of ['🐶', '👨‍👩‍👧', '👍🏽', '🇳🇴', '❤️', '1️⃣']) {
+      expect(applyTextEdit(`a${e}b`, 1 + e.length, 1 + e.length, 'deleteContentBackward', null, MAX), e).toEqual({ value: 'ab', caret: 1 });
+      expect(applyTextEdit(`a${e}b`, 1, 1, 'deleteContentForward', null, MAX), e).toEqual({ value: 'ab', caret: 1 });
+    }
+    // a letter and its marks go one at a time, as the browser does it
+    expect(applyTextEdit('กี่', 3, 3, 'deleteContentBackward', null, MAX)).toEqual({ value: 'กี', caret: 2 });
+    // and a paste that runs out of room does not leave half an emoji either
+    expect(applyTextEdit('x'.repeat(15), 15, 15, 'insertFromPaste', '🐶', MAX)).toEqual({ value: 'x'.repeat(15), caret: 15 });
+  });
+
   it('deletes words and lines', () => {
     expect(applyTextEdit('big bad bob', 8, 8, 'deleteWordBackward', null, MAX)).toEqual({ value: 'big bob', caret: 4 });
     expect(applyTextEdit('big bad bob', 3, 3, 'deleteWordForward', null, MAX)).toEqual({ value: 'big bob', caret: 3 });
