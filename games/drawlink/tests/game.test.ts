@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Game } from '../server/src/game';
-import { BETWEEN_MS, DRAWER_GRACE_MS, DRAW_LIMITS, MAX_PLAYERS, ROUND_MS } from '../shared/src/constants';
+import { BETWEEN_MS, CHAT_BURST, CHAT_GAP_MS, DRAWER_GRACE_MS, DRAW_LIMITS, MAX_PLAYERS, ROUND_MS } from '../shared/src/constants';
 import { chatOf, join, seeded, T0, table, wordOf } from './helpers';
 
 const score = (g: Game, id: string): number => g.viewFor(id).players.find((p) => p.id === id)!.score;
@@ -259,13 +259,22 @@ describe('chat', () => {
 
   it('only sends lines newer than the one asked for, and drops floods', () => {
     const { g, ids } = table(3);
-    g.chat(ids[0], 'one', undefined, T0 + 1_000);
-    g.chat(ids[0], 'two', undefined, T0 + 1_001); // too soon
-    g.chat(ids[0], 'three', undefined, T0 + 2_000);
+    for (let i = 1; i <= 50; i++) g.chat(ids[0], `flood ${i}`, undefined, T0 + 1_000);
+    g.chat(ids[0], 'later', undefined, T0 + 1_000 + CHAT_GAP_MS);
     const all = g.chatFor(ids[1], 0);
-    expect(all.filter((l) => l.kind === 'say').map((l) => l.text)).toEqual(['one', 'three']);
+    const said = all.filter((l) => l.kind === 'say').map((l) => l.text);
+    expect(said).toEqual([...Array.from({ length: CHAT_BURST }, (_, i) => `flood ${i + 1}`), 'later']);
     expect(g.chatFor(ids[1], all.at(-1)!.seq)).toEqual([]);
-    expect(g.chatFor(ids[1], all.at(-2)!.seq).map((l) => l.text)).toEqual(['three']);
+    expect(g.chatFor(ids[1], all.at(-2)!.seq).map((l) => l.text)).toEqual(['later']);
+  });
+
+  it('guesses a slow line delivers in one bunch all count, the right one too', () => {
+    const { g, ids } = table(3);
+    g.start(ids[0], T0);
+    const word = wordOf(g);
+    for (const text of ['zig', 'zag', word]) g.chat(ids[1], text, undefined, T0 + 5_000);
+    expect(chatOf(g, ids[2])).toEqual(expect.arrayContaining(['zig', 'zag']));
+    expect(g.viewFor(ids[2]).result).toMatchObject({ winnerId: ids[1] });
   });
 });
 

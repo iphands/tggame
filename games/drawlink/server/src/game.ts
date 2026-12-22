@@ -7,6 +7,7 @@ import {
   BETWEEN_MS,
   BOT_EUREKA,
   BOT_GUESS_MS,
+  CHAT_BURST,
   CHAT_GAP_MS,
   GUESS_FAIR_CAP_MS,
   CHAT_KEEP,
@@ -35,7 +36,8 @@ type Player = Seated & {
   score: number;
   /** When the connection went away (only meaningful while `connected` is false). */
   goneAt: number;
-  lastChatAt: number;
+  /** When their chat lines so far are paid for, at one per `CHAT_GAP_MS` (see `chat`). */
+  chatPaidAt: number;
 };
 
 /** A chat line plus who may read it (everyone when `only` is absent). */
@@ -95,7 +97,7 @@ export class Game extends Roster<Player> {
     if (back) return back;
     if (this.players.size >= MAX_PEOPLE) return 'full';
     // mid-game arrivals sit straight down while there is a free seat
-    const player: Player = { ...this.newSeat(rawName, 'Doodler', true, watch), score: 0, goneAt: 0, lastChatAt: 0 };
+    const player: Player = { ...this.newSeat(rawName, 'Doodler', true, watch), score: 0, goneAt: 0, chatPaidAt: 0 };
     this.players.set(player.id, player);
     this.info(`${player.name} ${player.spectator ? 'is watching' : 'sat down'}.`);
     return { id: player.id, token: player.token, resumed: false };
@@ -124,7 +126,7 @@ export class Game extends Roster<Player> {
 
   addBot(by: string): void {
     if (!this.canAddBot(by)) return;
-    const bot: Player = { ...this.botSeat(BOT_NAMES, 'Guessbot'), score: 0, goneAt: 0, lastChatAt: 0 };
+    const bot: Player = { ...this.botSeat(BOT_NAMES, 'Guessbot'), score: 0, goneAt: 0, chatPaidAt: 0 };
     this.players.set(bot.id, bot);
   }
 
@@ -272,8 +274,10 @@ export class Game extends Roster<Player> {
     this.tick(now);
     const p = this.players.get(id);
     const text = sanitizeChat(rawText);
-    if (!p || !text || now - p.lastChatAt < CHAT_GAP_MS) return;
-    p.lastChatAt = now;
+    if (!p || !text) return;
+    const paid = Math.max(p.chatPaidAt, now);
+    if (paid - now >= CHAT_BURST * CHAT_GAP_MS) return; // a flood, not a bunch
+    p.chatPaidAt = paid + CHAT_GAP_MS;
     this.say(id, text, to, now);
   }
 

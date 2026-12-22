@@ -43,8 +43,10 @@ export const DEFAULT_ROUNDS = 10;
 
 /** Chat lines kept for late joiners and reconnects. */
 export const CHAT_KEEP = 80;
-/** Shortest gap between two chat lines from one player. */
+/** One player's chat lines may average one in this long… */
 export const CHAT_GAP_MS = 250;
+/** …with this many at once: lines typed seconds apart arrive together when a slow line lets go. */
+export const CHAT_BURST = 5;
 
 /** Drawings live on a fixed 4:3 page in integer page units, whatever the screen size. */
 export { ERASER, ERASER_NIBS, INK, NIBS, PAGE_H, PAGE_W } from '@tggame/base/party/draw/kit';
