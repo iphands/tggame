@@ -1,0 +1,493 @@
+/* Fleas!: a sunny back yard, on the same paper and ink as the other games. */
+@import '@tggame/base/css/party.css';
+@import '@tggame/base/css/party-ranking.css';
+@import '@tggame/base/css/party-paper.css';
+@import '@tggame/base/css/party-canvas.css';
+
+:root {
+  --desk: #4d9446;
+  --desk-deep: #2b5c2a;
+  --paper: #fff6e8;
+  --ink: #22242e;
+  --muted: #6b6f8d;
+  --sun: #ffd23f;
+  --coral: #ff5d73;
+  --mint: #3ddc97;
+  --accent: #8bd450;
+  --line: 3px solid var(--ink);
+  --shadow: 5px 6px 0 rgba(14, 34, 14, 0.45);
+  --hand: 'Patrick Hand', 'Comic Sans MS', 'Segoe Print', 'Bradley Hand', cursive;
+  --display: 'Chewy', 'Patrick Hand', 'Comic Sans MS', cursive;
+  /* slightly uneven corners read as hand-cut */
+  --wobble: 20px 14px 22px 13px / 13px 22px 14px 20px;
+  --dots: radial-gradient(rgba(31, 36, 64, 0.14) 1.3px, transparent 1.5px);
+}
+
+body {
+  font-family: var(--hand);
+  font-size: 20px;
+  line-height: 1.25;
+  color: var(--ink);
+  background-color: var(--desk);
+  /* daisies in the grass */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cg fill='%23ffffff' fill-opacity='.3'%3E%3Ccircle cx='46' cy='52' r='4'/%3E%3Ccircle cx='58' cy='52' r='4'/%3E%3Ccircle cx='52' cy='46' r='4'/%3E%3Ccircle cx='52' cy='58' r='4'/%3E%3Ccircle cx='164' cy='150' r='4'/%3E%3Ccircle cx='176' cy='150' r='4'/%3E%3Ccircle cx='170' cy='144' r='4'/%3E%3Ccircle cx='170' cy='156' r='4'/%3E%3C/g%3E%3Cg fill='%23ffd23f' fill-opacity='.6'%3E%3Ccircle cx='52' cy='52' r='3'/%3E%3Ccircle cx='170' cy='150' r='3'/%3E%3C/g%3E%3Cpath d='M150 60l-5-14M150 60v-17M150 60l5-14M70 170l-5-14M70 170v-17M70 170l5-14' stroke='%231d4a1c' stroke-opacity='.35' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 50% 0%, #6fbb5c 0%, var(--desk) 55%, var(--desk-deep) 100%);
+  background-attachment: fixed;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.tagline {
+  text-align: center;
+  font-size: 1.5em;
+  color: var(--paper);
+  transform: rotate(-1deg);
+}
+.fineprint {
+  color: #e6f5d8;
+  font-size: 0.95em;
+  text-align: center;
+}
+.note {
+  background: var(--c, var(--sun));
+  border: var(--line);
+  box-shadow: 3px 4px 0 rgba(14, 34, 14, 0.38);
+  rotate: var(--tilt, 0deg);
+}
+.pencil-spin {
+  font-size: 3em;
+  animation: bob 0.9s ease-in-out infinite;
+}
+#top {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  color: var(--paper);
+  background: rgba(18, 44, 22, 0.6);
+  border-bottom: 2px solid rgba(10, 28, 12, 0.5);
+}
+
+/* ---- lobby: the host's picker */
+
+.setting {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.setting > span {
+  color: var(--muted);
+  font-size: 0.85em;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+/* ---- join */
+
+.demo {
+  height: 120px;
+}
+.demo canvas {
+  width: 320px;
+  height: 120px;
+}
+
+/* ---- play: the canvas fills the screen and the HUD floats over it */
+
+.screen.play {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  animation: none;
+  touch-action: none;
+  cursor: default;
+}
+.hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: var(--ink);
+}
+/* across the top: how itchy they are, and how long until the bath */
+.score {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  translate: -50% 0;
+  width: min(62vw, 460px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.meter {
+  position: relative;
+  flex: 1;
+  height: 28px;
+  border: var(--line);
+  border-radius: 99px;
+  background: rgba(255, 246, 232, 0.92);
+  overflow: hidden;
+}
+.meter i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(90deg, var(--sun), var(--coral));
+  background-size: min(62vw, 460px) 100%;
+}
+.meter span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--display);
+  font-size: 0.85em;
+  line-height: 1;
+  letter-spacing: 0.08em;
+}
+.meter.hot {
+  animation: itch 0.24s linear infinite;
+}
+@keyframes itch {
+  25% {
+    translate: -2px 1px;
+  }
+  75% {
+    translate: 2px -1px;
+  }
+}
+.clock {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 1.25em;
+  line-height: 1;
+  color: var(--paper);
+  white-space: nowrap;
+  text-shadow: 0 2px 0 var(--ink), 0 0 5px var(--ink);
+}
+.mine {
+  position: absolute;
+  top: 46px;
+  left: 50%;
+  translate: -50% 0;
+  padding: 0 12px;
+  font-family: var(--display);
+  color: var(--sun);
+  background: rgba(18, 44, 22, 0.7);
+  border-radius: 99px;
+  white-space: nowrap;
+}
+.mine:empty {
+  display: none;
+}
+.count {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--display);
+  font-size: min(26vw, 26vh);
+  color: var(--paper);
+  -webkit-text-stroke: 4px var(--ink);
+  text-shadow: 6px 8px 0 rgba(14, 34, 14, 0.45);
+}
+.count em {
+  grid-area: 1 / 1;
+  align-self: start;
+  margin-top: 24vh;
+  font-size: min(9vw, 44px);
+  font-style: normal;
+  -webkit-text-stroke: 1.5px var(--ink);
+  text-shadow: 3px 4px 0 rgba(14, 34, 14, 0.45);
+}
+.count span {
+  grid-area: 1 / 1;
+  animation: count-in 0.9s ease-out both;
+}
+.hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  translate: -50% 0;
+  max-width: calc(100% - 260px);
+  padding: 0 12px;
+  font-size: 0.95em;
+  color: var(--ink);
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 99px;
+  text-align: center;
+}
+.hint.now {
+  font-family: var(--display);
+  font-size: 1.35em;
+  background: var(--sun);
+}
+.hint:empty {
+  display: none;
+}
+.watching {
+  position: absolute;
+  left: 50%;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  translate: -50% 0;
+  padding: 2px 14px;
+  color: var(--paper);
+  background: rgba(18, 44, 22, 0.75);
+  border-radius: 99px;
+  white-space: nowrap;
+}
+
+/* the two buttons: pressed, not clicked; the small one's wait fills over it */
+.acts {
+  position: absolute;
+  right: calc(12px + env(safe-area-inset-right));
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+.act {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  padding: 0; /* the shared .btn padding would squeeze the circle's content box */
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  touch-action: none;
+  font-family: var(--display);
+  font-size: 1.05em;
+  color: var(--paper);
+  border: var(--line);
+  border-radius: 50%;
+  box-shadow: 4px 5px 0 rgba(14, 34, 14, 0.45);
+  overflow: hidden;
+}
+.act.main {
+  width: 104px;
+  height: 104px;
+  font-size: 1.2em;
+  background: var(--coral);
+}
+.act.main.held {
+  scale: 0.93;
+  filter: brightness(1.15);
+}
+.act.main.idle {
+  filter: saturate(0.35);
+}
+.act.second {
+  background: #3f8fd0;
+}
+.act small {
+  position: relative;
+  z-index: 1;
+  font-size: 0.8em;
+  letter-spacing: 0.14em;
+  -webkit-text-stroke: 0.4px var(--ink);
+}
+.act .cdfill {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 0;
+  height: 100%;
+  background: rgba(27, 36, 64, 0.55);
+}
+.act[hidden] {
+  display: none;
+}
+
+/* ---- the thumb stick (from Hilderbeast): it appears under the thumb and pushes the body */
+
+.stick {
+  position: absolute;
+  width: 110px;
+  height: 110px;
+  margin: -55px 0 0 -55px;
+  border: 3px solid rgba(255, 255, 255, 0.55);
+  border-radius: 50%;
+  background: rgba(31, 36, 64, 0.3);
+  pointer-events: none;
+}
+.stick i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border-radius: 50%;
+  background: rgba(255, 246, 232, 0.85);
+  border: 2px solid var(--ink);
+}
+
+@keyframes count-in {
+  from {
+    scale: 1.8;
+    opacity: 0;
+  }
+  30% {
+    scale: 1;
+    opacity: 1;
+  }
+  to {
+    scale: 0.9;
+    opacity: 0.2;
+  }
+}
+
+/* ---- between rounds, and the end */
+
+.nextbar {
+  width: min(100%, 320px);
+  height: 12px;
+  border: 2px solid var(--ink);
+  border-radius: 99px;
+  overflow: hidden;
+  background: #fff;
+}
+.nextbar i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: var(--accent);
+}
+@keyframes drain {
+  from {
+    width: 100%;
+  }
+  to {
+    width: 0;
+  }
+}
+
+.roundover .sheet,
+.finale .sheet {
+  width: 100%;
+  max-width: 560px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.crew {
+  width: 100%;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+}
+.crew li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 8px;
+  border-radius: 10px;
+}
+.crew li.me {
+  outline: 2px dashed var(--coral);
+}
+.crew .who {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.crew .medals {
+  font-size: 0.8em;
+  color: var(--muted);
+  display: block;
+}
+.award {
+  color: var(--paper);
+  font-size: 1.2em;
+  text-align: center;
+}
+
+
+.roundover .headline,
+.finale .headline {
+  color: var(--c, var(--paper));
+  -webkit-text-stroke: 1.5px var(--ink);
+}
+
+@media (max-width: 520px) {
+  .act {
+    width: 78px;
+    height: 78px;
+  }
+  .act.main {
+    width: 94px;
+    height: 94px;
+  }
+  .hint {
+    max-width: calc(100% - 110px);
+    left: calc(50% - 40px);
+    font-size: 0.85em;
+  }
+}
+
+/* one short word: on one line */
+.logo:not(.mini) {
+  flex-direction: row;
+  justify-content: center;
+  align-items: baseline;
+}
+.logo:not(.mini) span {
+  font-size: clamp(64px, 19vw, 124px);
+}
+.logo:not(.mini) .logo-b {
+  transform: rotate(3deg);
+}
+
+/* ---- the two of them */
+
+.pals {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  color: var(--paper);
+  text-align: center;
+}
+.pals figure {
+  margin: 0;
+}
+.pals figcaption {
+  font-family: var(--display);
+  font-size: 1.15em;
+  -webkit-text-stroke: 0.4px var(--ink);
+}
+.pals small {
+  display: block;
+  font-family: var(--hand);
+  font-size: 0.8em;
+  -webkit-text-stroke: 0;
+}
+.pals .amp {
+  font-family: var(--display);
+  font-size: 2.2em;
+  color: var(--sun);
+}
+.portrait {
+  display: block;
+  margin: 0 auto;
+}
+.howto .run {
+  color: #c62828;
+}
+.howto .hold {
+  background: var(--sun);
+  padding: 0 4px;
+  border-radius: 6px;
+}
