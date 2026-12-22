@@ -38,7 +38,8 @@ origin; `?ws=ws://host:port` overrides it.
    - **Time's up** after two minutes: nobody scores, and the next round starts.
    - **Letter hints** (if on): a blank for every letter from the start, one line per word, then a
      letter every 10 s: the first letter of each word, the last of each, then others. Stops at half the letters.
-   - **Answers** are one or two words; longer entries in the word list are never dealt.
+   - **Answers** are one or two words, from a deck of more than 5,000; longer entries in the word list
+     are never dealt. A guess in the plural counts for the singular, and the other way round (`feet`, `foot`).
    - **Pass.** The drawer can give a word up; the next player gets a new one and the round number
      does not move.
    - Guesses forgive case, spacing, punctuation, a leading "the/a/an" and a plural "s".

@@ -1,7 +1,8 @@
 /** The word deck. Things that are fun to doodle and easy to get gloriously wrong. */
 import { MAX_ANSWER_WORDS } from './constants.js';
+import { MORE_WORDS } from './moreWords.js';
 
-export const WORDS: readonly string[] = `
+const FIRST_WORDS: readonly string[] = `
 elephant|giraffe|penguin|octopus|hedgehog|kangaroo|flamingo|jellyfish|crocodile|sloth
 unicorn|dragon|mermaid|werewolf|vampire|zombie|ghost|wizard|robot|alien
 pirate|ninja|cowboy|astronaut|knight|clown|lumberjack|firefighter|scarecrow|snowman
@@ -74,6 +75,8 @@ pillow fort|bedhead|snoring
   .map((w) => w.trim())
   .filter(Boolean)
   .filter((w) => w.split(/[\s-]+/).length <= MAX_ANSWER_WORDS);
+
+export const WORDS: readonly string[] = [...FIRST_WORDS, ...MORE_WORDS];
 
 /** Flavour words Doodlebots sometimes bolt onto their guesses. */
 export const BOT_ADJECTIVES: readonly string[] = [

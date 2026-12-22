@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BOT_ADJECTIVES, WORDS } from '../shared/src/words';
 import { CHAT_MAX, DRAW_LIMITS, ERASER, INK, PAGE_H, PAGE_W } from '../shared/src/constants';
-import { bare, givesAway, hasInk, sameWord, sanitizeChat, sanitizeStroke } from '../shared/src/drawing';
+import { bare, givesAway, hasInk, sameWord, sanitizeChat, sanitizeStroke, wordForms } from '../shared/src/drawing';
 
 describe('sanitizeStroke', () => {
   it('accepts a normal stroke and rounds/clamps coordinates', () => {
@@ -71,10 +71,23 @@ describe('text helpers', () => {
 });
 
 describe('word deck', () => {
-  it('has no duplicates', () => {
-    const seen = new Set<string>();
-    const dupes = WORDS.filter((w) => seen.size === seen.add(w.toLowerCase()).size);
+  it('is a big one', () => {
+    expect(WORDS.length).toBeGreaterThan(5400);
+  });
+
+  it('has no two answers a guess could mean at once, a plural and its singular included', () => {
+    const seen = new Map<string, string>();
+    const dupes: string[] = [];
+    for (const w of WORDS) {
+      for (const form of wordForms(w)) {
+        const other = seen.get(form);
+        if (other !== undefined && other !== w) dupes.push(`${other} / ${w}`);
+        else if (other === w && form === w) dupes.push(`${w} twice`);
+      }
+      for (const form of wordForms(w)) seen.set(form, w);
+    }
     expect(dupes).toEqual([]);
+    expect(new Set(WORDS).size).toBe(WORDS.length);
   });
 
   it('every word can be typed as a guess, and so can a bot guess with an adjective', () => {

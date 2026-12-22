@@ -32,6 +32,7 @@ node scripts/smoke.mjs ws://localhost:8193    # needs an empty lobby
 | `shared/src/constants.ts` | every tunable number and palette |
 | `shared/src/round.ts` | `awardAt` (points by elapsed time) and `hintAt` (letters by elapsed time) |
 | `shared/src/drawing.ts` | stroke/name/chat sanitising, `sameWord`, `givesAway` |
+| `shared/src/words.ts` `moreWords.ts` | the deck: one or two words each, easy to draw, and no two that `sameWord` takes for one another (`tests/drawing.test.ts` checks) |
 | `shared/src/protocol.ts` | message unions + `isClientMessage` |
 | `shared/src/types.ts` | `Stroke`, `StateView`, `ChatLine`, … |
 | `server/src/game.ts` | the whole game as a pure state machine |
