@@ -356,9 +356,20 @@
     'status' auto
     'stage' minmax(0, calc((100vw - 28px) * 0.75))
     'tools' auto
-    'side' minmax(96px, 1fr) / minmax(0, 1fr);
+    'side' minmax(var(--side-min), 1fr) / minmax(0, 1fr);
   gap: 8px;
   padding: 8px;
+  /* the strip of players, one line of chat and the whole typing line: any less and a long hint on
+     a short phone pushes the typing line off the screen, where it cannot be tapped */
+  --side-min: 146px;
+}
+/* the drawer's page needs the height more than that line of chat */
+:where(.tall) .screen.play.mine {
+  --side-min: 126px;
+}
+/* the points bubble stands beside the hint, so a long word has less than the whole width */
+:where(.tall) .hint {
+  font-size: min(1.15em, 70vw / (var(--n, 8) * 1.35));
 }
 :where(.tall, .typing) .people {
   flex: none;
