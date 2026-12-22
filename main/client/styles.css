@@ -174,6 +174,112 @@ body {
   background: var(--coral);
 }
 
+/* ------------------------------------------------------------ the player's name */
+
+.me {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 44px;
+  margin: 14px auto 0;
+  padding: 4px 18px 6px;
+  font: inherit;
+  font-size: 21px;
+  color: var(--ink);
+  background: var(--paper);
+  border: var(--line);
+  border-radius: var(--wobble);
+  box-shadow: 3px 4px 0 rgba(5, 7, 26, 0.55);
+  cursor: pointer;
+}
+.me b {
+  font-family: var(--display);
+  font-weight: 400;
+}
+.me::after {
+  content: '✎';
+  margin-left: 9px;
+  color: var(--muted);
+}
+.me:active {
+  transform: translate(2px, 3px);
+  box-shadow: 1px 1px 0 rgba(5, 7, 26, 0.55);
+}
+.me:focus-visible,
+.ask button:focus-visible {
+  outline: 4px solid var(--sun);
+  outline-offset: 3px;
+}
+
+.ask {
+  width: min(400px, calc(100vw - 32px));
+  padding: 20px 22px 22px;
+  color: var(--ink);
+  background: var(--paper);
+  border: var(--line);
+  border-radius: var(--wobble);
+  box-shadow: var(--shadow);
+  text-align: center;
+}
+.ask::backdrop {
+  background: rgba(8, 10, 34, 0.72);
+}
+.ask h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 36px;
+  line-height: 1.05;
+}
+.ask p {
+  margin: 6px 0 14px;
+  color: #3b4066;
+}
+.ask input {
+  width: 100%;
+  padding: 8px 12px 10px;
+  font: inherit;
+  font-size: 26px;
+  text-align: center;
+  color: var(--ink);
+  background: #fff;
+  border: var(--line);
+  border-radius: 14px 10px 15px 9px / 10px 15px 9px 14px;
+}
+.ask input:focus {
+  outline: 4px solid var(--sky);
+  outline-offset: 0;
+}
+.ask .ask-error {
+  margin: 8px 0 0;
+  color: #b3203a;
+}
+.ask-row {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 18px;
+}
+.ask-row button {
+  min-height: 46px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.ask .go {
+  background: var(--sun);
+}
+.go.plain::after {
+  content: none;
+}
+.ask-skip {
+  padding: 3px 16px 5px;
+  font: inherit;
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
 /* ------------------------------------------------------------ shelf */
 
 .shelf {

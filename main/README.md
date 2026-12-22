@@ -23,6 +23,17 @@ Phones on the same Wi-Fi open `http://<your-LAN-ip>:8081`.
 Environment: `PORT` (8081), `GAMES_DIR` (`../games`, the directory that holds the games), `PROBE_HOST`
 (`127.0.0.1`, where the game servers are reached from this process).
 
+## One name for every game
+
+The page asks who is playing the first time ("Not now" leaves it unset) and shows the name on a
+button that changes it. The games are served from this page's origin, so the name is simply kept in
+the browser's storage, under `player-name`: every join screen starts with it, and a name changed in
+a game is the name here and in every other game too. A stand-in for somebody who gave none
+("Doodler", "TV") is never kept. A game opened on its own port is another origin and has its own.
+
+`client/name.js` is this page's side of it, `playerName` in `base/src/client/storage.ts` the games';
+`tests/name.test.ts` fails if they part ways.
+
 ## Ports
 
 | Port | What |

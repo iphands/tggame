@@ -1,5 +1,6 @@
 // @ts-check
-// Game Night: draws one card per game and keeps its status fresh.
+// Game Night: asks who is playing, draws one card per game and keeps its status fresh.
+import { loadName, saveName } from './name.js';
 
 /**
  * @typedef {{
@@ -187,6 +188,47 @@ function say(text) {
   toastTimer = setTimeout(() => (toast.hidden = true), 2600);
 }
 
+// ---- the player's name
+
+const me = /** @type {HTMLButtonElement} */ (document.getElementById('me'));
+const ask = /** @type {HTMLDialogElement} */ (document.getElementById('ask'));
+const askForm = /** @type {HTMLFormElement} */ (document.getElementById('ask-form'));
+const askInput = /** @type {HTMLInputElement} */ (document.getElementById('ask-name'));
+const askError = /** @type {HTMLElement} */ (document.getElementById('ask-error'));
+const askSkip = /** @type {HTMLButtonElement} */ (document.getElementById('ask-skip'));
+
+/** The name may have been changed in a game since this was last drawn. */
+function paintName() {
+  const name = loadName();
+  me.replaceChildren(...(name ? ['Playing as ', el('b', '', name)] : ['Set your name']));
+  me.setAttribute('aria-label', name ? `Playing as ${name}. Change your name` : 'Set your name');
+}
+
+function askName() {
+  const name = loadName();
+  askInput.value = name;
+  askSkip.textContent = name ? 'Cancel' : 'Not now';
+  askError.hidden = true;
+  if (!ask.open) ask.showModal();
+  askInput.select();
+}
+
+me.addEventListener('click', askName);
+askSkip.addEventListener('click', () => ask.close());
+askInput.addEventListener('input', () => (askError.hidden = true));
+askForm.addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  if (!saveName(askInput.value)) {
+    askError.hidden = false;
+    askInput.focus();
+    return;
+  }
+  ask.close();
+  paintName();
+});
+// changed in a game that is open in another tab
+window.addEventListener('storage', paintName);
+
 let timer = 0;
 let loading = false;
 async function refresh() {
@@ -212,6 +254,10 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) refresh();
 });
 window.addEventListener('pageshow', (ev) => {
-  if (ev.persisted) refresh();
+  if (!ev.persisted) return;
+  paintName();
+  refresh();
 });
+paintName();
 refresh();
+if (!loadName()) askName();

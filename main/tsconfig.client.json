@@ -9,5 +9,5 @@
     "noEmit": true,
     "types": []
   },
-  "include": ["client/app.js"]
+  "include": ["client/app.js", "client/name.js"]
 }

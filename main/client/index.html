@@ -17,6 +17,7 @@
         <span class="word" aria-hidden="true"><i>N</i><i>i</i><i>g</i><i>h</i><i>t</i></span>
       </h1>
       <p class="lede">Tap a game. Jump in.</p>
+      <button class="me" id="me" type="button"></button>
       <p class="tally" id="tally" aria-live="polite">Checking who's around…</p>
     </header>
 
@@ -27,6 +28,19 @@
 
     <p class="empty" id="empty" hidden>No games here yet. Add a <code>game.json</code> to a game folder and it shows up.</p>
     <div class="toast" id="toast" role="status" hidden></div>
+
+    <dialog class="ask" id="ask" aria-labelledby="ask-title">
+      <form id="ask-form" novalidate>
+        <h2 id="ask-title">Who's playing?</h2>
+        <p>Your name goes with you into every game.</p>
+        <input id="ask-name" type="text" maxlength="16" placeholder="Your name" aria-label="Your name" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done" />
+        <p class="ask-error" id="ask-error" role="alert" hidden>Use some letters or numbers.</p>
+        <div class="ask-row">
+          <button class="ask-skip" id="ask-skip" type="button">Not now</button>
+          <button class="go plain" type="submit">That's me!</button>
+        </div>
+      </form>
+    </dialog>
     <noscript><p class="empty">This page needs JavaScript to find the games.</p></noscript>
 
     <!-- Traps the page's errors where nobody has to look at them: an old browser (a TV, say) has
