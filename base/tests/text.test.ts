@@ -24,4 +24,24 @@ describe('text helpers', () => {
     expect(sameWord('is it an elephant', 'elephant')).toBe(false);
     expect(sameWord('', '')).toBe(false);
   });
+
+  it('sameWord takes a plural for its singular, and the other way round', () => {
+    const pairs = [
+      ['cat', 'cats'], ['cherry', 'cherries'], ['cookie', 'cookies'], ['pie', 'pies'], ['box', 'boxes'], ['fox', 'foxes'], ['witch', 'witches'],
+      ['toothbrush', 'toothbrushes'], ['bus', 'buses'], ['glass', 'glasses'], ['dress', 'dresses'], ['octopus', 'octopuses'], ['octopus', 'octopi'],
+      ['potato', 'potatoes'], ['taco', 'tacos'], ['shoe', 'shoes'], ['horse', 'horses'], ['house', 'houses'], ['eye', 'eyes'], ['axe', 'axes'], ['ant', 'ants'], ['arm', 'an arm'],
+      ['foot', 'feet'], ['tooth', 'teeth'], ['mouse', 'mice'], ['goose', 'geese'], ['snowman', 'snowmen'], ['leaf', 'leaves'], ['knife', 'knives'],
+      ['wolf', 'wolves'], ['scarf', 'scarves'], ['cactus', 'cacti'],
+      ['wisdom tooth', 'wisdom teeth'], ['bird nest', "bird's nests"], ['bird nest', 'birds nest'], ['cowboy boots', 'a cowboy boot'], ['hot dog', 'hotdogs'],
+    ];
+    for (const [one, many] of pairs) {
+      expect(sameWord(one, many), `${one} / ${many}`).toBe(true);
+      expect(sameWord(many, one), `${many} / ${one}`).toBe(true);
+    }
+  });
+
+  it('sameWord does not take one word for another', () => {
+    const pairs = [['no', 'nose'], ['ro', 'rose'], ['hor', 'horse'], ['as', 'a'], ['shoe', 'show'], ['bee', 'beer'], ['pea', 'peach'], ['car', 'cart'], ['dress', 'dre'], ['cat', 'cat food'], ['man', 'woman']];
+    for (const [a, b] of pairs) expect(sameWord(a, b), `${a} / ${b}`).toBe(false);
+  });
 });
