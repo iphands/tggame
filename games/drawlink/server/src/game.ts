@@ -157,6 +157,8 @@ export class Game extends Roster<Player> {
   pass(id: string, now: number): void {
     this.tick(now);
     if (this.phase !== 'draw' || id !== this.drawerId) return;
+    this.settleGuess(now, true); // somebody has it already: that round is won, not passed on
+    if (this.phase !== 'draw') return;
     const next = this.nextDrawer(id);
     if (!next) return;
     this.info(`${this.nameOf(id)} passed on “${this.word}”.`);
@@ -192,7 +194,7 @@ export class Game extends Roster<Player> {
       return;
     }
     const drawer = this.players.get(this.drawerId!);
-    if (drawer && !drawer.connected && now - drawer.goneAt >= DRAWER_GRACE_MS) {
+    if (drawer && !drawer.connected && !this.claim && now - drawer.goneAt >= DRAWER_GRACE_MS) {
       const next = this.nextDrawer(drawer.id);
       // only worth passing to somebody who is actually here
       if (next && next !== drawer.id && this.players.get(next)!.connected) {
@@ -496,6 +498,8 @@ export class Game extends Roster<Player> {
   /** Take a player out for good, keeping a running game on its feet. */
   private remove(id: string, now: number): void {
     if (!this.players.has(id)) return;
+    // a right guess being held outlives the drawer, and whoever made it
+    if (id === this.drawerId || id === this.claim?.id) this.settleGuess(now, true);
     const wasDrawer = this.phase !== 'lobby' && id === this.drawerId;
     if (wasDrawer) {
       const next = this.nextDrawer(id);

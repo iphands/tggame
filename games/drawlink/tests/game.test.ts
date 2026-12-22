@@ -93,6 +93,20 @@ describe('a round', () => {
     expect(g.viewFor(ids[3]).result).toMatchObject({ winnerId: ids[1], award: 120 });
   });
 
+  it('a held guess is not lost when the drawer passes or leaves, or the guesser does', () => {
+    for (const end of ['pass', 'leave', 'guesser leaves'] as const) {
+      const { g, ids } = table(4);
+      g.start(ids[0], T0);
+      const word = wordOf(g);
+      g.notePing(ids[2], 250);
+      g.chat(ids[1], word, undefined, T0 + 5_000);
+      expect(g.phase).toBe('draw'); // held for ids[2]
+      if (end === 'pass') g.pass(ids[0], T0 + 5_100);
+      else g.leave(end === 'leave' ? ids[0] : ids[1], T0 + 5_100);
+      expect(g.viewFor(ids[3]).result, end).toEqual({ word, drawerId: ids[0], winnerId: ids[1], award: 120 });
+    }
+  });
+
   it('moves to the next drawer after the pause, and ends after the last round', () => {
     const { g, ids } = table(3);
     g.configure(ids[0], 5);
