@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { flood, isFill, newCanon, stamp, type Canon } from '../src/party/draw/fill.js';
+import { EXACT, fillWidth, flood, isFill, newCanon, stamp, type Canon } from '../src/party/draw/fill.js';
 import { INK, PAGE_H, PAGE_W, type Stroke } from '../src/party/draw/kit.js';
 
 // The fill colour every test floods with: INK[6], sky blue.
@@ -116,6 +116,47 @@ describe('flood', () => {
     expect(px(data, 502, 302)).toEqual([...FILL, 255]); // the spot itself
     expect(px(data, 499, 302)).toEqual([...FILL, 255]); // the rim: one pixel out, so no pale seam is left
     expect(px(data, 498, 302)).toEqual([0, 0, 0, 0]); // and no further than that
+  });
+});
+
+describe('fillWidth', () => {
+  /** A room of 100..199 by 100..179 with a gap of ten in its right wall. */
+  const leaky = (d: Uint8ClampedArray) => {
+    paintRect(d, 95, 95, 204, 99, INK[0]);
+    paintRect(d, 95, 180, 204, 184, INK[0]);
+    paintRect(d, 95, 95, 99, 184, INK[0]);
+    paintRect(d, 200, 95, 204, 134, INK[0]);
+    paintRect(d, 200, 145, 204, 184, INK[0]);
+  };
+
+  it('closes the gap a fill would leak through, and the fill then stays in', () => {
+    const { canon, data } = fakeCanon(leaky);
+    stubDocument();
+    const w = fillWidth(canon, 150, 140);
+    expect(w).toBeGreaterThan(10);
+    flood(canon, { ...fillOf(150, 140), w });
+    expect(px(data, 100, 100)).toEqual([...FILL, 255]);
+    expect(px(data, 215, 140)).toEqual([0, 0, 0, 0]);
+  });
+
+  it('does the same on a page already filled with another colour', () => {
+    const { canon, data } = fakeCanon((d) => {
+      paintRect(d, 0, 0, PAGE_W - 1, PAGE_H - 1, INK[3]);
+      leaky(d);
+    });
+    stubDocument();
+    const before = px(data, 215, 140);
+    flood(canon, { ...fillOf(150, 140), w: fillWidth(canon, 150, 140) });
+    expect(px(data, 150, 140)).toEqual([...FILL, 255]);
+    expect(px(data, 215, 140)).toEqual(before);
+  });
+
+  it('is the plain width when there is nothing to close, and that width closes nothing', () => {
+    expect(fillWidth(fakeCanon().canon, 500, 375)).toBe(EXACT);
+    const { canon, data } = fakeCanon(leaky);
+    stubDocument();
+    flood(canon, { ...fillOf(150, 140), w: EXACT });
+    expect(px(data, 800, 600)).toEqual([...FILL, 255]); // a drawing from before looks as it did
   });
 });
 

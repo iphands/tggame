@@ -1,6 +1,6 @@
 /** Painting vector drawings onto a canvas. */
 import { ERASER, INK, PAGE_H, PAGE_W, type Drawing, type Stroke } from './kit.js';
-import { flood, isFill, newCanon, stamp, type Canon } from './fill.js';
+import { fillWidth, flood, isFill, newCanon, stamp, type Canon } from './fill.js';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -55,6 +55,18 @@ function canonOf(strokes: Drawing): Canon {
 export function paintFill(ctx: Ctx, before: Drawing, s: Stroke, scale: number): void {
   const patch = flood(canonOf(before), s);
   if (patch) stamp(ctx, patch, scale);
+}
+
+/**
+ * A tap with the bucket: works out the gap the fill has to close, paints it, and returns the
+ * stroke to add to `before` and to send.
+ */
+export function pourFill(ctx: Ctx, before: Drawing, c: number, x: number, y: number, scale: number): Stroke {
+  const canon = canonOf(before);
+  const s: Stroke = { c, w: fillWidth(canon, x, y), p: [x, y], f: 1 };
+  const patch = flood(canon, s);
+  if (patch) stamp(ctx, patch, scale);
+  return s;
 }
 
 export function paint(ctx: Ctx, strokes: Drawing, scale: number): void {

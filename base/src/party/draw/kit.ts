@@ -3,7 +3,10 @@ import { clamp } from '../../shared/num.js';
 
 export { clamp };
 
-/** `p` is a flat `x,y,…` list in page units; `f: 1` marks a bucket fill at the single point. */
+/**
+ * `p` is a flat `x,y,…` list in page units; `f: 1` marks a bucket fill at the single point,
+ * and its `w` is the widest gap in the outline it closes (see fill.ts).
+ */
 export type Stroke = { c: number; w: number; p: number[]; f?: 1 };
 export type Drawing = Stroke[];
 

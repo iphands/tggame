@@ -3,8 +3,14 @@
  * everything drawn before it. To make that the same on a phone and on a 4K
  * monitor, the flood always runs on a "canon" copy of the page at one pixel
  * per page unit, and the result is stamped onto the real canvas at its scale.
+ *
+ * A shape that is not quite closed still holds its colour (see gap.ts). How wide a gap to close
+ * is settled once, on the drawer's screen, and travels as the fill's width: two screens that
+ * each decided for themselves could disagree about a borderline gap, and one of them would
+ * flood the page.
  */
-import { INK, PAGE_H, PAGE_W, type Stroke } from './kit.js';
+import { INK, NIBS, PAGE_H, PAGE_W, type Stroke } from './kit.js';
+import { areaAt, gapAt } from './gap.js';
 
 const W = PAGE_W;
 const H = PAGE_H;
@@ -29,6 +35,38 @@ export function newCanon(): Canon {
   return canvas.getContext('2d', { willReadFrequently: true })!;
 }
 
+/** The width of a fill that closes no gaps (every fill made before there were any others has it). */
+export const EXACT = NIBS[0];
+
+type Spot = { x: number; y: number; r: number; g: number; b: number; a: number; under: boolean };
+
+function spotAt(d: Uint8ClampedArray, px: number, py: number): Spot {
+  const x = Math.max(0, Math.min(W - 1, Math.round(px)));
+  const y = Math.max(0, Math.min(H - 1, Math.round(py)));
+  const i = (y * W + x) * 4;
+  return { x, y, r: d[i], g: d[i + 1], b: d[i + 2], a: d[i + 3], under: d[i + 3] < TOLERANCE };
+}
+
+/** 1 for every pixel of the page a fill from `spot` may cover. */
+function openTo(d: Uint8ClampedArray, { r, g, b, a, under }: Spot): Uint8Array {
+  const open = new Uint8Array(W * H);
+  for (let p = 0, i = 0; p < open.length; p++, i += 4) {
+    // bare paper is "anything faint"; an inked spot is "this colour, give or take"
+    const like = under
+      ? d[i + 3] < TOLERANCE
+      : Math.abs(d[i + 3] - a) <= TOLERANCE / 2 && Math.abs(d[i] - r) + Math.abs(d[i + 1] - g) + Math.abs(d[i + 2] - b) <= TOLERANCE;
+    if (like) open[p] = 1;
+  }
+  return open;
+}
+
+/** The width to give a new fill at `x, y`: the gap it has to close so as not to leak, or `EXACT`. */
+export function fillWidth(canon: Canon, x: number, y: number): number {
+  const d = canon.getImageData(0, 0, W, H).data;
+  const spot = spotAt(d, x, y);
+  return gapAt(openTo(d, spot), W, H, spot.x, spot.y, spot.under) || EXACT;
+}
+
 /**
  * Flood `canon` from the stroke's point with its colour. Changes `canon` and
  * returns the patch to stamp on the visible canvas, or null when there is
@@ -41,41 +79,12 @@ export function flood(canon: Canon, s: Stroke): Patch | null {
   const fr = parseInt(hex.slice(1, 3), 16);
   const fg = parseInt(hex.slice(3, 5), 16);
   const fb = parseInt(hex.slice(5, 7), 16);
-  const x0 = Math.max(0, Math.min(W - 1, Math.round(s.p[0])));
-  const y0 = Math.max(0, Math.min(H - 1, Math.round(s.p[1])));
-  const i0 = (y0 * W + x0) * 4;
-  const r0 = d[i0], g0 = d[i0 + 1], b0 = d[i0 + 2], a0 = d[i0 + 3];
-  const under = a0 < TOLERANCE;
-  if (!under && a0 === 255 && r0 === fr && g0 === fg && b0 === fb) return null;
-
-  // bare paper is "anything faint"; an inked spot is "this colour, give or take"
-  const like = under
-    ? (p: number) => d[p * 4 + 3] < TOLERANCE
-    : (p: number) => {
-        const i = p * 4;
-        return (
-          Math.abs(d[i + 3] - a0) <= TOLERANCE / 2 &&
-          Math.abs(d[i] - r0) + Math.abs(d[i + 1] - g0) + Math.abs(d[i + 2] - b0) <= TOLERANCE
-        );
-      };
+  const spot = spotAt(d, s.p[0], s.p[1]);
+  const { under } = spot;
+  if (!under && spot.a === 255 && spot.r === fr && spot.g === fg && spot.b === fb) return null;
 
   // 1 = flooded, 2.. = the rim added afterwards
-  const mask = new Uint8Array(W * H);
-  const stack = [y0 * W + x0];
-  while (stack.length) {
-    const p = stack.pop()!;
-    if (mask[p] || !like(p)) continue;
-    const row = p - (p % W);
-    let l = p;
-    while (l > row && !mask[l - 1] && like(l - 1)) l--;
-    let r = p;
-    while (r < row + W - 1 && !mask[r + 1] && like(r + 1)) r++;
-    for (let q = l; q <= r; q++) {
-      mask[q] = 1;
-      if (q >= W && !mask[q - W] && like(q - W)) stack.push(q - W);
-      if (q < W * (H - 1) && !mask[q + W] && like(q + W)) stack.push(q + W);
-    }
-  }
+  const mask = areaAt(openTo(d, spot), W, H, spot.x, spot.y, s.w > EXACT ? s.w : 0);
 
   // Grow the area a little so no pale seam is left along the soft edge of the lines around it.
   const rim = under ? 2 : 1;
