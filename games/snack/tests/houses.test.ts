@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { HOUSE_H, HOUSE_W, ITEMS, MOUSE_R, PET_CLEAR } from '../shared/src/constants';
+import { HOUSE_H, HOUSE_W, ITEMS, MAX_PLAYERS, MOUSE_R, PET_CLEAR } from '../shared/src/constants';
 import { NIGHTS, houseOf, type House } from '../shared/src/houses';
-import { clear, heading } from '../shared/src/nav';
+import { cagesOf, clear, heading } from '../shared/src/nav';
 import { vacAt } from '../shared/src/sim';
 
 /** Follow the way from one place to another, as a walker does; how near it gets. */
@@ -57,6 +57,12 @@ describe.each(every)('$name', ({ no, big }) => {
       }
     });
     expect(house.plans[1].at(-1)).toEqual({ do: 'give' });
+  });
+  it('has a cage for everybody, that a friend can get to', () => {
+    const cages = cagesOf(house);
+    expect(cages.length).toBe(MAX_PLAYERS);
+    for (const c of cages) expect(walk(house, house.bed, c, MOUSE_R + 1), JSON.stringify(c)).toBeLessThan(20);
+    expect(Math.max(...cages.map((c) => Math.hypot(c.x - house.hole.x, c.y - house.hole.y)))).toBeLessThan(330);
   });
   it('keeps the vacuum on the floor', () => {
     if (!house.vac) return;

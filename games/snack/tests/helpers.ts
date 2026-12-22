@@ -23,14 +23,14 @@ export function started(n: number, seed = 1): { g: Game; ids: string[]; tokens: 
 
 /** A house by itself, with these mice in it and nobody steering them. */
 export function night(house: House | number = 1, mice = ['a', 'b', 'c'], level: Level = 'med', seed = 5): { w: World; stats: Map<string, Standing>; tick: { n: number } } {
-  const stats = new Map(mice.map((id) => [id, { id, jobs: 0, cheese: 0, spotted: 0, squeaks: 0, bonks: 0 }]));
+  const stats = new Map(mice.map((id) => [id, { id, jobs: 0, cheese: 0, spotted: 0, squeaks: 0, bonks: 0, rescues: 0 }]));
   return { w: new World(typeof house === 'number' ? houseOf(house, false) : house, mice, stats, seeded(seed), level), stats, tick: { n: 0 } };
 }
 
 /** Put a mouse somewhere, at rest, with empty hands. */
 export function put(w: World, id: string, x: number, y: number): Crew {
   const m = w.mice.get(id)!;
-  Object.assign(m, { x, y, ix: 0, iy: 0, hold: -1, stun: 0 });
+  Object.assign(m, { x, y, ix: 0, iy: 0, hold: -1, stun: 0, cage: 0 });
   return m;
 }
 /** Fill every outline from the pile, as a crew would have. */

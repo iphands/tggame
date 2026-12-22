@@ -15,7 +15,7 @@ import { createFpsLine } from '@tggame/base/client/fps';
 import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
 import { guardDrawing, noGlScreen } from '@tggame/base/client/gl/guard';
 import { createTrace } from '@tggame/base/client/trace';
-import { CAT, DOG, HEARTBEAT_MS, HEAVE_MS, HEAVE_R, HOUSE_H, HOUSE_W, ITEMS, MOUSE_R, PET_NAMES, TICK_MS, TIPTOE_STICK, type Kind } from '../../../shared/src/constants';
+import { CAGE_MS, CAT, DOG, HEARTBEAT_MS, HEAVE_MS, HEAVE_R, HOUSE_H, HOUSE_W, ITEMS, MOUSE_R, PET_NAMES, TICK_MS, TIPTOE_STICK, type Kind } from '../../../shared/src/constants';
 import { heaveNeed, houseOf, padNeed, type House } from '../../../shared/src/houses';
 import { heading } from '../../../shared/src/nav';
 import { DID_BONK, DID_DROP, DID_GRAB, chimeAt, goodMoment, lightAt, needOf, toHand, vacAt, type Cmd, type Item } from '../../../shared/src/sim';
@@ -88,6 +88,7 @@ export function playScreen(): Screen {
   let hudAt = 0;
   let shownCount = -1;
   let heaveAt = 0;
+  let cageWas = false;
   let way: { x: number; y: number }[] = [];
   let wayAt = 0;
   const fpsLine = createFpsLine();
@@ -145,7 +146,7 @@ export function playScreen(): Screen {
     act({ k: 'in', x, y });
   }
   function press(): void {
-    if (!own?.live || own.stun > 0) return;
+    if (!own?.live || own.stun > 0 || own.cage > 0) return;
     if (own.hold >= 0) return act({ k: 'drop' });
     const i = toHand(me, things());
     if (i < 0) return sfx.nope();
@@ -189,7 +190,8 @@ export function playScreen(): Screen {
       else if (kind === 'squeak') sfx.squeak(mine);
       else if (kind === 'spotted') {
         sfx.spotted(mine);
-        if (mine) buzz(90);
+        sfx.clang(mine);
+        if (mine) buzz(160);
       } else if (kind === 'bonk') sfx.bonk(false);
       else if (who === '1') sfx.woof();
       else sfx.meow();
@@ -202,7 +204,16 @@ export function playScreen(): Screen {
       const [x, y] = house.cheese[e[1]];
       sfx.munch(e[2] === selfId());
       puffs.push({ x, y, at: now, kind: 'dust' });
-      if (e[2] === selfId()) floats.push({ x, y: y - 18, at: now, text: 'Yum!', color: SUN });
+      if (e[3] > 0) floats.push({ x, y: y - 18, at: now, text: `−${e[3]} noise`, color: '#7be07b' });
+      else if (e[2] === selfId()) floats.push({ x, y: y - 18, at: now, text: 'Yum!', color: SUN });
+    } else if (e[0] === 'f') {
+      const m = view?.mice.find((o) => o.id === e[1]);
+      const [who, by] = [e[1] === selfId(), e[2] === selfId()];
+      if (!who) sfx.free(by);
+      if (m) {
+        puffs.push({ x: m.x, y: m.y, at: now, kind: 'star' });
+        floats.push({ x: m.x, y: m.y - 34, at: now, text: who ? `${nameOf(e[2])} let you out!` : by ? `You freed ${nameOf(e[1])}!` : 'Free!', color: '#7be07b' });
+      }
     } else flags.add(e[1]);
   }
   function playEvents(now: number): void {
@@ -244,7 +255,7 @@ export function playScreen(): Screen {
     const ours = own?.hold ?? -1;
     // what we hold goes where our own mouse has it, and so does whoever else has hold of it
     const held = ours >= 0 && own ? { x: me.x - own.ox, y: me.y - own.oy } : null;
-    const near = own && own.live && ours < 0 && own.stun <= 0 ? toHand(me, things()) : -1;
+    const near = own && own.live && ours < 0 && own.stun <= 0 && own.cage <= 0 ? toHand(me, things()) : -1;
     const items: SceneItem[] = [];
     v.items.slice(0, house.items.length).forEach((o, i) => {
       const { kind } = house.items[i];
@@ -260,11 +271,11 @@ export function playScreen(): Screen {
       const it = v.items[m.hold];
       const at = it && held && m.hold === ours ? { x: held.x + m.x - it.x, y: held.y + m.y - it.y } : m;
       const face = it ? Math.atan2(it.y - m.y, it.x - m.x) : undefined;
-      mice.push({ ...at, ...gait(m.id, at.x, at.y, dt, 0.16, face), x: at.x, y: at.y, color: player(m.id)?.color ?? '#ccc', name: nameOf(m.id), self: false, stun: (m.flags & M_STUN) !== 0, away: (m.flags & M_AWAY) !== 0 });
+      mice.push({ ...at, ...gait(m.id, at.x, at.y, dt, 0.16, face), x: at.x, y: at.y, color: player(m.id)?.color ?? '#ccc', name: nameOf(m.id), self: false, stun: (m.flags & M_STUN) !== 0, away: (m.flags & M_AWAY) !== 0, cage: m.cage });
     }
     if (own) {
       const g = gait(mineIs, me.x, me.y, dt, 0.16, held ? Math.atan2(-own.oy, -own.ox) : Math.hypot(own.ix, own.iy) > 0.1 ? Math.atan2(own.iy, own.ix) : undefined);
-      mice.push({ ...g, x: me.x, y: me.y, color: player(mineIs)?.color ?? SUN, name: '', self: true, stun: own.stun > 0, away: false });
+      mice.push({ ...g, x: me.x, y: me.y, color: player(mineIs)?.color ?? SUN, name: '', self: true, stun: own.stun > 0, away: false, cage: own.cage });
     }
     const pets = ([CAT, DOG] as const).map((k: Kind): ScenePet => {
       const p = v.pets[k];
@@ -280,7 +291,7 @@ export function playScreen(): Screen {
     const pads: ScenePad[] = house.pads.map((p, i) => ({ x: p.x, y: p.y, r: p.r, on: v.pads[i] ?? 0, need: padNeed(p, crew()), now: needs.includes(101 + i), k: -1, good: p.door === undefined && house.clock && needs.includes(101 + i) ? goodMoment(house, playMs()) : null }));
     if (needs[DOG] === NEED_HEAVE) {
       const d = v.pets[DOG];
-      const on = v.mice.filter((m) => m.hold < 0 && Math.hypot(m.x - d.x, m.y - d.y) <= HEAVE_R).length;
+      const on = v.mice.filter((m) => m.hold < 0 && m.cage <= 0 && Math.hypot(m.x - d.x, m.y - d.y) <= HEAVE_R).length;
       pads.push({ x: d.x, y: d.y, r: HEAVE_R, on, need: heaveNeed(crew()), now: true, k: Math.min(1, d.actMs / HEAVE_MS), good: null });
       if (on >= heaveNeed(crew()) && now - heaveAt > 420) {
         heaveAt = now;
@@ -309,7 +320,9 @@ export function playScreen(): Screen {
       }
       trail = [held, ...way];
       pointers.push({ x: goal.x, y: goal.y, color: '#7be07b', text: 'Here' });
-    } else if (own) {
+    } else if (own && own.cage <= 0) {
+      const stuck = mice.filter((m) => !m.self && m.cage > 1500).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
+      if (stuck) pointers.push({ x: stuck.x, y: stuck.y, color: '#ff9bd2', text: 'Rescue!' });
       for (const k of [CAT, DOG] as const) {
         const need = needs[k];
         if (need === NEED_HEAVE) pointers.push({ x: v.pets[DOG].x, y: v.pets[DOG].y, color: SUN, text: 'Heave!' });
@@ -365,6 +378,7 @@ export function playScreen(): Screen {
 
   function hintFor(): string {
     if (!own?.live || !view || live.snap?.end) return '';
+    if (own.cage > 0) return own.cage > CAGE_MS ? 'Caught!' : 'Caught! A friend can free you';
     if (view.stir >= 0) return lightAt(view.stir) === 'on' ? 'Not a whisker…' : 'Somebody is up: get ready to keep still';
     const n = filled();
     if (own.hold >= 0) {
@@ -389,8 +403,11 @@ export function playScreen(): Screen {
       }
     }
     if (view.prize.state > PRIZE_UP) return n.some((k, i) => k < house.slots[i].n && house.slots[i].takes === 'mat') ? 'Cover the squeaky boards before Obie gets there' : '';
+    const stuck = view.mice.find((m) => m.id !== selfId() && m.cage > 1500);
+    if (stuck) return `${nameOf(stuck.id)} is in the cage: touch it to let them out`;
+    if (live.snap!.noise > 45 && live.snap!.cheese.includes('1')) return 'It is getting loud: eat some cheese';
     if (toHand(me, things()) >= 0) return 'GRAB it, and carry it to its outline';
-    return n.some((k, i) => k < house.slots[i].n) ? 'Find something with an outline waiting for it' : 'All set. Any cheese left?';
+    return n.some((k, i) => k < house.slots[i].n) ? 'Find something with an outline waiting for it' : 'All set. Save the cheese for when it gets loud';
   }
 
   function labels(now: number): void {
@@ -405,6 +422,12 @@ export function playScreen(): Screen {
       card.lastElementChild!.textContent = c > 0 ? String(c) : '';
       shownCount = c;
     }
+    const inCage = !!own && own.cage > 0;
+    if (cageWas && !inCage) {
+      sfx.free(true);
+      buzz(30);
+    }
+    cageWas = inCage;
     // the light, and the clock, are heard as well as seen
     const lamp = lightAt(view.stir);
     if (lamp !== lightWas) {
@@ -451,12 +474,12 @@ export function playScreen(): Screen {
     mark(lastJob, view.prize.state === PRIZE_HOME, view.prize.state > PRIZE_UP);
     const tell = hintFor();
     if (hint.textContent !== tell) hint.textContent = tell;
-    hint.classList.toggle('now', /!/.test(tell) && view.stir < 0);
+    hint.classList.toggle('now', /!/.test(tell) && view.stir < 0 && !(own && own.cage > 0));
     pressBtn.hidden = quietBtn.hidden = !own;
     if (own) {
       const near = own.hold < 0 && toHand(me, things()) >= 0;
       pressWord.textContent = own.hold >= 0 ? 'LET GO' : 'GRAB';
-      pressBtn.classList.toggle('idle', own.hold < 0 && !near);
+      pressBtn.classList.toggle('idle', own.cage > 0 || (own.hold < 0 && !near));
     }
   }
 
@@ -509,7 +532,7 @@ export function playScreen(): Screen {
     /** What a sensible mouse would do now: a way to go, and whether to press. */
     const aim = (): { dx: number; dy: number; press: boolean; what: string } => {
       const still = { dx: 0, dy: 0, press: false, what: 'still' };
-      if (!own?.live || !view || own.stun > 0 || view.stir >= 0) return still;
+      if (!own?.live || !view || own.stun > 0 || own.cage > 0 || view.stir >= 0) return still;
       const to = (x: number, y: number, what: string, r = MOUSE_R + 3, from = me): typeof still => {
         const p = heading(house, from.x, from.y, { x, y }, r);
         return Math.hypot(p.x - from.x, p.y - from.y) < 7 ? { ...still, what } : { dx: p.x - from.x, dy: p.y - from.y, press: false, what };
@@ -529,6 +552,8 @@ export function playScreen(): Screen {
         const p = house.pads[pad.need - 101];
         return to(p.x, p.y + (p.door === undefined && !goodMoment(house, playMs()) ? p.r + 40 : 0), 'pad');
       }
+      const stuck = view.mice.find((m) => m.cage > 3000 && Math.hypot(m.x - me.x, m.y - me.y) < 400);
+      if (stuck) return to(stuck.x, stuck.y, 'free');
       let best = -1;
       let bestD = Infinity;
       all.forEach((it, i) => {

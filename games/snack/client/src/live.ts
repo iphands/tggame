@@ -12,7 +12,7 @@ import { Predictor } from './predict';
 type Shot = Pick<SnapMessage, 'simTimeMs' | 'mice' | 'items' | 'pets' | 'prize' | 'stir' | 'open' | 'pads'>;
 
 export type PetView = { x: number; y: number; a: number; up: number; act: number; actMs: number; need: number };
-export type MouseView = { id: string; x: number; y: number; hold: number; flags: number };
+export type MouseView = { id: string; x: number; y: number; hold: number; flags: number; cage: number };
 export type ItemView = { x: number; y: number; slot: number };
 export type View = { tick: number; mice: MouseView[]; items: ItemView[]; pets: [PetView, PetView]; prize: { x: number; y: number; up: number; state: number }; stir: number; open: number; pads: number[] };
 
@@ -76,7 +76,7 @@ export function viewNow(now: number): View | null {
   const mice = b.mice.map((q): MouseView => {
     const p = was.get(q[0]) ?? q;
     const far = Math.hypot(p[1] - q[1], p[2] - q[2]) > 90;
-    return { id: q[0], x: mix(p[1], q[1], far), y: mix(p[2], q[2], far), hold: q[3], flags: q[4] };
+    return { id: q[0], x: mix(p[1], q[1], far), y: mix(p[2], q[2], far), hold: q[3], flags: q[4], cage: q[5] ?? 0 };
   });
   const items = b.items.map((q, i): ItemView => {
     const p = a.items[i] ?? q;

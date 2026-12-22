@@ -40,6 +40,8 @@ export type Standing = {
   spotted: number;
   squeaks: number;
   bonks: number;
+  /** Friends let out of the cage. */
+  rescues: number;
 };
 
 export type ResultView = {
@@ -70,8 +72,8 @@ export type StateView = {
   result: ResultView | null;
 };
 
-/** `[id, x, y, hold, flags]`: a mouse. `hold` is the thing it holds, -1 for none; `flags` are `M_…`. */
-export type MouseSnap = [string, number, number, number, number];
+/** `[id, x, y, hold, flags, cage?]`: a mouse. `hold` is the thing it holds, -1 for none; `flags` are `M_…`; `cage` is there while it is in one: ms still to go. */
+export type MouseSnap = [string, number, number, number, number, number?];
 export const M_TIPTOE = 1;
 export const M_STUN = 2;
 export const M_AWAY = 4;
@@ -124,6 +126,7 @@ export type SelfSnap = {
   kx: number;
   ky: number;
   safe: number;
+  cage: number;
   /** The thing it holds: exactly where it is and how it is moving, and what the others holding it are doing (their sticks added up, and how many). */
   item?: [x: number, y: number, vx: number, vy: number, sx: number, sy: number, n: number];
 };
@@ -134,7 +137,8 @@ export type NoiseKind = 'crash' | 'soft' | 'creak' | 'squeak' | 'spotted' | 'bon
  * Things that happened since the last snapshot:
  * - `['n', kind, x, y, who]` a noise, there; `who` made it ('' for nobody in particular, '0' the cat, '1' the dog)
  * - `['p', slot]` something is in its place
- * - `['c', n, who]` cheese number `n` was eaten
+ * - `['c', n, who, quiet]` cheese number `n` was eaten, and took this much off the noise
+ * - `['f', id, who]` `who` let `id` out of the cage
  * - `['o', flag]` something opened
  */
-export type Fx = ['n', NoiseKind, number, number, string] | ['p', number] | ['c', number, string] | ['o', string];
+export type Fx = ['n', NoiseKind, number, number, string] | ['p', number] | ['c', number, string, number] | ['f', string, string] | ['o', string];

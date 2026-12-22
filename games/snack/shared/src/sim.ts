@@ -26,6 +26,8 @@ export type Mouse = {
   kx: number;
   ky: number;
   safe: number;
+  /** In the cage: ms left of it (0: not). */
+  cage: number;
 };
 /** Something to carry. `slot`: the outline it is in (-1: none yet), and then it stays there. */
 export type Item = { kind: ItemKind; x: number; y: number; vx: number; vy: number; slot: number };
@@ -39,7 +41,7 @@ export const DID_DROP = 2;
 export const DID_PLACE = 4;
 export const DID_BONK = 8;
 
-export const newMouse = (x: number, y: number): Mouse => ({ x, y, ix: 0, iy: 0, hold: -1, ox: 0, oy: 0, stun: 0, kx: 0, ky: 0, safe: 0 });
+export const newMouse = (x: number, y: number): Mouse => ({ x, y, ix: 0, iy: 0, hold: -1, ox: 0, oy: 0, stun: 0, kx: 0, ky: 0, safe: 0, cage: 0 });
 export const newItem = (i: { kind: ItemKind; x: number; y: number }): Item => ({ kind: i.kind, x: i.x, y: i.y, vx: 0, vy: 0, slot: -1 });
 
 /** How many mice it takes to lift something, in a crew of `crew`: never every one of a small one. */
@@ -98,7 +100,7 @@ export function applyCmd(m: Mouse, cmd: Cmd, items: readonly Item[], live: boole
     return DID_DROP;
   }
   const it = items[cmd.i];
-  if (!live || !it || it.slot >= 0 || m.hold >= 0 || m.stun > 0) return 0;
+  if (!live || !it || it.slot >= 0 || m.hold >= 0 || m.stun > 0 || m.cage > 0) return 0;
   const { r } = ITEMS[it.kind];
   const dx = m.x - it.x;
   const dy = m.y - it.y;
@@ -116,6 +118,11 @@ export function applyCmd(m: Mouse, cmd: Cmd, items: readonly Item[], live: boole
 /** One tick of a mouse holding nothing. */
 export function stepMouse(m: Mouse, house: House): void {
   if (m.safe > 0) m.safe = Math.max(0, m.safe - TICK_MS);
+  if (m.cage > 0) {
+    m.cage = Math.max(0, m.cage - TICK_MS);
+    if (m.cage === 0) m.safe = STUN_SAFE_MS;
+    return;
+  }
   if (m.stun > 0) {
     // thrown fast, then sliding to a stop
     const k = (2 * STUN_THROW * (m.stun / STUN_MS)) / (STUN_MS / 1000);
@@ -179,7 +186,7 @@ const side = (p: [number, number][], i: number): number => Math.hypot(p[(i + 1) 
 
 /** Bowl a mouse over if the vacuum has reached it. It lets go of what it held. */
 export function vacuum(m: Mouse, house: House, tick: number): number {
-  if (m.stun > 0 || m.safe > 0) return 0;
+  if (m.stun > 0 || m.safe > 0 || m.cage > 0) return 0;
   const v = vacAt(house, tick);
   if (!v) return 0;
   const dx = m.x - v.x;

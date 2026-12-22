@@ -29,14 +29,16 @@ Phones on the same Wi-Fi join at `http://<your-ip>:5185`.
 - **Noise** fills the meter, and at the top somebody wakes. A crash is the worst, so put the cushion
   under the prize. An animal on a **squeaky board** creaks: cover it with a rug. A running mouse squeaks
   a little; hold **TIPTOE** (Shift) to cross quietly.
-- **FREEZE!** The stairs creak, and a moment later the landing light comes on. Whoever moves is seen,
-  and that is noise too. It happens by chance, and when you have been loud.
+- **FREEZE!** The stairs creak, and a moment later the landing light comes on. Whoever moves is seen:
+  that is noise, and five seconds in a **cage** by the mouse hole. A friend who touches the cage lets you
+  out. It happens by chance, and when you have been loud.
 - **A ring with a paw** wants mice standing in it: to hold a door for the two of them (mice fit under), or
   to give the signal (stand still: running through is not one). **HEAVE!** when the prize is stuck: everybody round Obie, hands empty.
 - **The robot vacuum** bowls mice over. **The grandfather clock** is your friend: while it strikes,
   nothing can be heard.
 - **Three stars** a night: getting it home, with 30% of the night to spare, and never past 60% noise.
-  Cheese is for whoever finds it.
+- **Cheese** takes a little off the noise meter, so it is worth saving for after a crash. One piece in
+  every house lies on a squeaky board.
 
 Eight or more in the crew get a rug or two more to lay. With fewer than three, bots make it up. Anybody
 can join in the middle of a night. The host picks how lightly the humans sleep.
@@ -52,6 +54,8 @@ The server is 125 ms away, so everything is judged on that line (see the root `A
   as they were; when they turn, it eases across, and the net graph counts it apart.
 - **The light is judged by your own screen.** Every command says which moment the page was showing, and
   the server asks whether you were moving when the light was on *there* (up to 400 ms late).
+- **Being caged, and let out, is the server's news.** It is never predicted, and never counted as a wrong
+  guess; the time in the cage is a plain countdown, so that part is exact.
 
 ## Layout
 

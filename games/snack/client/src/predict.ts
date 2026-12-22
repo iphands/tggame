@@ -33,7 +33,7 @@ const CORRECT_EPS = 0.5;
 /** Never carry the mouse forward by more than this many ticks (0.9 s): beyond it the line has stalled. */
 const MAX_AHEAD = 54;
 
-export type Drawn = Pick<Mouse, 'x' | 'y' | 'ix' | 'iy' | 'hold' | 'ox' | 'oy' | 'stun'> & {
+export type Drawn = Pick<Mouse, 'x' | 'y' | 'ix' | 'iy' | 'hold' | 'ox' | 'oy' | 'stun' | 'cage'> & {
   /** The server tick drawn (with its fraction). */
   tick: number;
   /** The night is on at that moment (not the count before it). */
@@ -124,7 +124,7 @@ export class Predictor extends StampLead<Cmd> {
     const frac = clamp(target - goal, 0, 1);
     const { m, prev } = this;
     return {
-      tick: goal - 1 + frac, live: this.count <= 0, x: prev.x + (m.x - prev.x) * frac, y: prev.y + (m.y - prev.y) * frac, ix: m.ix, iy: m.iy, hold: m.hold, ox: m.ox, oy: m.oy, stun: m.stun, errX: this.errX, errY: this.errY,
+      tick: goal - 1 + frac, live: this.count <= 0, x: prev.x + (m.x - prev.x) * frac, y: prev.y + (m.y - prev.y) * frac, ix: m.ix, iy: m.iy, hold: m.hold, ox: m.ox, oy: m.oy, stun: m.stun, cage: m.cage, errX: this.errX, errY: this.errY,
     };
   }
 
@@ -132,7 +132,7 @@ export class Predictor extends StampLead<Cmd> {
 
   /** Start again from the server's word, and see how far off we were. */
   private takeWord(base: SnapMessage, me: SelfSnap, house: House): void {
-    const was = this.simTick >= 0 ? { tick: this.simTick, x: this.m.x, y: this.m.y } : null;
+    const was = this.simTick >= 0 ? { tick: this.simTick, x: this.m.x, y: this.m.y, caged: this.m.cage > 0 } : null;
     this.load(base, me, house);
     if (!was || was.tick < this.baseTick) {
       this.errX = this.errY = 0;
@@ -142,6 +142,15 @@ export class Predictor extends StampLead<Cmd> {
     const dx = was.x - this.m.x;
     const dy = was.y - this.m.y;
     const d = Math.hypot(dx, dy);
+    // put in the cage, or let out of it: that is news, not a wrong guess
+    if (was.caged !== this.m.cage > 0) {
+      if (d > BIG_UNITS && !was.caged) this.errX = this.errY = 0;
+      else {
+        this.errX += dx;
+        this.errY += dy;
+      }
+      return;
+    }
     if (d > SNAP_UNITS) {
       this.net.cuts++;
       this.errX = this.errY = 0;
@@ -163,8 +172,8 @@ export class Predictor extends StampLead<Cmd> {
   }
 
   private load(base: SnapMessage, me: SelfSnap, house: House): void {
-    const { x, y, ix, iy, hold, ox, oy, stun, kx, ky, safe } = me;
-    this.m = { x, y, ix, iy, hold, ox, oy, stun, kx, ky, safe };
+    const { x, y, ix, iy, hold, ox, oy, stun, kx, ky, safe, cage } = me;
+    this.m = { x, y, ix, iy, hold, ox, oy, stun, kx, ky, safe, cage };
     this.prev = { x, y };
     this.items = base.items.map(([ax, ay, slot], i) => ({ ...newItem(house.items[i]), x: ax, y: ay, slot }));
     this.filled = counts(house, this.items);

@@ -39,6 +39,15 @@ export const sfx = {
   },
   light: (): void => tone('square', 1500, 900, 0.04, 0.16),
   spotted: (mine: boolean): void => tone('sawtooth', 700, 260, 0.32, mine ? 0.24 : 0.08),
+  /** The cage comes down; and opens. */
+  clang: (mine: boolean): void => {
+    noise(0.08, mine ? 0.26 : 0.09, 2600, 900);
+    for (const [f, t] of [[820, 0], [1240, 0.03], [610, 0.08]]) tone('square', f, f * 0.97, 0.24, mine ? 0.12 : 0.04, t);
+  },
+  free: (mine: boolean): void => {
+    tone('triangle', 520, 780, 0.09, mine ? 0.22 : 0.08);
+    tone('triangle', 780, 1170, 0.14, mine ? 0.22 : 0.08, 0.1);
+  },
   dong: (): void => {
     tone('sine', 196, 194, 1.1, 0.26);
     tone('sine', 392, 390, 0.8, 0.12);

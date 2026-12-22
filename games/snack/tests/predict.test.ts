@@ -197,6 +197,7 @@ describe('the landing light, a round trip away', () => {
   function freeze(afterMs: number): Rig {
     const r = rig(LINE);
     r.run(COUNTDOWN_MS + 400, STILL);
+    for (const id of r.ids.slice(1)) put(r.w, id, 1300, 900); // (or they would let us out)
     let t = 0;
     let on = -1;
     while (t < 32_000 && (on < 0 || t - on < afterMs)) {
@@ -211,4 +212,22 @@ describe('the landing light, a round trip away', () => {
   const caught = (r: Rig): boolean => r.fx.some((e) => e[0] === 'n' && e[1] === 'spotted' && e[4] === r.me);
   it('does not catch us when we stopped in time on our own screen', () => expect(caught(freeze(150))).toBe(false));
   it('does when we did not', () => expect(caught(freeze(900))).toBe(true));
+  it('and the cage, and being let out of it, are news and not wrong guesses', () => {
+    const r = freeze(900);
+    const m = r.w.mice.get(r.me)!;
+    expect(m.cage).toBeGreaterThan(0);
+    expect(r.last!.cage).toBeGreaterThan(0);
+    expect(Math.hypot(r.last!.x + r.last!.errX - m.x, r.last!.y + r.last!.errY - m.y)).toBeLessThan(1);
+    put(r.w, r.ids[1], m.x + 30, m.y);
+    r.run(1500, { x: 0.6, y: 0 });
+    expect(r.fx.some((e) => e[0] === 'f' && e[1] === r.me)).toBe(true);
+    expect(r.last!.cage).toBe(0);
+    expect(r.pred.net).toMatchObject({ corrections: 0, cuts: 0 });
+  });
+  it('the cage opens by itself on the tick we thought it would', () => {
+    const r = freeze(900);
+    r.run(7000, { x: 0.6, y: 0 });
+    expect(r.last!.cage).toBe(0);
+    expect(r.pred.net).toMatchObject({ corrections: 0, cuts: 0 });
+  });
 });

@@ -23,7 +23,7 @@ export type ScenePet = {
   /** In a bubble over its head: the thing it wants, or mice. */
   wants: ItemKind | 'mice' | null;
 };
-export type SceneMouse = { x: number; y: number; a: number; stride: number; walk: number; color: string; name: string; self: boolean; stun: boolean; away: boolean };
+export type SceneMouse = { x: number; y: number; a: number; stride: number; walk: number; color: string; name: string; self: boolean; stun: boolean; away: boolean; /** Ms left in the cage (0: not in one), of how many. */ cage: number };
 export type SceneItem = { kind: ItemKind; x: number; y: number; /** In its place (then it lies under everything). */ placed: boolean; /** Lifted, or dragged. */ held: 'no' | 'lift' | 'drag'; /** Ours to take, if we press now. */ near: boolean; /** How many hold it, of how many it wants (0: do not say). */ on: number; need: number };
 /** An outline that still wants something. `now`: an animal is waiting for it. */
 export type SceneSlot = { x: number; y: number; kind: ItemKind; left: number; now: boolean; mine: boolean };

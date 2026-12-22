@@ -4,11 +4,11 @@
  * from the injected RNG.
  */
 import {
-  CAT, CHEESE_R, DOG, FALL_MS, HEAVE_MS, HEAVE_R, ITEMS, LEAP_MS, LEVEL_NOISE, LIGHT_MS, MEOW_AFTER_MS, MEOW_AGAIN_MS, MOUSE_R, NOISE, NOISE_FADE, NOISE_MAX, NOISE_REST_MS, NUDGE_MS, PET_CARRY_SPEED, PET_CLEAR, PET_SPEED, PET_TURN, RUN, SEEN_CAP_TICKS, SIGNAL_EARLY_MS, STIR_AT_NOISE,
-  STIR_EVERY_MS, TICK_MS, TIPTOE, WARN_MS, slip, type Kind, type Level,
+  CAGE_MS, CAGE_TOUCH, CAT, CHEESE_QUIET, CHEESE_R, DOG, FALL_MS, HEAVE_MS, HEAVE_R, ITEMS, LEAP_MS, LEVEL_NOISE, LIGHT_MS, MEOW_AFTER_MS, MEOW_AGAIN_MS, MOUSE_R, NOISE, NOISE_FADE, NOISE_MAX, NOISE_REST_MS, NUDGE_MS, PET_CARRY_SPEED, PET_CLEAR, PET_SPEED, PET_TURN, RUN, SEEN_CAP_TICKS, SIGNAL_EARLY_MS, STIR_AT_NOISE,
+  STIR_EVERY_MS, STUN_SAFE_MS, TICK_MS, TIPTOE, WARN_MS, slip, type Kind, type Level,
 } from '../../shared/src/constants.js';
 import { heaveNeed, padNeed, type Beat, type Board, type House } from '../../shared/src/houses.js';
-import { heading } from '../../shared/src/nav.js';
+import { cagesOf, heading } from '../../shared/src/nav.js';
 import {
   DID_BONK, applyCmd, caughtAt, chimeAt, counts, needOf, newItem, newMouse, settle, slotFor, stepItem, stepMouse, vacuum, type Cmd, type Item, type Mouse,
 } from '../../shared/src/sim.js';
@@ -142,7 +142,7 @@ export class World {
     return a + (b - a) * this.rng();
   }
 
-  private credit(id: string, what: 'jobs' | 'cheese' | 'spotted' | 'squeaks' | 'bonks'): void {
+  private credit(id: string, what: 'jobs' | 'cheese' | 'spotted' | 'squeaks' | 'bonks' | 'rescues'): void {
     const st = this.stats.get(id);
     if (st) st[what]++;
   }
@@ -224,7 +224,7 @@ export class World {
         this.noisy('bonk', m.x, m.y, m.id, share);
         this.credit(m.id, 'bonks');
       }
-      if (!live || this.ending) continue;
+      if (!live || this.ending || m.cage > 0) continue;
       const pace = Math.hypot(m.ix, m.iy);
       const board = this.onBoard(m, filled);
       if (board !== m.board) {
@@ -238,6 +238,8 @@ export class World {
         m.caught = true;
         this.noisy('spotted', m.x, m.y, m.id, share);
         this.credit(m.id, 'spotted');
+        this.cage(m);
+        continue;
       }
       // (a signal is given by standing there: running through on the way to something else is not one)
       if (m.hold < 0) house.pads.forEach((p, i) => (this.pads[i] += Math.hypot(m.x - p.x, m.y - p.y) <= p.r && (p.door !== undefined || pace <= TIPTOE) ? 1 : 0));
@@ -246,14 +248,38 @@ export class World {
         this.cheese[i] = false;
         this.eaten++;
         this.credit(m.id, 'cheese');
-        this.fx.push(['c', i, m.id]);
+        const quiet = Math.min(this.noise, CHEESE_QUIET);
+        this.noise -= quiet;
+        this.fx.push(['c', i, m.id, Math.round(quiet)]);
       });
     }
+    if (live && !this.ending) this.rescues();
     this.doorMs.forEach((ms, i) => (this.doorMs[i] = Math.max(0, ms - TICK_MS)));
 
     if (live && !this.ending) this.night(tick);
     for (const p of this.pets) this.stepPet(p, live, filled);
     this.stepPrize(filled);
+  }
+
+  /** Caught: it drops what it has, and waits in a cage by the hole. The time counts from when the light goes off. */
+  private cage(m: Crew): void {
+    const taken = [...this.mice.values()].filter((o) => o.cage > 0);
+    const spots = cagesOf(this.house);
+    const at = spots.find((s) => !taken.some((o) => o.x === s.x && o.y === s.y)) ?? spots[0];
+    const lit = this.stir >= 0 ? Math.max(0, WARN_MS + LIGHT_MS - this.stir) : 0;
+    Object.assign(m, { x: at.x, y: at.y, hold: -1, stun: 0, board: -1, cage: CAGE_MS + lit });
+  }
+  /** A friend's touch opens a cage, once the light is off. */
+  private rescues(): void {
+    for (const m of this.mice.values()) {
+      if (m.cage <= 0 || m.cage > CAGE_MS) continue;
+      const by = [...this.mice.values()].find((o) => o.cage <= 0 && o.stun <= 0 && Math.hypot(o.x - m.x, o.y - m.y) <= CAGE_TOUCH);
+      if (!by) continue;
+      m.cage = 0;
+      m.safe = STUN_SAFE_MS;
+      this.credit(by.id, 'rescues');
+      this.fx.push(['f', m.id, by.id]);
+    }
   }
 
   /** The light, the noise dying down, and the end of the night. */
@@ -414,7 +440,7 @@ export class World {
       case 'heave': {
         this.do(p, ACT_HEAVE);
         p.need = NEED_HEAVE;
-        const by = [...this.mice.values()].filter((m) => m.hold < 0 && Math.hypot(m.x - p.x, m.y - p.y) <= HEAVE_R);
+        const by = [...this.mice.values()].filter((m) => m.hold < 0 && m.cage <= 0 && Math.hypot(m.x - p.x, m.y - p.y) <= HEAVE_R);
         // (`actMs` is how far they have got; it slips back when they let go)
         const on = by.length >= heaveNeed(this.mice.size);
         p.actMs = Math.max(0, p.actMs - TICK_MS + (on ? TICK_MS : -TICK_MS * 0.5));
@@ -463,7 +489,7 @@ export class World {
     return fx;
   }
   miceList(away: (id: string) => boolean): MouseSnap[] {
-    return [...this.mice.values()].map((m) => [m.id, Math.round(m.x * 10) / 10, Math.round(m.y * 10) / 10, m.hold, (Math.hypot(m.ix, m.iy) <= TIPTOE ? M_TIPTOE : 0) | (m.stun > 0 ? M_STUN : 0) | (away(m.id) ? M_AWAY : 0)]);
+    return [...this.mice.values()].map((m) => [m.id, Math.round(m.x * 10) / 10, Math.round(m.y * 10) / 10, m.hold, (Math.hypot(m.ix, m.iy) <= TIPTOE ? M_TIPTOE : 0) | (m.stun > 0 ? M_STUN : 0) | (away(m.id) ? M_AWAY : 0), ...(m.cage > 0 ? ([Math.round(m.cage)] as const) : ([] as const))]);
   }
   itemList(): ItemSnap[] {
     return this.items.map((i) => [Math.round(i.x * 10) / 10, Math.round(i.y * 10) / 10, i.slot]);

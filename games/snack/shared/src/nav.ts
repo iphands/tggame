@@ -3,7 +3,7 @@
  * into small squares; for each place worth going to there is one map of how far every square is
  * from it, worked out once and kept, so any number of walkers can follow it for nothing.
  */
-import { HOUSE_H, HOUSE_W } from './constants.js';
+import { CAGE_R, HOUSE_H, HOUSE_W, MAX_PLAYERS, VAC_R } from './constants.js';
 import type { House } from './houses.js';
 
 const CELL = 20;
@@ -129,4 +129,31 @@ export function heading(house: House, x: number, y: number, to: Spot, r: number)
     best = p;
   }
   return best;
+}
+
+const cages = new WeakMap<House, Spot[]>();
+/** Where the cages stand: round the mouse hole, out of the vacuum's way, one for every mouse there may be. */
+export function cagesOf(house: House): Spot[] {
+  const had = cages.get(house);
+  if (had) return had;
+  const out: Spot[] = [];
+  const step = CAGE_R * 2 + 6;
+  const { hole, vac } = house;
+  const inWay = (x: number, y: number): boolean =>
+    !!vac?.some(([ax, ay], i) => {
+      const [bx, by] = vac[(i + 1) % vac.length];
+      const k = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)));
+      return Math.hypot(ax + (bx - ax) * k - x, ay + (by - ay) * k - y) < VAC_R + CAGE_R + 4;
+    });
+  for (let ring = 1; ring < 12 && out.length < MAX_PLAYERS; ring++) {
+    const n = Math.floor((Math.PI * 2 * ring * step) / step);
+    for (let i = 0; i < n && out.length < MAX_PLAYERS; i++) {
+      // from straight up, first one side and then the other
+      const a = -Math.PI / 2 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * ((Math.PI * 2) / n);
+      const p = { x: Math.round(hole.x + Math.cos(a) * ring * step), y: Math.round(hole.y + Math.sin(a) * ring * step) };
+      if (clear(house, p.x, p.y, CAGE_R + 2) && !inWay(p.x, p.y) && out.every((o) => Math.hypot(o.x - p.x, o.y - p.y) >= CAGE_R * 2)) out.push(p);
+    }
+  }
+  cages.set(house, out);
+  return out;
 }

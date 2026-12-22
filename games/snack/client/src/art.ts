@@ -365,6 +365,27 @@ export function vac(g: Ctx): void {
   }
 }
 
+export const CAGE_BOX = { x0: -32, y0: -36, x1: 32, y1: 32 };
+/** What it stands on, under the mouse; and the bars, over it. */
+export function cageFloor(g: Ctx): void {
+  box(g, -27, -27, 54, 54, 7);
+  ink(g, '#5b5f96', 4);
+}
+export function cageBars(g: Ctx): void {
+  for (const x of [-14, 0, 14]) {
+    stroke(g, INK, 5, x, -26, x, 26);
+    stroke(g, '#e6ebf7', 2.2, x, -26, x, 26);
+  }
+  box(g, -27, -27, 54, 54, 7);
+  ink(g, null, 8);
+  g.strokeStyle = '#e6ebf7';
+  g.lineWidth = 4;
+  g.stroke();
+  // a big brass padlock
+  box(g, -8, 19, 16, 13, 3);
+  ink(g, SUN, 3);
+}
+
 export const PAW_BOX = { x0: -20, y0: -20, x1: 20, y1: 20 };
 /** A paw print: "mice, stand here". */
 export function paw(g: Ctx): void {

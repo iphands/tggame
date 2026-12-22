@@ -3,14 +3,14 @@
  * little slower than a person would. They freeze for the light, mostly. The same mind looks after
  * the mouse of anybody whose line has dropped.
  */
-import { BOT_DAWDLE_MS, BOT_FREEZE_MS, BOT_LAPSE, BOT_PACE, GRAB_REACH, HEAVE_R, ITEMS, STUN_THROW, TICK_MS, VAC_R } from '../../shared/src/constants.js';
+import { BOT_DAWDLE_MS, BOT_FREEZE_MS, BOT_LAPSE, BOT_PACE, CHEESE_QUIET, GRAB_REACH, HEAVE_R, ITEMS, STUN_THROW, TICK_MS, VAC_R } from '../../shared/src/constants.js';
 import { heading, type Spot } from '../../shared/src/nav.js';
 import { heaveNeed, padNeed } from '../../shared/src/houses.js';
 import { counts, goodMoment, needOf, vacAt, type Cmd } from '../../shared/src/sim.js';
 import { NEED_HEAVE, PRIZE_UP } from '../../shared/src/types.js';
 import { World, type Crew } from './world.js';
 
-type Job = { what: 'pad'; i: number } | { what: 'heave' } | { what: 'item'; i: number; slot: number } | { what: 'cheese'; i: number };
+type Job = { what: 'pad'; i: number } | { what: 'heave' } | { what: 'item'; i: number; slot: number } | { what: 'cheese'; i: number } | { what: 'free'; id: string };
 export type Mind = { job: Job | null; until: number; /** When it notices the light (ticks), and whether it will at all. */ freezeAt: number; lapse: boolean; stirred: boolean; /** Washing its whiskers until this tick. */ idle: number };
 export const newMind = (): Mind => ({ job: null, until: 0, freezeAt: 0, lapse: false, stirred: false, idle: 0 });
 
@@ -66,7 +66,13 @@ function choose(w: World, me: Crew, minds: ReadonlyMap<string, Mind>): Job | nul
       offer({ what: 'item', i, slot: to }, near(it) - (wanted.has(to) ? 700 : it.kind === 'cushion' ? 350 : it.kind === 'mat' ? 0 : 450) - (mates ? 500 : 0));
     });
   });
-  if (!best) house.cheese.forEach(([x, y], i) => w.cheese[i] && !doing((j) => j.what === 'cheese' && j.i === i) && offer({ what: 'cheese', i }, near({ x, y })));
+  // a friend in a cage, if there is time to get there
+  for (const m of w.mice.values()) {
+    if (m.id === me.id || m.cage <= (near(m) / (room.run * BOT_PACE)) * 1000 + 700 || doing((j) => j.what === 'free' && j.id === m.id)) continue;
+    offer({ what: 'free', id: m.id }, near(m) - 400);
+  }
+  // cheese is kept for when it does some good
+  if (!best && w.noise >= CHEESE_QUIET) house.cheese.forEach(([x, y], i) => w.cheese[i] && !doing((j) => j.what === 'cheese' && j.i === i) && offer({ what: 'cheese', i }, near({ x, y })));
   return best;
 }
 
@@ -82,6 +88,10 @@ export function think(w: World, me: Crew, minds: Map<string, Mind>, rng: () => n
   } else if (w.stir < 0) mind.stirred = false;
   if (mind.stirred && !mind.lapse && tick >= mind.freezeAt) return [stop];
   if (me.stun > 0) return [stop];
+  if (me.cage > 0) {
+    mind.job = null;
+    return [stop];
+  }
 
   const { house } = w;
   const goTo = (to: Spot, r: number, slow = 1): Cmd => {
@@ -101,14 +111,15 @@ export function think(w: World, me: Crew, minds: Map<string, Mind>, rng: () => n
   const { job } = mind;
   const filled = counts(house, w.items);
   // (a ring, or a heave, is stuck to for as long as it is wanted: it may be right across the house)
-  const stale = !job || (tick > mind.until && job.what !== 'pad' && job.what !== 'heave') || (job.what === 'item' && (w.items[job.i].slot >= 0 || filled[job.slot] >= house.slots[job.slot].n)) || (job.what === 'cheese' && !w.cheese[job.i]) || (job.what === 'pad' && !padsWanted(w).has(job.i)) || (job.what === 'heave' && w.pets[1].need !== NEED_HEAVE);
+  const stale = !job || (tick > mind.until && job.what !== 'pad' && job.what !== 'heave') || (job.what === 'item' && (w.items[job.i].slot >= 0 || filled[job.slot] >= house.slots[job.slot].n)) || (job.what === 'cheese' && !w.cheese[job.i]) || (job.what === 'free' && !((w.mice.get(job.id)?.cage ?? 0) > 0)) || (job.what === 'pad' && !padsWanted(w).has(job.i)) || (job.what === 'heave' && w.pets[1].need !== NEED_HEAVE);
   if (stale && me.hold < 0) {
     // done with that one: a wash first
     if (job && mind.idle < tick) mind.idle = tick + (rng() * BOT_DAWDLE_MS) / TICK_MS;
     mind.job = null;
     if (tick < mind.idle) return [stop];
     mind.job = choose(w, me, minds);
-    mind.until = tick + 240 + rng() * 120;
+    // (long enough to cross the house, and then some)
+    mind.until = tick + 700 + rng() * 200;
   } else if (stale && job?.what === 'item' && w.items[me.hold]) {
     const it = w.items[me.hold];
     const slot = house.slots.findIndex((s, k) => s.takes === it.kind && filled[k] < s.n);
@@ -119,6 +130,7 @@ export function think(w: World, me: Crew, minds: Map<string, Mind>, rng: () => n
   const now = mind.job;
   if (!now) return [stop];
   if (now.what === 'cheese') return [goTo({ x: house.cheese[now.i][0], y: house.cheese[now.i][1] }, room.mouse, 0.9)];
+  if (now.what === 'free') return [goTo(w.mice.get(now.id)!, room.mouse)];
   if (now.what === 'heave') {
     const a = (me.id.charCodeAt(me.id.length - 1) % 8) * 0.8;
     return [goTo({ x: w.pets[1].x + Math.cos(a) * 62, y: w.pets[1].y + Math.sin(a) * 62 }, room.mouse)];

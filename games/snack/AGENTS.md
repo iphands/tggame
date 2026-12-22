@@ -34,6 +34,8 @@ The skeleton (roster, lobby, screens, GPU drawing, stamped commands, replaying p
   order: commands, things carried, the mouse, the vacuum. Houses are data on both sides and never sent.
 - **The light is judged by `v`** (rule 8): the tick the player's screen was drawing the others at, on every
   command, at most `SEEN_CAP_TICKS` (400 ms) behind. The page says it every `HEARTBEAT_MS`.
+- **The cage always opens by itself,** so nobody is ever out. Its time counts from when the light goes off, and
+  only then can a friend open it. Going in and coming out are news: not `net.corrections`.
 - **A mouse carrying with others is a guess;** it counts as `net.shared`, never as `net.corrections`.
 - **Seat players only through `unseated`, `promote` and `reseat`.** A watcher never has a mouse.
 - **No binary assets.** Art is canvas code, sound is WebAudio, icons are generated.

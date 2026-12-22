@@ -87,7 +87,7 @@ export class Game extends Roster<Seated> {
   }
 
   private enrol(id: string): void {
-    if (!this.stats.has(id)) this.stats.set(id, { id, jobs: 0, cheese: 0, spotted: 0, squeaks: 0, bonks: 0 });
+    if (!this.stats.has(id)) this.stats.set(id, { id, jobs: 0, cheese: 0, spotted: 0, squeaks: 0, bonks: 0, rescues: 0 });
     if (this.playing && this.world && !this.world.mice.has(id)) this.world.add(id);
   }
 
@@ -326,11 +326,11 @@ export class Game extends Roster<Seated> {
   private selfFor(id: string, world: World): SelfSnap | null {
     const m = world.mice.get(id);
     if (!m) return null;
-    const { x, y, ix, iy, hold, ox, oy, stun, kx, ky, safe } = m;
+    const { x, y, ix, iy, hold, ox, oy, stun, kx, ky, safe, cage } = m;
     const it = world.items[hold];
     const mates = it ? world.holders(hold).filter((o) => o !== m) : [];
     return {
-      ...told(this.lines.get(id)), k: this.tick, x, y, ix, iy, hold, ox, oy, stun, kx, ky, safe,
+      ...told(this.lines.get(id)), k: this.tick, x, y, ix, iy, hold, ox, oy, stun, kx, ky, safe, cage,
       ...(it ? { item: [it.x, it.y, it.vx, it.vy, mates.reduce((s, o) => s + o.ix, 0), mates.reduce((s, o) => s + o.iy, 0), mates.length] as SelfSnap['item'] } : {}),
     };
   }

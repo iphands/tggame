@@ -21,6 +21,7 @@ export function finaleScreen(): Screen {
   };
   give(most(r.standings, (s) => s.jobs), '💪 hardest worker');
   give(most(r.standings, (s) => s.cheese), '🧀 most cheese');
+  give(most(r.standings, (s) => s.rescues), '🗝️ best rescuer');
   give(most(r.standings, (s) => s.spotted), '🔦 most seen');
   give(most(r.standings, (s) => s.squeaks), '🎺 noisiest feet');
   give(most(r.standings, (s) => s.bonks), '🌀 vacuum’s best friend');

@@ -11,11 +11,11 @@ import { colorOf } from '@tggame/base/client/gl/color';
 import { theStage, type Sprite } from '@tggame/base/client/gl/stage';
 import { bakeText } from '@tggame/base/client/label';
 import { HEAD_AT, PALS, PAWS, PET_BOX, TAIL_AT, petBody, petHead, petPaw, petTail, type Kind } from '@tggame/base/client/pals';
-import { CAT, DOG, HOUSE_H, HOUSE_W, ITEMS, PET_SCALE, type ItemKind } from '../../../shared/src/constants';
+import { CAGE_MS, CAT, DOG, HOUSE_H, HOUSE_W, ITEMS, PET_SCALE, type ItemKind } from '../../../shared/src/constants';
 import type { Prize, Solid } from '../../../shared/src/houses';
 import { ACT_HAPPY, ACT_HEAVE, ACT_NUDGE, ACT_SLEEP, ACT_TUG, PRIZE_CARRIED, PRIZE_HOME } from '../../../shared/src/types';
 import {
-  BED_BOX, BOARD, BOARD_2, CHEESE_BOX, CLOCK_BOX, DARK, FLOOR, FLOOR_2, GO, HOT, INK, LAMP, MOUSE_BOX, PAPER, PAW_BOX, PLANT_BOX, PRIZE_BOX, SUN, VAC_BOX, WALL, bed, cheese, clockFace, item, itemBox, mouse, paw, plant, prize, vac,
+  BED_BOX, BOARD, BOARD_2, CAGE_BOX, CHEESE_BOX, CLOCK_BOX, DARK, FLOOR, FLOOR_2, GO, HOT, INK, LAMP, MOUSE_BOX, PAPER, PAW_BOX, PLANT_BOX, PRIZE_BOX, SUN, VAC_BOX, WALL, bed, cageBars, cageFloor, cheese, clockFace, item, itemBox, mouse, paw, plant, prize, vac,
 } from '../art';
 import { FLOAT, FLOAT_MS, NAME, PUFF_MS, SHOUT, SIGN, type Renderer, type Scene, type SceneItem, type SceneMouse } from '../scene';
 
@@ -51,6 +51,8 @@ export function createGlRenderer(): Renderer | null {
     prize: (k: Prize) => st.had(`prize|${k}`) ?? st.sprite(`prize|${k}`, PRIZE_BOX, (g) => prize(g, k)),
     bed: () => st.had('bed') ?? st.sprite('bed', BED_BOX, bed),
     cheese: () => st.had('cheese') ?? st.sprite('cheese', CHEESE_BOX, cheese),
+    cageFloor: () => st.had('cage0') ?? st.sprite('cage0', CAGE_BOX, cageFloor),
+    cageBars: () => st.had('cage1') ?? st.sprite('cage1', CAGE_BOX, cageBars),
     vac: () => st.had('vac') ?? st.sprite('vac', VAC_BOX, vac),
     pawprint: () => st.had('print') ?? st.sprite('print', PAW_BOX, paw),
     plant: () => st.had('plant') ?? st.sprite('plant', PLANT_BOX, plant),
@@ -184,7 +186,18 @@ export function createGlRenderer(): Renderer | null {
     st.putTurned(S.item(o.kind), o.x, o.y - lift, 1 + lift * 0.006, shake);
   }
 
+  /** Caught: the mouse, behind bars, and how long it still has to sit there. */
+  function caged(o: SceneMouse): void {
+    rect(o.x - 24, o.y - 20, o.x + 34, o.y + 37, INK, 0.25);
+    st.put(S.cageFloor(), o.x, o.y);
+    st.putTurned(S.mouse(o.color, false), o.x, o.y - 1, 1.08, Math.PI / 2 + Math.sin(sc.now / 300) * 0.25);
+    st.putTurned(S.cageBars(), o.x, o.y, 1, Math.sin(sc.now / 70) * 0.03);
+    st.ring(o.x, o.y, 44, 7, INK, 0.5);
+    st.ring(o.x, o.y, 44, 4.5, o.self ? SUN : HOT, 1, -Math.PI / 2, -Math.PI / 2 + Math.min(1, o.cage / CAGE_MS) * Math.PI * 2);
+  }
+
   function runner(o: SceneMouse): void {
+    if (o.cage > 0) return caged(o);
     const c = Math.cos(o.a);
     const s = Math.sin(o.a);
     const alpha = o.away ? 0.55 : 1;
@@ -402,6 +415,11 @@ export function createGlRenderer(): Renderer | null {
       const sx = (x: number): number => (x - view.x) * scale + cw / 2;
       const sy = (y: number): number => (y - view.y) * scale + ch / 2;
       if (scale > 0.55) for (const o of sc.mice) if (!o.self && o.name) st.put(word(`name|${o.name}`, o.name, NAME), sx(o.x), sy(o.y) - 24 * scale - 5, 1, o.away ? 0.5 : 0.9);
+      for (const o of sc.mice) {
+        if (o.cage <= 0) continue;
+        const text = o.self ? String(Math.ceil(Math.min(CAGE_MS, o.cage) / 1000)) : 'Free me!';
+        st.put(word(`cage|${text}`, text, { ...SIGN, color: SUN }), sx(o.x), sy(o.y) + 46 * scale + 14 + Math.sin(now / 200) * 2);
+      }
       for (const o of sc.items) {
         if (o.held === 'no' || !o.need || (o.need < 2 && o.on < 2)) continue;
         const text = o.on >= o.need ? `${o.on} lifting` : `${o.on} of ${o.need}`;

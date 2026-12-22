@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHIME_EVERY_MS, CHIME_MS, DOG, FALL_MS, HEAVE_MS, LIGHT_GRACE_MS, NOISE, NUDGE_MS, STIR_EVERY_MS, TICK_MS, WARN_MS } from '../shared/src/constants';
+import { CAGE_MS, CHEESE_QUIET, CHIME_EVERY_MS, CHIME_MS, DOG, FALL_MS, HEAVE_MS, LIGHT_GRACE_MS, NOISE, NUDGE_MS, STIR_EVERY_MS, TICK_MS, WARN_MS } from '../shared/src/constants';
 import { houseOf } from '../shared/src/houses';
 import { NEED_HEAVE, PRIZE_CARRIED, PRIZE_DOWN, PRIZE_UP } from '../shared/src/types';
 import { PATIENCE_MS, type World } from '../server/src/world';
@@ -34,6 +34,17 @@ describe('jobs', () => {
     };
     expect(haul(['a'])).toBeGreaterThan(NOISE.scrape);
     expect(haul(['a', 'b'])).toBe(0);
+  });
+  it('cheese takes some off the noise, and never below nothing', () => {
+    const { w, tick } = night();
+    const eat = (n: number, noise: number): number => {
+      w.noise = noise;
+      put(w, 'a', ...w.house.cheese[n]);
+      steps(w, tick, TICK_MS);
+      return w.noise;
+    };
+    expect(eat(0, 40)).toBeCloseTo(40 - CHEESE_QUIET, 0);
+    expect(eat(1, 2)).toBe(0);
   });
   it('cheese goes to whoever touches it, once', () => {
     const { w, stats, tick } = night();
@@ -97,6 +108,46 @@ describe('the landing light', () => {
     });
     expect(200).toBeLessThan(LIGHT_GRACE_MS);
     expect(noises(w)).not.toContain('spotted');
+  });
+  it('puts whoever it catches in a cage by the hole, until it is five seconds past the light', () => {
+    const { w, stats, tick } = night();
+    const m = put(w, 'a', 300, 900);
+    const i = w.items.findIndex((x) => x.kind === 'mat');
+    Object.assign(w.items[i], { x: 340, y: 900 });
+    w.command('a', { k: 'grab', i }, true);
+    w.command('a', { k: 'in', x: 0.3, y: 0 }, true);
+    expect(until(w, tick, () => m.cage > 0, 32_000)).toBe(true);
+    expect(m.hold).toBe(-1);
+    expect(Math.hypot(m.x - w.house.hole.x, m.y - w.house.hole.y)).toBeLessThan(120);
+    const at = { x: m.x, y: m.y };
+    put(w, 'b', 1300, 900);
+    put(w, 'c', 1300, 900);
+    until(w, tick, () => w.stir < 0);
+    const off = tick.n;
+    steps(w, tick, 1000);
+    expect({ x: m.x, y: m.y }).toEqual(at);
+    until(w, tick, () => m.cage === 0);
+    expect((tick.n - off) * TICK_MS).toBeGreaterThan(CAGE_MS - 60);
+    expect((tick.n - off) * TICK_MS).toBeLessThan(CAGE_MS + 60);
+    steps(w, tick, 300);
+    expect(m.x).toBeGreaterThan(at.x); // the stick was held all along
+    expect(stats.get('a')!.spotted).toBe(1);
+  });
+  it('lets a friend open the cage, but only once it is dark', () => {
+    const { w, stats, tick } = night();
+    const m = put(w, 'a', 300, 900);
+    w.command('a', { k: 'in', x: 0.3, y: 0 }, true);
+    until(w, tick, () => m.cage > 0, 32_000);
+    w.command('a', { k: 'in', x: 0, y: 0 }, true);
+    put(w, 'c', 1300, 900);
+    put(w, 'b', m.x + 30, m.y);
+    steps(w, tick, 300);
+    expect(m.cage).toBeGreaterThan(CAGE_MS);
+    until(w, tick, () => w.stir < 0);
+    steps(w, tick, 100);
+    expect(m.cage).toBe(0);
+    expect(stats.get('b')!.rescues).toBe(1);
+    expect(w.drainFx()).toContainEqual(['f', 'a', 'b']);
   });
   it('is not to be cheated by never saying what was seen', () => {
     const w = lit(4500, (q) => q.command('a', { k: 'in', x: 0.4, y: 0 }, true, 1));

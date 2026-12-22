@@ -94,6 +94,10 @@ export const WARN_MS = 1500;
 export const LIGHT_MS = 2300;
 /** Moving is forgiven for this long after the light comes on. */
 export const LIGHT_GRACE_MS = 300;
+/** Whoever is caught waits in a cage by the mouse hole: this long from when the light goes off, or until a friend touches it. */
+export const CAGE_MS = 5000;
+export const CAGE_R = 30;
+export const CAGE_TOUCH = 50;
 /** Somebody stirs this often (between the two, by chance), and when the noise first passes each of these. */
 export const STIR_EVERY_MS = [15000, 25000] as const;
 export const STIR_AT_NOISE = [45, 75] as const;
@@ -138,8 +142,9 @@ export const LEAP_MS = 520;
 export const NUDGE_MS = 2600;
 export const FALL_MS = 420;
 
-/** Touching cheese is eating it. */
+/** Touching cheese is eating it, and a contented mouse is a quiet one: each takes this much off the noise. */
 export const CHEESE_R = 26;
+export const CHEESE_QUIET = 6;
 
 // ---- the match
 
@@ -162,7 +167,7 @@ export const STAR_NOISE = 60;
 export const BOT_THINK_MS = 150;
 /** How long a bot takes to notice the stairs creak (between the two), and how often it does not notice at all. */
 export const BOT_FREEZE_MS = [350, 1100] as const;
-export const BOT_LAPSE = 0.08;
+export const BOT_LAPSE = 0.25;
 /** Bots work at this share of a player's speed, so the humans are the quick ones. */
 export const BOT_PACE = 0.66;
 /** And stop to wash their whiskers between jobs, for up to this long. */
