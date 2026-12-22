@@ -74,8 +74,8 @@ node scripts/smoke.mjs ws://localhost:8193    # needs an empty lobby
   the keyboard up sits inside a `keepKeyboard` element (`client/src/keyboard.ts`).
 - **Typing mode keeps the newest chat lines** above the typing line, and the drawing gets the rest.
   Check a change to it at 390x415, 375x293 and 844x200: what a phone's keyboard leaves.
-- **The drawer never stays in typing mode**, which hides the pen tools. `play.ts` ends it when a round
-  ends, when the pen arrives, and when the drawer sends a line or touches the page.
+- **The drawer has no chat**, neither the log nor the typing line, so no keyboard ever covers the page
+  they draw on. `play.ts` hides it, and ends typing mode when a round ends and when the pen arrives.
 - **No binary assets.** Art is CSS/SVG/canvas, sounds are WebAudio, icons are generated.
 - **Tall screens are `:where(.tall)`, never `@media (max-aspect-ratio: …)`.** An upright iPad in Chrome
   sits on the 4:5 line, and its toolbar coming and going flipped the layout every frame: the screen

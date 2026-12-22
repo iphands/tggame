@@ -363,9 +363,9 @@
      a short phone pushes the typing line off the screen, where it cannot be tapped */
   --side-min: 146px;
 }
-/* the drawer's page needs the height more than that line of chat */
+/* the drawer has no chat (play.ts): only the strip of players is under the tools */
 :where(.tall) .screen.play.mine {
-  --side-min: 126px;
+  --side-min: 46px;
 }
 /* the points bubble stands beside the hint, so a long word has less than the whole width */
 :where(.tall) .hint {
@@ -405,6 +405,13 @@
     grid-template-columns: minmax(0, 1fr) clamp(200px, 30vw, 280px);
     gap: 6px;
     padding: 6px 10px;
+  }
+  /* the drawer has no chat, so the one row of tools may run under the players: it does not fit beside them */
+  .screen.play.mine {
+    grid-template-areas:
+      'status side'
+      'stage side'
+      'tools tools';
   }
   .status {
     min-height: 0;

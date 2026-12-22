@@ -1,6 +1,6 @@
 /** The table: who is here, who holds the pen, the scores, and the whisper / vote-out buttons. */
 import { h } from '@tggame/base/client/dom';
-import { isSeated, refresh, send, store } from './store';
+import { amDrawing, isSeated, refresh, send, store } from './store';
 
 export function playersPanel(): { el: HTMLElement; update(): void } {
   const el = h('div', { class: 'people' });
@@ -54,7 +54,9 @@ export function playersPanel(): { el: HTMLElement; update(): void } {
             h(
               'div',
               { class: 'person-actions' },
+              // the drawer has no chat line to whisper from
               !p.bot &&
+                !amDrawing() &&
                 h(
                   'button',
                   {

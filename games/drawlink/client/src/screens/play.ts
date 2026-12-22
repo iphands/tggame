@@ -111,12 +111,11 @@ export function playScreen(): Screen {
   const timer = setInterval(clock, 200);
 
   const status = h('div', { class: 'status' }, word, points, h('div', { class: 'fuse' }, fuse));
-  const stage = h('div', { class: 'pad-stage' }, pad.el);
   const el = h(
     'section',
     { class: 'screen play' },
     status,
-    stage,
+    h('div', { class: 'pad-stage' }, pad.el),
     tools,
     h('aside', { class: 'side' }, people.el, chat.el),
   );
@@ -138,18 +137,6 @@ export function playScreen(): Screen {
   const stopTyping = (): void => {
     if (typing) chat.input.blur();
   };
-  // Typing hides the pen tools, so the drawer never stays in it: a line sent or a touch on the
-  // page ends it. That touch draws nothing, as the page grows back under the finger.
-  chat.form.addEventListener('submit', () => amDrawing() && stopTyping());
-  stage.addEventListener(
-    'pointerdown',
-    (e) => {
-      if (!typing || !amDrawing()) return;
-      e.stopPropagation();
-      stopTyping();
-    },
-    { capture: true },
-  );
   /** The phase and the pen as of the last update, to notice a round ending or the pen arriving. */
   let wasPhase = '';
   let wasDrawing = false;
@@ -166,6 +153,8 @@ export function playScreen(): Screen {
       el.classList.toggle('mine', drawing);
       // a round just ended, or the pen just came to us: everyone gets the whole page back
       if ((wasPhase === 'draw' && s.phase !== 'draw') || (drawing && !wasDrawing)) stopTyping();
+      // the drawer has no chat: nothing to bring the keyboard up over the page they draw on
+      chat.el.hidden = drawing;
       wasPhase = s.phase;
       wasDrawing = drawing;
 
