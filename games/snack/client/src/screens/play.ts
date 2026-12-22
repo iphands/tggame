@@ -9,7 +9,7 @@
  */
 import { createDynRes } from '@tggame/base/client/canvas';
 import { clock as netClock } from '@tggame/base/client/clock';
-import { h } from '@tggame/base/client/dom';
+import { h, reducedMotion } from '@tggame/base/client/dom';
 import { frameGuard } from '@tggame/base/client/frame';
 import { createFpsLine } from '@tggame/base/client/fps';
 import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
@@ -19,14 +19,15 @@ import { CAGE_MS, CAT, DOG, HEARTBEAT_MS, HEAVE_MS, HEAVE_R, HOUSE_H, HOUSE_W, I
 import { heaveNeed, houseOf, padNeed, type House } from '../../../shared/src/houses';
 import { heading } from '../../../shared/src/nav';
 import { DID_BONK, DID_DROP, DID_GRAB, chimeAt, goodMoment, lightAt, needOf, toHand, vacAt, type Cmd, type Item } from '../../../shared/src/sim';
-import { ACT_NUDGE, ACT_WALK, M_AWAY, M_STUN, NEED_HEAVE, PRIZE_HOME, PRIZE_UP, type Fx, type NoiseKind } from '../../../shared/src/types';
+import { ACT_NUDGE, ACT_WALK, M_AWAY, M_STUN, NEED_HEAVE, PRIZE_CARRIED, PRIZE_HOME, PRIZE_UP, type Fx, type NoiseKind } from '../../../shared/src/types';
 import { HOT, PAPER, SUN } from '../art';
 import { buzz, sfx } from '../audio';
 import { createGlRenderer } from '../gl/renderer';
 import { createInput } from '../input';
 import { edgeNow, live, pred, since, viewNow, type View } from '../live';
 import type { Drawn } from '../predict';
-import { FLOAT_MS, PUFF_MS, type Float, type Pointer, type Puff, type Scene, type SceneItem, type SceneMouse, type ScenePad, type ScenePet } from '../scene';
+import { MouseLife, PetLife, blinking, type Heard, type PetLook } from '../lively';
+import { FLOAT_MS, PUFFS_MAX, PUFF_MS, type Float, type Pointer, type Puff, type Scene, type SceneItem, type SceneMouse, type ScenePad, type ScenePet } from '../scene';
 import { isSeated, player, send, store } from '../store';
 import type { Screen } from './index';
 
@@ -81,6 +82,12 @@ export function playScreen(): Screen {
   const landing = { open: 0, k: 0 };
   let lightWas: 'off' | 'warn' | 'on' = 'off';
   let chimeWas = false;
+  const petLife = [new PetLife(CAT), new PetLife(DOG)] as const;
+  const mouseLife = new Map<string, MouseLife>();
+  let heard: Heard | null = null;
+  /** The picture jumps: since when, and how far at first (CSS pixels). */
+  const jolt = { at: -1e9, by: 0 };
+  let crumbAt = { x: 0, y: 0 };
   let dongAt = 0;
 
   const sent = { x: 0, y: 0, at: -1e9 };
@@ -165,6 +172,7 @@ export function playScreen(): Screen {
     if (did & DID_DROP) sfx.drop();
     if (did & DID_BONK) {
       sfx.bonk(true);
+      Object.assign(jolt, { at: performance.now(), by: 5 });
       buzz(120);
       floats.push({ x: me.x, y: me.y - 26, at: performance.now(), text: 'BONK!', color: SUN });
     }
@@ -181,12 +189,15 @@ export function playScreen(): Screen {
       const from = kind === 'spotted' && who ? `${mine ? 'You were' : `${nameOf(who)} was`} spotted!` : kind === 'meow' && who === '1' ? 'WOOF!' : text;
       floats.push({ x, y: y - 30, at: now, text: from, color, big: big && kind !== 'spotted' });
       if (kind !== 'soft') puffs.push({ x, y, at: now, kind: 'noise' });
+      heard = { x, y, at: now };
       if (kind === 'crash') {
         sfx.crash();
+        puffs.push({ x, y, at: now, kind: 'splat', size: 1 });
+        Object.assign(jolt, { at: now, by: 9 });
         buzz(200);
       } else if (kind === 'soft') {
         sfx.soft();
-        puffs.push({ x, y, at: now, kind: 'dust' });
+        puffs.push({ x, y, at: now, kind: 'dust' }, { x, y, at: now, kind: 'splat', size: 0.62 });
       } else if (kind === 'creak') sfx.creak();
       else if (kind === 'squeak') sfx.squeak(mine);
       else if (kind === 'spotted') {
@@ -204,7 +215,7 @@ export function playScreen(): Screen {
     } else if (e[0] === 'c') {
       const [x, y] = house.cheese[e[1]];
       sfx.munch(e[2] === selfId());
-      puffs.push({ x, y, at: now, kind: 'dust' });
+      puffs.push({ x, y, at: now, kind: 'crumbs' });
       if (e[3] > 0) floats.push({ x, y: y - 18, at: now, text: `−${e[3]} noise`, color: '#7be07b' });
       else if (e[2] === selfId()) floats.push({ x, y: y - 18, at: now, text: 'Yum!', color: SUN });
     } else if (e[0] === 'f') {
@@ -266,23 +277,34 @@ export function playScreen(): Screen {
       const at = ours === i && held ? held : o;
       items.push({ kind, x: at.x, y: at.y, placed: o.slot >= 0, held: o.slot >= 0 || !on ? 'no' : on >= need ? 'lift' : 'drag', near: near === i, on, need });
     });
+    // (nobody so much as trembles while the light is on)
+    const lit = lightAt(v.stir) === 'on';
+    const dog = v.pets[DOG];
+    const heaving = dog.need === NEED_HEAVE && dog.actMs > 0;
+    const lifeOf = (id: string, x: number, y: number, hold: number, i: number): Pick<SceneMouse, 'stretch' | 'blink' | 'strain'> => {
+      let life = mouseLife.get(id);
+      if (!life) mouseLife.set(id, (life = new MouseLife()));
+      const heavy = hold >= 0 && needOf(house.items[hold].kind, crew()) > 1;
+      return { stretch: life.frame(hold >= 0, dt), blink: blinking(now, i * 5 + 2), strain: !lit && (heavy || (heaving && hold < 0 && Math.hypot(x - dog.x, y - dog.y) <= HEAVE_R)) };
+    };
     const mice: SceneMouse[] = [];
     for (const m of v.mice) {
       if (m.id === mineIs && own) continue;
       const it = v.items[m.hold];
       const at = it && held && m.hold === ours ? { x: held.x + m.x - it.x, y: held.y + m.y - it.y } : m;
       const face = it ? Math.atan2(it.y - m.y, it.x - m.x) : undefined;
-      mice.push({ ...at, ...gait(m.id, at.x, at.y, dt, 0.16, face), x: at.x, y: at.y, color: player(m.id)?.color ?? '#ccc', name: nameOf(m.id), self: false, stun: (m.flags & M_STUN) !== 0, away: (m.flags & M_AWAY) !== 0, cage: m.cage });
+      mice.push({ ...at, ...gait(m.id, at.x, at.y, dt, 0.16, face), x: at.x, y: at.y, color: player(m.id)?.color ?? '#ccc', name: nameOf(m.id), self: false, stun: (m.flags & M_STUN) !== 0, away: (m.flags & M_AWAY) !== 0, cage: m.cage, ...lifeOf(m.id, at.x, at.y, m.hold, mice.length) });
     }
     if (own) {
       const g = gait(mineIs, me.x, me.y, dt, 0.16, held ? Math.atan2(-own.oy, -own.ox) : Math.hypot(own.ix, own.iy) > 0.1 ? Math.atan2(own.iy, own.ix) : undefined);
-      mice.push({ ...g, x: me.x, y: me.y, color: player(mineIs)?.color ?? SUN, name: '', self: true, stun: own.stun > 0, away: false, cage: own.cage });
+      mice.push({ ...g, x: me.x, y: me.y, color: player(mineIs)?.color ?? SUN, name: '', self: true, stun: own.stun > 0, away: false, cage: own.cage, ...lifeOf(mineIs, me.x, me.y, ours, mice.length) });
     }
     const pets = ([CAT, DOG] as const).map((k: Kind): ScenePet => {
       const p = v.pets[k];
       const g = gait(`pet${k}`, p.x, p.y, dt, 0.11, p.a);
       const wants = p.need === NEED_HEAVE ? null : p.need > 100 ? 'mice' : p.need > 0 ? (house.slots[p.need - 1]?.takes ?? null) : null;
-      return { x: p.x, y: p.y, a: p.a, up: p.up, stride: g.stride, walk: p.act === ACT_WALK ? g.walk : 0, act: p.act, actMs: p.actMs, wants };
+      const as: Omit<ScenePet, keyof PetLook> = { x: p.x, y: p.y, a: p.a, up: p.up, stride: g.stride, walk: p.act === ACT_WALK ? g.walk : 0, act: p.act, actMs: p.actMs, wants };
+      return { ...as, ...petLife[k].frame(as, now, dt, heard, lit || (live.snap?.noise ?? 0) > 70) };
     }) as [ScenePet, ScenePet];
 
     const needs = v.pets.map((p) => p.need);
@@ -301,7 +323,14 @@ export function playScreen(): Screen {
     }
     doors.forEach((k, i) => (doors[i] = k + (((v.open >> i) & 1) - k) * Math.min(1, dt / 90)));
 
-    for (let i = puffs.length - 1; i >= 0; i--) if (now - puffs[i].at > PUFF_MS) puffs.splice(i, 1);
+    // a prize in a dog's mouth sheds a little as it goes
+    const { x: px, y: py, state } = v.prize;
+    if (state === PRIZE_CARRIED && Math.hypot(px - crumbAt.x, py - crumbAt.y) > 38) {
+      crumbAt = { x: px, y: py };
+      puffs.push({ x: px, y: py + 8, at: now, kind: 'crumbs', size: 0.4 });
+    }
+    for (let i = puffs.length - 1; i >= 0; i--) if (now - puffs[i].at > PUFF_MS[puffs[i].kind]) puffs.splice(i, 1);
+    if (puffs.length > PUFFS_MAX) puffs.splice(0, puffs.length - PUFFS_MAX);
     for (let i = floats.length - 1; i >= 0; i--) if (now - floats[i].at > FLOAT_MS) floats.splice(i, 1);
 
     let trail: Scene['trail'] = null;
@@ -342,11 +371,13 @@ export function playScreen(): Screen {
     // (whoever is coming down passes in front of it, a step at a time)
     const step = lamp === 'warn' ? 0.72 + 0.28 * Math.abs(Math.sin((v.stir / WARN_MS) * Math.PI * 3)) : lamp === 'on' ? 1 : 0;
     landing.k += (step - landing.k) * Math.min(1, dt / (lamp === 'off' ? 170 : 60));
+    const since0 = now - jolt.at;
+    const shake = since0 >= 0 && since0 < 420 && !reducedMotion() ? (jolt.by * (1 - since0 / 420) ** 2) / cam.scale : 0;
     const strikes = house.clock ? chimeAt(house, playMs()) : null;
     const cw = el.clientWidth;
     const ch = el.clientHeight;
     return {
-      now, view: { cw, ch, ...cam, sharp: zoom(cw, ch) }, dpr: dynRes.dpr(cw, ch), house, pets, mice, items, slots, pads, doors,
+      now, view: { cw, ch, scale: cam.scale, x: cam.x + Math.sin(since0 / 17) * shake, y: cam.y + Math.sin(since0 / 13 + 1) * shake, sharp: zoom(cw, ch) }, dpr: dynRes.dpr(cw, ch), house, pets, mice, items, slots, pads, doors,
       bare: house.boards.map((b) => n[b.slot] < 1),
       prize: { ...v.prize, wobble: v.pets[CAT].act === ACT_NUDGE && v.prize.state === PRIZE_UP },
       cheese: [...(live.snap?.cheese ?? '')].map((c) => c === '1'),

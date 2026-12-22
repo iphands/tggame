@@ -8,6 +8,7 @@ import type { Hand } from '@tggame/base/client/label';
 import type { ItemKind } from '../../shared/src/constants';
 import type { House } from '../../shared/src/houses';
 import { INK, PAPER, SUN } from './art';
+import type { PetLook } from './lively';
 
 export type ScenePet = {
   x: number;
@@ -22,14 +23,15 @@ export type ScenePet = {
   actMs: number;
   /** In a bubble over its head: the thing it wants, or mice. */
   wants: ItemKind | 'mice' | null;
-};
-export type SceneMouse = { x: number; y: number; a: number; stride: number; walk: number; color: string; name: string; self: boolean; stun: boolean; away: boolean; /** Ms left in the cage (0: not in one), of how many. */ cage: number };
+} & PetLook;
+export type SceneMouse = { x: number; y: number; a: number; stride: number; walk: number; color: string; name: string; self: boolean; stun: boolean; away: boolean; /** Ms left in the cage (0: not in one), of how many. */ cage: number; /** As a pet's. */ stretch: number; blink: boolean; /** Putting its back into something heavy. */ strain: boolean };
 export type SceneItem = { kind: ItemKind; x: number; y: number; /** In its place (then it lies under everything). */ placed: boolean; /** Lifted, or dragged. */ held: 'no' | 'lift' | 'drag'; /** Ours to take, if we press now. */ near: boolean; /** How many hold it, of how many it wants (0: do not say). */ on: number; need: number };
 /** An outline that still wants something. `now`: an animal is waiting for it. */
 export type SceneSlot = { x: number; y: number; kind: ItemKind; left: number; now: boolean; mine: boolean };
 /** A ring that wants mice. */
 export type ScenePad = { x: number; y: number; r: number; on: number; need: number; now: boolean; /** How far along, 0 to 1; -1 when it is not that kind. */ k: number; /** Good moment for a signal: null when it does not matter. */ good: boolean | null };
-export type Puff = { x: number; y: number; at: number; kind: 'dust' | 'star' | 'noise' };
+/** Something that is only there for a moment. `crumbs` and `splat` lie on the floor, under everybody. */
+export type Puff = { x: number; y: number; at: number; kind: 'dust' | 'star' | 'noise' | 'crumbs' | 'splat'; /** How big, 1 by itself. */ size?: number };
 export type Float = { x: number; y: number; at: number; text: string; color: string; big?: boolean };
 /** Something worth knowing about that is off the screen: an arrow at the edge. */
 export type Pointer = { x: number; y: number; color: string; text: string };
@@ -76,7 +78,9 @@ export interface Renderer extends Drawing<Scene> {
 }
 
 export const FLOAT_MS = 1200;
-export const PUFF_MS = 520;
+export const PUFF_MS: Record<Puff['kind'], number> = { dust: 520, star: 520, noise: 520, crumbs: 5000, splat: 16000 };
+/** No more than this many at once: the oldest go first. */
+export const PUFFS_MAX = 70;
 
 export const NAME: Hand = { font: "14px 'Patrick Hand', cursive", size: 14, color: INK, ink: 'rgba(255,246,232,.92)', inkWidth: 4 };
 export const SIGN: Hand = { font: "18px 'Chewy', cursive", size: 18, color: PAPER, ink: INK, inkWidth: 5 };

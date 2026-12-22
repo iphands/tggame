@@ -21,6 +21,7 @@ The skeleton (roster, lobby, screens, GPU drawing, stamped commands, replaying p
 | `client/src/scene.ts`, `gl/renderer.ts` | what a frame is, and drawing it on base's `gl/stage.ts` |
 | `client/src/room.ts` | the room of each night, painted once as one picture: floors, rugs, furniture and clutter (`DECOR`) |
 | `client/src/gl/light.ts` | the lightmap: night, moon, candles, fridge, mice, and the landing light with its shadows |
+| `client/src/lively.ts` | squash and stretch, ears and blinks: springs that say nothing about the game |
 | `client/src/art.ts` | mice, things, prizes, as canvas code; Jean Ralphio and Obie are `base/src/client/pals.ts` |
 
 ## Rules that must hold
@@ -44,6 +45,7 @@ The skeleton (roster, lobby, screens, GPU drawing, stamped commands, replaying p
 - **Nobody can hide in a shadow** (`caughtAt` does not ask where you are), so a shadow is never black.
 - **Paint nothing big afresh each frame:** a TV cannot. The room is one texture a night, the lightmap a quarter
   of the page (an eighth, and not softened, once `trim` says the screen is struggling).
+- **Nobody trembles while the light is on.** The look of a mouse must not say it moved: `strain` stops, and only `gait` moves legs.
 - **Seat players only through `unseated`, `promote` and `reseat`.** A watcher never has a mouse.
 - **No binary assets.** Art is canvas code, sound is WebAudio, icons are generated.
 

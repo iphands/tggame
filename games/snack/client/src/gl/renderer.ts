@@ -9,16 +9,17 @@
 import { clipTransform } from '@tggame/base/client/gl/batch';
 import { colorOf } from '@tggame/base/client/gl/color';
 import { theStage, type Sprite, type Stage } from '@tggame/base/client/gl/stage';
+import { Mat2d } from '@tggame/base/client/gl/mat';
 import { textureFrom } from '@tggame/base/client/gl/texture';
 import { bakeText } from '@tggame/base/client/label';
-import { HEAD_AT, PALS, PAWS, PET_BOX, TAIL_AT, petBody, petHead, petPaw, petTail, type Kind } from '@tggame/base/client/pals';
+import { EAR_AT, HEAD_AT, PALS, PAWS, PET_BOX, TAIL_AT, petBody, petEar, petHead, petPaw, petTail, type Kind, type Mood } from '@tggame/base/client/pals';
 import { CAGE_MS, CAT, DOG, HOUSE_H, HOUSE_W, ITEMS, PET_SCALE, type ItemKind } from '../../../shared/src/constants';
 import type { House, Prize } from '../../../shared/src/houses';
 import { ACT_HAPPY, ACT_HEAVE, ACT_NUDGE, ACT_SLEEP, ACT_TUG, PRIZE_CARRIED, PRIZE_HOME } from '../../../shared/src/types';
 import {
-  BED_BOX, BOARD_BOX, CAGE_BOX, CHEESE_BOX, CLOCK_BOX, DARK, GO, HOT, INK, MOUSE_BOX, PAPER, PAW_BOX, PRIZE_BOX, SUN, VAC_BOX, bed, board, cageBars, cageFloor, cheese, clockFace, item, itemBox, mouse, paw, prize, vac,
+  BED_BOX, BOARD_BOX, CAGE_BOX, CHEESE_BOX, CLOCK_BOX, DARK, GO, HOT, INK, MESS, MOUSE_BOX, PAPER, PAW_BOX, PRIZE_BOX, SPLAT_BOX, SUN, VAC_BOX, bed, board, cageBars, cageFloor, cheese, clockFace, item, itemBox, mouse, paw, prize, splat, vac, type MouseMood,
 } from '../art';
-import { FLOAT, FLOAT_MS, NAME, PUFF_MS, SHOUT, SIGN, type Renderer, type Scene, type SceneItem, type SceneMouse } from '../scene';
+import { FLOAT, FLOAT_MS, NAME, PUFF_MS, SHOUT, SIGN, type Puff, type Renderer, type Scene, type SceneItem, type SceneMouse } from '../scene';
 import { RIM, candlesOf, roomPicture } from '../room';
 import { createLights, flicker, type Lights } from './light';
 
@@ -55,10 +56,12 @@ export function createGlRenderer(): Renderer | null {
   const word = (key: string, text: string, hand: typeof NAME): Sprite | null => st.had(key) ?? st.word(key, () => bakeText(text, hand, sc.dpr));
   const S = {
     body: (k: Kind) => st.had(`body|${k}`) ?? st.sprite(`body|${k}`, PET_BOX.body, (g) => petBody(g, k), st.k * PET_SCALE),
-    head: (k: Kind, shut: boolean) => st.had(`head|${k}|${shut}`) ?? st.sprite(`head|${k}|${shut}`, PET_BOX.head, (g) => petHead(g, k, shut ? 'happy' : 'calm'), st.k * PET_SCALE),
+    head: (k: Kind, mood: Mood) => st.had(`head|${k}|${mood}`) ?? st.sprite(`head|${k}|${mood}`, PET_BOX.head, (g) => petHead(g, k, mood, false), st.k * PET_SCALE),
+    ear: (k: Kind, s: -1 | 1) => st.had(`ear|${k}|${s}`) ?? st.sprite(`ear|${k}|${s}`, PET_BOX.head, (g) => petEar(g, k, s), st.k * PET_SCALE),
     tail: (k: Kind) => st.had(`tail|${k}`) ?? st.sprite(`tail|${k}`, PET_BOX.tail, (g) => petTail(g, k), st.k * PET_SCALE),
     paw: (k: Kind) => st.had(`paw|${k}`) ?? st.sprite(`paw|${k}`, PET_BOX.paw, (g) => petPaw(g, k), st.k * PET_SCALE),
-    mouse: (color: string, dizzy: boolean) => st.had(`mouse|${color}|${dizzy}`) ?? st.sprite(`mouse|${color}|${dizzy}`, MOUSE_BOX, (g) => mouse(g, color, dizzy)),
+    mouse: (color: string, mood: MouseMood) => st.had(`mouse|${color}|${mood}`) ?? st.sprite(`mouse|${color}|${mood}`, MOUSE_BOX, (g) => mouse(g, color, mood)),
+    splat: (k: Prize) => st.had(`splat|${k}`) ?? st.sprite(`splat|${k}`, SPLAT_BOX, (g) => splat(g, k)),
     item: (k: ItemKind) => st.had(`item|${k}`) ?? st.sprite(`item|${k}`, itemBox(k), (g) => item(g, k)),
     prize: (k: Prize) => st.had(`prize|${k}`) ?? st.sprite(`prize|${k}`, PRIZE_BOX, (g) => prize(g, k)),
     bed: () => st.had('bed') ?? st.sprite('bed', BED_BOX, bed),
@@ -134,7 +137,7 @@ export function createGlRenderer(): Renderer | null {
   function caged(o: SceneMouse): void {
     rect(o.x - 24, o.y - 20, o.x + 34, o.y + 37, INK, 0.25);
     st.put(S.cageFloor(), o.x, o.y);
-    st.putTurned(S.mouse(o.color, false), o.x, o.y - 1, 1.08, Math.PI / 2 + Math.sin(sc.now / 300) * 0.25);
+    st.putTurned(S.mouse(o.color, o.blink ? 'blink' : 'awake'), o.x, o.y - 1, 1.08, Math.PI / 2 + Math.sin(sc.now / 300) * 0.25);
     st.putTurned(S.cageBars(), o.x, o.y, 1, Math.sin(sc.now / 70) * 0.03);
     st.ring(o.x, o.y, 44, 7, INK, 0.5);
     st.ring(o.x, o.y, 44, 4.5, o.self ? SUN : HOT, 1, -Math.PI / 2, -Math.PI / 2 + Math.min(1, o.cage / CAGE_MS) * Math.PI * 2);
@@ -162,22 +165,32 @@ export function createGlRenderer(): Renderer | null {
       x = nx;
       y = ny;
     }
-    const bob = 1 + Math.abs(Math.sin(o.stride)) * 0.07 * o.walk;
-    st.putTurned(S.mouse(o.color, o.stun), o.x, o.y, bob, o.stun ? sc.now / 90 : o.a + Math.sin(o.stride) * 0.09 * o.walk, alpha);
+    const mood = o.stun ? 'dizzy' : o.strain ? 'strain' : o.blink ? 'blink' : 'awake';
+    // long as it leaps along, short as it lands; and shaking all over under a weight
+    const shove = o.strain ? Math.sin(sc.now / 95 + o.x) * 0.06 : 0;
+    const long = o.stretch + shove + Math.sin(o.stride * 2) * 0.075 * o.walk;
+    const shake = o.strain ? Math.sin(sc.now / 21 + o.y) * 0.7 : 0;
+    m.identity().translate(o.x + shake, o.y).rotate(o.stun ? sc.now / 90 : o.a + Math.sin(o.stride) * 0.09 * o.walk).scale(1.03 + long, 1.03 - long * 0.85);
+    st.putThrough(m, S.mouse(o.color, mood), 0, 0, alpha);
+    if (o.strain) for (let i = 0; i < 3; i++) {
+      const t = (sc.now / 620 + i / 3 + o.x * 0.01) % 1;
+      const a = o.a + Math.PI + (i - 1) * 0.95;
+      st.disc(o.x + Math.cos(a) * (12 + t * 18), o.y - 8 + Math.sin(a) * (12 + t * 18) - Math.sin(t * Math.PI) * 9, 2.9 - t * 1.5, '#a8e4ff', 1 - t * t);
+    }
     if (o.stun) for (let i = 0; i < 3; i++) st.disc(o.x + Math.cos(sc.now / 170 + i * 2.1) * 20, o.y - 22 + Math.sin(sc.now / 170 + i * 2.1) * 6, 4, SUN, 1);
   }
+
+  /** A whole animal, and one part of it: the part is drawn through both. */
+  const m = new Mat2d();
+  const part = new Mat2d();
+  /** A part `(u, v)` along the animal and across, turned by `turn` and a little bigger or smaller. */
+  const limb = (s: Sprite | null, u: number, v: number, turn = 0, size = 1): void => st.putThrough(part.copy(m).translate(u, v).rotate(turn).scale(size, size), s, 0, 0);
 
   function pet(k: Kind): void {
     const o = sc.pets[k];
     const { now } = sc;
     const lift = Math.sin(Math.min(1, o.up) * Math.PI) * (o.up > 0 && o.up < 1 ? 60 : 0);
     const size = PET_SCALE * (1 + lift / 420 + o.up * 0.05);
-    const c = Math.cos(o.a) * size;
-    const s = Math.sin(o.a) * size;
-    const ox = o.x;
-    const oy = o.y - lift;
-    const X = (u: number, v: number): number => ox + u * c - v * s;
-    const Y = (u: number, v: number): number => oy + u * s + v * c;
     const long = PALS[k].a * PET_SCALE * 1.04;
     const wide = PALS[k].b * PET_SCALE * 1.15;
     const cc = Math.abs(Math.cos(o.a));
@@ -185,24 +198,72 @@ export function createGlRenderer(): Renderer | null {
     st.oval(o.x + 5, o.y + 9 + lift * 0.4, long * cc + wide * ss, long * ss + wide * cc, INK, 0.24);
     const asleep = o.act === ACT_SLEEP;
     const strain = o.act === ACT_HEAVE || o.act === ACT_TUG;
-    const paw = S.paw(k);
+    const pull = strain ? Math.sin(now / 150) * 0.045 : 0;
+    m.identity().translate(o.x, o.y - lift).rotate(o.a).scale(size * (1 + o.stretch + pull), size * (1 - (o.stretch + pull) * 0.8));
     PAWS.forEach(([u, v], i) => {
       let step = Math.sin(o.stride + (i === 0 || i === 3 ? 0 : Math.PI)) * 13 * o.walk;
       // a paw out, tap, tap, at the prize
       if (o.act === ACT_NUDGE && i === 0) step = 46 + Math.sin(now / 160) * 16;
       if (strain) step += Math.sin(now / 45 + i * 2) * 5 - 8;
-      st.putTurned(paw, X(u + step, v), Y(u + step, v), size, o.a);
+      // all four out, in the air
+      if (lift) step += (i < 2 ? 1 : -1) * lift * 0.35;
+      limb(S.paw(k), u + step, v);
     });
     const glad = o.act === ACT_HAPPY;
     const wag = asleep ? 0.5 : Math.sin(now / (glad ? 60 : k === DOG ? 110 : 420)) * (glad ? 0.55 : k === DOG ? 0.28 : 0.22);
-    st.putTurned(S.tail(k), X(TAIL_AT[k], 0), Y(TAIL_AT[k], 0), size, o.a + wag);
-    const breath = asleep ? 1 + Math.sin(now / 480) * 0.02 : 1;
-    st.putTurned(S.body(k), ox, oy, size * breath, o.a + (strain ? Math.sin(now / 40) * 0.03 : 0));
-    const nod = o.act === ACT_NUDGE ? 6 : strain ? -5 + Math.sin(now / 45) * 4 : 0;
-    st.putTurned(S.head(k, asleep || glad), X(HEAD_AT[k] + nod, 0), Y(HEAD_AT[k] + nod, 0), size, o.a + (asleep ? 0.22 : glad ? Math.sin(now / 120) * 0.12 : 0));
+    limb(S.tail(k), TAIL_AT[k], 0, wag);
+    limb(S.body(k), 0, 0, strain ? Math.sin(now / 40) * 0.03 : Math.sin(o.stride) * 0.025 * o.walk, asleep ? 1 + Math.sin(now / 480) * 0.02 : 1);
+    const nod = o.act === ACT_NUDGE ? 6 : strain ? -5 + Math.sin(now / 45) * 4 : Math.sin(o.stride * 2) * 2 * o.walk;
+    const tilt = asleep ? 0.22 : glad ? Math.sin(now / 120) * 0.12 : 0;
+    const head = (): void => limb(S.head(k, asleep || glad ? 'happy' : strain ? 'itchy' : o.blink ? 'blink' : 'calm'), HEAD_AT[k] + nod, 0, tilt);
+    if (k === DOG) head();
+    ([-1, 1] as const).forEach((s, i) => {
+      const [u, v] = [EAR_AT[k][0], -s * EAR_AT[k][1]];
+      st.putThrough(part.copy(m).translate(HEAD_AT[k] + nod, 0).rotate(tilt).translate(u, v).rotate(o.ears[i]).translate(-u, -v), S.ear(k, s), 0, 0);
+    });
+    if (k === CAT) head();
     if (asleep) for (let i = 0; i < 3; i++) {
       const t = (now / 1500 + i / 3) % 1;
-      st.put(word('z', 'z', SIGN), X(HEAD_AT[k], 0) + 14 + t * 22, Y(HEAD_AT[k], 0) - 20 - t * 34, (0.7 + t * 0.5) / 1, 1 - t);
+      st.put(word('z', 'z', SIGN), m.x(HEAD_AT[k], 0) + 14 + t * 22, m.y(HEAD_AT[k], 0) - 20 - t * 34, 0.7 + t * 0.5, 1 - t);
+    }
+  }
+
+  /** What has been dropped, lying on the floor. */
+  function mess(): void {
+    const { now, house } = sc;
+    const [main, bits] = MESS[house.prize];
+    for (const p of sc.puffs) {
+      const t = now - p.at;
+      if (t < 0 || (p.kind !== 'crumbs' && p.kind !== 'splat')) continue;
+      const fade = Math.min(1, (PUFF_MS[p.kind] - t) / 1500);
+      if (fade <= 0) continue;
+      const size = p.size ?? 1;
+      if (p.kind === 'splat') {
+        const k = Math.min(1, t / 170);
+        st.put(S.splat(house.prize), p.x, p.y, size * (k < 1 ? 0.25 + k * 0.9 : 1 + 0.15 * Math.max(0, 1 - (t - 170) / 160)), fade);
+        continue;
+      }
+      const k = 1 - (1 - Math.min(1, t / 260)) ** 2;
+      for (let i = 0; i < 8 * size; i++) {
+        const a = i * 2.4 + p.x;
+        const d = (5 + ((i * 7 + Math.floor(p.y)) % 5) * 4.4) * k * (0.6 + size * 0.4);
+        st.disc(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d * 0.8, 2.7, INK, 0.55 * fade);
+        st.disc(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d * 0.8, 1.9, p.size ? (i % 2 ? main : bits) : i % 2 ? '#ffd23f' : '#fff0b0', fade);
+      }
+    }
+  }
+  /** What flies up as it lands. */
+  function drops(p: Puff, t: number): void {
+    const size = p.size ?? 1;
+    const [main, bits] = MESS[sc.house.prize];
+    for (let i = 0; i < 16; i++) {
+      const a = i * 2.4;
+      const k = Math.min(1, t / (380 + (i % 4) * 70));
+      if (k >= 1) continue;
+      const d = (60 + (i % 5) * 26) * size * k;
+      const y = p.y + Math.sin(a) * d * 0.8 - Math.sin(k * Math.PI) * (46 + (i % 3) * 22) * size;
+      st.disc(p.x + Math.cos(a) * d, y, 6.4 - k * 2, INK, 1);
+      st.disc(p.x + Math.cos(a) * d, y, 4.6 - k * 2, i % 3 ? main : bits, 1);
     }
   }
 
@@ -279,6 +340,7 @@ export function createGlRenderer(): Renderer | null {
         if (p.k >= 0) st.ring(p.x, p.y, p.r - 9, 8, GO, 1, -Math.PI / 2, -Math.PI / 2 + p.k * Math.PI * 2);
         if (p.k < 0) st.put(S.pawprint(), p.x, p.y - 8, 1.25, 0.5);
       }
+      mess();
       // the books already stacked lie on top of one another
       const stack = new Map<string, number>();
       for (const o of sc.items) {
@@ -346,8 +408,12 @@ export function createGlRenderer(): Renderer | null {
         }
       }
       for (const p of sc.puffs) {
-        const t = (now - p.at) / PUFF_MS;
-        if (t < 0 || t >= 1) continue;
+        const t = (now - p.at) / PUFF_MS[p.kind];
+        if (t < 0 || t >= 1 || p.kind === 'crumbs') continue;
+        if (p.kind === 'splat') {
+          drops(p, now - p.at);
+          continue;
+        }
         if (p.kind === 'noise') {
           for (let i = 0; i < 3; i++) st.ring(p.x, p.y, 18 + t * 90 + i * 16, 5, PAPER, (1 - t) * 0.7);
           continue;

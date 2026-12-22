@@ -196,6 +196,17 @@ export function createLights(st: Stage): Lights {
       at(X(b, 1.05), Y(1.05), SHAFT, kb * k * 0.12, 0);
       at(X(a, 1.05), Y(1.05), SHAFT, ka * k * 0.12, 0);
     }
+    if (sc.trim) return;
+    // dust, sinking slowly through them
+    windowsOf(sc.house).forEach((x, j) => {
+      for (let i = 0; i < 18; i++) {
+        const own = i * 0.618 + j * 0.37;
+        const t = (sc.now / (15000 + (i % 5) * 2600) + own) % 1;
+        const across = 0.08 + 0.84 * ((own * 7.3) % 1) + Math.sin(sc.now / 1900 + i * 1.7) * 0.035;
+        const seen = Math.sin(t * Math.PI) * (0.45 + 0.4 * Math.sin(sc.now / 520 + i * 2.6)) * k;
+        if (seen > 0.03) st.disc(x + across * w * (1 + t * 0.25) + t * slide, y0 + (y1 - y0) * t, 1.5 + (i % 3) * 0.55, '#e6eeff', seen);
+      }
+    });
   }
 
   return {

@@ -63,8 +63,10 @@ function stroke(g: Ctx, color: string, w: number, ...pts: number[]): void {
 /** Room for a mouse, nose toward +x. The tail is the renderer's: it swings. */
 export const MOUSE_BOX = { x0: -26, y0: -24, x1: 30, y1: 24 };
 
-/** From above, in its player's colour. `dizzy`: bowled over. */
-export function mouse(g: Ctx, color: string, dizzy = false): void {
+/** Bowled over, putting its back into something, or only blinking. */
+export type MouseMood = 'awake' | 'dizzy' | 'strain' | 'blink';
+/** From above, in its player's colour. */
+export function mouse(g: Ctx, color: string, mood: MouseMood = 'awake'): void {
   oval(g, -3, 0, 18, 13.5);
   ink(g, color, 3);
   g.save();
@@ -89,7 +91,10 @@ export function mouse(g: Ctx, color: string, dizzy = false): void {
   g.closePath();
   ink(g, color, 3);
   for (const s of [-1, 1]) {
-    if (dizzy) {
+    if (mood === 'blink') stroke(g, INK, 2, 14.5, s * 5 - 2.6, 13.8, s * 5, 14.5, s * 5 + 2.6);
+    else if (mood === 'strain') {
+      stroke(g, INK, 2, 12, s * 7.6, 16, s * 5, 12, s * 2.4);
+    } else if (mood === 'dizzy') {
       stroke(g, INK, 2, 12, s * 5 - 2.4, 16.5, s * 5 + 2.4);
       stroke(g, INK, 2, 16.5, s * 5 - 2.4, 12, s * 5 + 2.4);
     } else {
@@ -300,6 +305,48 @@ export function prize(g: Ctx, kind: Prize): void {
       }
       break;
   }
+}
+
+/** What each leaves on the floor: the most of it, and the bits in it. */
+export const MESS: Record<Prize, [string, string]> = {
+  chicken: ['#a8602a', '#f0b05a'], salmon: ['#f0c45a', '#ff9478'], sausages: ['#e0ac34', '#d6564a'], cheeseboard: ['#f3cf5a', '#8e5bd0'], cake: ['#ff9bd2', '#fff6e8'],
+};
+export const SPLAT_BOX = { x0: -112, y0: -88, x1: 112, y1: 88 };
+/** How it looks when it lands. */
+export function splat(g: Ctx, kind: Prize): void {
+  const [main, bits] = MESS[kind];
+  let seed = 5;
+  const r = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const n = 17;
+  const out = Array.from({ length: n }, (_, i) => (i % 2 ? 0.62 + r() * 0.12 : 0.82 + r() * 0.36));
+  const at = (i: number): [number, number] => [Math.cos((i / n) * TAU) * 82 * out[i % n], Math.sin((i / n) * TAU) * 60 * out[i % n]];
+  g.beginPath();
+  for (let i = 0; i <= n; i++) {
+    const [x, y] = at(i);
+    const [x1, y1] = at(i + 1);
+    i ? g.quadraticCurveTo(x, y, (x + x1) / 2, (y + y1) / 2) : g.moveTo((x + x1) / 2, (y + y1) / 2);
+  }
+  g.closePath();
+  ink(g, main, 3.4);
+  for (let i = 0; i < 11; i++) {
+    const a = r() * TAU;
+    const d = 0.98 + r() * 0.24;
+    oval(g, Math.cos(a) * 88 * d, Math.sin(a) * 66 * d, 3 + r() * 5, 2.6 + r() * 3.6, a);
+    ink(g, main, 2.6);
+  }
+  for (let i = 0; i < 16; i++) {
+    const a = r() * TAU;
+    const d = Math.sqrt(r()) * 0.8;
+    oval(g, Math.cos(a) * 62 * d, Math.sin(a) * 45 * d, 2.4 + r() * 3.4, 2 + r() * 2.6, a);
+    ink(g, bits, 1.4);
+  }
+  g.globalAlpha = 0.5;
+  for (const [x, y, w] of [[-38, -26, 12], [18, -34, 8], [44, 14, 6]]) {
+    oval(g, x, y, w, w * 0.34, -0.4);
+    g.fillStyle = '#fff';
+    g.fill();
+  }
+  g.globalAlpha = 1;
 }
 
 // ---------------------------------------------------------------- the rest of the house
