@@ -498,7 +498,7 @@ html.typing #top {
 /* a compact status line: a smaller hint, a thinner fuse — the points bubble has moved down */
 .typing .status {
   min-height: 0;
-  gap: 3px 8px;
+  gap: 1px 8px;
   grid-template: 'word' auto 'fuse' auto / minmax(0, 1fr);
 }
 .typing .word-label {
@@ -518,7 +518,24 @@ html.typing #top {
   display: none;
 }
 .typing .fuse {
-  height: 6px;
+  height: 5px;
+  border-width: 1px 0;
+  border-radius: 0;
+}
+
+/* Edge to edge: no margin, border or shadow around the drawing, and the chat and the players are
+   one flush panel under it. Each of those was height the drawing did not have. */
+.typing .pad-stage > .paper-sheet {
+  width: min(100cqw, 100cqh * 4 / 3);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.typing .chat,
+.typing .people {
+  border-width: 2px 0 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 /* two words of blanks take two rows: whose drawing it is shows in the strip of players anyway */
@@ -532,7 +549,7 @@ html.typing #top {
   display: none;
 }
 .typing .side {
-  gap: 6px;
+  gap: 0;
 }
 .typing .chat {
   order: 1;
@@ -555,7 +572,11 @@ html.typing #top {
   padding-block: 0;
 }
 .typing .chat-form {
-  padding: 4px 6px;
+  padding: 3px 6px;
+  border-top-width: 1px;
+}
+.typing .chat-form input:focus-visible {
+  outline-width: 2px;
 }
 .typing .chat-form .points {
   font-size: 1.05em;
@@ -574,11 +595,10 @@ html.typing #top {
 .typing .screen.play {
   grid-template:
     'status' auto
-    'stage' minmax(0, calc((100vw - 28px) * 0.75))
+    'stage' minmax(0, 75vw)
     'side' minmax(min-content, 1fr) / minmax(0, 1fr);
-  gap: 4px;
-  /* every pixel here is one less of the drawing; the 5 under it are the last box's shadow */
-  padding: 4px 8px 5px;
+  gap: 0;
+  padding: 0;
 }
 /* The smallest phones: the drawing needs the height more than the scores do. */
 @container typing (max-height: 340px) and (max-aspect-ratio: 3/2) {
@@ -597,8 +617,12 @@ html.typing #top {
   .typing .hint {
     font-size: min(0.9em, 40vw / (var(--n, 8) * 1.35));
   }
+  .typing .side {
+    border-left: 2px solid var(--ink);
+  }
   .typing .chat {
     flex: 1 1 0;
+    border-top: 0;
   }
   .typing .chat-log {
     flex: 1 1 0;
