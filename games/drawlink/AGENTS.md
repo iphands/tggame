@@ -75,6 +75,10 @@ node scripts/smoke.mjs ws://localhost:8193    # needs an empty lobby
   the keyboard up sits inside a `keepKeyboard` element (`client/src/keyboard.ts`).
 - **Typing mode keeps the newest chat lines** above the typing line, and the drawing gets the rest.
   It is edge to edge: no margin, gap, border or shadow around the drawing or under the last box.
+  The page's height there is the window's own wherever the browser shrinks the page for the keyboard
+  (`interactive-widget=resizes-content` in `index.html`, Android): `visualViewport.height` can go on
+  counting out a toolbar the keyboard has hidden, and left a 56 px bare strip. iOS shrinks only the
+  visual viewport, so both ways have to work (`client/src/keyboard.ts`).
   Check a change to it at 390x415, 375x293 and 844x200: what a phone's keyboard leaves. Fake the home
   bar too (`Emulation.setSafeAreaInsetsOverride`): phones report its inset with the keyboard over it.
 - **The drawer has no chat**, neither the log nor the typing line, so no keyboard ever covers the page

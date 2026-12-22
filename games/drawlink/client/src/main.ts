@@ -3,6 +3,7 @@ import '@fontsource/patrick-hand/400.css';
 import '@fontsource/chewy/400.css';
 import type { ClientMessage, ServerMessage } from '../../shared/src/protocol';
 import { isMuted, setMuted, sfx, unlockAudio } from './audio';
+import { keepFieldInView } from './keyboard';
 import { defaultWsUrl } from './net';
 import { makeScreen, screenKey } from './screens/index';
 import { amDrawing, canvasChanged, isHost, isSeated, me, saved, send, store, watching, wire } from './store';
@@ -104,3 +105,5 @@ const shell = partyShell<ClientMessage, ServerMessage, StateView>({
     defaultName: 'Doodler',
   },
 });
+
+keepFieldInView();

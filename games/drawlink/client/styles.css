@@ -488,8 +488,18 @@ html.typing #game {
   height: var(--vv-h, 100dvh);
   /* The room kept for the home bar is under the keyboard now: keep only what the keyboard leaves
      bare of it (all of it on a tablet with real keys). Phones go on reporting the full inset. */
-  padding-bottom: max(0px, env(safe-area-inset-bottom) - (100vh - var(--vv-h, 100vh)));
+  padding-bottom: max(0px, env(safe-area-inset-bottom) - var(--vv-cover, 0px));
   container: typing / size;
+}
+/* Typing just ended and the keyboard is still going: the page is its full height already
+   (keyboard.ts), not squeezed into what the keyboard has left of the window. */
+html.untyping {
+  overflow: hidden;
+}
+html.untyping #game {
+  position: fixed;
+  inset: 0 0 auto;
+  height: var(--page-h, 100dvh);
 }
 html.typing #top {
   display: none;
