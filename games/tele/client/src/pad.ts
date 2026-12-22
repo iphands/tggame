@@ -3,7 +3,7 @@ import { DRAW_LIMITS, ERASER, ERASER_NIBS, NIBS, PAGE_H, PAGE_W } from '../../sh
 import { simplify, splitStroke } from '../../shared/src/drawing';
 import type { Drawing, Stroke } from '../../shared/src/types';
 import { isFill } from '@tggame/base/party/draw/fill';
-import { paint, paintFill, paintStroke } from '@tggame/base/party/draw/paint';
+import { paint, paintStroke, pourFill } from '@tggame/base/party/draw/paint';
 
 export class DrawPad {
   readonly el: HTMLDivElement;
@@ -125,8 +125,7 @@ export class DrawPad {
     if (this.filling && !this.erasing) {
       // bucket tap: one fill stroke, no dragging
       if (this.strokes.filter(isFill).length >= DRAW_LIMITS.maxFills) return this.onFull();
-      const s: Stroke = { c: this.color, w: NIBS[0], p: [x, y], f: 1 };
-      paintFill(this.ctx, this.strokes, s, this.scale);
+      const s = pourFill(this.ctx, this.strokes, this.color, x, y, this.scale);
       this.strokes.push(s);
       this.undone = [];
       this.onChange();
