@@ -31,6 +31,10 @@ const PREDICT_MS = 900;
 const PREDICT_SLACK = 8;
 /** A first visit's guess at the keyboard, as a share of the full height: portrait, landscape. */
 const GUESS_SHARE = [0.4, 0.55] as const;
+/** No keyboard takes more of the height than this: a remembered one that does was measured wrong. */
+const KEYBOARD_MAX_SHARE = 0.8;
+/** For this long after the screen turns its numbers arrive piecemeal: nothing is learnt from them. */
+const TURN_MS = 1000;
 
 /** Where the keyboard's height is kept: phones are held both ways, and the keyboard differs. */
 function keyboardKey(): string {
@@ -95,11 +99,14 @@ export function trackKeyboard(input: HTMLInputElement, onToggle: (typing: boolea
   /** The tallest the keyboard has been during this focus (0: it has not come). Its closing, field
       still focused, must not teach a smaller one. */
   let arrived = 0;
+  /** The width the numbers above belong to, and when it last changed: the screen was turned. */
+  let width = window.innerWidth;
+  let turnedAt = -Infinity;
 
   /** The keyboard's height on this screen, as last seen, or a guess. 0: it never comes. */
   function rememberedKeyboard(): number {
     const kept = Number(getItem(keyboardKey()));
-    if (getItem(keyboardKey()) !== null && Number.isFinite(kept)) return kept;
+    if (getItem(keyboardKey()) !== null && Number.isFinite(kept) && kept <= fullHeight * KEYBOARD_MAX_SHARE) return kept;
     return Math.round(fullHeight * GUESS_SHARE[window.innerWidth > window.innerHeight ? 1 : 0]);
   }
 
@@ -162,6 +169,18 @@ export function trackKeyboard(input: HTMLInputElement, onToggle: (typing: boolea
 
   function refit(): void {
     const focused = document.activeElement === input;
+    // Turned with the keyboard up: the full height is the other way's, and would make a keyboard
+    // of the difference. The layout viewport is the best there is until the field is let go.
+    if (window.innerWidth !== width) {
+      width = window.innerWidth;
+      turnedAt = performance.now();
+    }
+    const turning = performance.now() - turnedAt < TURN_MS;
+    if (turning) {
+      fullHeight = window.innerHeight;
+      arrived = 0;
+      predicted = 0;
+    }
     // Nothing focused: the viewport is as tall as it gets, so remember it as the full height.
     if (!focused && vv) fullHeight = Math.max(window.innerHeight, vv.height);
     if (!focused) {
@@ -173,7 +192,7 @@ export function trackKeyboard(input: HTMLInputElement, onToggle: (typing: boolea
     // A focused field: go compact the moment it is a touch screen (the keyboard is coming) or the
     // viewport is already shrinking, then keep tracking the visible area as the keyboard moves.
     const up = keyboardUp();
-    if (up) {
+    if (up && !turning) {
       arrived = Math.max(arrived, fullHeight - Math.min(window.innerHeight, vv!.height));
       learn(arrived);
     }
