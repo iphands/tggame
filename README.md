@@ -2,7 +2,7 @@
 
 ## What is this
 
-Browser games for phones and laptops. Nine are party or arena games you play together on the same
+Browser games for phones and laptops. Eleven are party or arena games you play together on the same
 Wi-Fi; Draw by Number is a single-player colouring game that stays on your device. Everyone opens
 one address on their own phone or laptop, picks a game, and plays. No accounts, no app to download,
 no matchmaking — the landing page lists everything and each game lives at `/play/<name>/`. In every
@@ -17,7 +17,7 @@ multiplayer game a spare screen can watch instead of play: **Just watch** on the
 Docker or podman · only port 8081 leaves the container · `PORT=… ./run` to change it.
 
 Last Survivor Arena · Last Survivor Run · Doodle Telephone · Drawlink · Spoons · Slurp ·
-Lightbikes · Hilder Beast · Draw by Number · Shove · Snow Dodge
+Lightbikes · Hilder Beast · Draw by Number · Shove · Snow Dodge · Fleas!
 
 ---
 
@@ -35,6 +35,7 @@ Lightbikes · Hilder Beast · Draw by Number · Shove · Snow Dodge
 | `games/drawbynum` | Draw by Number | 1 | 8098 |
 | `games/sumo` | Shove | 2–8 | 8099 |
 | `games/snowdodge` | Snow Dodge | 1–16, two teams | 8100 |
+| `games/fleas` | Fleas! | 1–16, a pair against the rest | 8101 |
 
 `games/` holds the games; `base/` holds the code they share: server and client plumbing, netcode
 helpers, drawing, the platformer core, styles and test kits; see `base/README.md`. The repo is one
@@ -102,8 +103,8 @@ command stamps and prediction helpers, plus a pretend line with lag, jitter and 
 lost TCP packets. `?net=1` shows ping, jitter and traffic.
 
 Every multiplayer game has `scripts/smoke.mjs`, which plays it over real sockets. Lightbikes,
-Hilder Beast, Shove and Snow Dodge also have `scripts/lagcheck.mjs`, which plays the real page in headless
-Chrome on the pretend line. Private test servers belong on `PORT=18xxx`;
+Hilder Beast, Shove, Slurp, Snow Dodge and Fleas! also have `scripts/lagcheck.mjs`, which plays the
+real page in headless Chrome on the pretend line. Private test servers belong on `PORT=18xxx`;
 `./scripts/kill-test-leftovers.sh` clears those, the test drivers and lagcheck's headless Chrome
 (`-n` lists first).
 

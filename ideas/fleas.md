@@ -1,6 +1,8 @@
 # Fleas!
 
-An idea, not a game yet. One cat, one dog, and everybody else is a flea. 2 to 16 players, one
+Built: see `games/fleas`. This is the idea it started from; its README has the rules as they are.
+
+One cat, one dog, and everybody else is a flea. 2 to 16 players, one
 screen each.
 
 The cat and the dog are best friends, on the same side. They share **one itch meter**. If they

@@ -50,6 +50,7 @@ a game is the name here and in every other game too. A stand-in for somebody who
 | 8098 | `games/drawbynum`: Draw by Number |
 | 8099 | `games/sumo`: Shove |
 | 8100 | `games/snowdodge`: Snow Dodge |
+| 8101 | `games/fleas`: Fleas! |
 
 A card links to `/play/<game>/` on the landing page's own port, and the landing page passes
 that address (pages and WebSockets alike) on to the game's server. So visitors only ever need
