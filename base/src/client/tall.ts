@@ -9,6 +9,10 @@
  * frame: the screen shakes. Here a page turns tall below `TALL_ENTER` and stops only above
  * `TALL_LEAVE`; in between it keeps whichever it was, and the toolbar's swing fits inside the gap.
  *
+ * An on-screen keyboard is no reason either. Where it shrinks the page itself (a game that asks for
+ * `interactive-widget=resizes-content`), an upright phone is suddenly wider than 4:5; it stays tall
+ * until the field is let go and the height has come back.
+ *
  * It also watches itself: when the class or the height keeps flipping anyway, it says so once
  * through the page's error reporter, with the numbers, so a shaking screen gets to the server's
  * log (DEBUG on) instead of being described from memory.
@@ -27,6 +31,9 @@ export function nextTall(wasTall: boolean, w: number, h: number): boolean {
   if (ratio > TALL_LEAVE) return false;
   return wasTall;
 }
+
+/** For this long after a field is let go, a short page may still be the keyboard's doing. */
+const KEYBOARD_LEAVES_MS = 1000;
 
 /** More flips than this inside `FLIP_WINDOW_MS` is a loop, not a person turning a tablet. */
 const FLIP_LIMIT = 4;
@@ -52,6 +59,9 @@ export function trackTall(): void {
   let tall = nextTall(false, window.innerWidth, window.innerHeight);
   root.classList.toggle('tall', tall);
   let height = window.innerHeight;
+  let width = window.innerWidth;
+  /** When a field was last let go: its keyboard is on the way out. */
+  let letGoAt = -Infinity;
   const tallFlips = flipCounter();
   const heightFlips = flipCounter();
 
@@ -64,18 +74,30 @@ export function trackTall(): void {
     (window as unknown as { reportPageError?: (t: string) => void }).reportPageError?.(text);
   };
 
+  /** Is an on-screen keyboard up, coming or going? */
+  const keyboard = (now: number): boolean =>
+    window.matchMedia('(pointer: coarse)').matches &&
+    (now - letGoAt < KEYBOARD_LEAVES_MS || !!document.activeElement?.matches('input, textarea'));
+
   const check = (): void => {
     const now = performance.now();
+    const turned = window.innerWidth !== width;
+    width = window.innerWidth;
     if (window.innerHeight !== height) {
       height = window.innerHeight;
       if (heightFlips(now)) tell('height flipped');
     }
     const next = nextTall(tall, window.innerWidth, window.innerHeight);
     if (next === tall) return;
+    if (tall && !turned && keyboard(now)) return;
     tall = next;
     root.classList.toggle('tall', tall);
     if (tallFlips(now)) tell('tall flipped');
   };
   window.addEventListener('resize', check);
   window.addEventListener('orientationchange', check);
+  document.addEventListener('focusout', () => {
+    letGoAt = performance.now();
+    setTimeout(check, KEYBOARD_LEAVES_MS + 50); // whatever was put down to the keyboard, looked at again
+  });
 }
