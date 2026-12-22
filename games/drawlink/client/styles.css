@@ -486,6 +486,9 @@ html.typing #game {
   right: 0;
   top: var(--vv-top, 0px);
   height: var(--vv-h, 100dvh);
+  /* The room kept for the home bar is under the keyboard now: keep only what the keyboard leaves
+     bare of it (all of it on a tablet with real keys). Phones go on reporting the full inset. */
+  padding-bottom: max(0px, env(safe-area-inset-bottom) - (100vh - var(--vv-h, 100vh)));
   container: typing / size;
 }
 html.typing #top {
@@ -546,6 +549,10 @@ html.typing #top {
   order: 2;
   flex: none;
   max-height: none;
+  padding: 1px 4px;
+}
+.typing .person {
+  padding-block: 0;
 }
 .typing .chat-form {
   padding: 4px 6px;
@@ -569,7 +576,9 @@ html.typing #top {
     'status' auto
     'stage' minmax(0, calc((100vw - 28px) * 0.75))
     'side' minmax(min-content, 1fr) / minmax(0, 1fr);
-  gap: 6px;
+  gap: 4px;
+  /* every pixel here is one less of the drawing; the 5 under it are the last box's shadow */
+  padding: 4px 8px 5px;
 }
 /* The smallest phones: the drawing needs the height more than the scores do. */
 @container typing (max-height: 340px) and (max-aspect-ratio: 3/2) {

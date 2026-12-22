@@ -73,7 +73,8 @@ node scripts/smoke.mjs ws://localhost:8193    # needs an empty lobby
   grows back at `mousedown`, so the `click` lands on something else. Anything meant to be tapped with
   the keyboard up sits inside a `keepKeyboard` element (`client/src/keyboard.ts`).
 - **Typing mode keeps the newest chat lines** above the typing line, and the drawing gets the rest.
-  Check a change to it at 390x415, 375x293 and 844x200: what a phone's keyboard leaves.
+  Check a change to it at 390x415, 375x293 and 844x200: what a phone's keyboard leaves. Fake the home
+  bar too (`Emulation.setSafeAreaInsetsOverride`): phones report its inset with the keyboard over it.
 - **The drawer has no chat**, neither the log nor the typing line, so no keyboard ever covers the page
   they draw on. `play.ts` hides it, and ends typing mode when a round ends and when the pen arrives.
 - **No binary assets.** Art is CSS/SVG/canvas, sounds are WebAudio, icons are generated.
