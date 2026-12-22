@@ -5,7 +5,7 @@ import { sfx } from '../audio';
 import { chatPanel } from '../chat';
 import { h, tilt } from '@tggame/base/client/dom';
 import { toast } from '@tggame/base/client/fx';
-import { trackKeyboard } from '../keyboard';
+import { keepKeyboard, trackKeyboard } from '../keyboard';
 import { DrawPad } from '../pad';
 import { playersPanel } from '../players';
 import { amDrawing, nameOf, onCanvas, send, serverNow, store } from '../store';
@@ -111,11 +111,12 @@ export function playScreen(): Screen {
   const timer = setInterval(clock, 200);
 
   const status = h('div', { class: 'status' }, word, points, h('div', { class: 'fuse' }, fuse));
+  const stage = h('div', { class: 'pad-stage' }, pad.el);
   const el = h(
     'section',
     { class: 'screen play' },
     status,
-    h('div', { class: 'pad-stage' }, pad.el),
+    stage,
     tools,
     h('aside', { class: 'side' }, people.el, chat.el),
   );
@@ -124,9 +125,34 @@ export function playScreen(): Screen {
 
   // ---- typing mode: the keyboard up, the page shrinks to fit above it. The points bubble
   // comes down to the typing line; the scores follow it below (styles.css).
-  const stopKeyboard = trackKeyboard(chat.input, (typing) => {
+  let typing = false;
+  const stopKeyboard = trackKeyboard(chat.input, (on) => {
+    typing = on;
     (typing ? chat.form : status).append(points);
   });
+  // Send, whisper and the player list are used with the keyboard up: a tap there keeps it up.
+  keepKeyboard(chat.form, chat.input);
+  keepKeyboard(people.el, chat.input);
+
+  /** Put the keyboard away and the page back. A half-typed line stays in the box; a desktop, where nothing shrank, keeps its focus. */
+  const stopTyping = (): void => {
+    if (typing) chat.input.blur();
+  };
+  // Typing hides the pen tools, so the drawer never stays in it: a line sent or a touch on the
+  // page ends it. That touch draws nothing, as the page grows back under the finger.
+  chat.form.addEventListener('submit', () => amDrawing() && stopTyping());
+  stage.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (!typing || !amDrawing()) return;
+      e.stopPropagation();
+      stopTyping();
+    },
+    { capture: true },
+  );
+  /** The phase and the pen as of the last update, to notice a round ending or the pen arriving. */
+  let wasPhase = '';
+  let wasDrawing = false;
 
   return {
     el,
@@ -138,6 +164,10 @@ export function playScreen(): Screen {
       pad.enabled = drawing && store.status === 'connected';
       tools.hidden = !drawing;
       el.classList.toggle('mine', drawing);
+      // a round just ended, or the pen just came to us: everyone gets the whole page back
+      if ((wasPhase === 'draw' && s.phase !== 'draw') || (drawing && !wasDrawing)) stopTyping();
+      wasPhase = s.phase;
+      wasDrawing = drawing;
 
       const res = s.phase === 'between' ? s.result : null;
       if (res) {

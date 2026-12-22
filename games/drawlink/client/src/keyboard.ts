@@ -65,6 +65,19 @@ function debugReadout(get: () => string): (() => void) | null {
   };
 }
 
+/**
+ * Let `el` be tapped without the keyboard closing. A tap takes the focus off the field at
+ * `mousedown`, the page grows back at once, and whatever was under the finger has moved by the
+ * time of the `click`: the first tap on Send only closed the keyboard. While `input` has the
+ * focus, a press anywhere else in `el` leaves it there. (A disabled button swallows the press
+ * instead of passing it up: give it `pointer-events: none`.)
+ */
+export function keepKeyboard(el: HTMLElement, input: HTMLInputElement): void {
+  el.addEventListener('mousedown', (e) => {
+    if (e.target !== input && document.activeElement === input) e.preventDefault();
+  });
+}
+
 export function trackKeyboard(input: HTMLInputElement, onToggle: (typing: boolean) => void): () => void {
   const vv = window.visualViewport;
   const root = document.documentElement;

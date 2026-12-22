@@ -65,6 +65,11 @@ node scripts/smoke.mjs ws://localhost:8193    # needs an empty lobby
 - **Screens are keyed.** `screenKey()` changing rebuilds the screen; the same key only calls
   `update()`. A game is one `play:<game>` key so the pad, the chat scroll and a half-typed guess
   survive every round.
+- **A tap must not move the page under itself.** Losing the chat's focus ends typing mode and the page
+  grows back at `mousedown`, so the `click` lands on something else. Anything meant to be tapped with
+  the keyboard up sits inside a `keepKeyboard` element (`client/src/keyboard.ts`).
+- **The drawer never stays in typing mode**, which hides the pen tools. `play.ts` ends it when a round
+  ends, when the pen arrives, and when the drawer sends a line or touches the page.
 - **No binary assets.** Art is CSS/SVG/canvas, sounds are WebAudio, icons are generated.
 - **Tall screens are `:where(.tall)`, never `@media (max-aspect-ratio: …)`.** An upright iPad in Chrome
   sits on the 4:5 line, and its toolbar coming and going flipped the layout every frame: the screen

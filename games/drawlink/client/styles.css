@@ -326,6 +326,10 @@
   padding: 0.2em 0.5em;
   border-width: 2px;
 }
+/* a press on a dead Send must reach the form, which keeps the keyboard up (keyboard.ts) */
+.chat-form .btn:disabled {
+  pointer-events: none;
+}
 .whisper-chip {
   flex: none;
   max-width: 40%;
