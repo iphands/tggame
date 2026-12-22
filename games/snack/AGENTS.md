@@ -19,6 +19,8 @@ The skeleton (roster, lobby, screens, GPU drawing, stamped commands, replaying p
 | `client/src/live.ts` | the night as the page knows it: the snapshot buffer, events held until the others are drawn at them |
 | `client/src/screens/play.ts` | camera, sending, buttons, checklist and hints, `scene()`, the lag run's `window.snack` (with `?debug`) |
 | `client/src/scene.ts`, `gl/renderer.ts` | what a frame is, and drawing it on base's `gl/stage.ts` |
+| `client/src/room.ts` | the room of each night, painted once as one picture: floors, rugs, furniture and clutter (`DECOR`) |
+| `client/src/gl/light.ts` | the lightmap: night, moon, candles, fridge, mice, and the landing light with its shadows |
 | `client/src/art.ts` | mice, things, prizes, as canvas code; Jean Ralphio and Obie are `base/src/client/pals.ts` |
 
 ## Rules that must hold
@@ -37,12 +39,18 @@ The skeleton (roster, lobby, screens, GPU drawing, stamped commands, replaying p
 - **The cage always opens by itself,** so nobody is ever out. Its time counts from when the light goes off, and
   only then can a friend open it. Going in and coming out are news: not `net.corrections`.
 - **A mouse carrying with others is a guess;** it counts as `net.shared`, never as `net.corrections`.
+- **Paint as if every lamp were on;** the lightmap makes it dark. Whatever must be found in the dark (a thing,
+  an outline, a ring, cheese) gets a `glow` in `light.ts`; what is a sign and not a thing is drawn after `lay`.
+- **Nobody can hide in a shadow** (`caughtAt` does not ask where you are), so a shadow is never black.
+- **Paint nothing big afresh each frame:** a TV cannot. The room is one texture a night, the lightmap a quarter
+  of the page (an eighth, and not softened, once `trim` says the screen is struggling).
 - **Seat players only through `unseated`, `promote` and `reseat`.** A watcher never has a mouse.
 - **No binary assets.** Art is canvas code, sound is WebAudio, icons are generated.
 
 ## A new house
 
-Add a draft to `houses.ts` and its prize to `art.ts`. `tests/houses.test.ts` walks every thing to its
+Add a draft to `houses.ts`, its prize to `art.ts`, and its floors, rugs and windows to `DECOR` in `room.ts` (no rug under
+a squeaky board: they look alike). `tests/houses.test.ts` walks every thing to its
 outline, every mouse to the cheese and both animals through their plan. The bots in `tests/game.test.ts`
 must get it home; look at how long that takes and how loud it gets before choosing `ms`. Bots alone
 should have about a third of the night left.

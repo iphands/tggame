@@ -3,32 +3,41 @@
  * show the game (`base/src/client/gl/guard.ts`).
  *
  * Jean Ralphio and Obie are base's `pals`, and the small things `art.ts`'s, each baked once into the
- * stage's atlas. The floor, the furniture, the light and the markers are drawn flat from base's
- * `gl/stage.ts`.
+ * stage's atlas. The room is one picture (`room.ts`), painted once a night; the light is laid over
+ * everything in the house (`light.ts`), and only what is a sign and not a thing is drawn after it.
  */
 import { clipTransform } from '@tggame/base/client/gl/batch';
 import { colorOf } from '@tggame/base/client/gl/color';
-import { theStage, type Sprite } from '@tggame/base/client/gl/stage';
+import { theStage, type Sprite, type Stage } from '@tggame/base/client/gl/stage';
+import { textureFrom } from '@tggame/base/client/gl/texture';
 import { bakeText } from '@tggame/base/client/label';
 import { HEAD_AT, PALS, PAWS, PET_BOX, TAIL_AT, petBody, petHead, petPaw, petTail, type Kind } from '@tggame/base/client/pals';
 import { CAGE_MS, CAT, DOG, HOUSE_H, HOUSE_W, ITEMS, PET_SCALE, type ItemKind } from '../../../shared/src/constants';
-import type { Prize, Solid } from '../../../shared/src/houses';
+import type { House, Prize } from '../../../shared/src/houses';
 import { ACT_HAPPY, ACT_HEAVE, ACT_NUDGE, ACT_SLEEP, ACT_TUG, PRIZE_CARRIED, PRIZE_HOME } from '../../../shared/src/types';
 import {
-  BED_BOX, BOARD, BOARD_2, CAGE_BOX, CHEESE_BOX, CLOCK_BOX, DARK, FLOOR, FLOOR_2, GO, HOT, INK, LAMP, MOUSE_BOX, PAPER, PAW_BOX, PLANT_BOX, PRIZE_BOX, SUN, VAC_BOX, WALL, bed, cageBars, cageFloor, cheese, clockFace, item, itemBox, mouse, paw, plant, prize, vac,
+  BED_BOX, BOARD_BOX, CAGE_BOX, CHEESE_BOX, CLOCK_BOX, DARK, GO, HOT, INK, MOUSE_BOX, PAPER, PAW_BOX, PRIZE_BOX, SUN, VAC_BOX, bed, board, cageBars, cageFloor, cheese, clockFace, item, itemBox, mouse, paw, prize, vac,
 } from '../art';
 import { FLOAT, FLOAT_MS, NAME, PUFF_MS, SHOUT, SIGN, type Renderer, type Scene, type SceneItem, type SceneMouse } from '../scene';
+import { RIM, candlesOf, roomPicture } from '../room';
+import { createLights, flicker, type Lights } from './light';
 
 /** Can this screen draw with the GPU at all? (Asking makes the page's context, which is then kept.) */
 export function glCan(): boolean {
   return !!theStage();
 }
 
-/** How each piece of furniture is painted: its top, and the darker side of it that faces us. */
-const WOOD: Record<Solid['style'], [top: string, side: string]> = {
-  counter: ['#d8c9b4', '#8d6f5b'], stove: ['#565b78', '#3a3e57'], fridge: ['#dfe8f2', '#9fb0c4'], table: ['#b97a4b', '#84502f'], wall: [WALL, '#33365f'],
-  sofa: ['#4f8f8b', '#356462'], shelf: ['#a86f48', '#754628'], mantel: ['#c9bfd4', '#8b7fa0'], dresser: ['#9a6a8d', '#69445f'], plant: ['#b5673f', '#7d4326'],
-};
+/** What of the house's own is on the GPU: kept from night to night, like the page's stage. */
+type Own = { lights: Lights; room: { house: House; k: number; tex: WebGLTexture } | null };
+let own: Own | null = null;
+function theHouse(st: Stage): Own {
+  if (own) return own;
+  const made: Own = { lights: createLights(st), room: null };
+  st.onRefill(() => (made.room = null));
+  return (own = made);
+}
+/** The room's picture is never wider than this many pixels. */
+const ROOM_MAX = 2048;
 
 /** The renderer, or null where WebGL is not to be had. */
 export function createGlRenderer(): Renderer | null {
@@ -36,6 +45,9 @@ export function createGlRenderer(): Renderer | null {
   if (!got) return null;
   const st = got;
   const { gl, canvas } = st;
+  const mine = theHouse(st);
+  const { lights } = mine;
+  let roomMs = 0;
   let calls = 0;
   let sc: Scene;
   const beyond = colorOf(DARK);
@@ -55,7 +67,7 @@ export function createGlRenderer(): Renderer | null {
     cageBars: () => st.had('cage1') ?? st.sprite('cage1', CAGE_BOX, cageBars),
     vac: () => st.had('vac') ?? st.sprite('vac', VAC_BOX, vac),
     pawprint: () => st.had('print') ?? st.sprite('print', PAW_BOX, paw),
-    plant: () => st.had('plant') ?? st.sprite('plant', PLANT_BOX, plant),
+    board: (bare: boolean) => st.had(`board|${bare}`) ?? st.sprite(`board|${bare}`, BOARD_BOX, (g) => board(g, bare)),
     clock: () => st.had('clock') ?? st.sprite('clock', CLOCK_BOX, clockFace),
   };
 
@@ -68,111 +80,43 @@ export function createGlRenderer(): Renderer | null {
     st.flat(q, color, alpha);
   }
 
+  /** The room of this night, painted the first time it is asked for. */
+  function room(): WebGLTexture {
+    const k = Math.min(Math.ceil(sc.view.sharp * sc.dpr * 4) / 4, Math.min(ROOM_MAX, st.longest) / (HOUSE_W + RIM * 2));
+    const had = mine.room;
+    // (sharp enough already: a screen that steps its picture down paints nothing again)
+    if (had && had.house === sc.house && had.k >= k) return had.tex;
+    const t0 = performance.now();
+    if (had) gl.deleteTexture(had.tex);
+    const tex = textureFrom(gl, roomPicture(sc.house, k));
+    mine.room = { house: sc.house, k, tex };
+    roomMs = performance.now() - t0;
+    return tex;
+  }
   function floor(): void {
-    rect(-26, -26, HOUSE_W + 26, HOUSE_H + 26, INK);
-    rect(-20, -20, HOUSE_W + 20, HOUSE_H + 20, WALL);
-    rect(-5, -5, HOUSE_W + 5, HOUSE_H + 5, INK);
-    rect(0, 0, HOUSE_W, HOUSE_H, FLOOR);
-    for (let y = 0; y < HOUSE_H; y += 100) for (let x = (y / 100) % 2 ? 100 : 0; x < HOUSE_W; x += 200) rect(x, y, Math.min(HOUSE_W, x + 100), y + 100, FLOOR_2);
-    // the moon, through three windows
-    for (const x of [140, 720, 1300]) {
-      q[0] = x;
-      q[1] = 180;
-      q[2] = x + 150;
-      q[3] = 180;
-      q[4] = x + 300;
-      q[5] = 620;
-      q[6] = x + 150;
-      q[7] = 620;
-      st.flat(q, '#dfe6ff', 0.13);
-    }
+    const { batch } = st;
+    batch.texture(room());
+    batch.blend(false);
+    batch.quad4(-RIM, -RIM, HOUSE_W + RIM, -RIM, HOUSE_W + RIM, HOUSE_H + RIM, -RIM, HOUSE_H + RIM, 0, 0, 1, 1, 1, 1, 1, 1);
+    batch.blend(true);
+    batch.texture(st.atlas.texture());
   }
 
   function boards(): void {
-    sc.house.boards.forEach((b, i) => {
-      rect(b.x - 4, b.y - 4, b.x + b.w + 4, b.y + b.h + 4, INK, 0.75);
-      const n = 4;
-      const h = b.h / n;
-      for (let j = 0; j < n; j++) rect(b.x, b.y + j * h + 1.5, b.x + b.w, b.y + (j + 1) * h - 1.5, j % 2 ? BOARD : BOARD_2);
-      if (!sc.bare[i]) return;
-      for (const [x, y, l] of [[0.16, 0.12, 0.3], [0.55, 0.4, 0.34], [0.2, 0.64, 0.26], [0.6, 0.88, 0.24]]) st.line(null, b.x + x * b.w, b.y + y * b.h, b.x + (x + l) * b.w, b.y + (y + 0.02) * b.h, 3, INK, 0.7);
-    });
+    sc.house.boards.forEach((b, i) => st.put(S.board(sc.bare[i]), b.x + b.w / 2, b.y + b.h / 2, b.w / 120));
   }
 
-  function solid(s: Solid): void {
-    const [top, face] = WOOD[s.style];
-    const x1 = s.x + s.w;
-    const y1 = s.y + s.h;
-    const lip = s.style === 'wall' ? 10 : 24;
-    rect(s.x + 8, s.y + 12, x1 + 12, y1 + 14, INK, 0.22);
-    rect(s.x - 4, s.y - 4, x1 + 4, y1 + 4, INK);
-    rect(s.x, s.y, x1, y1, face);
-    rect(s.x, s.y, x1, y1 - lip, top);
-    rect(s.x, y1 - lip - 3, x1, y1 - lip, INK, 0.7);
-    const cx = (s.x + x1) / 2;
-    const cy = (s.y + y1 - lip) / 2;
-    switch (s.style) {
-      case 'counter':
-        for (let x = s.x + 60; x < x1 - 20; x += 110) st.disc(x, y1 - lip / 2, 4, SUN, 0.9);
-        // the sink
-        rect(x1 - 150, s.y + 18, x1 - 50, y1 - lip - 18, INK, 0.8);
-        rect(x1 - 146, s.y + 22, x1 - 54, y1 - lip - 22, '#9db4cc');
-        st.disc(x1 - 100, cy, 5, INK, 0.6);
-        break;
-      case 'stove':
-        for (const [x, y] of [[0.28, 0.3], [0.72, 0.3], [0.28, 0.74], [0.72, 0.74]]) {
-          st.ring(s.x + s.w * x, s.y + (s.h - lip) * y, 15, 5, INK, 1);
-          st.disc(s.x + s.w * x, s.y + (s.h - lip) * y, 6, '#7a80a0', 1);
-        }
-        break;
-      case 'fridge':
-        rect(s.x, y1 - lip, x1, y1, sc.fridgeOpen ? '#ffe9a8' : face);
-        if (sc.fridgeOpen) {
-          // its light spills out over the floor
-          q[0] = s.x + 10;
-          q[1] = q[3] = y1 + 4;
-          q[2] = x1 - 10;
-          q[4] = x1 + 20;
-          q[5] = q[7] = y1 + 150;
-          q[6] = s.x - 60;
-          st.flat(q, '#fff0b8', 0.3);
-          rect(s.x - 14, y1 - 6, s.x + 6, y1 + 96, INK);
-          rect(s.x - 10, y1 - 2, s.x + 2, y1 + 92, top);
-        } else rect(s.x + 14, y1 - lip + 7, s.x + 80, y1 - lip + 14, INK, 0.7);
-        break;
-      case 'table':
-        st.circle(cx - s.w * 0.24, cy, 27, INK, 1);
-        st.circle(cx - s.w * 0.24, cy, 23.5, PAPER, 1);
-        st.ring(cx - s.w * 0.24, cy, 15, 2.5, '#9db4cc', 1);
-        st.circle(cx + s.w * 0.24, cy - 6, 19, INK, 1);
-        st.circle(cx + s.w * 0.24, cy - 6, 15.5, '#ff9478', 1);
-        break;
-      case 'sofa':
-        for (let i = 0; i < 2; i++) {
-          rect(s.x + 16 + (i * (s.w - 24)) / 2, s.y + 14, s.x + 8 + ((i + 1) * (s.w - 24)) / 2, y1 - lip - 12, INK, 0.8);
-          rect(s.x + 19 + (i * (s.w - 24)) / 2, s.y + 17, s.x + 5 + ((i + 1) * (s.w - 24)) / 2, y1 - lip - 15, '#6db3ae');
-        }
-        break;
-      case 'shelf':
-      case 'dresser':
-        for (let x = s.x + 22, i = 0; x < x1 - 30; x += 34, i++) {
-          if (Math.abs(x - sc.house.at.x) < 95) continue;
-          st.disc(x, cy, 15, INK, 1);
-          st.disc(x, cy, 11.5, ['#ff9478', '#8fd05f', '#ffd23f', '#7bdff2'][i % 4], 1);
-        }
-        break;
-      case 'mantel':
-        for (let x = s.x + 40, i = 0; x < x1 - 30; x += 130, i++) {
-          if (Math.abs(x - sc.house.at.x) < 95) continue;
-          st.disc(x, cy, 10, INK, 1);
-          st.disc(x, cy, 7, PAPER, 1);
-          st.circle(x, cy, 26 + Math.sin(sc.now / 140 + i) * 3, SUN, 0.16);
-          st.disc(x, cy, 3, HOT, 1);
-        }
-        break;
-      case 'plant':
-        st.put(S.plant(), cx, cy + 6, Math.min(s.w, s.h) / 92);
-        break;
+  /** The fridge, open: what is in it, and its door. */
+  function fridge(): void {
+    if (!sc.fridgeOpen) return;
+    for (const s of sc.house.solids) {
+      if (s.style !== 'fridge') continue;
+      const y1 = s.y + s.h;
+      rect(s.x, y1 - 24, s.x + s.w, y1, '#fff6d0');
+      for (const [x, c] of [[0.14, '#7bbf5a'], [0.26, '#fff'], [0.36, '#e8574a'], [0.66, '#f0c45a'], [0.8, '#5f8fb8'], [0.9, '#fff']] as const) rect(s.x + s.w * x - 8, y1 - 19, s.x + s.w * x + 8, y1 - 3, c);
+      rect(s.x - 14, y1 - 6, s.x + 8, y1 + 100, INK);
+      rect(s.x - 10, y1 - 2, s.x + 4, y1 + 96, '#eef3f6');
+      rect(s.x + 1, y1 + 4, s.x + 4, y1 + 90, '#c9d5de');
     }
   }
 
@@ -290,7 +234,7 @@ export function createGlRenderer(): Renderer | null {
   return {
     canvas,
     alive: () => st.alive(),
-    info: () => `gl max${st.longest} ${calls} draws`,
+    info: () => `gl max${st.longest} ${calls} draws, room ${Math.round(roomMs)} ms`,
     stale() {
       st.stale();
     },
@@ -299,6 +243,7 @@ export function createGlRenderer(): Renderer | null {
       sc = scene;
       const { now, view, dpr, house } = sc;
       const { cw, ch, scale } = view;
+      const world = clipTransform(scale * dpr, dpr * (cw / 2 - view.x * scale), dpr * (ch / 2 - view.y * scale), gl.drawingBufferWidth, gl.drawingBufferHeight);
       const w = gl.drawingBufferWidth;
       const h = gl.drawingBufferHeight;
       const px = scale * dpr;
@@ -306,16 +251,15 @@ export function createGlRenderer(): Renderer | null {
       // baked for the nearest this night's camera comes, so coming and going bakes nothing again
       st.frame(Math.min(3, Math.ceil(view.sharp * dpr * 4) / 4), px);
 
+      // (the lightmap goes first: a phone's GPU, or a TV's, would have to put the screen's picture away for it)
+      lights.paint(sc);
       gl.viewport(0, 0, w, h);
       gl.clearColor(beyond[0], beyond[1], beyond[2], 1);
       gl.clear(gl.COLOR_BUFFER_BIT);
-      batch.begin(clipTransform(px, dpr * (cw / 2 - view.x * scale), dpr * (ch / 2 - view.y * scale), w, h));
-      batch.texture(st.atlas.texture());
+      batch.begin(world);
 
       floor();
       boards();
-      // the mouse hole
-      st.oval(house.hole.x, house.hole.y, 34, 24, INK, 0.55);
       st.put(S.bed(), house.bed.x, house.bed.y);
       for (const s of sc.slots) {
         const { r } = ITEMS[s.kind];
@@ -345,7 +289,7 @@ export function createGlRenderer(): Renderer | null {
         st.putTurned(S.item(o.kind), o.x + n * 2, o.y - n * 9, 1, n * 0.25);
       }
       house.cheese.forEach(([x, y], i) => sc.cheese[i] && st.put(S.cheese(), x, y + Math.sin(now / 420 + i) * 2));
-      for (const s of house.solids) solid(s);
+      fridge();
       house.doors.forEach((d, i) => {
         const open = sc.doors[i];
         // it swings back against the wall
@@ -367,17 +311,6 @@ export function createGlRenderer(): Renderer | null {
       const upHigh = sc.prize.up > 0;
       if (upHigh) snack();
       for (const o of sc.items) if (!o.placed && o.held === 'no') thing(o);
-      const { trail } = sc;
-      if (trail) {
-        let t = 40 + ((now / 12) % 26);
-        for (let i = 1; i < trail.length; i++) {
-          const p = trail[i - 1];
-          const q1 = trail[i];
-          const d = Math.hypot(q1.x - p.x, q1.y - p.y);
-          for (; t < d; t += 26) st.disc(p.x + ((q1.x - p.x) * t) / d, p.y + ((q1.y - p.y) * t) / d, 4, GO, 0.85);
-          t -= d;
-        }
-      }
       for (const o of sc.mice) if (!o.self) runner(o);
       for (const o of sc.items) if (o.held !== 'no') thing(o);
       if (sc.vac) {
@@ -390,10 +323,27 @@ export function createGlRenderer(): Renderer | null {
       pet(DOG);
       for (const o of sc.mice) if (o.self) runner(o);
 
-      if (sc.warn || sc.light > 0) {
-        // from the stairs, at the right: a crack, and then all of it
-        const k = sc.warn ? 0.1 + Math.abs(Math.sin(now / 90)) * 0.08 : 0.34 * sc.light;
-        rect(-20, -20, HOUSE_W + 20, HOUSE_H + 20, LAMP, k);
+      lights.lay(sc);
+      batch.begin(world);
+      batch.texture(st.atlas.texture());
+      lights.shafts(sc);
+      // flames are brighter than anything they light
+      candlesOf(house).forEach(([x, y], i) => {
+        const f = flicker(now, i);
+        lights.glow(x, y, 74 * f, [1, 0.55, 0.18], 0.42);
+        st.oval(x + Math.sin(now / 130 + i) * 0.8, y - 2, 4.6, 7.5 * f, '#ff9b3d', 1);
+        st.oval(x + Math.sin(now / 130 + i) * 0.8, y - 1, 2.5, 4.6 * f, '#fff3b0', 1);
+      });
+      const { trail } = sc;
+      if (trail) {
+        let t = 40 + ((now / 12) % 26);
+        for (let i = 1; i < trail.length; i++) {
+          const p = trail[i - 1];
+          const q1 = trail[i];
+          const d = Math.hypot(q1.x - p.x, q1.y - p.y);
+          for (; t < d; t += 26) st.disc(p.x + ((q1.x - p.x) * t) / d, p.y + ((q1.y - p.y) * t) / d, 4, GO, 0.85);
+          t -= d;
+        }
       }
       for (const p of sc.puffs) {
         const t = (now - p.at) / PUFF_MS;

@@ -13,14 +13,11 @@ export const PAPER = '#fff6e8';
 export const SUN = '#ffd23f';
 export const HOT = '#ff5d4d';
 export const GO = '#7be07b';
-/** The house by moonlight. */
-export const DARK = '#14172f';
+/** The night outside. */
+export const DARK = '#0a0c1a';
+/** Behind the mice on the join page: a floor by moonlight. */
 export const FLOOR = '#8e96c9';
 export const FLOOR_2 = '#858dc0';
-export const BOARD = '#c08f68';
-export const BOARD_2 = '#a87852';
-export const WALL = '#4c4f86';
-export const LAMP = '#ffd98a';
 
 const TAU = Math.PI * 2;
 
@@ -306,6 +303,44 @@ export function prize(g: Ctx, kind: Prize): void {
 }
 
 // ---------------------------------------------------------------- the rest of the house
+
+export const BOARD_BOX = { x0: -64, y0: -64, x1: 64, y1: 64 };
+/** A patch of old floorboards, 120 across: loose, and cracked, until a rug is over it (`bare`). */
+export function board(g: Ctx, bare: boolean): void {
+  box(g, -61, -61, 122, 122, 3);
+  g.fillStyle = INK;
+  g.fill();
+  const tones = ['#b98a5c', '#a5774a', '#c0935f', '#ab7d50'];
+  for (let i = 0; i < 4; i++) {
+    const y = -60 + i * 30;
+    // each lies a little crooked
+    g.save();
+    g.translate(0, y + 15);
+    g.rotate(bare ? [0.012, -0.016, 0.02, -0.01][i] : 0);
+    g.fillStyle = tones[i];
+    g.fillRect(-59, -13.4, 118, 26.8);
+    g.fillStyle = 'rgba(255,255,255,.22)';
+    g.fillRect(-59, -13.4, 118, 2);
+    for (let k = 0; k < 5; k++) {
+      g.globalAlpha = 0.3;
+      stroke(g, '#5c3a1c', 1.3, -54 + ((k * 37 + i * 23) % 40), -9 + k * 4.6, 4 + ((k * 29 + i * 11) % 50), -8 + k * 4.4);
+    }
+    g.globalAlpha = 1;
+    for (const x of [-52, 52]) for (const v of [-7, 7]) {
+      oval(g, x, v, 2.1, 2.1);
+      g.fillStyle = INK;
+      g.fill();
+    }
+    g.restore();
+  }
+  if (!bare) return;
+  g.globalAlpha = 0.85;
+  stroke(g, INK, 2.6, -40, -46, -20, -42, -6, -48, 12, -43);
+  stroke(g, INK, 2.6, 4, -12, 20, -17, 32, -11, 48, -15);
+  stroke(g, INK, 2.6, -38, 14, -22, 19, -8, 13);
+  stroke(g, INK, 2.6, 12, 44, 26, 48, 44, 43);
+  g.globalAlpha = 1;
+}
 
 export const BED_BOX = { x0: -118, y0: -92, x1: 118, y1: 92 };
 /** The dog bed: where everything they want is going. */

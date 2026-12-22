@@ -55,9 +55,12 @@ export type Scene = {
   /** The clock: is it striking, and how far to the next strike (0 to 1). */
   chime: { on: boolean; k: number } | null;
   fridgeOpen: boolean;
-  /** The landing light: 0 dark to 1 on, and whether the stairs are creaking. */
-  light: number;
-  warn: boolean;
+  /** The landing light: how far its door is open (0 a crack, 1 wide), and how bright it is (0 off). */
+  landing: { open: number; k: number };
+  /** The whole house is on the screen, for a room to watch. */
+  wide: boolean;
+  /** This screen is struggling: decoration is what to cut. */
+  trim: boolean;
   /** From what we hold to where it goes, round the furniture. */
   trail: { x: number; y: number }[] | null;
   puffs: Puff[];

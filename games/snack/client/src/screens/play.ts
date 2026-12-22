@@ -15,7 +15,7 @@ import { createFpsLine } from '@tggame/base/client/fps';
 import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
 import { guardDrawing, noGlScreen } from '@tggame/base/client/gl/guard';
 import { createTrace } from '@tggame/base/client/trace';
-import { CAGE_MS, CAT, DOG, HEARTBEAT_MS, HEAVE_MS, HEAVE_R, HOUSE_H, HOUSE_W, ITEMS, MOUSE_R, PET_NAMES, TICK_MS, TIPTOE_STICK, type Kind } from '../../../shared/src/constants';
+import { CAGE_MS, CAT, DOG, HEARTBEAT_MS, HEAVE_MS, HEAVE_R, HOUSE_H, HOUSE_W, ITEMS, MOUSE_R, PET_NAMES, TICK_MS, TIPTOE_STICK, WARN_MS, type Kind } from '../../../shared/src/constants';
 import { heaveNeed, houseOf, padNeed, type House } from '../../../shared/src/houses';
 import { heading } from '../../../shared/src/nav';
 import { DID_BONK, DID_DROP, DID_GRAB, chimeAt, goodMoment, lightAt, needOf, toHand, vacAt, type Cmd, type Item } from '../../../shared/src/sim';
@@ -77,7 +77,8 @@ export function playScreen(): Screen {
   const flags = new Set<string>();
   const puffs: Puff[] = [];
   const floats: Float[] = [];
-  let lightK = 0;
+  /** The landing light, as drawn. */
+  const landing = { open: 0, k: 0 };
   let lightWas: 'off' | 'warn' | 'on' = 'off';
   let chimeWas = false;
   let dongAt = 0;
@@ -335,7 +336,12 @@ export function playScreen(): Screen {
       }
     }
     const lamp = lightAt(v.stir);
-    lightK += ((lamp === 'on' ? 1 : 0) - lightK) * Math.min(1, dt / (lamp === 'on' ? 50 : 160));
+    // a crack that widens while the stairs creak, all of it in a quarter of a second (well inside `LIGHT_GRACE_MS`), and then the dark again
+    if (lamp === 'warn') landing.open = 0.055 * (v.stir / WARN_MS);
+    else if (lamp === 'on') landing.open = Math.max(landing.open, 0.055 + 0.945 * (1 - (1 - Math.min(1, (v.stir - WARN_MS) / 240)) ** 2));
+    // (whoever is coming down passes in front of it, a step at a time)
+    const step = lamp === 'warn' ? 0.72 + 0.28 * Math.abs(Math.sin((v.stir / WARN_MS) * Math.PI * 3)) : lamp === 'on' ? 1 : 0;
+    landing.k += (step - landing.k) * Math.min(1, dt / (lamp === 'off' ? 170 : 60));
     const strikes = house.clock ? chimeAt(house, playMs()) : null;
     const cw = el.clientWidth;
     const ch = el.clientHeight;
@@ -347,7 +353,7 @@ export function playScreen(): Screen {
       vac: vacAt(house, own ? own.tick : v.tick),
       chime: strikes ? { on: strikes.on, k: strikes.on ? 1 : 1 - Math.min(1, strikes.ms / 13500) } : null,
       fridgeOpen: !!house.fridge && flags.has(house.fridge),
-      light: lightK, warn: lamp === 'warn', trail, puffs, floats, pointers,
+      landing, wide: !isSeated(), trim: dynRes.slow(), trail, puffs, floats, pointers,
     };
   }
 
