@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f6fc4"/><stop offset="1" stop-color="#9ed4ff"/></linearGradient>
+    <linearGradient id="snow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cfe2f6"/></linearGradient>
+    <radialGradient id="ball" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#eef5fd"/><stop offset="1" stop-color="#b9d0ea"/></radialGradient>
+    <g id="pine" stroke="#1f2440" stroke-width="5" stroke-linejoin="round">
+      <path d="M-8 0h16v22h-16z" fill="#7a4d2a"/>
+      <path d="M0-120L-26-74h12L-38-38h14L-50 2H50L24-38h14L14-74h12z" fill="#2c7d6b"/>
+      <path d="M0-120L-26-74Q-12-84 0-76Q12-84 26-74z" fill="#f7fbff"/>
+    </g>
+    <!-- a slat of the fence, with snow on its point -->
+    <g id="slat" stroke="#1f2440" stroke-width="5" stroke-linejoin="round">
+      <path d="M-15 96V-52L0-72 15-52V96z" fill="#b87a47"/>
+      <path d="M-19-46Q-18-60 0-77Q18-60 19-46Q9-38 0-45Q-9-38-19-46z" fill="#f7fbff"/>
+    </g>
+  </defs>
+  <rect width="800" height="500" fill="url(#sky)"/>
+  <!-- hills and pines -->
+  <path d="M0 292Q130 212 290 276T560 262T800 270V500H0z" fill="#c4dff8"/>
+  <use href="#pine" transform="translate(66 268) scale(.8)"/>
+  <use href="#pine" transform="translate(292 272) scale(.62)"/>
+  <use href="#pine" transform="translate(690 262) scale(.5)"/>
+  <use href="#pine" transform="translate(742 266) scale(.9)"/>
+  <path d="M-10 333Q200 302 400 322T810 316V510H-10z" fill="url(#snow)" stroke="#1f2440" stroke-width="6"/>
+  <g fill="none" stroke="#a9c6e6" stroke-width="6" stroke-linecap="round"><path d="M40 440q22-12 44 0M300 462q20-11 40 0M482 470q18-10 36 0M724 392q16-9 32 0M282 366q12-7 24 0"/></g>
+
+  <!-- the fence down the middle -->
+  <g transform="translate(400 336)">
+    <ellipse cx="6" cy="98" rx="76" ry="13" fill="#1f2440" opacity=".18"/>
+    <path d="M-72-14H72V8H-72zM-72 44H72V66H-72z" fill="#9a6337" stroke="#1f2440" stroke-width="5" stroke-linejoin="round"/>
+    <use href="#slat" x="-46"/><use href="#slat"/><use href="#slat" x="46"/>
+  </g>
+
+  <!-- where it is going to land -->
+  <ellipse cx="612" cy="430" rx="112" ry="33" fill="#1f2440" fill-opacity=".16"/>
+  <ellipse cx="612" cy="430" rx="112" ry="33" fill="none" stroke="#ff3b3b" stroke-width="7" stroke-dasharray="24 16" stroke-linecap="round"/>
+
+  <!-- Frost: just let go of it -->
+  <g transform="translate(196 330) rotate(7)">
+    <ellipse cx="6" cy="108" rx="70" ry="13" fill="#1f2440" opacity=".2" transform="rotate(-7)"/>
+    <g stroke="#1f2440" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M-42 82h34v18q0 8-8 8h-30q-8 0-8-8 0-10 12-12zM6 82h34v6q14 2 14 13 0 7-8 7H14q-8 0-8-8z" fill="#1f2440"/>
+      <!-- the arm behind -->
+      <path d="M-44 14Q-84 24-92 54" fill="none" stroke-width="38"/><path d="M-44 14Q-84 24-92 54" fill="none" stroke="#3d8bff" stroke-width="26"/>
+      <circle cx="-94" cy="62" r="18" fill="#1d4fa8"/>
+      <path d="M-46-12Q0-34 46-12Q62 34 56 84Q0 102-56 84Q-62 34-46-12z" fill="#3d8bff"/>
+      <path d="M-57 66Q0 84 57 66L56 84Q0 102-56 84z" fill="#f7fbff"/>
+      <path d="M0 0V74" fill="none" stroke="#1d4fa8" stroke-width="5"/>
+      <!-- the throwing arm -->
+      <path d="M40 8Q80-6 98-44" fill="none" stroke-width="40"/><path d="M40 8Q80-6 98-44" fill="none" stroke="#3d8bff" stroke-width="28"/>
+      <circle cx="102" cy="-54" r="20" fill="#1d4fa8"/>
+      <circle cx="4" cy="-58" r="50" fill="#ffd9b8"/>
+      <path d="M-46-16Q4 14 52-16L54 2Q4 30-46 2z" fill="#ff5d73"/>
+      <path d="M-49-68Q-50-122 4-124Q56-122 57-68Q4-90-49-68z" fill="#ffd23f"/>
+      <path d="M-52-62Q4-88 60-62L58-80Q4-104-51-80z" fill="#f7fbff"/>
+      <circle cx="2" cy="-128" r="15" fill="#f7fbff"/>
+    </g>
+    <circle cx="4" cy="-50" r="6.5" fill="#1f2440"/><circle cx="36" cy="-50" r="6.5" fill="#1f2440"/>
+    <path d="M6-32Q22-14 38-32z" fill="#1f2440" stroke="#1f2440" stroke-width="4" stroke-linejoin="round"/>
+    <circle cx="-14" cy="-36" r="8" fill="#ff8f8f" opacity=".7"/>
+  </g>
+
+  <!-- Ember: has just seen the shadow -->
+  <g transform="translate(618 338) rotate(9)">
+    <g stroke="#1f2440" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M-44 76l32 4-4 18q-2 8-10 7l-26-4q-9-2-7-10 3-9 13-9zM8 80l33-4 2 8q14 0 16 10 1 8-7 9l-31 4q-9 0-10-8z" fill="#1f2440"/>
+      <path d="M-42 6Q-82-2-90-42" fill="none" stroke-width="38"/><path d="M-42 6Q-82-2-90-42" fill="none" stroke="#ff6a3d" stroke-width="26"/>
+      <circle cx="-92" cy="-52" r="19" fill="#b33a17"/>
+      <path d="M42 6Q84 4 100-28" fill="none" stroke-width="38"/><path d="M42 6Q84 4 100-28" fill="none" stroke="#ff6a3d" stroke-width="26"/>
+      <circle cx="104" cy="-38" r="19" fill="#b33a17"/>
+      <path d="M-46-12Q0-34 46-12Q62 34 56 80Q0 98-56 80Q-62 34-46-12z" fill="#ff6a3d"/>
+      <path d="M-57 62Q0 80 57 62L56 80Q0 98-56 80z" fill="#f7fbff"/>
+      <path d="M0 0V70" fill="none" stroke="#b33a17" stroke-width="5"/>
+      <circle cx="0" cy="-58" r="50" fill="#ffd9b8"/>
+      <path d="M-50-16Q-2 14 48-16L50 2Q-2 30-50 2z" fill="#3ddc97"/>
+      <path d="M-53-70Q-54-122 0-124Q52-122 53-70Q0-92-53-70z" fill="#7bdff2"/>
+      <path d="M-56-64Q0-90 56-64L54-82Q0-106-55-82z" fill="#f7fbff"/>
+      <circle cx="2" cy="-128" r="15" fill="#f7fbff"/>
+    </g>
+    <g stroke="#1f2440" stroke-width="4"><circle cx="-24" cy="-50" r="13" fill="#fff"/><circle cx="10" cy="-50" r="13" fill="#fff"/></g>
+    <circle cx="-28" cy="-55" r="6" fill="#1f2440"/><circle cx="6" cy="-55" r="6" fill="#1f2440"/>
+    <ellipse cx="-8" cy="-24" rx="9" ry="11" fill="#1f2440"/>
+  </g>
+
+  <!-- the snowball, on its way down -->
+  <path d="M322 208Q352 158 406 142" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-dasharray="2 24"/>
+  <path d="M462 118l-34-9M456 148l-44 2M466 176l-32 12" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="512" cy="152" r="38" fill="url(#ball)" stroke="#1f2440" stroke-width="6"/>
+  <path d="M508 178q24 2 30-22" fill="none" stroke="#a9c6e6" stroke-width="5" stroke-linecap="round"/>
+
+  <!-- snow in the air -->
+  <g fill="#fff"><circle cx="60" cy="96" r="6"/><circle cx="142" cy="150" r="5"/><circle cx="236" cy="136" r="4"/><circle cx="318" cy="156" r="4"/><circle cx="420" cy="214" r="5"/><circle cx="596" cy="140" r="4"/><circle cx="668" cy="96" r="6"/><circle cx="752" cy="142" r="5"/><circle cx="728" cy="44" r="4"/><circle cx="34" cy="212" r="4"/><circle cx="462" cy="236" r="4"/><circle cx="690" cy="160" r="4"/><circle cx="200" cy="60" r="4"/></g>
+
+  <g transform="rotate(-3 400 62)">
+    <rect x="236" y="24" width="328" height="76" rx="20" fill="#0c143c" fill-opacity=".35" transform="translate(6 7)"/>
+    <rect x="236" y="24" width="328" height="76" rx="20" fill="#ffd23f" stroke="#1f2440" stroke-width="6"/>
+    <text x="400" y="81" font-family="'Chewy','Comic Sans MS',cursive" font-size="54" text-anchor="middle" fill="#1f2440">Snow Dodge</text>
+  </g>
+</svg>
