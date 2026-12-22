@@ -243,12 +243,12 @@ export function petPaw(g: Ctx, kind: Kind): void {
   }
 }
 
-/** The head from above: the portrait, laid down with its nose toward +x. */
-export function petHead(g: Ctx, kind: Kind): void {
+/** The head from above: the portrait, laid down with its nose toward +x. (`happy`: eyes shut.) */
+export function petHead(g: Ctx, kind: Kind, mood: 'calm' | 'itchy' | 'happy' = 'calm'): void {
   g.save();
   g.rotate(-Math.PI / 2);
   g.scale(HEAD_SIZE[kind], HEAD_SIZE[kind]);
-  face(g, kind, 'calm', false);
+  face(g, kind, mood, false);
   g.restore();
 }
 
