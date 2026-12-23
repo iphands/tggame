@@ -5,6 +5,7 @@ import { h, reducedMotion } from '@tggame/base/client/dom';
 import { createFpsLine } from '@tggame/base/client/fps';
 import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
 import { guardDrawing, noGlScreen } from '@tggame/base/client/gl/guard';
+import { createMotes, decorated } from '@tggame/base/client/gl/motes';
 import { createTrace } from '@tggame/base/client/trace';
 import { BUST_COST, ERASE_FADE_MS, FLAG_BOOST, FLAG_BUST, FLAG_SLIP } from '../../../shared/src/constants';
 import { DX, DY } from '../../../shared/src/sim';
@@ -62,6 +63,8 @@ export function playScreen(): Screen {
   const sx = (wx: number, wy: number): number => floorX({ view, h: live.h }, wx, wy);
   const sy = (wx: number, wy: number): number => floorY({ view }, wx, wy);
   const sparks: Spark[] = [];
+  const motes = createMotes(140);
+  let lively = true;
   const calmMotion = reducedMotion();
   let raf = 0;
   let last = performance.now();
@@ -192,6 +195,14 @@ export function playScreen(): Screen {
     const isMe = b.id === me;
     burst(b.x + 0.5 + DX[b.dir] * 0.5, b.y + 0.5 + DY[b.dir] * 0.5, colorOf(b.id), isMe ? 46 : 28, isMe ? 16 : 11);
     sfx.crash(isMe);
+    if (lively) {
+      const x = b.x + 0.5 + DX[b.dir] * 0.5;
+      const y = b.y + 0.5 + DY[b.dir] * 0.5;
+      motes.add(x, y, { kind: 'glow', color: '#fff', life: 260, r0: 4, r1: 9, alpha: 0.9 });
+      motes.add(x, y, { kind: 'glow', color: colorOf(b.id), life: 700, r0: 6, r1: 12, alpha: 0.9 });
+      motes.add(x, y, { kind: 'ring', color: colorOf(b.id), life: 520, r0: 1.2, r1: isMe ? 13 : 9, alpha: 0.9 });
+      motes.burst(x, y, 12, 9, { kind: 'glow', color: colorOf(b.id), keep: 0.12, life: 800, r0: 1.1, r1: 0.4 });
+    }
     if (!calmMotion) {
       shakeUntil = performance.now() + (isMe ? 420 : 180);
       shakeBy = isMe ? 9 : 3;
@@ -273,6 +284,8 @@ export function playScreen(): Screen {
    */
   function scene(now: number, dt: number, dpr: number): Scene {
     const { cw, ch, k } = view;
+    lively = decorated(dynRes.slow());
+    motes.step(dt * 1000);
     let jx = 0;
     let jy = 0;
     if (now < shakeUntil) {
@@ -291,6 +304,10 @@ export function playScreen(): Screen {
     }
     const bikes = riding.map((b): SceneBike => {
       const color = colorOf(b.id);
+      // embers off a boost
+      if (lively && b.flags & FLAG_BOOST && Math.random() < dt * 45) {
+        motes.add(b.x - DX[b.dir] * 1.2, b.y - DY[b.dir] * 1.2, { kind: 'glow', color, vx: -DX[b.dir] * 3 + (Math.random() - 0.5) * 5, vy: -DY[b.dir] * 3 + (Math.random() - 0.5) * 5, keep: 0.2, life: 420, r0: 0.9, r1: 0.2 });
+      }
       return {
         x: b.x,
         y: b.y,
@@ -353,6 +370,8 @@ export function playScreen(): Screen {
       bikes,
       skid: me0?.held && store.state?.phase === 'play' ? { x: me0.x, y: me0.y, left: me0.skid } : null,
       sparks,
+      motes,
+      lively,
       flash: now < flashUntil ? 0.5 * ((flashUntil - now) / 260) : 0,
       map,
     };

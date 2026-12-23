@@ -12,6 +12,16 @@ const DANGER = '#ff3d6e';
 function drawGround(c: CanvasRenderingContext2D, w: number, h: number, blocks: readonly Rect[], k: number, x0: number, y0: number, x1: number, y1: number): void {
   c.fillStyle = FLOOR;
   c.fillRect(0, 0, w, h);
+  // lit a little from the middle, so that it is a floor and not a hole
+  c.save();
+  c.scale(w, h);
+  const lit = c.createRadialGradient(0.5, 0.5, 0.05, 0.5, 0.5, 0.75);
+  lit.addColorStop(0, 'rgba(78, 52, 190, 0.3)');
+  lit.addColorStop(0.6, 'rgba(48, 28, 128, 0.14)');
+  lit.addColorStop(1, 'rgba(7, 4, 26, 0.4)');
+  c.fillStyle = lit;
+  c.fillRect(0, 0, 1, 1);
+  c.restore();
   // fewer grid lines when the cells are small
   const step = k >= 14 ? 1 : k >= 7 ? 2 : 4;
   const px = 1 / k;
@@ -31,13 +41,71 @@ function drawGround(c: CanvasRenderingContext2D, w: number, h: number, blocks: r
     c.strokeStyle = bold ? GRID_BOLD : GRID;
     c.stroke();
   }
-  for (const [bx, by, bw, bh] of blocks) {
-    c.fillStyle = '#1d1446';
-    c.fillRect(bx, by, bw, bh);
-    c.lineWidth = Math.max(2 * px, 0.14);
-    c.strokeStyle = EDGE;
-    c.strokeRect(bx, by, bw, bh);
+  // a point of light where the bold lines cross
+  for (let x = 8; x < w; x += 8) {
+    for (let y = 8; y < h; y += 8) {
+      const dot = c.createRadialGradient(x, y, 0, x, y, 0.7);
+      dot.addColorStop(0, 'rgba(190, 178, 255, 0.75)');
+      dot.addColorStop(0.3, 'rgba(124, 108, 255, 0.28)');
+      dot.addColorStop(1, 'rgba(124, 108, 255, 0)');
+      c.fillStyle = dot;
+      c.fillRect(x - 0.7, y - 0.7, 1.4, 1.4);
+    }
   }
+  for (const b of blocks) drawBlock(c, b, px);
+}
+
+/**
+ * A block, standing up out of the floor: light spilt round its foot, four sloping sides and a top.
+ * The floor may lie turned, so it is lit from straight above, the same from every side. Nothing of
+ * it but its glow reaches past the squares it fills: what you see is what you hit.
+ */
+function drawBlock(c: CanvasRenderingContext2D, [x, y, w, h]: Rect, px: number): void {
+  for (let i = 5; i >= 1; i--) {
+    const o = i * 0.26;
+    c.fillStyle = 'rgba(124, 108, 255, 0.05)';
+    c.beginPath();
+    c.roundRect(x - o, y - o, w + o * 2, h + o * 2, o);
+    c.fill();
+  }
+  const s = Math.min(0.55, w * 0.28, h * 0.28);
+  const side = (color: string, ...p: number[]): void => {
+    c.beginPath();
+    c.moveTo(p[0], p[1]);
+    for (let i = 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]);
+    c.closePath();
+    c.fillStyle = color;
+    c.fill();
+  };
+  side('#33268a', x, y, x + w, y, x + w - s, y + s, x + s, y + s);
+  side('#2a1f72', x, y, x + s, y + s, x + s, y + h - s, x, y + h);
+  side('#21185c', x + w, y, x + w, y + h, x + w - s, y + h - s, x + w - s, y + s);
+  side('#191148', x, y + h, x + s, y + h - s, x + w - s, y + h - s, x + w, y + h);
+  const top = c.createLinearGradient(x, y, x + w, y + h);
+  top.addColorStop(0, '#2c2170');
+  top.addColorStop(1, '#1a1246');
+  c.fillStyle = top;
+  c.fillRect(x + s, y + s, w - s * 2, h - s * 2);
+  // slats across the top
+  c.save();
+  c.beginPath();
+  c.rect(x + s, y + s, w - s * 2, h - s * 2);
+  c.clip();
+  c.beginPath();
+  for (let o = -h; o < w; o += 0.9) {
+    c.moveTo(x + o, y + h);
+    c.lineTo(x + o + h, y);
+  }
+  c.lineWidth = Math.max(px, 0.09);
+  c.strokeStyle = 'rgba(124, 108, 255, 0.2)';
+  c.stroke();
+  c.restore();
+  c.lineWidth = Math.max(px, 0.07);
+  c.strokeStyle = 'rgba(174, 162, 255, 0.65)';
+  c.strokeRect(x + s, y + s, w - s * 2, h - s * 2);
+  c.lineWidth = Math.max(2 * px, 0.14);
+  c.strokeStyle = EDGE;
+  c.strokeRect(x, y, w, h);
 }
 
 /** The part of the floor the rim has swallowed, and the edge of what is left: its fill, its colour with `ring` cells swallowed, and how wide (cells, for `k` pixels to the cell). */
@@ -45,8 +113,8 @@ export const RIM_FILL = 'rgba(255, 61, 110, 0.2)';
 export const rimColor = (ring: number): string => (ring > 0 ? DANGER : EDGE);
 export const rimWidth = (k: number): number => Math.max(3 / k, 0.22);
 
-/** Room round the floor in its picture, in cells: a block on the very edge has a line round it. */
-export const GROUND_MARGIN = 1;
+/** Room round the floor in its picture, in cells: the light it spills into the dark. */
+export const GROUND_MARGIN = 7;
 
 /**
  * The ground as one picture with no holes in it, `k` pixels to the cell (which is also how fine
@@ -61,6 +129,21 @@ export function groundPicture(w: number, h: number, blocks: readonly Rect[], k: 
   c.fillStyle = VOID;
   c.fillRect(0, 0, pic.width, pic.height);
   c.setTransform(k * sharp, 0, 0, k * sharp, GROUND_MARGIN * k * sharp, GROUND_MARGIN * k * sharp);
+  // the floor hangs in the dark: its light runs out round it, and falls away in lines
+  const M = GROUND_MARGIN;
+  const n = 16;
+  for (let i = n; i >= 1; i--) {
+    const o = (i / n) ** 1.4 * M * 0.96;
+    c.beginPath();
+    c.roundRect(-o, -o, w + o * 2, h + o * 2, o);
+    c.fillStyle = 'rgba(98, 74, 255, 0.022)';
+    c.fill();
+  }
+  c.lineWidth = 1 / k;
+  for (const [i, a] of [[1, 0.3], [2.2, 0.17], [3.8, 0.09], [5.8, 0.045]] as const) {
+    c.strokeStyle = `rgba(124, 108, 255, ${a})`;
+    c.strokeRect(-i, -i, w + i * 2, h + i * 2);
+  }
   drawGround(c, w, h, blocks, k, 0, 0, w, h);
   return pic;
 }
@@ -93,6 +176,9 @@ export const BIKE = {
   /** The streaks either side of a bike that is slipping along a wall. */
   slip: { side: 0.62, from: -0.2, to: -0.9, w: 0.08, color: 'rgba(255,255,255,0.6)' },
 };
+/** The light under a bike, in its own units, and how strong; and the haze a line of light throws on the floor (cells wide). */
+export const POOL = { r: 3.4, alpha: 0.55 };
+export const HAZE = { w: 3.4, alpha: 0.2 };
 export const flameLength = (t: number): number => 1.1 + 0.5 * Math.sin(t / 28);
 export const bustAlpha = (t: number): number => 0.45 + 0.25 * Math.sin(t / 40);
 /** The buster's dashes creep round: how far, in cells. */
@@ -104,12 +190,43 @@ export const slipSlide = (t: number): number => ((t / 60) % 1) * 0.5;
 /** The body of a bike about the origin, facing right, in its own units: white, edged in its rider's colour. */
 export function bikeBody(c: CanvasRenderingContext2D, color: string): void {
   const b = BIKE.body;
-  c.beginPath();
-  c.moveTo(b[0], b[1]);
-  for (let i = 2; i < b.length; i += 2) c.lineTo(b[i], b[i + 1]);
-  c.closePath();
+  const outline = (): void => {
+    c.beginPath();
+    c.moveTo(b[0], b[1]);
+    for (let i = 2; i < b.length; i += 2) c.lineTo(b[i], b[i + 1]);
+    c.closePath();
+  };
+  outline();
   c.fillStyle = '#fff';
   c.fill();
+  c.save();
+  c.clip();
+  // the tail takes its rider's colour, and the flanks fall away from the light
+  const run = c.createLinearGradient(-0.8, 0, 0.7, 0);
+  run.addColorStop(0, color);
+  run.addColorStop(0.75, 'rgba(255,255,255,0)');
+  c.globalAlpha = 0.75;
+  c.fillStyle = run;
+  c.fillRect(-1, -1, 2, 2);
+  c.globalAlpha = 1;
+  const round = c.createLinearGradient(0, -0.44, 0, 0.44);
+  round.addColorStop(0, 'rgba(13,7,41,.5)');
+  round.addColorStop(0.35, 'rgba(13,7,41,0)');
+  round.addColorStop(0.65, 'rgba(13,7,41,0)');
+  round.addColorStop(1, 'rgba(13,7,41,.5)');
+  c.fillStyle = round;
+  c.fillRect(-1, -1, 2, 2);
+  c.restore();
+  // the canopy, and the light on it
+  c.beginPath();
+  c.ellipse(0.02, 0, 0.34, 0.17, 0, 0, Math.PI * 2);
+  c.fillStyle = '#140b38';
+  c.fill();
+  c.beginPath();
+  c.ellipse(0.12, -0.05, 0.15, 0.05, 0, 0, Math.PI * 2);
+  c.fillStyle = 'rgba(255,255,255,.7)';
+  c.fill();
+  outline();
   c.lineJoin = 'round';
   c.lineWidth = BIKE.line;
   c.strokeStyle = color;

@@ -18,6 +18,7 @@
 import { clipTransform } from '@tggame/base/client/gl/batch';
 import { colorOf } from '@tggame/base/client/gl/color';
 import { Mat2d } from '@tggame/base/client/gl/mat';
+import { drawMotes } from '@tggame/base/client/gl/motes';
 import { theStage } from '@tggame/base/client/gl/stage';
 import { textureFrom } from '@tggame/base/client/gl/texture';
 import { bakeText } from '@tggame/base/client/label';
@@ -25,6 +26,8 @@ import type { Rect } from '../../../shared/src/arenas';
 import {
   BIKE,
   GROUND_MARGIN,
+  HAZE,
+  POOL,
   RIM_FILL,
   VOID,
   aheadShown,
@@ -87,6 +90,8 @@ export function createGlRenderer(): Renderer | null {
   /** Where a spot on the floor (in cells) is on the screen, in CSS pixels. */
   const X = (wx: number, wy: number): number => sc.ox + floorX(sc, wx, wy) * sc.view.k;
   const Y = (wx: number, wy: number): number => sc.oy + floorY(sc, wx, wy) * sc.view.k;
+  /** The motes are in cells, like everything else on the floor. */
+  const place = { x: X, y: Y, k: 1 };
   /** How far the floor lies turned on the screen. */
   const turn = (): number => (sc.view.turned ? Math.PI / 2 : 0);
 
@@ -152,6 +157,8 @@ export function createGlRenderer(): Renderer | null {
   function line(l: SceneLine): void {
     const k = sc.view.k;
     trace(l);
+    // the haze it throws on the floor: light on light, so where two stretches meet it is only a little brighter
+    if (sc.lively) for (let i = 0; i + 3 < path.length; i += 2) st.beam(path[i], path[i + 1], path[i + 2], path[i + 3], HAZE.w * k, l.color, HAZE.alpha * l.alpha);
     for (const stroke of lineStrokes(k)) {
       ink = stroke.color ?? l.color;
       inkAlpha = l.alpha * stroke.alpha;
@@ -187,6 +194,8 @@ export function createGlRenderer(): Renderer | null {
     const rot = (b.dir * Math.PI) / 2 + turn();
     // (from here on, in the bike's own units)
     m.identity().translate(x, y).rotate(rot).scale(s * k, s * k);
+    const unit = s * k;
+    st.glow(x, y, POOL.r * unit, b.color, POOL.alpha);
     // the headlight: a wedge of white, fading out ahead
     const dot = st.white();
     if (dot) {
@@ -195,12 +204,16 @@ export function createGlRenderer(): Renderer | null {
       const u = dot[0];
       const v = dot[1];
       const batch = st.batch;
-      batch.corner(m.x(beam.x0, 0), m.y(beam.x0, 0), u, v, a, a, a, a);
+      batch.corner(m.x(beam.x0, 0), m.y(beam.x0, 0), u, v, a * 1.5, a * 1.5, a * 1.5, 0);
       batch.corner(m.x(beam.x1, -beam.half), m.y(beam.x1, -beam.half), u, v, 0, 0, 0, 0);
       batch.corner(m.x(beam.x1, beam.half), m.y(beam.x1, beam.half), u, v, 0, 0, 0, 0);
       batch.corner(m.x(beam.x1, beam.half), m.y(beam.x1, beam.half), u, v, 0, 0, 0, 0);
     }
     if (b.boost) {
+      const fx = m.x(-1.1, 0);
+      const fy = m.y(-1.1, 0);
+      st.glow(fx, fy, 1.9 * unit, b.color, 0.9);
+      st.poly(m, [-0.7, -0.42, -0.7 - flameLength(t) * 1.5, 0, -0.7, 0.42], b.color, 0.75);
       q[0] = -0.7;
       q[1] = -0.3;
       q[2] = -0.7 - flameLength(t);
@@ -216,7 +229,6 @@ export function createGlRenderer(): Renderer | null {
       st.line(m, slip.from - o, slip.side, slip.to - o, slip.side, slip.w, slip.color, 1);
     }
     st.putThrough(m, body(b.color), 0, 0, b.bust ? bustAlpha(t) : 1);
-    const unit = s * k;
     if (b.bust) {
       const { bust } = BIKE;
       const r = bust.r * unit;
@@ -266,6 +278,8 @@ export function createGlRenderer(): Renderer | null {
       }
       const e = rimWidth(k) / 2;
       const edge = rimColor(ring);
+      // the rim shines, inward and out
+      for (const [x0, y0, x1, y1] of [[ring, ring, sc.w - ring, ring], [sc.w - ring, ring, sc.w - ring, sc.h - ring], [sc.w - ring, sc.h - ring, ring, sc.h - ring], [ring, sc.h - ring, ring, ring]]) st.beam(X(x0, y0), Y(x0, y0), X(x1, y1), Y(x1, y1), 2.6 * k, edge, 0.5);
       box(ring - e, ring - e, sc.w - ring + e, ring + e, edge);
       box(ring - e, sc.h - ring - e, sc.w - ring + e, sc.h - ring + e, edge);
       box(ring - e, ring + e, ring + e, sc.h - ring - e, edge);
@@ -292,8 +306,12 @@ export function createGlRenderer(): Renderer | null {
       for (const s of sc.sparks) {
         const age = (now - s.at) / s.life;
         const half = sparkSize(k, age) / 2;
+        st.glow(X(s.x, s.y), Y(s.x, s.y), half * k * 6, s.color, 0.6 * (1 - age));
         box(s.x - half, s.y - half, s.x + half, s.y + half, s.color, 1 - age);
       }
+
+      place.k = k;
+      drawMotes(st, sc.motes, VOID, 0, place);
 
       // names over the bikes
       for (const b of sc.bikes) if (b.label) st.put(label(b.label, b.labelColor), X(b.x, b.y), Y(b.x, b.y) - labelUp(k), 1, b.labelAlpha);

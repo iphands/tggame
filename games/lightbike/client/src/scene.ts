@@ -5,6 +5,7 @@
  * in `art.ts`, never a shape, a colour or a motion in the renderer alone.
  */
 import type { Drawing } from '@tggame/base/client/gl/guard';
+import type { Motes } from '@tggame/base/client/gl/motes';
 import type { Hand } from '@tggame/base/client/label';
 import type { Rect } from '../../shared/src/arenas';
 
@@ -61,6 +62,10 @@ export type Scene = {
   /** What is left of our skid (0 to 1), round our bike, while it stands at something. */
   skid: { x: number; y: number; left: number } | null;
   sparks: Spark[];
+  /** Light flung off a boost or a crash, in cells. */
+  motes: Motes;
+  /** Decoration is wanted here: the lines throw a haze on the floor. */
+  lively: boolean;
   /** The white of our own crash over everything: how strong, 0 for none. */
   flash: number;
   /** The little map of the whole floor, when the screen only shows part of it; else null. */
