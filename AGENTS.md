@@ -22,10 +22,10 @@ change that touches input, movement, timing or messages is judged at that distan
 - The pretend line's delay happens inside the page, where the server's own ping cannot see it.
   To try a rule that rests on ping (spoons' scramble, drawlink's first guess) with `?lag=`, start
   the private server with `TRUST_CLIENT_PING=1`. Never set that where strangers play.
-- **The lag run** does that for you: `games/<game>/scripts/lagcheck.mjs` (lightbike, hilderbeast, sumo, slurp, snowdodge, fleas, snack) plays
+- **The lag run** does that for you: `games/<game>/scripts/lagcheck.mjs` (lightbike, hilderbeast, sumo, slurp, snowdodge, fleas, snack, up) plays
   the real page in a headless Chrome and fails on too many corrections. The shared part is
   `@tggame/base/lagcheck`; a new game needs only a small driver. Its Chrome has a GPU in
-  software, as all seven draw with WebGL and nothing else.
+  software, as all eight draw with WebGL and nothing else.
 - **Always start headless Chrome with `--password-store=basic`**, whatever it is for (a lag run, a
   screenshot, a probe). Without it Chrome can wait for the desktop's keyring: every http page load
   hangs for good, with no output and no error, while `about:blank` and the server are fine.
@@ -52,7 +52,7 @@ change that touches input, movement, timing or messages is judged at that distan
   is 75 ms on a steady line and grows with the unevenness it measures; when the buffer runs dry,
   motion carries on for up to 100 ms (`alpha` passes 1) instead of freezing. Whatever reads a
   bracket must lerp plainly, with no clamp to 1.
-- **Stamped commands and prediction** (arena, runner, hilderbeast, snowdodge, fleas, snack): the pattern for any game with a
+- **Stamped commands and prediction** (arena, runner, hilderbeast, snowdodge, fleas, snack, up): the pattern for any game with a
   body the player steers. The shared halves are `base/src/client/stamps.ts` (`StampLead`: the client
   stamps each command and steers its lead) and `base/src/server/stamped.ts` (`enqueue`, `due`,
   `told`: the server holds it for its tick). A game extends both and adds its replay

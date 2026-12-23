@@ -52,6 +52,7 @@ a game is the name here and in every other game too. A stand-in for somebody who
 | 8100 | `games/snowdodge`: Snow Dodge |
 | 8101 | `games/fleas`: Fleas! |
 | 8102 | `games/snack`: Midnight Snack |
+| 8103 | `games/up`: Purrpendicular (not finished, hidden) |
 
 A card links to `/play/<game>/` on the landing page's own port, and the landing page passes
 that address (pages and WebSockets alike) on to the game's server. So visitors only ever need
