@@ -2,7 +2,7 @@
 import Phaser from 'phaser';
 import { levelAt, platformPos, type LevelDef } from '../../../shared/src/levels';
 import type { PlatformState } from '../../../shared/src/types';
-import { THEMES, backdropCanvas, layerCanvas, platformCanvas, W, H } from '@tggame/base/platformer/art/themes';
+import { THEMES, backdropCanvas, cornerCanvas, layerCanvas, layerSpan, platformCanvas, W, H } from '@tggame/base/platformer/art/themes';
 import { store } from '../store';
 
 type Flake = { img: Phaser.GameObjects.Image; vx: number; vy: number; phase: number };
@@ -54,8 +54,9 @@ export class LevelView {
 
     for (const layer of theme.layers) {
       if (!scene.textures.exists(layer.key)) scene.textures.addCanvas(layer.key, layerCanvas(layer, this.level.theme));
+      const span = layerSpan(layer);
       const ts = scene.add
-        .tileSprite(0, 0, W, H, layer.key)
+        .tileSprite(0, span.y0, W, span.h, layer.key)
         .setOrigin(0)
         .setDepth(layer.depth)
         .setAlpha(layer.alpha)
@@ -63,6 +64,13 @@ export class LevelView {
       this.track(ts);
       this.layers.push({ sprite: ts, speed: layer.speed });
       if (layer.key === 'frost-aurora') this.aurora = ts;
+    }
+
+    // something dark and near in the two lower corners, behind everything that matters
+    const corner = `corner-${this.level.theme}`;
+    if (!scene.textures.exists(corner)) scene.textures.addCanvas(corner, cornerCanvas(this.level.theme));
+    for (const right of [false, true]) {
+      this.track(scene.add.image(right ? W : 0, H, corner).setOrigin(right ? 1 : 0, 1).setFlipX(right).setDepth(-40).setScrollFactor(0.85));
     }
 
     if (this.level.theme === 'neon') {

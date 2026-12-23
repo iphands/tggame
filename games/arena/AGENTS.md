@@ -120,7 +120,9 @@ World.rng) and the rest of `src/platformer/`.
   `ArenaScene.handleFx()` (particles + `play()` sound).
 - **Levels** are pure data in `shared/src/levels.ts`. `tests/levels.test.ts`
   checks that spawns sit on static platforms and that motion stays on screen.
-  A new theme needs a `Theme` in `../../base/src/platformer/art/themes.ts`.
+  A new theme needs a `Theme` in `../../base/src/platformer/art/themes.ts` and a corner in
+  `CORNERS` (`art/scenery.ts`). A layer names the strip it covers (`y0`, `y1`): a full-screen one
+  is a full-screen fill every frame. Scenery stays behind the platforms and never looks like one.
 
 ## Adding a client → server message (checklist)
 
