@@ -9,7 +9,7 @@ import {
   COUNTDOWN_MS,
   DEFAULT_KNOCKBACK,
   KO_BEAT_MS,
-  KNOCKBACKS,
+  KNOCKBACKS_OFFERED,
   MAX_PLAYERS,
   MAX_ROUND_MS,
   MIN_PLAYERS,
@@ -138,10 +138,10 @@ export class Game extends Roster<Player> {
 
   // ---- the match
 
-  /** The host picks how bumps are shared out, and whether the table gets bumpers: in the lobby only, and only from the host. */
+  /** The host picks how bumps are shared out (from the rules on offer), and whether the table gets bumpers: in the lobby only, and only from the host. */
   configure(by: string, knockback?: Knockback, bumpers?: boolean): void {
     if (this.phase !== 'lobby' || by !== this.hostId()) return;
-    if (knockback !== undefined && KNOCKBACKS.includes(knockback)) this.settings.knockback = knockback;
+    if (knockback !== undefined && KNOCKBACKS_OFFERED.includes(knockback)) this.settings.knockback = knockback;
     if (bumpers !== undefined) this.settings.bumpers = bumpers;
   }
 

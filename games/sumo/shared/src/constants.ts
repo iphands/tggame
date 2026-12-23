@@ -57,10 +57,12 @@ export const PUSH_MEMORY_MS = 4000;
 
 // ---- knockback
 
-/** How a bump is shared out. The host picks one in the lobby; every round of the match uses it. */
+/** Every way a bump can be shared out. Which of them a match may use is `KNOCKBACKS_OFFERED`. */
 export const KNOCKBACKS = ['classic', 'middle', 'momentum', 'sumo', 'blast'] as const;
 export type Knockback = (typeof KNOCKBACKS)[number];
-export const DEFAULT_KNOCKBACK: Knockback = 'classic';
+export const DEFAULT_KNOCKBACK: Knockback = 'sumo';
+/** What the host may pick. With only one there is nothing to pick, and the lobby shows no buttons for it. */
+export const KNOCKBACKS_OFFERED: readonly Knockback[] = [DEFAULT_KNOCKBACK];
 
 /** Driving at this speed (units/s) counts as a full charge: a dash lands somewhere about here. */
 export const CHARGE_REF = 600;

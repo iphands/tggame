@@ -1,4 +1,4 @@
-import { KNOCKBACKS, KNOCKBACK_BLURB, KNOCKBACK_LABEL, MAX_PLAYERS, MIN_PLAYERS, ROUNDS_TO_WIN } from '../../../shared/src/constants';
+import { KNOCKBACKS_OFFERED, KNOCKBACK_BLURB, KNOCKBACK_LABEL, MAX_PLAYERS, MIN_PLAYERS, ROUNDS_TO_WIN } from '../../../shared/src/constants';
 import { sfx } from '../audio';
 import { h } from '@tggame/base/client/dom';
 import { glCan } from '../gl/renderer';
@@ -10,8 +10,9 @@ export function lobbyScreen(): Screen {
   const kit = lobbyKit({ send, watching, pop: sfx.pop, startLabel: 'Start the match', botLabel: 'Rival', minPlayers: MIN_PLAYERS, maxPlayers: MAX_PLAYERS, gl: { can: glCan } });
   const { notes, status, start, hostRow, share } = kit;
 
-  // how a bump is shared out: the host chooses, everybody else sees the choice
-  const kbBtns = KNOCKBACKS.map((kb) =>
+  // how a bump is shared out: the host chooses, everybody else sees the choice; with one rule on offer nobody is asked
+  const kbChoice = KNOCKBACKS_OFFERED.length > 1;
+  const kbBtns = KNOCKBACKS_OFFERED.map((kb) =>
     h(
       'button',
       { class: 'btn small', type: 'button', 'data-kb': kb, title: KNOCKBACK_BLURB[kb], onclick: () => send({ type: 'settings', knockback: kb }) },
@@ -38,7 +39,7 @@ export function lobbyScreen(): Screen {
   const settings = h(
     'div',
     { class: 'settings' },
-    h('span', { class: 'setting' }, h('span', null, 'Knockback'), kbBtns),
+    kbChoice && h('span', { class: 'setting' }, h('span', null, 'Knockback'), kbBtns),
     h('span', { class: 'setting' }, h('span', null, 'Bumpers'), bumperBtns),
   );
   const summary = h('p', { class: 'share' });
@@ -67,7 +68,7 @@ export function lobbyScreen(): Screen {
       ['The ring ', h('b', null, 'starts closing'), ' after a while, and it will not wait for you.'],
       ['Once it does, ', h('b', null, 'bumpers'), ' drop onto the clay — they fire whoever touches them.'],
       [h('b', null, 'Power-ups'), ': Heavy, Grease, Overcharge, Feather. Grab them before your rivals do.'],
-      ['The host picks the ', h('b', null, 'knockback rule'), ': how much of a bump each body takes.'],
+      [h('b', null, 'Hold the middle'), ', then charge: the nearer the rim and the slower you are, the harder you fly.'],
       [h('b', null, `First to ${ROUNDS_TO_WIN} round wins`), ' takes the match. Bots fill any empty seats.'],
     ),
   );
@@ -82,8 +83,8 @@ export function lobbyScreen(): Screen {
       const kb = s.settings.knockback;
       const bump = s.settings.bumpers;
       settings.hidden = !host;
-      summary.textContent = `${host ? '' : `${KNOCKBACK_LABEL[kb]}: `}${KNOCKBACK_BLURB[kb]} — bumpers ${bump ? 'on' : 'off'}`;
-      kbBtns.forEach((b, i) => b.classList.toggle('primary', KNOCKBACKS[i] === kb));
+      summary.textContent = `${host || !kbChoice ? '' : `${KNOCKBACK_LABEL[kb]}: `}${KNOCKBACK_BLURB[kb]} — bumpers ${bump ? 'on' : 'off'}`;
+      kbBtns.forEach((b, i) => b.classList.toggle('primary', KNOCKBACKS_OFFERED[i] === kb));
       bumperBtns.forEach((b, i) => b.classList.toggle('primary', BUMPER_ON[i] === bump));
       status.textContent = host
         ? `${seated.length} of ${MAX_PLAYERS} in the ring. Play alone, add a Rival or invite friends, then start the match!`

@@ -47,8 +47,10 @@ loop come from `slurp/` and `lightbike/`. Shared code is imported from `@tggame/
   mouse steer the same way. The protocol still carries `aim`, never a direction.
 - **A fall is credited to the last body that bumped it** (`pusher`/`pushedAt`, `PUSH_MEMORY_MS`),
   so a shove lands even when the victim slides out a moment later.
-- **The knockback rule is the host's.** Picked in the lobby (`settings`), handed to every round's
-  `World`, and never changeable once a match is on. A mode's whole idea is one row of
+- **Sumo rule is the only knockback on offer.** The others (classic, middle, momentum, blast) are still in
+  `constants.ts` and tested, but not in `KNOCKBACKS_OFFERED`, so the server refuses them and the lobby
+  shows no picker; add one to that list and both come back. The rule is in `settings`, handed to every
+  round's `World`, and never changeable once a match is on. A mode's whole idea is one row of
   `KNOCKBACK_RULE` in `constants.ts`: what it weighs (the middle, the charge), how big a difference
   between the two bodies earns the whole anchor, what that anchor is worth as mass, how springy the
   bump is, and whether it shoves. Only the *difference* counts, so two equally planted or equally
@@ -133,8 +135,7 @@ Its headless Chrome has a GPU in software, and the run fails if the page said it
 `SHOT=file.png` takes a picture. On a real screen the heartbeat (DEBUG on) says the draw calls, how
 long our own frame took (`js`), and what a fall costs to paint and hand over (`falls … ms`).
 
-Restart the server between runs. `KNOCKBACK=middle node scripts/lagcheck.mjs …` picks the host's
-rule in the lobby first, so a knockback mode can be judged on the slow line too.
+Restart the server between runs.
 `tests/predict.test.ts` carries the body forward across a slow line. `?debug` puts the ring as the
 page sees it on `window.shove`; `shove.net` counts how often the body was put right and how far
 behind the snapshots are.

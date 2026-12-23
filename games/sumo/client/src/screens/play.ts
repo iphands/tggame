@@ -10,7 +10,7 @@ import { guardDrawing, noGlScreen } from '@tggame/base/client/gl/guard';
 import { createJolt, createMotes, decorated } from '@tggame/base/client/gl/motes';
 import { createSteer, type SteerView } from '@tggame/base/client/steer';
 import { createTrace } from '@tggame/base/client/trace';
-import { AIM_LEASH, ARENA, BODY_R, DASH_CD_MS, FLAG_FEATHER, FLAG_GREASE, FLAG_HEAVY, FLAG_OVER, KNOCKBACK_LABEL, PRINT_FADE_MS, PRINT_STEP_UNITS, PUFF_COOLDOWN_MS, PUFF_FADE_MS, PUFF_MIN_SPEED, RING_R, ROUNDS_TO_WIN } from '../../../shared/src/constants';
+import { AIM_LEASH, ARENA, BODY_R, DASH_CD_MS, DEFAULT_KNOCKBACK, FLAG_FEATHER, FLAG_GREASE, FLAG_HEAVY, FLAG_OVER, KNOCKBACK_LABEL, PRINT_FADE_MS, PRINT_STEP_UNITS, PUFF_COOLDOWN_MS, PUFF_FADE_MS, PUFF_MIN_SPEED, RING_R, ROUNDS_TO_WIN } from '../../../shared/src/constants';
 import { applyDash, bodyRadius, dashMult, stepBody } from '../../../shared/src/sim';
 import { PAPER, POWER_NAMES, SUN, type Print, type Puff } from '../art';
 import { crowd } from '../hall';
@@ -434,9 +434,9 @@ export function playScreen(): Screen {
       );
     }
     const n = live.buffer.latest?.bodies.length ?? 0;
-    // the rule the host picked rides along, unless it is the plain one
+    // the rule the host picked rides along, unless it is the usual one
     const kb = s.settings.knockback;
-    const countText = s.phase !== 'play' ? '' : `${n === 1 ? 'Last one in the ring!' : `${n} in the ring`}${kb === 'classic' ? '' : ` · ${KNOCKBACK_LABEL[kb]}`}`;
+    const countText = s.phase !== 'play' ? '' : `${n === 1 ? 'Last one in the ring!' : `${n} in the ring`}${kb === DEFAULT_KNOCKBACK ? '' : ` · ${KNOCKBACK_LABEL[kb]}`}`;
     if (alive.textContent !== countText) alive.textContent = countText;
 
     // the dash button and its cooldown

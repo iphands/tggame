@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BUMPER_BASE, COUNTDOWN_MS, KO_BEAT_MS, MAX_PLAYERS, RING_R, ROUND_END_MS, ROUNDS_TO_WIN, TICK_MS } from '../shared/src/constants';
+import { BUMPER_BASE, COUNTDOWN_MS, KNOCKBACKS, KNOCKBACKS_OFFERED, KO_BEAT_MS, MAX_PLAYERS, RING_R, ROUND_END_MS, ROUNDS_TO_WIN, TICK_MS } from '../shared/src/constants';
 import { join, run, runUntil, started, table } from './helpers';
 
 /** Put a body past the rim and let one tick decide it. */
@@ -269,35 +269,20 @@ describe('the match', () => {
 });
 
 describe('the knockback rule', () => {
-  it('is the host\'s to pick, in the lobby, and everybody sees it', () => {
+  it('is the sumo rule, and nobody can pick another', () => {
     const { g, ids } = table(2);
-    expect(g.viewFor(ids[0]).settings).toEqual({ knockback: 'classic', bumpers: true });
-    g.configure(ids[1], 'blast'); // not the host
-    expect(g.settings.knockback).toBe('classic');
-    g.configure(ids[0], 'nonsense'); // and not a mode that is not there
-    expect(g.settings.knockback).toBe('classic');
-    g.configure(ids[0], 'middle');
-    expect(g.viewFor(ids[1]).settings.knockback).toBe('middle');
+    expect(KNOCKBACKS_OFFERED).toEqual(['sumo']);
+    expect(g.viewFor(ids[0]).settings).toEqual({ knockback: 'sumo', bumpers: true });
+    // not even the host, from a page that still has the old buttons
+    for (const kb of KNOCKBACKS) g.configure(ids[0], kb);
+    expect(g.viewFor(ids[1]).settings.knockback).toBe('sumo');
   });
 
-  it('runs the round on it, and stops once a match is on', () => {
+  it('runs every round on it', () => {
     const { g, ids } = table(2);
-    g.configure(ids[0], 'momentum');
     g.start(ids[0]);
-    expect(g.world!.knockback).toBe('momentum');
-    g.configure(ids[0], 'blast'); // mid-match: ignored
-    expect(g.settings.knockback).toBe('momentum');
-    run(g, COUNTDOWN_MS + TICK_MS * 2);
-    expect(g.phase).toBe('play');
-    expect(g.world!.knockback).toBe('momentum');
-  });
-
-  it('keeps the pick for the next match', () => {
-    const { g, ids } = table(2);
-    g.configure(ids[0], 'sumo');
-    g.start(ids[0]);
-    g.abort(ids[0]); // back to the lobby
-    expect(g.phase).toBe('lobby');
+    expect(g.world!.knockback).toBe('sumo');
+    g.abort(ids[0]); // back to the lobby, and on to the next match
     g.start(ids[0]);
     expect(g.world!.knockback).toBe('sumo');
   });
