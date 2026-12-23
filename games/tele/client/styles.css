@@ -331,7 +331,8 @@
   flex: 1;
   min-height: 0;
   width: 100%;
-  overflow-y: auto;
+  /* the verdict's stamp comes down from three times its size: that must not add a sideways scroll */
+  overflow: hidden auto;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -379,6 +380,22 @@
 }
 .page-card.right {
   align-self: flex-end;
+}
+/* each drawing is stuck to the desk by the corner its heart is not on */
+.page-card.drawing::after {
+  content: '';
+  position: absolute;
+  left: -20px;
+  bottom: 4px;
+  width: 58px;
+  height: 19px;
+  rotate: 42deg;
+  background: rgba(255, 250, 240, 0.72);
+  clip-path: var(--tape);
+  pointer-events: none;
+}
+.page-card.word {
+  --ink-after: 0.4s;
 }
 /* a hand-drawn arrow from each page to the next */
 .page-card + .page-card::before,
@@ -565,7 +582,11 @@
   justify-content: center;
   gap: 18px;
 }
+.awards .sub {
+  color: var(--paper);
+}
 .award {
+  position: relative;
   width: 230px;
   display: flex;
   flex-direction: column;
@@ -579,6 +600,19 @@
   rotate: var(--tilt);
   text-align: center;
   animation: note-in 0.4s cubic-bezier(0.2, 1.6, 0.5, 1) backwards;
+}
+/* a prize is pinned up with tape */
+.award::before {
+  content: '';
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  width: 62px;
+  height: 20px;
+  margin-left: -31px;
+  rotate: -3deg;
+  background: rgba(255, 255, 255, 0.72);
+  clip-path: var(--tape);
 }
 .award-title {
   font-family: var(--display);
@@ -617,7 +651,8 @@
   border: var(--line);
   border-radius: 6px 16px 16px 6px;
   border-left-width: 10px;
-  box-shadow: var(--shadow);
+  /* the pages show along its open edge */
+  box-shadow: inset -4px -4px 0 var(--paper), inset -5.5px -5.5px 0 rgba(31, 36, 64, 0.55), var(--shadow);
   rotate: var(--tilt);
   cursor: pointer;
   transition: transform 0.12s;

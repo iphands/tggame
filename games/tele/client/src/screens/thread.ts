@@ -19,7 +19,7 @@ export function pageCard(book: number, index: number, page: Page, animate: boole
   const mine = page.by === store.state?.selfId;
   const body =
     page.kind === 'word'
-      ? h('div', { class: `word-note${index === 0 ? ' original' : ''}`, style: `--tilt:${tilt(key + 'w', 2)}deg` }, page.text)
+      ? h('div', { class: `word-note${index === 0 ? ' original' : ''}`, style: `--tilt:${tilt(key + 'w', 2)}deg` }, animate ? h('span', { class: 'inked' }, page.text) : page.text)
       : drawingBody(page, animate);
   const heart = h(
     'button',
