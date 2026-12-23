@@ -111,3 +111,27 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+/* the winner's crown drops on once their row is in */
+.rank-1 .avatar {
+  position: relative;
+}
+.rank-1 .avatar::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 88%;
+  width: 26px;
+  height: 18px;
+  margin-left: -13px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 28'%3E%3Cpath d='M5 24L2 7l10 7 8-12 8 12 10-7-3 17z' fill='%23ffd23f' stroke='%231f2440' stroke-width='3' stroke-linejoin='round'/%3E%3Ccircle cx='20' cy='18' r='2.6' fill='%23ff5d73'/%3E%3C/svg%3E") center / contain no-repeat;
+  rotate: -8deg;
+  animation: crown-in 0.45s cubic-bezier(0.3, 1.5, 0.5, 1) 0.95s backwards;
+}
+@keyframes crown-in {
+  from {
+    translate: 0 -46px;
+    rotate: 30deg;
+    opacity: 0;
+  }
+}
