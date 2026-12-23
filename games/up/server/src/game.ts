@@ -1,0 +1,202 @@
+/**
+ * The whole game as a pure state machine: no sockets, no timers, no wall clock. `index.ts` feeds
+ * it commands and elapsed time, and asks it what to send.
+ */
+import { Roster, seatView, type Joined, type Seated } from '@tggame/base/party/roster';
+import { due, enqueue, newLine, told, type Line } from '@tggame/base/server/stamped';
+import type { Stamp } from '@tggame/base/shared/stamp';
+import { COUNTDOWN_MS, FINALE_MS, MAX_CATCH_UP_MS, MAX_PLAYERS, MIN_PLAYERS, OVER_MS, PLAYER_COLORS, ROUND_MS, TICK_MS } from '../../shared/src/constants.js';
+import type { SnapMessage } from '../../shared/src/protocol.js';
+import type { Cmd } from '../../shared/src/sim.js';
+import { TOWER } from '../../shared/src/tower.js';
+import type { CatSnap, Phase, ResultView, SelfSnap, StateView } from '../../shared/src/types.js';
+import { BOT_NAMES } from './names.js';
+import { World } from './world.js';
+
+/** Players plus watchers a server will hold on to. */
+const MAX_PEOPLE = 32;
+export type JoinResult = Joined | 'full';
+
+export class Game extends Roster<Seated> {
+  phase: Phase = 'lobby';
+  gameNo = 0;
+  world: World | null = null;
+  /** Fixed ticks run so far. Never reset, so snapshots stay in order and a stamp always means one tick. */
+  tick = 0;
+  result: ResultView | null = null;
+
+  private acc = 0;
+  /** Ticks left of whatever is on now: whole ticks, so a screen counts the very same ones. */
+  private leftTicks = 0;
+  private readonly lines = new Map<string, Line<Cmd>>();
+
+  constructor(rng: () => number = Math.random) {
+    super(rng, MAX_PLAYERS, PLAYER_COLORS);
+  }
+
+  get simTimeMs(): number {
+    return this.tick * TICK_MS;
+  }
+  /** Is there a tower with cats on it? */
+  get live(): boolean {
+    return this.phase === 'countdown' || this.phase === 'play' || this.phase === 'over';
+  }
+
+  // ---- joining and leaving
+
+  join(rawName: unknown, token: string | undefined, watch = false): JoinResult {
+    const back = this.resume(token, watch);
+    if (back) {
+      // a new page counts its commands from one again, and has let go of everything
+      this.lines.delete(back.id);
+      this.world?.letGo(back.id);
+      return back;
+    }
+    this.makeRoom(watch);
+    if (this.players.size >= MAX_PEOPLE) return 'full';
+    // whoever turns up in the middle of a round starts there and then, from the ground
+    const p = this.newSeat(rawName, 'Cat', this.phase !== 'finale', watch);
+    this.players.set(p.id, p);
+    if (!p.spectator && this.live) this.world?.add(p.id);
+    return { id: p.id, token: p.token, resumed: false };
+  }
+
+  /** Somebody joining a full round takes a bot's place. A watcher never costs a bot its seat. */
+  private makeRoom(watch: boolean): void {
+    if (watch || !this.live || this.participants().length < MAX_PLAYERS) return;
+    const bot = [...this.players.values()].reverse().find((p) => p.bot);
+    if (bot) this.remove(bot.id);
+  }
+
+  /** Socket closed. A cat on the tower sits where it is until its player is back. */
+  drop(id: string): void {
+    const p = this.players.get(id);
+    if (!p) return;
+    if (!this.live || p.spectator) return this.remove(id);
+    p.connected = false;
+    this.lines.delete(id);
+    this.world?.letGo(id);
+  }
+  leave(id: string): void {
+    this.remove(id);
+  }
+
+  addBot(by: string): void {
+    if (!this.canAddBot(by)) return;
+    const bot = this.botSeat(BOT_NAMES, 'Cat');
+    this.players.set(bot.id, bot);
+  }
+
+  /** Nobody is left: an open lobby for whoever comes next. */
+  reset(): void {
+    this.players.clear();
+    this.toLobby();
+  }
+
+  private remove(id: string): void {
+    const p = this.players.get(id);
+    if (!p) return;
+    this.players.delete(id);
+    this.lines.delete(id);
+    this.world?.remove(id);
+    if (this.live && !p.spectator && !this.participants().length) this.toLobby();
+  }
+
+  /** A player would rather watch: their cat goes home. */
+  protected override unseat(p: Seated): void {
+    p.spectator = true;
+    this.lines.delete(p.id);
+    this.world?.remove(p.id);
+  }
+
+  // ---- a round
+
+  start(by: string): void {
+    if (this.phase !== 'lobby' || by !== this.hostId()) return;
+    this.promote();
+    if (this.participants().length < MIN_PLAYERS) return;
+    this.gameNo++;
+    this.result = null;
+    this.lines.clear();
+    this.world = new World(TOWER, this.participants().map((p) => p.id), this.rng);
+    this.enter('countdown', COUNTDOWN_MS);
+  }
+
+  private enter(phase: Phase, ms: number): void {
+    this.phase = phase;
+    this.leftTicks = Math.round(ms / TICK_MS);
+  }
+
+  protected toLobby(): void {
+    this.phase = 'lobby';
+    this.world = null;
+    this.result = null;
+    this.lines.clear();
+    this.settleLobby();
+  }
+
+  private finish(): void {
+    const w = this.world!;
+    this.result ??= { winner: w.winner, ms: Math.round(w.ticks * TICK_MS), standings: w.standings() };
+    this.enter('over', OVER_MS);
+  }
+
+  /** A player's command. With a `stamp` it waits for the tick it names, where their own page has already done it. */
+  command(id: string, cmd: Cmd, stamp?: Stamp): void {
+    if (!this.live || !this.world?.climbers.has(id)) return;
+    if (!stamp) return this.world.command(id, cmd, this.phase !== 'countdown');
+    let line = this.lines.get(id);
+    if (!line) this.lines.set(id, (line = newLine()));
+    enqueue(line, this.tick, stamp, cmd);
+  }
+
+  // ---- time
+
+  /** Advance by real elapsed time, in fixed ticks. */
+  step(dtMs: number): void {
+    this.acc += Math.min(dtMs, MAX_CATCH_UP_MS);
+    while (this.acc >= TICK_MS - 1e-6) {
+      this.acc -= TICK_MS;
+      this.tickOnce();
+    }
+  }
+
+  private tickOnce(): void {
+    this.tick++;
+    const { world } = this;
+    if (this.phase === 'lobby') return;
+    if (world && this.live) {
+      const go = this.phase !== 'countdown';
+      world.begin(this.tick);
+      for (const [id, line] of this.lines) for (const q of due(line, this.tick)) world.command(id, q.act, go);
+      if (go) {
+        for (const p of this.players.values()) if (p.bot) world.think(p.id);
+        world.step();
+      }
+    }
+    this.leftTicks--;
+    if (this.phase === 'play' && (world?.winner || this.leftTicks <= 0)) this.finish();
+    else if (this.leftTicks > 0) return;
+    else if (this.phase === 'countdown') this.enter('play', ROUND_MS);
+    else if (this.phase === 'over') this.enter('finale', FINALE_MS);
+    else this.toLobby();
+  }
+
+  // ---- what goes over the wire
+
+  viewFor(id: string): StateView {
+    return { game: this.gameNo, phase: this.phase, selfId: id, hostId: this.hostId(), players: [...this.players.values()].map(seatView), winner: this.world?.winner ?? null, result: this.result };
+  }
+
+  /** Everybody, worked out once a broadcast. */
+  frame(): CatSnap[] | null {
+    return this.live && this.world ? this.world.snaps((id) => !this.players.get(id)?.connected) : null;
+  }
+
+  /** What one player is told: everybody, and their own cat in full. Forgets the slack: once per snapshot. */
+  snapFor(id: string, cats: CatSnap[]): SnapMessage {
+    const cat = this.world?.climbers.get(id)?.cat;
+    const me: SelfSnap | null = cat ? { ...told(this.lines.get(id)), cat } : null;
+    return { type: 'snap', simTimeMs: Math.round(this.simTimeMs), k: this.tick, cd: this.phase === 'countdown' ? this.leftTicks : 0, left: this.phase === 'play' ? Math.round(this.leftTicks * TICK_MS) : this.phase === 'countdown' ? ROUND_MS : 0, cats, me };
+  }
+}

@@ -1,0 +1,1 @@
+export const BOT_NAMES = ['Biscuit', 'Mittens', 'Sir Fluff', 'Pickles', 'Noodle', 'Waffles', 'Chairman', 'Beans', 'Socks', 'Meatball', 'Duchess', 'Gravy', 'Turnip', 'Professor', 'Dumpling', 'Tax Return', 'Moose', 'Kevin'] as const;
