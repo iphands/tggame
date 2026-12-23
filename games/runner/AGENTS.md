@@ -170,6 +170,7 @@ lerpScroll), `src/platformer/controls.ts`, `src/platformer/audio.ts`,
   respawn spots at most a screen apart). `platforms[0]` is the start pad.
   After editing one, run `npx tsx scripts/bot-run.ts 4 3 <id>`: bots must
   still finish. A new theme needs a `Theme` in `../../base/src/platformer/art/themes.ts`.
+  Its layers name the strip they cover (`y0`, `y1`): a full-screen one is a full-screen fill every frame.
 - **The client never receives the course.** It has the same level data, moves
   platforms with `platformPos(def, simTime)`, and `LevelView` only keeps
   sprites for pieces near the screen. `snapshot.round` bumps on every (re)start

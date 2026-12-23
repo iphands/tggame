@@ -22,6 +22,9 @@ export function makeCourseTextures(scene: Phaser.Scene): void {
     ctx.fillRect(12, 12, 12, 12);
   });
 
+  addTexture(scene, 'finish', FINISH_W, FINISH_H, (ctx) => drawFinish(ctx, FINISH_W, FINISH_H));
+  addTexture(scene, 'flames', 128, 256, (ctx) => drawFlames(ctx, 128, 256));
+
   // the left edge of the screen: a hot danger glow fading to the right
   addTexture(scene, 'killwall', 96, 8, (ctx) => {
     const g = ctx.createLinearGradient(0, 0, 96, 0);
@@ -31,6 +34,105 @@ export function makeCourseTextures(scene: Phaser.Scene): void {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 96, 8);
   });
+}
+
+/** The finish arch is this big, and stands with its middle on the line and its feet on the floor. */
+export const FINISH_W = 340;
+export const FINISH_H = 340;
+
+/** Two posts, a checkered banner across them and bunting under it. The line itself is the checkered strip. */
+function drawFinish(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  const post = 14;
+  for (const x of [12, w - 12 - post]) {
+    const g = ctx.createLinearGradient(x, 0, x + post, 0);
+    g.addColorStop(0, '#fff0b8');
+    g.addColorStop(0.45, '#f0b53c');
+    g.addColorStop(1, '#93581c');
+    ctx.fillStyle = '#14111c';
+    ctx.fillRect(x - 2, 20, post + 4, h - 20);
+    ctx.fillStyle = g;
+    ctx.fillRect(x, 22, post, h - 24);
+    ctx.fillStyle = '#14111c';
+    ctx.fillRect(x - 7, h - 12, post + 14, 12);
+    ctx.fillStyle = '#5d6480';
+    ctx.fillRect(x - 5, h - 10, post + 10, 8);
+    ctx.fillStyle = '#14111c';
+    ctx.beginPath();
+    ctx.arc(x + post / 2, 15, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffd23f';
+    ctx.beginPath();
+    ctx.arc(x + post / 2, 15, 9.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    ctx.fillRect(x + 3, 9, 4, 4);
+  }
+  // the banner: checks top and bottom, the word goes between them
+  const x0 = 28;
+  const bw = w - 56;
+  ctx.fillStyle = '#14111c';
+  ctx.fillRect(x0 - 2, 22, bw + 4, 66);
+  ctx.fillStyle = '#3b1f6b';
+  ctx.fillRect(x0, 24, bw, 62);
+  const check = 7;
+  for (let row = 0; row < 2; row++) {
+    for (let x = 0, i = 0; x < bw; x += check, i++) {
+      ctx.fillStyle = (i + row) % 2 ? '#14111c' : '#f5f6fa';
+      const cw = Math.min(check, bw - x);
+      ctx.fillRect(x0 + x, 24 + row * check, cw, check);
+      ctx.fillRect(x0 + x, 72 + row * check, cw, check);
+    }
+  }
+  // bunting, in two swags
+  const flags = ['#ff5d5d', '#ffd23f', '#3ddc84', '#4da3ff', '#ff6bcb'];
+  const swag = bw / 2;
+  for (let s = 0; s < 2; s++) {
+    const at = (t: number): [number, number] => [x0 + swag * (s + t), 92 + Math.sin(t * Math.PI) * 26];
+    ctx.strokeStyle = '#f5f6fa';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let t = 0; t <= 1.001; t += 0.1) ctx.lineTo(...at(t));
+    ctx.stroke();
+    for (let i = 0; i < 6; i++) {
+      const [ax, ay] = at((i + 0.15) / 6);
+      const [bx, by] = at((i + 0.85) / 6);
+      ctx.fillStyle = flags[(i + s) % flags.length];
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      ctx.lineTo((ax + bx) / 2, (ay + by) / 2 + 20);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = 'rgba(12,4,30,0.18)';
+      ctx.beginPath();
+      ctx.moveTo((ax + bx) / 2, (ay + by) / 2);
+      ctx.lineTo(bx, by);
+      ctx.lineTo((ax + bx) / 2, (ay + by) / 2 + 20);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+}
+
+/** Fire along a straight left edge, its outline a few waves deep. Tiles from top to bottom. */
+function drawFlames(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  const turn = (Math.PI * 2) / h;
+  for (const [reach, seed, color] of [[1, 0, '255,60,60'], [0.72, 2.1, '255,120,50'], [0.44, 4.4, '255,215,120']] as const) {
+    const g = ctx.createLinearGradient(0, 0, w * reach, 0);
+    g.addColorStop(0, `rgba(${color},0.62)`);
+    g.addColorStop(0.5, `rgba(${color},0.3)`);
+    g.addColorStop(1, `rgba(${color},0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    for (let y = 0; y <= h; y += 2) {
+      const lick = 0.5 + 0.24 * Math.sin(y * turn * 3 + seed) + 0.16 * Math.sin(y * turn * 7 + seed * 2.3) + 0.1 * Math.sin(y * turn * 13 + seed * 4);
+      ctx.lineTo(w * reach * Math.max(0.12, lick), y);
+    }
+    ctx.lineTo(0, h);
+    ctx.closePath();
+    ctx.fill();
+  }
 }
 
 type BoxPalette = { edge: string; face: [string, string]; plank: [string, string]; frame: string; nail: string; crack: string };

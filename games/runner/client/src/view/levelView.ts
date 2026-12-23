@@ -6,8 +6,8 @@ import Phaser from 'phaser';
 import { BOX } from '../../../shared/src/constants';
 import { levelAt, platformPos, type LevelDef, type PlatformDef } from '../../../shared/src/levels';
 import type { SnapshotBody } from '../../../shared/src/protocol';
-import { THEMES, backdropCanvas, layerCanvas, platformCanvas, W, H } from '@tggame/base/platformer/art/themes';
-import { blockTexture } from '../art/sprites';
+import { THEMES, backdropCanvas, layerCanvas, layerSpan, platformCanvas, W, H } from '@tggame/base/platformer/art/themes';
+import { FINISH_H, blockTexture } from '../art/sprites';
 import { TEXT_RES } from './fighters';
 import { store } from '../store';
 
@@ -51,6 +51,11 @@ export class LevelView {
   private aurora: Phaser.GameObjects.TileSprite | null = null;
   private lavaGlow: Phaser.GameObjects.Image | null = null;
   private killWall: Phaser.GameObjects.Image;
+  /** Fire along that edge. */
+  private flames: Phaser.GameObjects.TileSprite;
+  private streaks: { img: Phaser.GameObjects.Image; speed: number }[] = [];
+  /** How strongly the streaks show (0 to 1). */
+  private rush = 0;
   private rays: { img: Phaser.GameObjects.Image; base: number; rot: number; phase: number; period: number }[] = [];
   private lastCamX = 0;
   private timeMs = 0;
@@ -92,8 +97,9 @@ export class LevelView {
     for (const layer of theme.layers) {
       if (!scene.textures.exists(layer.key)) scene.textures.addCanvas(layer.key, layerCanvas(layer, this.level.theme));
       const far = layer.depth < 0;
+      const span = layerSpan(layer);
       const ts = scene.add
-        .tileSprite(0, 0, W, H, layer.key)
+        .tileSprite(0, span.y0, W, span.h, layer.key)
         .setOrigin(0)
         .setDepth(layer.depth)
         .setAlpha(layer.alpha)
@@ -123,19 +129,20 @@ export class LevelView {
     this.level.platforms.forEach((def, i) => this.platKey(def, i));
     for (const b of this.level.boxes) if (b.hp === undefined) blockTexture(scene, b.w, b.h);
 
-    // finish line: a checkered post with a banner
+    // finish line: a checkered strip on the line itself, under an arch with a banner and bunting
     const fx = this.level.finishX;
     const floor = this.floorAt(fx);
-    this.track(scene.add.tileSprite(fx - 12, floor - 264, 24, 264, 'checker').setOrigin(0).setDepth(2).setAlpha(0.95));
+    this.track(scene.add.image(fx, floor, 'finish').setOrigin(0.5, 1).setDepth(-1));
+    this.track(scene.add.tileSprite(fx - 12, floor - 252, 24, 252, 'checker').setOrigin(0).setDepth(2).setAlpha(0.95));
     this.track(
       scene.add
-        .text(fx, floor - 300, 'FINISH', {
+        .text(fx, floor - FINISH_H + 55, 'FINISH', {
           fontFamily: '"Trebuchet MS", "Segoe UI", system-ui, sans-serif',
-          fontSize: '34px',
+          fontSize: '30px',
           fontStyle: 'bold',
           color: '#ffe680',
           stroke: '#120a20',
-          strokeThickness: 7,
+          strokeThickness: 6,
         })
         .setOrigin(0.5)
         .setDepth(3)
@@ -151,6 +158,17 @@ export class LevelView {
       .setBlendMode(Phaser.BlendModes.ADD)
       .setVisible(false);
     this.track(this.killWall);
+    this.flames = scene.add.tileSprite(0, 0, 76, H, 'flames').setOrigin(0).setDepth(51).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
+    this.track(this.flames);
+
+    // the air going past at full pace
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      for (let i = 0; i < 9; i++) {
+        const img = scene.add.image(-999, 0, 'px').setOrigin(0, 0.5).setScrollFactor(0).setDepth(-2).setAlpha(0);
+        this.streaks.push({ img, speed: 0 });
+        this.track(img);
+      }
+    }
 
     // ambient weather (lives in screen space; drifts against the camera's motion)
     if (theme.ambient !== 'none') {
@@ -302,6 +320,32 @@ export class LevelView {
     const moving = !!state && state.scrollX > 1;
     this.killWall.setVisible(moving);
     if (moving) this.killWall.setPosition(Math.round(state!.scrollX), -200).setAlpha(0.55 + 0.25 * Math.sin(timeMs / 180));
+    const burning = moving && store.quality.flags.lightShafts;
+    this.flames.setVisible(burning);
+    if (burning) {
+      this.flames.setPosition(Math.round(state!.scrollX), 0).setAlpha(0.7 + 0.2 * Math.sin(timeMs / 130));
+      this.flames.tilePositionY = timeMs * 0.17;
+      // (never narrower than the strip it is drawn on, or it would begin again beside itself)
+      this.flames.tileScaleX = 0.72 + 0.09 * Math.sin(timeMs / 210);
+    }
+  }
+
+  /** Streaks of air behind everything that matters, while our own runner is going flat out. */
+  pace(full: boolean, dtMs: number): void {
+    const s = Math.min(dtMs, 50) / 1000;
+    const on = full && store.quality.flags.afterimages;
+    this.rush += ((on ? 1 : 0) - this.rush) * (1 - Math.exp(-(on ? 2.2 : 7) * s));
+    for (const k of this.streaks) {
+      k.img.setVisible(this.rush > 0.03);
+      if (this.rush <= 0.03) continue;
+      k.img.x -= k.speed * s;
+      if (k.img.x < -260) {
+        const near = Math.random();
+        k.speed = 900 + near * 900;
+        k.img.setPosition(W + Math.random() * 700, 70 + Math.random() * (H - 200)).setDisplaySize(70 + near * 150, near > 0.7 ? 3 : 2);
+      }
+      k.img.setAlpha(this.rush * 0.3);
+    }
   }
 
   private syncPlatforms(lo: number, hi: number, timeMs: number, dtMs: number, s: number): void {
@@ -459,5 +503,6 @@ export class LevelView {
     this.gates.clear();
     this.flakes = [];
     this.rays = [];
+    this.streaks = [];
   }
 }

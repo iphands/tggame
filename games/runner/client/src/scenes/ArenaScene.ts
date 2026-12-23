@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { THEMES } from '@tggame/base/platformer/art/themes';
 import { COMBAT, PHYS, RUN } from '../../../shared/src/constants';
 import type { Fx, PlayerState } from '../../../shared/src/types';
 import { LEVELS, platformPos } from '../../../shared/src/levels';
@@ -10,7 +11,7 @@ import { hexNum } from '@tggame/base/platformer/art/color';
 import { LevelView } from '../view/levelView';
 import { FighterView, ordinal, placeColor } from '../view/fighters';
 import { Particles } from '@tggame/base/platformer/particles';
-import { KEYMAP, type KeyName, glow, popup, ring, view as camView } from '@tggame/base/platformer/client/scenes';
+import { KEYMAP, type KeyName, flare, glow, light, popup, ring, view as camView } from '@tggame/base/platformer/client/scenes';
 import { setPerfExtra } from '@tggame/base/platformer/perfMeter';
 import { showScreen, syncGfxButton, syncMuteButton, syncRestartButton } from '../lobby';
 import { prefKey } from '@tggame/base/platformer/prefs';
@@ -198,6 +199,8 @@ export class ArenaScene extends Phaser.Scene {
     this.updateCamera(players, snap.phase, delta);
     this.level!.update(simNow, delta, camView.x, { scrollX: this.scrollX, crumble: b.crumble, boxes: b.boxes, gate: b.gate });
     this.renderFighters(players, simNow, delta);
+    const mine = players.find((p) => p.id === store.selfId);
+    this.level!.pace(!!mine && mine.life === 'alive' && !mine.launched && mine.vx > PHYS.maxSpeed * 0.93, delta);
     this.renderProjectiles(a, b, alpha, delta);
     this.renderCrates(b, simNow);
 
@@ -485,7 +488,8 @@ export class ArenaScene extends Phaser.Scene {
     const self = 'id' in f && f.id === store.selfId;
     const vol = self ? 1 : 0.55;
     const view = 'id' in f ? this.fighters.get(f.id) : undefined;
-    const dust = [0xffffff, 0xe6e0f0, 0xcfc6dc];
+    const dust = this.level ? THEMES[this.level.level.theme].dust : [0xffffff];
+    const lit = store.quality.flags.lightShafts;
     switch (f.k) {
       case 'jump':
         view?.onJump();
@@ -531,13 +535,18 @@ export class ArenaScene extends Phaser.Scene {
           play('throw', vol);
         } else if (f.weapon === 'smg') {
           glow(this, f.x, f.y, 0x3df2ff, 28, 70);
+          flare(this, f.x, f.y, f.face, 0x9ff8ff, 26, 60);
           play('smg', vol * 0.8);
         } else if (f.weapon === 'rockets') {
           glow(this, f.x, f.y, 0xff9a3d, 60, 160);
+          flare(this, f.x, f.y, f.face, 0xffc27a, 60, 110);
+          if (lit) light(this, f.x, f.y, 0xff9a3d, 260, 220);
           this.particles.burst(f.x - f.face * 20, f.y, { count: 8, colors: [0xcfc6dc, 0x8d88a0], speed: [40, 160], angle: f.face > 0 ? [150, 210] : [-30, 30], life: [250, 500], size: [5, 9], texture: 'puff', alpha: 0.6, drag: 3 });
           play('rocket', vol);
         } else {
           glow(this, f.x, f.y, f.weapon === 'boomstick' ? 0xff9a3d : 0xffe066, f.weapon === 'boomstick' ? 70 : 40, 110);
+          flare(this, f.x, f.y, f.face, 0xfff0b0, f.weapon === 'boomstick' ? 78 : 40);
+          if (lit && f.weapon === 'boomstick') light(this, f.x, f.y, 0xffb347, 280, 180);
           this.particles.burst(f.x, f.y, { count: f.weapon === 'boomstick' ? 10 : 4, colors: [0xffe066, 0xffffff], speed: [80, 240], angle: f.face > 0 ? [-30, 30] : [150, 210], life: [80, 200], size: [1, 3], add: true });
           if (f.weapon === 'boomstick') this.cameras.main.shake(80, self ? 0.006 : 0.003);
           play(f.weapon === 'boomstick' ? 'boomstick' : 'pistol', vol);
@@ -562,6 +571,7 @@ export class ArenaScene extends Phaser.Scene {
           this.particles.burst(f.x + (f.x2 - f.x) * k, f.y + (f.y2 - f.y) * k, { count: 1, colors: [0xffffff, 0xff4fd8, c], speed: [20, 120], life: [200, 500], size: [2, 3], add: true });
         }
         glow(this, f.x, f.y, 0xffffff, 120, 220);
+        if (lit) light(this, f.x, f.y, 0xff4fd8, 520, 420, 0.5);
         this.cameras.main.shake(260, 0.02);
         this.cameras.main.flash(90, 255, 120, 230);
         this.zoomKick = Math.max(this.zoomKick, 0.045);
@@ -570,6 +580,7 @@ export class ArenaScene extends Phaser.Scene {
       }
       case 'boom':
         glow(this, f.x, f.y, 0xffb347, f.r * 2.6, 380);
+        if (lit) light(this, f.x, f.y, 0xff8a3d, f.r * 6.5, 520, 0.55);
         glow(this, f.x, f.y, 0xffffff, f.r * 1.2, 160);
         ring(this, f.x, f.y, 0xffd166, f.r * 1.1, 420);
         this.particles.burst(f.x, f.y, { count: 30, colors: [0xffd166, 0xff7a1a, 0xff4f2e, 0xffffff], speed: [150, 520], life: [300, 700], size: [2, 5], add: true, drag: 3, gravity: 300 });
@@ -582,6 +593,7 @@ export class ArenaScene extends Phaser.Scene {
         const ang = Phaser.Math.RadToDeg(Math.atan2(f.dirY, f.dirX || 0.0001));
         const spread = f.dirX === 0 && f.dirY === 0 ? 180 : 35;
         glow(this, f.x, f.y, c, 260, 500);
+        if (lit) light(this, f.x, f.y, c, 760, 700, 0.5);
         glow(this, f.x, f.y, 0xffffff, 120, 200);
         ring(this, f.x, f.y, c, 150, 600);
         this.particles.burst(f.x, f.y, { count: 46, colors: [c, 0xffffff, 0xffe066], speed: [300, 900], angle: [ang - spread, ang + spread], life: [400, 900], size: [3, 6], add: true, drag: 2.5 });
