@@ -21,6 +21,7 @@ loop come from `slurp/` and `lightbike/`. Shared code is imported from `@tggame/
 | `client/src/gl/renderer.ts` | the ring drawn by the GPU, the cheap version (WebGL 1, on base's `gl/stage.ts`), the only drawing: a screen with no WebGL is told it cannot show the game. The ring, prints, sparks and words are the GPU's; bodies, bumpers and power-ups are `art.ts`'s parts, each baked once into the atlas and put where `bodyLayout`, `bumperLook` and `powerLook` say. Only the falls are painted with 2D each frame, on a half-size picture, while somebody is falling |
 | `client/src/predict.ts` | our body carried forward from a snapshot through the aims and dashes sent since |
 | `client/src/art.ts` | ring, bodies, power-ups and bumpers: all drawn in code, a body as parts (`bodyTorso`, `bodyHead`, `bodyEye`…) put where `bodyLayout` says, with its rings as numbers (`bodyRings`) |
+| `client/src/hall.ts` | the hall round the ring (swept earth, the crowd, the lanterns) as one picture painted once; dim on purpose, so no head in it is taken for a body |
 | `client/src/outs.ts` | the four ways a body goes out of the ring, and how each one is drawn |
 | `client/src/input.ts` | keys and the thumb stick (Hilderbeast's), read as one set of controls |
 
@@ -85,6 +86,9 @@ loop come from `slurp/` and `lightbike/`. Shared code is imported from `@tggame/
   play. When the ring does close so far that the last two go out together, the one nearer the middle
   takes the round (`innermost` in `game.ts`), so a round is never left winless.
 - **Tuning lives in `constants.ts`.**
+- **Decoration goes first.** Sweat, flashes in the crowd and the rocking walk are only for `lively`
+  screens (base's `decorated`): not one that had to step its picture down, nor a player who asked for
+  less motion.
 - **No binary assets.** Art is canvas code, sound is WebAudio, icons are generated.
 - **One drawing, its looks in `art.ts`.** `scene()` in `play.ts` is the only place a frame
   changes anything (footprints pressed, a flash fading, the noise of a fall); the `Renderer` only

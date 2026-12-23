@@ -5,12 +5,13 @@
  * draws what it is handed. Its numbers live here and in `art.ts`.
  */
 import type { Drawing } from '@tggame/base/client/gl/guard';
+import type { Motes } from '@tggame/base/client/gl/motes';
 import type { Hand } from '@tggame/base/client/label';
 import { INK, SUN, type Print, type Puff } from './art';
 import type { AimView } from './input';
 import type { OutFrame, OutInstance } from './outs';
 
-export type SceneBody = { x: number; y: number; r: number; color: string; flags: number; /** Which way it faces. */ fdx: number; fdy: number; /** 0 to 1: just hit. */ pulse: number; self: boolean; name: string };
+export type SceneBody = { x: number; y: number; r: number; color: string; flags: number; /** Which way it faces. */ fdx: number; fdy: number; /** 0 to 1: just hit. */ pulse: number; self: boolean; name: string; /** How far it rocks as it stamps along (radians), and whether its eyes are shut just now. */ rock: number; blink: boolean };
 export type SceneBumper = { x: number; y: number; /** ms since it was set down, and since it last fired (-1: not lately). */ age: number; hitAge: number };
 export type ScenePower = { kind: number; x: number; y: number; age: number };
 /** A body going out: its sequence, where it began, and how far through it is (ms). */
@@ -37,6 +38,10 @@ export type Scene = {
   outs: SceneOut[];
   sparks: Spark[];
   floats: Float[];
+  /** Sweat, grit, and the flashes going off in the crowd. */
+  motes: Motes;
+  /** Decoration is wanted here: the lanterns flicker. */
+  lively: boolean;
 };
 
 export interface Renderer extends Drawing<Scene> {

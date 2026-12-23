@@ -7,10 +7,12 @@ import { frameGuard } from '@tggame/base/client/frame';
 import { createFpsLine } from '@tggame/base/client/fps';
 import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
 import { guardDrawing, noGlScreen } from '@tggame/base/client/gl/guard';
+import { createJolt, createMotes, decorated } from '@tggame/base/client/gl/motes';
 import { createTrace } from '@tggame/base/client/trace';
 import { AIM_LEASH, ARENA, BODY_R, DASH_CD_MS, FLAG_FEATHER, FLAG_GREASE, FLAG_HEAVY, FLAG_OVER, KNOCKBACK_LABEL, PRINT_FADE_MS, PRINT_STEP_UNITS, PUFF_COOLDOWN_MS, PUFF_FADE_MS, PUFF_MIN_SPEED, RING_R, ROUNDS_TO_WIN } from '../../../shared/src/constants';
 import { applyDash, bodyRadius, dashMult, stepBody } from '../../../shared/src/sim';
 import { PAPER, POWER_NAMES, SUN, type Print, type Puff } from '../art';
+import { crowd } from '../hall';
 import { buzz, sfx } from '../audio';
 import { createInput, type AimView } from '../input';
 import { makeOut, outFrame, type OutInstance } from '../outs';
@@ -77,12 +79,25 @@ export function playScreen(): Screen {
   const sparks: Spark[] = [];
   const floats: Float[] = [];
   const outs: Out[] = [];
+  const motes = createMotes(150);
+  const jolt = createJolt();
+  let lively = true;
+  /** Flashes go off in the crowd: at anybody of it who is on the screen. */
+  function flashes(n: number): void {
+    if (!lively) return;
+    const seats = (crowds[view.ch > view.cw ? 1 : 0] ??= crowd(view.ch > view.cw));
+    for (let i = 0; i < n; i++) {
+      const o = seats[Math.floor(Math.random() * seats.length)];
+      motes.add(o.x, o.y - 14, { kind: 'glow', color: '#fff7e0', life: 160 + Math.random() * 700, r0: 6, r1: 52 + Math.random() * 40, alpha: 0.95 });
+    }
+  }
+  const crowds: (ReturnType<typeof crowd> | undefined)[] = [undefined, undefined];
   const sentEvents: SentEvent[] = [];
   /** Clay memory: the footprints and dust every body leaves on the clay. */
   const prints: Print[] = [];
   const puffs: Puff[] = [];
   /** Per body: where it last printed, how far it has walked since, which foot is next, when it last puffed. */
-  const strides = new Map<string, { x: number; y: number; acc: number; side: number; puffAt: number }>();
+  const strides = new Map<string, { x: number; y: number; acc: number; all: number; rock: number; side: number; puffAt: number }>();
   let raf = 0;
   let last = performance.now();
   const fpsLine = createFpsLine();
@@ -125,6 +140,12 @@ export function playScreen(): Screen {
       pulses.set(e.b, 1);
       sfx.thud(e.speed, mine(e.a) || mine(e.b));
       if (mine(e.a) || mine(e.b)) buzz(Math.round(15 + k * 60));
+      if (lively) {
+        motes.burst(e.x, e.y - 24, 3 + Math.round(k * 9), 120 + k * 190, { kind: 'ink', color: '#cdefff', vy: -80, fall: 520, life: 520, r0: 4.2, r1: 2 });
+        if (k > 0.35) motes.add(e.x, e.y, { kind: 'ring', color: '#ffffff', life: 300, r0: 16, r1: 60 + k * 90, alpha: 0.85 });
+        if (k > 0.6) flashes(3);
+      }
+      if ((mine(e.a) || mine(e.b)) && k > 0.3) jolt.hit(performance.now(), 2 + k * 5, 220);
       const n = 3 + Math.round(k * 6);
       for (let i = 0; i < n; i++) {
         const a = Math.random() * Math.PI * 2;
@@ -134,6 +155,7 @@ export function playScreen(): Screen {
     } else if (e.kind === 'ko') {
       // the server picked which way this fall goes out, so every client draws the same one
       outs.push({ inst: makeOut(e.variant), x: e.x, y: e.y, dir: { x: e.x - ARENA / 2, y: e.y - ARENA / 2 }, at: performance.now(), color: colorOf(e.id), mine: mine(e.id) });
+      flashes(16);
       sfx.ko(mine(e.id));
       if (mine(e.id)) {
         buzz(150);
@@ -276,7 +298,7 @@ export function playScreen(): Screen {
       const uy = fy / d;
       let s = strides.get(o.id);
       if (!s) {
-        s = { x, y, acc: 0, side: 1, puffAt: -1e9 };
+        s = { x, y, acc: 0, all: 0, rock: 0, side: 1, puffAt: -1e9 };
         strides.set(o.id, s);
       }
       const sp = Math.hypot(mine ? self.vx : o.vx, mine ? self.vy : o.vy);
@@ -284,7 +306,12 @@ export function playScreen(): Screen {
         s.puffAt = now;
         puffs.push({ x: x - ux * 40, y: y - uy * 40 + 30, at: now, r: 8 + Math.random() * 8 });
       }
-      s.acc += Math.hypot(x - s.x, y - s.y);
+      const went = Math.min(60, Math.hypot(x - s.x, y - s.y));
+      s.acc += went;
+      s.all += went;
+      // one rock to each side for every two prints, and none standing still
+      const rock = lively ? Math.sin((s.all / PRINT_STEP_UNITS) * Math.PI) * 0.1 * Math.min(1, sp / 160) : 0;
+      s.rock += (rock - s.rock) * 0.35;
       s.x = x;
       s.y = y;
       if (s.acc < PRINT_STEP_UNITS) continue;
@@ -307,9 +334,12 @@ export function playScreen(): Screen {
    */
   function scene(now: number, dt: number): Scene {
     const { cw, ch } = view;
+    lively = decorated(dynRes.slow());
+    motes.step(dt * 1000);
+    const shaken = jolt.at(now);
     // the camera jolts when something lands
-    let shx = 0;
-    let shy = 0;
+    let shx = shaken.x;
+    let shy = shaken.y;
     for (const o of outs) {
       const s = o.inst.shake(now - o.at);
       if (s) {
@@ -351,11 +381,13 @@ export function playScreen(): Screen {
       if (p > 0) pulses.set(who, Math.max(0, p - dt * 4));
       return p;
     };
+    /** The little signs of life: a rocking walk, and a blink every few seconds, each at its own time. */
+    const living = (who: string): { rock: number; blink: boolean } => ({ rock: strides.get(who)?.rock ?? 0, blink: (now + who.charCodeAt(who.length - 1) * 731) % 3700 < 130 });
     for (const o of bodies) {
       if (o === mine) continue;
-      shownBodies.push({ x: o.x, y: o.y, r: o.r, color: colorOf(o.id), flags: o.flags, fdx: o.fdx, fdy: o.fdy, pulse: pulseOf(o.id), self: false, name: player(o.id)?.name ?? '' });
+      shownBodies.push({ x: o.x, y: o.y, r: o.r, color: colorOf(o.id), flags: o.flags, fdx: o.fdx, fdy: o.fdy, pulse: pulseOf(o.id), self: false, name: player(o.id)?.name ?? '', ...living(o.id) });
     }
-    if (mine) shownBodies.push({ x: self.x, y: self.y, r: self.r, color: colorOf(id), flags: selfFlags, fdx: lastAim.x - self.x, fdy: lastAim.y - self.y, pulse: pulseOf(id), self: true, name: '' });
+    if (mine) shownBodies.push({ x: self.x, y: self.y, r: self.r, color: colorOf(id), flags: selfFlags, fdx: lastAim.x - self.x, fdy: lastAim.y - self.y, pulse: pulseOf(id), self: true, name: '', ...living(id) });
 
     // the ones that went out: each plays its own two seconds, in the frame where it went out
     const falling: SceneOut[] = [];
@@ -372,7 +404,7 @@ export function playScreen(): Screen {
     for (let i = sparks.length - 1; i >= 0; i--) if (now - sparks[i].at >= SPARK_MS) sparks.splice(i, 1);
     for (let i = floats.length - 1; i >= 0; i--) if (now - floats[i].at >= FLOAT_MS) floats.splice(i, 1);
 
-    return { now, view, dpr: dynRes.dpr(cw, ch), shx, shy, ringR: live.ringR || RING_R, prints, puffs, bumpers, powers, bodies: shownBodies, outs: falling, sparks, floats };
+    return { now, view, dpr: dynRes.dpr(cw, ch), shx, shy, ringR: live.ringR || RING_R, prints, puffs, bumpers, powers, bodies: shownBodies, outs: falling, sparks, floats, motes, lively };
   }
 
   function labels(now: number): void {

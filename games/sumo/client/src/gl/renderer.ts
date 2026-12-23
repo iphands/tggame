@@ -14,15 +14,19 @@
  */
 import { clipTransform } from '@tggame/base/client/gl/batch';
 import { colorOf } from '@tggame/base/client/gl/color';
+import { Mat2d } from '@tggame/base/client/gl/mat';
+import { drawMotes } from '@tggame/base/client/gl/motes';
+import { createGround, type Ground } from '@tggame/base/client/gl/picture';
 import { about, theStage, type Box, type Sprite } from '@tggame/base/client/gl/stage';
 import { textureFrom, texturePut } from '@tggame/base/client/gl/texture';
 import { bakeText } from '@tggame/base/client/label';
-import { BUMPER_R, PRINT_FADE_MS, PUFF_FADE_MS } from '../../../shared/src/constants';
-import { BADGE_HALF, EARTH, INK, PART_BOX, PRINT_LOOK, PUFF_LOOK, arenaLook, bodyEye, bodyHead, bodyKnot, bodyLayout, bodyMouth, bodyRings, bodyTorso, bumperBody, bumperLook, clayFill, powerBadge, powerLook, selfRing, type BodyRing } from '../art';
+import { ARENA, BUMPER_R, PRINT_FADE_MS, PUFF_FADE_MS, RING_R } from '../../../shared/src/constants';
+import { BADGE_HALF, EARTH, INK, PART_BOX, PRINT_LOOK, PUFF_LOOK, arenaLook, bodyEye, bodyHead, bodyKnot, bodyLayout, bodyMouth, bodyRings, bodyTorso, bumperBody, bumperLook, clayPicture, powerBadge, powerLook, selfRing, type BodyRing } from '../art';
+import { hallHalf, hallPicture, lanterns } from '../hall';
 import { FLOAT, FLOAT_MS, NAME, NAME_UP, SPARK_MS, YOU_BOX, YOU_UP, drawYou, floatAlpha, floatX, floatY, sparkFly, sparkR, type Renderer, type Scene, type SceneBody } from '../scene';
 
-/** The clay is baked for a ring this big (it is smooth: any ring is drawn from it). */
-const CLAY_R = 64;
+/** The clay is baked this big: a whole ring of it. */
+const CLAY_R = 256;
 /** How much of a fall's cost is kept from frame to frame, for the heartbeat. */
 const FALLS_SMOOTH = 0.1;
 
@@ -34,6 +38,9 @@ type PartKeys = { torso: string; knot: string; head: string; eye: string; mouth:
 /** What of ours is on the GPU, kept from round to round with the page's stage. */
 let fallsTex: { tex: WebGLTexture; w: number; h: number } | null = null;
 let watched = false;
+
+/** The hall last painted: kept from round to round, like the page's stage. */
+let hall: Ground | null = null;
 
 /** Can this screen draw with the GPU at all? (Asking makes the page's context, which is then kept.) */
 export function glCan(): boolean {
@@ -53,6 +60,8 @@ export function createGlRenderer(): Renderer | null {
       fallsTex = null;
     });
   }
+  const land = (hall ??= createGround(st));
+  const m = new Mat2d();
   let calls = 0;
   let sc: Scene;
   const earth = colorOf(EARTH);
@@ -61,6 +70,7 @@ export function createGlRenderer(): Renderer | null {
   const falls = document.createElement('canvas');
   const fallsPen = falls.getContext('2d')!;
   const q = [0, 0, 0, 0, 0, 0, 0, 0];
+  const lamps: ({ x: number; y: number }[] | undefined)[] = [undefined, undefined];
   const names = new Map<string, string>();
   const floats = new Map<string, string>();
   const keyOf = (made: Map<string, string>, head: string, text: string): string => {
@@ -70,15 +80,14 @@ export function createGlRenderer(): Renderer | null {
   };
 
   const S = {
-    /** The clay of a ring of radius `CLAY_R`, filling a square: a circle is cut from it, at any size. */
+    /** The clay of a whole ring, filling a square: the ring as it is now is cut from the middle of it. */
     clay: () =>
       st.had('clay') ??
       st.sprite(
         'clay',
         about(CLAY_R),
         (g) => {
-          g.fillStyle = clayFill(g, CLAY_R);
-          g.fillRect(-CLAY_R - 1, -CLAY_R - 1, CLAY_R * 2 + 2, CLAY_R * 2 + 2);
+          clayPicture(g, CLAY_R);
         },
         1,
       ),
@@ -113,13 +122,19 @@ export function createGlRenderer(): Renderer | null {
     const { r, color } = o;
     const k = keysOf(color, r);
     const at = bodyLayout(r, o.fdx, o.fdy);
-    st.put(st.had(k.torso) ?? part(k.torso, PART_BOX.torso, r, (g) => bodyTorso(g, r, color, 0, 0, 0, true)), o.x, o.y);
-    st.put(st.had(k.knot) ?? part(k.knot, PART_BOX.knot, r, (g) => bodyKnot(g, r, color)), o.x + at.knotX, o.y);
-    st.put(st.had(k.head) ?? part(k.head, PART_BOX.head, r, (g) => bodyHead(g, r, color)), o.x + at.hx, o.y + at.hy);
-    const eye = st.had(k.eye) ?? part(k.eye, PART_BOX.eye, r, (g) => bodyEye(g, r));
-    st.put(eye, o.x + at.eyes[0], o.y + at.eyes[1]);
-    st.put(eye, o.x + at.eyes[2], o.y + at.eyes[3]);
-    st.put(st.had(k.mouth) ?? part(k.mouth, PART_BOX.mouth, r, (g) => bodyMouth(g, r)), o.x + at.mouthX, o.y + at.mouthY);
+    // it rocks from foot to foot about the ground it stands on, and squashes when it is struck
+    m.identity().translate(o.x, o.y + r).rotate(o.rock).scale(1 + o.pulse * 0.1, 1 - o.pulse * 0.1).translate(0, -r);
+    st.soft(o.x + r * 0.12, o.y + r * 0.92, r * 1.45, r * 0.62, INK, 0.5);
+    st.putThrough(m, st.had(k.torso) ?? part(k.torso, PART_BOX.torso, r, (g) => bodyTorso(g, r, color, 0, 0, 0, false)), 0, 0);
+    st.putThrough(m, st.had(k.knot) ?? part(k.knot, PART_BOX.knot, r, (g) => bodyKnot(g, r, color)), at.knotX, 0);
+    st.putThrough(m, st.had(k.head) ?? part(k.head, PART_BOX.head, r, (g) => bodyHead(g, r, color)), at.hx, at.hy);
+    if (o.blink) for (let i = 0; i < 4; i += 2) st.line(m, at.eyes[i] - r * 0.1, at.eyes[i + 1], at.eyes[i] + r * 0.1, at.eyes[i + 1], r * 0.07, INK, 1);
+    else {
+      const eye = st.had(k.eye) ?? part(k.eye, PART_BOX.eye, r, (g) => bodyEye(g, r));
+      st.putThrough(m, eye, at.eyes[0], at.eyes[1]);
+      st.putThrough(m, eye, at.eyes[2], at.eyes[3]);
+    }
+    st.putThrough(m, st.had(k.mouth) ?? part(k.mouth, PART_BOX.mouth, r, (g) => bodyMouth(g, r)), at.mouthX, at.mouthY);
     for (const g of bodyRings(r, o.flags, sc.now, o.pulse)) ring(o.x, o.y, g);
     if (o.self) ring(o.x, o.y, selfRing(r, sc.now));
   }
@@ -153,7 +168,7 @@ export function createGlRenderer(): Renderer | null {
   return {
     canvas,
     alive: () => st.alive(),
-    info: () => `gl max${st.longest} ${calls} draws${fallsMs ? ` · falls ${fallsMs.toFixed(1)} ms` : ''}`,
+    info: () => `gl max${st.longest} ${calls} draws · hall ${land.ms().toFixed(0)} ms${fallsMs ? ` · falls ${fallsMs.toFixed(1)} ms` : ''}`,
     stale() {
       st.stale();
     },
@@ -178,7 +193,16 @@ export function createGlRenderer(): Renderer | null {
       const world = clipTransform(px, dpr * (cw / 2 + sc.shx) - view.x * px, dpr * (ch / 2 + sc.shy) - view.y * px, w, h);
       const screen = clipTransform(dpr, 0, 0, w, h);
       batch.begin(world);
+      // the hall, straight over whatever was there: it has no holes in it
+      const tall = ch > cw;
+      const { x: hx, y: hy } = hallHalf(tall);
+      const mid = ARENA / 2;
+      batch.blend(false);
+      batch.texture(land.texture(tall ? 'tall' : 'wide', px, Math.max(hx, hy) * 2, (k) => hallPicture(tall, k)));
+      batch.quad4(mid - hx, mid - hy, mid + hx, mid - hy, mid + hx, mid + hy, mid - hx, mid + hy, 0, 0, 1, 1, 1, 1, 1, 1);
+      batch.blend(true);
       batch.texture(st.atlas.texture());
+      if (sc.lively) for (const o of (lamps[tall ? 1 : 0] ??= lanterns(tall))) st.glow(o.x, o.y, 150, '#ff9d45', 0.2 + 0.05 * Math.sin(now / 190 + o.x) + 0.04 * Math.sin(now / 73 + o.y));
 
       // the ring: its shadow, the straw rim, the clay, the starting lines, the warning as it closes
       const a = arenaLook(now, sc.ringR);
@@ -186,8 +210,12 @@ export function createGlRenderer(): Renderer | null {
       st.circle(cx + a.shadow.dx, cy + a.shadow.dy, a.shadow.r, a.shadow.color, 1);
       st.circle(cx, cy, a.rim.r + a.rim.line / 2, INK, 1);
       st.circle(cx, cy, a.rim.r - a.rim.line / 2, a.rim.color, 1);
+      // bales of straw, bound side by side, with the light along their top
+      const bale = Math.PI * 2 * (a.clay.r + 10 * a.band) / Math.max(12, Math.round((Math.PI * 2 * a.clay.r) / (42 * a.band)));
+      st.dashRing(cx, cy, a.clay.r + 10 * a.band, 15 * a.band, INK, 0.34, 3 * a.band, bale - 3 * a.band);
+      st.ring(cx, cy, a.clay.r + 13 * a.band, 5 * a.band, '#fff', 0.3);
       st.circle(cx, cy, a.clay.r + a.clay.line / 2, INK, 1);
-      st.circle(cx, cy, a.clay.r - a.clay.line / 2, '#fff', 1, S.clay(), a.clay.r);
+      st.circle(cx, cy, a.clay.r - a.clay.line / 2, '#fff', 1, S.clay(), RING_R);
       for (const y of a.lines.y) {
         q[0] = cx + a.lines.x;
         q[1] = cy + y;
@@ -208,7 +236,8 @@ export function createGlRenderer(): Renderer | null {
       }
       for (const p of sc.puffs) {
         const t = (now - p.at) / PUFF_FADE_MS;
-        if (t < 1) st.circle(p.x, p.y - t * PUFF_LOOK.rise, p.r * (1 + t * PUFF_LOOK.swell), PUFF_LOOK.color, (1 - t) * PUFF_LOOK.alpha);
+        const pr = p.r * (1 + t * PUFF_LOOK.swell) * 1.9;
+        if (t < 1) st.soft(p.x, p.y - t * PUFF_LOOK.rise, pr, pr * 0.85, PUFF_LOOK.color, (1 - t) * PUFF_LOOK.alpha * 1.5);
       }
 
       // the bumpers, the power-ups and the bodies (ours last), from their baked parts
@@ -246,6 +275,8 @@ export function createGlRenderer(): Renderer | null {
         st.disc(x, y, sparkR(t) + 0.5, INK, 1 - t);
         st.disc(x, y, sparkR(t) - 0.5, s.color, 1 - t);
       }
+
+      drawMotes(st, sc.motes, INK);
 
       // everything below is drawn in screen pixels
       batch.begin(screen);

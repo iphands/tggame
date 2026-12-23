@@ -1,3 +1,4 @@
+import { makeRng } from '@tggame/base/shared/rng';
 /** All the art, drawn in code: the ring, the bodies and the power-ups. */
 import { ARENA, FLAG_FEATHER, FLAG_GREASE, FLAG_HEAVY, FLAG_OVER, MIN_RING_R, RING_R } from '../../shared/src/constants';
 
@@ -54,6 +55,31 @@ export function clayFill(ctx: CanvasRenderingContext2D, r: number): CanvasGradie
   g.addColorStop(0, CLAY_HI);
   g.addColorStop(1, CLAY_LO);
   return g;
+}
+
+/** The clay of a whole ring, `r` its radius: that light, the sweep of the broom, and grit. A ring that has closed in is cut from the middle of it. */
+export function clayPicture(ctx: CanvasRenderingContext2D, r: number): void {
+  ctx.fillStyle = clayFill(ctx, r);
+  ctx.fillRect(-r - 1, -r - 1, r * 2 + 2, r * 2 + 2);
+  const rnd = makeRng(8);
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 420; i++) {
+    const d = r * (0.06 + 0.94 * Math.sqrt(rnd()));
+    const a = rnd() * 6.283;
+    ctx.beginPath();
+    ctx.arc(0, 0, d, a, a + 0.1 + rnd() * 0.45);
+    ctx.lineWidth = r * (0.002 + rnd() * 0.004);
+    ctx.strokeStyle = rnd() < 0.5 ? 'rgba(120,72,34,.2)' : 'rgba(255,240,206,.26)';
+    ctx.stroke();
+  }
+  for (let i = 0; i < 700; i++) {
+    const d = r * Math.sqrt(rnd());
+    const a = rnd() * 6.283;
+    ctx.beginPath();
+    ctx.arc(Math.cos(a) * d, Math.sin(a) * d, r * (0.0015 + rnd() * 0.003), 0, 6.283);
+    ctx.fillStyle = rnd() < 0.55 ? 'rgba(110,62,30,.35)' : 'rgba(255,246,222,.5)';
+    ctx.fill();
+  }
 }
 
 /** A footprint's two half-widths and colour, how strong it starts; and the same for a puff of dust, which also rises and swells as it fades. */
@@ -142,6 +168,17 @@ export function bodyLayout(r: number, fdx: number, fdy: number) {
   };
 }
 
+/** The light on something round, brightest at (x, y) and in shade `reach` from there: over whatever is clipped to. */
+function roundLight(ctx: CanvasRenderingContext2D, x: number, y: number, reach: number): void {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, reach);
+  g.addColorStop(0, 'rgba(255,255,255,.42)');
+  g.addColorStop(0.42, 'rgba(255,255,255,0)');
+  g.addColorStop(0.62, 'rgba(31,20,56,0)');
+  g.addColorStop(1, 'rgba(31,20,56,.34)');
+  ctx.fillStyle = g;
+  ctx.fillRect(x - reach * 2, y - reach * 2, reach * 4, reach * 4);
+}
+
 /**
  * Everything of a body below the head that does not move with the way it faces: its shadow on
  * the clay, the stubby legs (turned by `legL`, `legR`), the arm nubs (raised by `lift`), the belly
@@ -197,6 +234,16 @@ export function bodyTorso(ctx: CanvasRenderingContext2D, r: number, color: strin
   ctx.clip();
   ctx.fillStyle = shade(color, 0.7);
   ctx.fillRect(-r * 1.2, r * 0.16, r * 2.4, r * 0.28);
+  // folds in the band, then light on the belly and shade under it
+  ctx.strokeStyle = shade(color, 0.55);
+  ctx.lineWidth = r * 0.025;
+  for (const y of [0.25, 0.35]) {
+    ctx.beginPath();
+    ctx.moveTo(-r, r * y);
+    ctx.quadraticCurveTo(0, r * (y + 0.05), r, r * y);
+    ctx.stroke();
+  }
+  roundLight(ctx, -r * 0.34, -r * 0.12, r * 1.15);
   ctx.restore();
 }
 
@@ -222,9 +269,18 @@ export function bodyHead(ctx: CanvasRenderingContext2D, r: number, color: string
   ctx.arc(0, 0, r * 0.34, 0, Math.PI * 2);
   ctx.fillStyle = color;
   ctx.fill();
+  ctx.save();
+  ctx.clip();
+  roundLight(ctx, -r * 0.12, -r * 0.14, r * 0.5);
+  ctx.restore();
   ctx.lineWidth = r * 0.17;
   ctx.strokeStyle = INK;
   ctx.stroke();
+  // a gleam on the topknot
+  ctx.beginPath();
+  ctx.ellipse(-r * 0.05, top - r * 0.23, r * 0.05, r * 0.025, -0.4, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255,255,255,.45)';
+  ctx.fill();
 }
 
 /** A calm eye about its middle, with its brow over it. */
