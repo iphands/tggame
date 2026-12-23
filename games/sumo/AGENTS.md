@@ -23,7 +23,6 @@ loop come from `slurp/` and `lightbike/`. Shared code is imported from `@tggame/
 | `client/src/art.ts` | ring, bodies, power-ups and bumpers: all drawn in code, a body as parts (`bodyTorso`, `bodyHead`, `bodyEye`…) put where `bodyLayout` says, with its rings as numbers (`bodyRings`) |
 | `client/src/hall.ts` | the hall round the ring (swept earth, the crowd, the lanterns) as one picture painted once; dim on purpose, so no head in it is taken for a body |
 | `client/src/outs.ts` | the four ways a body goes out of the ring, and how each one is drawn |
-| `client/src/input.ts` | keys and the thumb stick (Hilderbeast's), read as one set of controls |
 
 ## Rules that must hold
 
@@ -42,7 +41,7 @@ loop come from `slurp/` and `lightbike/`. Shared code is imported from `@tggame/
   newest snapshot through the aims and dashes sent since, with the very `stepBody()`/`applyDash()`
   the server runs. Nothing is pulled toward a snapshot beyond a short ease; a big gap is a cut.
   Change the physics in `sim.ts` only, and both sides move with it.
-- **The movement control is Hilderbeast's thumb stick.** `client/src/input.ts` shows the stick under
+- **The movement control is base's thumb stick.** `createSteer` (`client/steer.ts`) shows the stick under
   the thumb, cuts it to a direction and lets go stop the body. Sumo's body answers an aim *point*, so
   the stick turns its direction into one (`pos + dir * AIM_LEASH`); keys (WASD/arrows) and a desktop
   mouse steer the same way. The protocol still carries `aim`, never a direction.

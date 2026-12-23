@@ -7,8 +7,8 @@
 import type { Drawing } from '@tggame/base/client/gl/guard';
 import type { Motes } from '@tggame/base/client/gl/motes';
 import type { Hand } from '@tggame/base/client/label';
+import type { SteerView } from '@tggame/base/client/steer';
 import { INK, SUN, type Print, type Puff } from './art';
-import type { AimView } from './input';
 import type { OutFrame, OutInstance } from './outs';
 
 export type SceneBody = { x: number; y: number; r: number; color: string; flags: number; /** Which way it faces. */ fdx: number; fdy: number; /** 0 to 1: just hit. */ pulse: number; self: boolean; name: string; /** How far it rocks as it stamps along (radians), and whether its eyes are shut just now. */ rock: number; blink: boolean };
@@ -22,7 +22,7 @@ export type Float = { x: number; y: number; at: number; text: string };
 export type Scene = {
   now: number;
   /** The camera: where it looks, CSS pixels to the world unit, and the screen's size in CSS pixels. */
-  view: AimView;
+  view: SteerView;
   /** Canvas pixels to the CSS pixel. */
   dpr: number;
   /** The jolt of something landing, in CSS pixels. */

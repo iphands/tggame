@@ -8,13 +8,13 @@ import { createFpsLine } from '@tggame/base/client/fps';
 import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
 import { guardDrawing, noGlScreen } from '@tggame/base/client/gl/guard';
 import { createJolt, createMotes, decorated } from '@tggame/base/client/gl/motes';
+import { createSteer, type SteerView } from '@tggame/base/client/steer';
 import { createTrace } from '@tggame/base/client/trace';
 import { AIM_LEASH, ARENA, BODY_R, DASH_CD_MS, FLAG_FEATHER, FLAG_GREASE, FLAG_HEAVY, FLAG_OVER, KNOCKBACK_LABEL, PRINT_FADE_MS, PRINT_STEP_UNITS, PUFF_COOLDOWN_MS, PUFF_FADE_MS, PUFF_MIN_SPEED, RING_R, ROUNDS_TO_WIN } from '../../../shared/src/constants';
 import { applyDash, bodyRadius, dashMult, stepBody } from '../../../shared/src/sim';
 import { PAPER, POWER_NAMES, SUN, type Print, type Puff } from '../art';
 import { crowd } from '../hall';
 import { buzz, sfx } from '../audio';
-import { createInput, type AimView } from '../input';
 import { makeOut, outFrame, type OutInstance } from '../outs';
 import { countdownLeft, live, type LiveEvent } from '../live';
 import { noteEvent, predictBody, type SentEvent } from '../predict';
@@ -66,8 +66,8 @@ export function playScreen(): Screen {
   const el = h('section', { class: 'screen play' }, renderer.canvas, hud);
   const draw = guardDrawing(renderer, el);
 
-  const input = createInput(el, { leash: AIM_LEASH });
-  const view: AimView = { x: ARENA / 2, y: ARENA / 2, scale: 1, cw: 1, ch: 1 };
+  const input = createSteer(el, { leash: AIM_LEASH });
+  const view: SteerView = { x: ARENA / 2, y: ARENA / 2, scale: 1, cw: 1, ch: 1 };
   /** Our own body, moved here ahead of the server so it answers the finger at once. */
   const self = { x: 0, y: 0, vx: 0, vy: 0, r: BODY_R, ready: false };
   const lastAim = { x: 0, y: 0 };

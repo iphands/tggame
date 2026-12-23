@@ -176,7 +176,7 @@ function rig(o: Opts) {
         }
       }
       selfFlags = latest[7];
-      // the finger, leashed to the drawn body as input.ts leashes it
+      // the finger, leashed to the drawn body as base's steer.ts leashes it
       let aim = aimAt(now);
       const dx = aim.x - self.x;
       const dy = aim.y - self.y;
