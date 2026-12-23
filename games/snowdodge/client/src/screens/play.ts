@@ -426,7 +426,7 @@ export function playScreen(): Screen {
     if (c !== shownCount) {
       if (c > 0) sfx.count();
       else if (shownCount > 0) sfx.go();
-      count.replaceChildren(c > 0 ? h('span', null, c) : shownCount > 0 ? h('span', null, 'Snowballs!') : '');
+      count.replaceChildren(c > 0 ? h('span', null, c) : shownCount > 0 ? h('span', { class: 'word' }, 'Snowballs!') : '');
       clearTimeout(goTimer);
       if (c === 0) goTimer = window.setTimeout(() => count.replaceChildren(), 900);
       shownCount = c;

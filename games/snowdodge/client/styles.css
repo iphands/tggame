@@ -178,6 +178,10 @@ body {
   -webkit-text-stroke: 4px var(--ink);
   text-shadow: 6px 8px 0 rgba(6, 14, 34, 0.45);
 }
+/* ten letters, where the numbers are one: as wide as a phone held upright, and no wider */
+.count .word {
+  font-size: min(18vw, 26vh);
+}
 .count span {
   animation: count-in 0.9s ease-out both;
 }
