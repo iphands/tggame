@@ -57,11 +57,16 @@ import {
   exitDoor,
   exitGlow,
   exitGlowA,
+  EXIT_RAYS,
+  FOG,
+  exitRayAngle,
   eyePupil,
   eyeWhite,
   eyeX,
   eyeY,
   floorSharp,
+  fogDrift,
+  fogSpots,
   ghostBob,
   ghostBobble,
   ghostEye,
@@ -378,9 +383,25 @@ export function createGlRenderer(map: GameMap): Renderer | null {
       ring(t.x, t.y, TASK_RING.r, TASK_RING.w, TASK_RING.color, 1, -Math.PI / 2, -Math.PI / 2 + (t.progress / 100) * Math.PI * 2);
     }
     for (const e of sc.exits) {
-      if (e.open) put(S.doorGlow(), e.x, e.y, 1, exitGlowA(sc.now));
+      if (e.open) {
+        put(S.doorGlow(), e.x, e.y, 1, exitGlowA(sc.now));
+        if (sc.lively && sc.trim) for (let i = 0; i < EXIT_RAYS.n; i++) {
+          const a = exitRayAngle(i, sc.now);
+          st.beam(e.x, e.y, e.x + Math.cos(a) * EXIT_RAYS.long, e.y + Math.sin(a) * EXIT_RAYS.long, EXIT_RAYS.w, EXIT_RAYS.color, EXIT_RAYS.a);
+        }
+      }
       put(S.door(e.open), e.x, e.y);
     }
+  }
+
+  /** Mist in the night outside. Nothing is ever out there, and it says nothing of who is in here. */
+  function fog(): void {
+    if (!sc.lively || !sc.trim) return;
+    fogSpots(map).forEach((f, i) => {
+      if (f.x < sc.x0 - FOG.r || f.x > sc.x1 + FOG.r || f.y < sc.y0 - FOG.r || f.y > sc.y1 + FOG.r) return;
+      fogDrift(i, sc.now, spot);
+      addGlow(f.x + spot[0], f.y + spot[1], FOG.r, FOG.rgb, FOG.a * spot[2]);
+    });
   }
 
   function pills(): void {
@@ -647,6 +668,7 @@ export function createGlRenderer(map: GameMap): Renderer | null {
       // the dark: we see by our own light, as far as our eyes reach and no further; the rest is moonlight
       if (lit) {
         layLight(world);
+        fog();
         // our own side is always sent, wall or no wall: those out of sight are drawn over the dark, as markers
         for (const b of sc.unseen) {
           put(S.marker(b.color, (b.flags & F_BEAST) !== 0), b.x, b.y);

@@ -87,6 +87,23 @@ export function createJuice() {
       }
     },
 
+    /** A chore is being worked here: a chip flies off it. */
+    chip(x: number, y: number): void {
+      const a = -Math.PI * (0.15 + Math.random() * 0.7);
+      puff('spark', x + (Math.random() - 0.5) * 14, y - 6, Math.cos(a) * 80, Math.sin(a) * 80, 0.35, 1.8, '#ffd98a');
+    },
+
+    /** A chore is done here. */
+    done(x: number, y: number): void {
+      puff('ring', x, y, 0, 0, 0.6, 16, '#3ddc97');
+      puff('ring', x, y, 0, 0, 0.42, 10, '#ffffff');
+      for (let k = 0; k < 14; k++) {
+        const a = (k / 14) * Math.PI * 2;
+        const v = k % 2 ? 130 : 85;
+        puff('spark', x, y, Math.cos(a) * v, Math.sin(a) * v, 0.55, 2.4, k % 3 ? '#8dffd0' : '#ffe680');
+      }
+    },
+
     /** Spikes came up through the floor here. */
     sparks(x: number, y: number): void {
       for (let k = 0; k < 5; k++) puff('spark', x + (Math.random() - 0.5) * 24, y, (Math.random() - 0.5) * 60, -70 - Math.random() * 50, 0.3, 1.6, '#ffffff');

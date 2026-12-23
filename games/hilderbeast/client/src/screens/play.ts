@@ -37,7 +37,7 @@ import { SPIKES_UP, T_GOO, T_SPIKE, kindAt, roomAt, spikesAt } from '../../../sh
 import { MAPS } from '../../../shared/src/maps';
 import { sees } from '../../../shared/src/sim';
 import type { Fx } from '../../../shared/src/types';
-import { PORTAL_COLORS, mapPicture, moonSpots } from '../art';
+import { PORTAL_COLORS, mapPicture, moonSpots, moonSway } from '../art';
 import { buzz, sfx } from '../audio';
 import { cutsceneOn, endCutscene, playCutscene } from '../cutscene';
 import { createGlRenderer } from '../gl/renderer';
@@ -190,6 +190,8 @@ export function playScreen(): Screen {
   };
   document.fonts?.addEventListener('loadingdone', floorStale);
   const moons = moonSpots(MAP);
+  /** How far each chore was a frame ago. */
+  const progressWas: number[] = [];
   const spikeSquares: [number, number][] = [];
   const gooSquares: [number, number][] = [];
   MAP.kind.forEach((kind, i) => {
@@ -517,7 +519,13 @@ export function playScreen(): Screen {
         const gy = (r + 0.2 + Math.random() * 0.6) * TILE;
         if (inView(gx, gy, 0)) juice.bubble(gx, gy);
       }
+      for (const t of tasks) if (t.busy && t.progress < 100 && inView(t.x, t.y, 0) && Math.random() < dt * 9) juice.chip(t.x, t.y);
     }
+    // a chore finished since the last frame
+    tasks.forEach((t, i) => {
+      if (lively && trim && t.progress >= 100 && (progressWas[i] ?? 100) < 100) juice.done(t.x, t.y);
+      progressWas[i] = t.progress;
+    });
     timeWas = timeMs;
     juice.step(dt, now);
 
@@ -538,10 +546,16 @@ export function playScreen(): Screen {
 
     // the lesser lights in the dark
     const glows: Glow[] = [];
+    const sway = [0, 0, 1];
     if (lit) {
       MAP.pills.forEach((p, i) => (live.pills >> i) & 1 && inView(p.x, p.y, 60) && glows.push({ x: p.x, y: p.y, r: 54, rgb: '120,96,30', a: 0.9 }));
       exitSpots.forEach((e, i) => i < open && inView(e.x, e.y, 100) && glows.push({ x: e.x, y: e.y, r: 96, rgb: '40,150,100', a: 0.8 }));
-      for (const m of moons) if (inView(m.x, m.y, 80)) glows.push({ x: m.x, y: m.y, r: 78, rgb: '70,95,160', a: 0.85 });
+      moons.forEach((m, i) => {
+        if (!inView(m.x, m.y, 80)) return;
+        // (still, for whoever asked for less motion)
+        if (lively && trim) moonSway(i, now, sway);
+        glows.push({ x: m.x + sway[0], y: m.y + sway[1], r: 78, rgb: '70,95,160', a: 0.85 * sway[2] });
+      });
       // a Beast in sight is given away by her ears
       for (const b of shown) if (b.flags & F_BEAST && !(b.flags & F_CONVERT) && !b.self) glows.push({ x: b.x, y: b.y - 58, r: 74, rgb: '80,170,110', a: 0.7 });
     }

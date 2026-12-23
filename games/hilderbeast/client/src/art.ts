@@ -1,6 +1,6 @@
 /** Everything on the floor of the house, drawn in code. */
 import { BODY_R, F_BEAST, F_BOOST, F_CONVERT, F_DASH, F_GHOST, F_HELD, F_HURT, F_SCARE_SHIFT, F_WORK, SCARE_MAX, TILE } from '../../shared/src/constants';
-import { SPIKES_UP, SPIKES_WARN, T_FLOOR, T_GOO, T_SPIKE, T_WALL, type GameMap } from '../../shared/src/map';
+import { SPIKES_UP, SPIKES_WARN, T_FLOOR, T_GOO, T_SPIKE, T_WALL, outsideAt, type GameMap } from '../../shared/src/map';
 import { WALL_H, dressingOf, hash, type Dressing, type Mat } from './dressing';
 import { HILDER_BOX, hilderSprite } from './hilder';
 
@@ -256,6 +256,38 @@ export function housePicture(map: GameMap, k: number): HTMLCanvasElement {
   for (const pieces of map.walls) for (const [wx0, wy0, wx1, wy1] of pieces) c.rect(wx0 + 2, wy0 + 2, wx1 - wx0 + 9, wy1 - wy0 + 5 + WALL_H);
   c.fill();
   return pic;
+}
+
+/** The mist that lies in the night outside the house: how wide a patch is, its colour, how thick at its thickest. */
+export const FOG = { r: 96, rgb: '120,140,200', a: 0.13 };
+const fogs = new WeakMap<GameMap, { x: number; y: number }[]>();
+/** Where the patches of mist lie: only well away from every wall, so none ever drifts over a floor. */
+export function fogSpots(map: GameMap): { x: number; y: number }[] {
+  const had = fogs.get(map);
+  if (had) return had;
+  const out: { x: number; y: number }[] = [];
+  const clear = (c: number, r: number): boolean => {
+    for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) if (!outsideAt(map, c + dc, r + dr)) return false;
+    return true;
+  };
+  for (let r = -4; r < map.lines + 4; r += 2) for (let c = -4; c < map.cols + 4; c += 2) if (clear(c, r)) out.push({ x: (c + 0.5) * TILE, y: (r + 0.5) * TILE });
+  fogs.set(map, out);
+  return out;
+}
+/** Patch `i` this moment: `out` is filled with how far it has drifted each way, and how thick it is (0 to 1). */
+export function fogDrift(i: number, t: number, out: number[]): number[] {
+  out[0] = Math.sin(t / 5200 + i * 1.9) * 14;
+  out[1] = Math.cos(t / 6900 + i * 2.7) * 9;
+  out[2] = 0.45 + 0.55 * Math.sin(t / 3700 + i * 1.3) ** 2;
+  return out;
+}
+
+/** The moon through window `i`: clouds cross it, and a curtain stirs. `out` is filled with how far the light has moved each way, and how much of it there is (0 to 1). */
+export function moonSway(i: number, t: number, out: number[]): number[] {
+  out[0] = Math.sin(t / 1300 + i * 2.1) * 4;
+  out[1] = Math.sin(t / 1700 + i * 1.3) * 3;
+  out[2] = 0.86 + 0.14 * Math.sin(t / 2600 + i * 0.8);
+  return out;
 }
 
 /** Where a window's moonlight lies thickest on the floor: for whoever lights the house. */
@@ -930,6 +962,10 @@ export function taskTrack(c: Ctx): void {
 
 /** How strongly an open way out glows this moment. */
 export const exitGlowA = (t: number): number => 0.5 + 0.2 * Math.sin(t / 200);
+
+/** The rays that turn slowly in an open way out: how many, how long, how wide, their colour, how strong. */
+export const EXIT_RAYS = { n: 6, long: 60, w: 11, color: '#7dffc4', a: 0.22 };
+export const exitRayAngle = (i: number, t: number): number => t / 2600 + (i / EXIT_RAYS.n) * Math.PI * 2;
 
 /** The glow of an open way out, about its middle, `a` strong. */
 export function exitGlow(c: Ctx, a: number): void {
