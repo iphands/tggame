@@ -1,137 +1,149 @@
 /**
- * Steering for the games whose body answers an aim point: a mouse points at where it should go;
- * a finger drags it from anywhere on the screen (so the finger never has to cover the body);
- * arrow keys and WASD push it along. What the steering is *of* — a body, a hole — is the game's
- * word; the aim maths is everyone's.
+ * Steering for the games whose body answers an aim point: a finger gets a thumb stick, which appears
+ * under it wherever it lands and sends the body the way it points; arrow keys and WASD push it
+ * along; a mouse points at where it should go. Letting go of the stick or the keys stops the body.
+ * What the steering is *of* (a body, a hole) is the game's word; the aim maths is everyone's.
+ *
+ * The stick is drawn by `css/party-canvas.css` (`.stick`).
  */
+import { h } from './dom.js';
 
-/** How far the aim point moves per unit of finger travel, unless a game says otherwise. */
-const DEFAULT_GAIN = 1.6;
+/** How far the thumb travels for a full push, in CSS pixels. */
+const STICK_R = 46;
+/** A stick this close to rest counts as let go. */
+const DEAD = 0.18;
 
-const KEYS: Record<string, [number, number]> = {
-  ArrowLeft: [-1, 0], a: [-1, 0],
-  ArrowRight: [1, 0], d: [1, 0],
-  ArrowUp: [0, -1], w: [0, -1],
-  ArrowDown: [0, 1], s: [0, 1],
+const MOVE: Record<string, [number, number]> = {
+  KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1],
+  KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
 };
 
-/** The camera the steer is read through: where the view centres, its scale, its size in pixels. */
+/** The camera the mouse is read through: where the view centres, its scale, its size in pixels. */
 export type SteerView = { x: number; y: number; scale: number; cw: number; ch: number };
 type Point = { x: number; y: number };
 
-export function createSteer(el: HTMLElement, opts: { leash: number; gain?: number }) {
+export function createSteer(el: HTMLElement, opts: { leash: number }) {
   const { leash } = opts;
-  const gain = opts.gain ?? DEFAULT_GAIN;
-  /** Last mouse position, in pixels from the element's corner. */
+  const keys = new Set<string>();
+  const knob = h('i');
+  const base = h('div', { class: 'stick', hidden: true }, knob);
+  el.append(base);
+  /** The finger on the stick, and where it landed, in pixels from the element's corner. */
+  let stickId: number | null = null;
+  let ox = 0;
+  let oy = 0;
+  /** Which way the stick is pushed, and how far: never longer than 1. */
+  let sx = 0;
+  let sy = 0;
+  /** Last mouse position, in pixels from the element's corner, or null with none. */
   let mouse: Point | null = null;
-  /** The finger steering right now, and where it was last. */
-  let finger: { id: number; x: number; y: number } | null = null;
-  /** Finger travel not yet turned into aim. */
-  let dragX = 0;
-  let dragY = 0;
-  const held = new Set<string>();
-  const aim: Point = { x: 0, y: 0 };
-  let started = false;
 
-  const local = (e: PointerEvent): Point => {
+  const local = (ev: PointerEvent): Point => {
     const box = el.getBoundingClientRect();
-    return { x: e.clientX - box.left, y: e.clientY - box.top };
+    return { x: ev.clientX - box.left, y: ev.clientY - box.top };
+  };
+  const dropStick = (): void => {
+    stickId = null;
+    sx = sy = 0;
+    base.hidden = true;
+  };
+  const letGo = (): void => {
+    keys.clear();
+    mouse = null;
+    dropStick();
   };
 
-  function down(e: PointerEvent): void {
-    if (e.pointerType === 'mouse') return;
-    e.preventDefault();
-    if (finger) return;
-    finger = { id: e.pointerId, ...local(e) };
+  const onKeyDown = (ev: KeyboardEvent): void => {
+    if (ev.target instanceof HTMLInputElement) return;
+    if (!MOVE[ev.code] || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    ev.preventDefault();
+    keys.add(ev.code);
+  };
+  const onKeyUp = (ev: KeyboardEvent): void => {
+    keys.delete(ev.code);
+  };
+  const onDown = (ev: PointerEvent): void => {
+    if (stickId !== null || ev.pointerType === 'mouse') return;
+    stickId = ev.pointerId;
+    const p = local(ev);
+    ox = p.x;
+    oy = p.y;
+    sx = sy = 0;
     mouse = null;
-    el.setPointerCapture(e.pointerId);
-  }
-  function move(e: PointerEvent): void {
-    if (e.pointerType === 'mouse') {
-      mouse = local(e);
+    base.hidden = false;
+    base.style.left = `${ox}px`;
+    base.style.top = `${oy}px`;
+    knob.style.translate = '0 0';
+    el.setPointerCapture?.(ev.pointerId);
+  };
+  const onMove = (ev: PointerEvent): void => {
+    if (ev.pointerType === 'mouse') {
+      mouse = local(ev);
       return;
     }
-    if (!finger || e.pointerId !== finger.id) return;
-    const p = local(e);
-    dragX += p.x - finger.x;
-    dragY += p.y - finger.y;
-    finger.x = p.x;
-    finger.y = p.y;
-  }
-  function up(e: PointerEvent): void {
-    if (finger && e.pointerId === finger.id) finger = null;
-  }
-  function key(e: KeyboardEvent): void {
-    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-    if (!(k in KEYS) || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.type === 'keydown') held.add(k);
-    else held.delete(k);
-    e.preventDefault();
-  }
-  const blur = (): void => held.clear();
+    if (ev.pointerId !== stickId) return;
+    const p = local(ev);
+    const dx = (p.x - ox) / STICK_R;
+    const dy = (p.y - oy) / STICK_R;
+    const long = Math.max(1, Math.hypot(dx, dy));
+    sx = dx / long;
+    sy = dy / long;
+    knob.style.translate = `${sx * STICK_R}px ${sy * STICK_R}px`;
+  };
+  const onUp = (ev: PointerEvent): void => {
+    if (ev.pointerId === stickId) dropStick();
+  };
 
-  el.addEventListener('pointerdown', down);
-  el.addEventListener('pointermove', move);
-  el.addEventListener('pointerup', up);
-  el.addEventListener('pointercancel', up);
-  window.addEventListener('keydown', key);
-  window.addEventListener('keyup', key);
-  window.addEventListener('blur', blur);
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('blur', letGo);
+  el.addEventListener('pointerdown', onDown);
+  el.addEventListener('pointermove', onMove);
+  el.addEventListener('pointerup', onUp);
+  el.addEventListener('pointercancel', onUp);
+
+  /** The point `leash` away from `pos` in this direction, however long the direction is. */
+  const toward = (pos: Point, dx: number, dy: number): Point => {
+    const d = Math.hypot(dx, dy) || 1;
+    return { x: pos.x + (dx / d) * leash, y: pos.y + (dy / d) * leash };
+  };
 
   return {
     /** Where the thing at `pos` should head, given what the player is doing. Call once a frame. */
     aim(pos: Point, view: SteerView): Point {
-      if (!started) {
-        started = true;
-        aim.x = pos.x;
-        aim.y = pos.y;
+      let x = 0;
+      let y = 0;
+      for (const code of keys) {
+        x += MOVE[code][0];
+        y += MOVE[code][1];
       }
-      if (held.size) {
-        let kx = 0;
-        let ky = 0;
-        for (const k of held) {
-          kx += KEYS[k][0];
-          ky += KEYS[k][1];
-        }
-        const len = Math.hypot(kx, ky) || 1;
-        aim.x = pos.x + (kx / len) * leash;
-        aim.y = pos.y + (ky / len) * leash;
-        mouse = null;
-      } else if (mouse) {
-        aim.x = view.x + (mouse.x - view.cw / 2) / view.scale;
-        aim.y = view.y + (mouse.y - view.ch / 2) / view.scale;
-      } else {
-        aim.x += (dragX / view.scale) * gain;
-        aim.y += (dragY / view.scale) * gain;
+      if (x === 0 && y === 0 && Math.hypot(sx, sy) > DEAD) {
+        x = sx;
+        y = sy;
       }
-      dragX = dragY = 0;
-      // never let the aim run far ahead: what is steered answers the next change of mind at once
-      const dx = aim.x - pos.x;
-      const dy = aim.y - pos.y;
-      const d = Math.hypot(dx, dy);
-      if (d > leash) {
-        aim.x = pos.x + (dx / d) * leash;
-        aim.y = pos.y + (dy / d) * leash;
+      if (x !== 0 || y !== 0) return toward(pos, x, y);
+      if (mouse) {
+        // a mouse points at a place; never let it run far ahead of what is steered
+        const ax = view.x + (mouse.x - view.cw / 2) / view.scale;
+        const ay = view.y + (mouse.y - view.ch / 2) / view.scale;
+        if (Math.hypot(ax - pos.x, ay - pos.y) > leash) return toward(pos, ax - pos.x, ay - pos.y);
+        return { x: ax, y: ay };
       }
-      return aim;
+      // let go: head nowhere
+      return { x: pos.x, y: pos.y };
     },
-    /** Start again from the current position (after it was moved for us). */
-    reset(): void {
-      started = false;
-    },
-    /** Let go of whatever keys are down and the finger steering (a hidden tab, a lost focus). */
-    release(): void {
-      held.clear();
-      finger = null;
-    },
+    /** Drop the stick and start again (after what is steered was moved for us). */
+    reset: dropStick,
+    /** Let go of whatever is held (a hidden tab, a lost focus). */
+    release: letGo,
     destroy(): void {
-      el.removeEventListener('pointerdown', down);
-      el.removeEventListener('pointermove', move);
-      el.removeEventListener('pointerup', up);
-      el.removeEventListener('pointercancel', up);
-      window.removeEventListener('keydown', key);
-      window.removeEventListener('keyup', key);
-      window.removeEventListener('blur', blur);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', letGo);
+      el.removeEventListener('pointerdown', onDown);
+      el.removeEventListener('pointermove', onMove);
+      el.removeEventListener('pointerup', onUp);
+      el.removeEventListener('pointercancel', onUp);
     },
   };
 }
