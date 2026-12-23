@@ -148,7 +148,7 @@ export const FALL_MS = 420;
 
 /** Touching cheese is eating it, and a contented mouse is a quiet one: each takes this much off the noise. */
 export const CHEESE_R = 26;
-export const CHEESE_QUIET = 6;
+export const CHEESE_QUIET = 12;
 
 // ---- the match
 

@@ -41,7 +41,7 @@ Phones on the same Wi-Fi join at `http://<your-ip>:5185`.
 - **The robot vacuum** bowls mice over. **The grandfather clock** is your friend: while it strikes,
   nothing can be heard.
 - **Three stars** a night: getting it home, with 30% of the night to spare, and never past 60% noise.
-- **Cheese** takes a little off the noise meter, so it is worth saving for after a crash. One piece in
+- **Cheese** takes a good bite (12%) off the noise meter, so it is worth saving for after a crash. One piece in
   every house lies on a squeaky board.
 
 Eight or more in the crew get a rug or two more to lay. With fewer than three, bots make it up. Anybody
