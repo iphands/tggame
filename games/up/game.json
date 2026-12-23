@@ -1,11 +1,10 @@
 {
   "title": "Purrpendicular",
-  "tagline": "Cats. A tower. Up.",
+  "tagline": "Cats. A tower. Up. Mind the duck.",
   "port": 8103,
   "players": "1–16 players",
   "accent": "#ff8a5c",
   "order": 13,
-  "hidden": true,
   "phases": {
     "lobby": "Lobby open",
     "countdown": "Wiggling",

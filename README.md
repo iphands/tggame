@@ -38,7 +38,7 @@ Midnight Snack
 | `games/snowdodge` | Snow Dodge | 1–16, two teams | 8100 |
 | `games/fleas` | Fleas! (kept off the shelf; at `/play/fleas/`) | 1–16, a pair against the rest | 8101 |
 | `games/snack` | Midnight Snack | 1–16, co-op | 8102 |
-| `games/up` | Purrpendicular (not finished, kept off the front page) | 1–16 | 8103 |
+| `games/up` | Purrpendicular | 1–16 | 8103 |
 
 `games/` holds the games; `base/` holds the code they share: server and client plumbing, netcode
 helpers, drawing, the platformer core, styles and test kits; see `base/README.md`. The repo is one
