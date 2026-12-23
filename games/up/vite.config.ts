@@ -1,4 +1,6 @@
 import { defineConfig } from 'vite';
 import { gameVite } from '@tggame/base/vite';
 
-export default defineConfig(gameVite(5186));
+const config = gameVite(5186);
+
+export default defineConfig({ ...config, server: { ...config.server, host: '0.0.0.0' } });
