@@ -205,7 +205,8 @@ export async function lagcheck({ name, defaultAddress, look, tapGapMs = 180, pol
         lastAsked = now;
         cannotDraw = await page.js(`[...document.querySelectorAll('.gl-notice')].some((n) => !n.hidden)`);
       }
-      await page.hold(s.riding ? (s.hold ?? []) : []);
+      // a game may steer before the round is live (sumo's countdown): it says so by naming keys to hold
+      await page.hold(s.hold ?? []);
       if (s.riding && s.tap?.length && now - lastTap > tapGapMs) {
         lastTap = now;
         taps += s.tap.length;
