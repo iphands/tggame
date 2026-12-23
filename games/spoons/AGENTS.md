@@ -39,7 +39,7 @@ node scripts/smoke.mjs ws://localhost:8194    # needs an empty lobby, takes ~30 
 | `server/src/bots.ts` | Spoonbot names, `botPass` (which card to pass on) |
 | `client/src/main.ts` | this game's messages, its header and its words, handed to base's `partyShell` (join flow, connection, screen switching) |
 | `client/src/screens/` | `lobby`, `play` (the whole game is one screen), `finale`; `index.ts` maps state → screen key |
-| `client/src/cards.ts` | card elements and the spoon SVG |
+| `client/src/cards.ts` | card faces (pips and courts) and the spoon, as SVG; `flyOff`, the card you just passed on its way |
 | `client/styles.css` | this game's styling, on top of the base sheets it imports |
 
 ## Rules that must hold
@@ -63,7 +63,8 @@ node scripts/smoke.mjs ws://localhost:8194    # needs an empty lobby, takes ~30 
   server time `at`; clients show a new `seq` once and drop it after `SHOUT_MS`. Everyone gets the
   same shout: that is the point.
 - **The first spoon is quiet.** Clients must not add a sound, banner or animation for somebody
-  else's grab. `spoonsLeft` changing is all anybody gets.
+  else's grab. `spoonsLeft` changing is all anybody gets. Nor for anybody else's pass:
+  only your own card is ever seen to fly.
 - **Send on change.** `sync()` runs after every handled message and every tick, and resends a
   socket's state or task only when its JSON changed. Clocks on screen (stall timers, countdowns)
   are computed client-side from server timestamps, so the state does not change every tick.

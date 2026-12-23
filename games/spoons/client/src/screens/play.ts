@@ -2,7 +2,7 @@ import { fourOfAKind, rankPlural, type Card } from '../../../shared/src/cards';
 import { HECKLE_BUTTON_MIN_MS, HECKLE_COOLDOWN_MS, HECKLE_STEP_MS, SHOUT_MS } from '../../../shared/src/constants';
 import type { PlayerView, ResultView, StateView } from '../../../shared/src/types';
 import { sfx } from '../audio';
-import { cardEl, spoonEl } from '../cards';
+import { cardEl, flyOff, spoonEl } from '../cards';
 import { h, tilt } from '@tggame/base/client/dom';
 import { guessTask, isHost, isSeated, me, nameOf, player, send, serverNow, store } from '../store';
 import { seconds } from './finale';
@@ -54,7 +54,7 @@ export function playScreen(): Screen {
     if (store.task?.quad || s.round.spoonsLeft < s.round.spoons) sfx.grab();
   }
 
-  function pass(card: Card): void {
+  function pass(card: Card, from?: HTMLElement): void {
     const s = store.state;
     const task = store.task;
     if (!s || !started(s) || !task?.drawn) return;
@@ -66,6 +66,7 @@ export function playScreen(): Screen {
       hand[at] = task.drawn;
     }
     send({ type: 'pass', card });
+    if (from) flyOff(from);
     sfx.pass();
     guessTask({ hand, drawn: null, quad: !!fourOfAKind(hand) });
   }
@@ -106,7 +107,7 @@ export function playScreen(): Screen {
     } else if (e.key.toLowerCase() === 'h') heckle();
     else if (task && e.key >= '1' && e.key <= '5') {
       const card = e.key === '5' ? task.drawn : task.hand[Number(e.key) - 1];
-      if (card) pass(card);
+      if (card) pass(card, handEl.children[Number(e.key) - 1] as HTMLElement);
     }
   };
   document.addEventListener('keydown', onKey);
@@ -219,18 +220,23 @@ export function playScreen(): Screen {
     statusEl.classList.toggle('hot', hot);
   }
 
+  /** The deal (by its start) whose cards have come in. */
+  let dealtFor = 0;
   function renderHand(s: StateView): void {
     const task = store.task;
     const ready = !!task?.drawn && started(s);
     const key = JSON.stringify(task) + ready;
     if (key !== handKey) {
       handKey = key;
-      handEl.className = `hand${ready ? ' ready' : ''}${task?.quad ? ' quad' : ''}`;
-      drawnEl = task?.drawn ? cardEl('button', task.drawn, { type: 'button', class: 'drawn', onclick: () => pass(task.drawn!) }) : null;
+      // a new deal comes in a card at a time; after that a hand is only ever changed, never dealt
+      const dealt = !!task && !started(s) && dealtFor !== s.round!.startsAt;
+      if (dealt) dealtFor = s.round!.startsAt;
+      handEl.className = `hand${dealt ? ' dealt' : ''}${ready ? ' ready' : ''}${task?.quad ? ' quad' : ''}`;
+      drawnEl = task?.drawn ? cardEl('button', task.drawn, { type: 'button', class: 'drawn', onclick: (e: Event) => pass(task.drawn!, e.currentTarget as HTMLElement) }) : null;
       if (!task) handEl.replaceChildren();
       else {
         handEl.replaceChildren(
-          ...task.hand.map((c) => cardEl('button', c, { type: 'button', style: `--tilt:${tilt(c, 2)}deg`, onclick: () => pass(c) })),
+          ...task.hand.map((c) => cardEl('button', c, { type: 'button', style: `--tilt:${tilt(c, 2)}deg`, onclick: (e: Event) => pass(c, e.currentTarget as HTMLElement) })),
           drawnEl ?? h('div', { class: 'card slot' }, '…'),
         );
       }

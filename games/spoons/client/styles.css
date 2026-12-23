@@ -29,7 +29,10 @@ body {
   background-color: var(--desk);
   /* faint doodles scattered over the desk */
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' fill='none' stroke='%23ffffff' stroke-opacity='.09' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 40c8-12 16 12 24 0s16 12 24 0'/%3E%3Cpath d='M150 30l5 12 13 1-10 9 3 13-11-7-11 7 3-13-10-9 13-1z'/%3E%3Ccircle cx='60' cy='140' r='16'/%3E%3Cpath d='M130 120l14 14 14-14 14 14 14-14'/%3E%3Cpath d='M110 190c0-10 14-10 14 0s14 10 14 0'/%3E%3Cpath d='M24 196l12-12m0 12l-12-12'/%3E%3Cpath d='M188 78c6 0 10 4 10 10s-4 10-10 10'/%3E%3C/svg%3E"),
-    radial-gradient(ellipse at 50% 0%, #2a9d7c 0%, var(--desk) 55%, var(--desk-deep) 100%);
+    /* the nap of the felt: two sets of threads, too fine to see as lines */
+    repeating-linear-gradient(28deg, rgba(255, 255, 255, 0.022) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(-62deg, rgba(4, 28, 20, 0.06) 0 1px, transparent 1px 4px),
+    radial-gradient(ellipse at 50% 0%, #2fa885 0%, var(--desk) 55%, var(--desk-deep) 100%);
   background-attachment: fixed;
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
@@ -86,10 +89,10 @@ body {
   padding: 0;
   font-family: var(--display);
   color: var(--ink);
-  background: #fff;
+  background: linear-gradient(160deg, #fff 55%, #f1ece0);
   border: var(--line);
   border-radius: calc(var(--w) * 0.14);
-  box-shadow: 3px 4px 0 rgba(12, 20, 60, 0.4);
+  box-shadow: 3px 4px 0 rgba(12, 20, 60, 0.4), inset 0 0 0 2px #fff;
   display: grid;
   place-items: center;
   rotate: var(--tilt, 0deg);
@@ -99,16 +102,27 @@ body {
 }
 .card-rank {
   position: absolute;
-  top: 4%;
-  left: 9%;
+  top: 3%;
+  left: 7%;
   font-size: calc(var(--w) * 0.36);
   line-height: 1;
+  letter-spacing: -0.06em;
 }
-.card-suit {
-  font-family: system-ui, sans-serif;
-  font-size: calc(var(--w) * 0.6);
-  line-height: 1;
-  translate: 0 12%;
+.card-face {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+/* a card on its way to the next player */
+.card.flying {
+  position: fixed;
+  z-index: 40;
+  margin: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
 }
 .card.mini {
   --w: 34px;
@@ -291,16 +305,22 @@ body {
   align-content: center;
   justify-content: center;
   gap: 4px clamp(6px, 3vw, 22px);
-  background: rgba(255, 255, 255, 0.07);
-  border: 3px dashed rgba(255, 250, 240, 0.35);
-  border-radius: var(--wobble);
+  /* a round of lighter felt let into a wooden rim */
+  background:
+    radial-gradient(ellipse at 50% 35%, rgba(255, 255, 255, 0.17), rgba(255, 255, 255, 0) 65%) padding-box,
+    linear-gradient(#1f8a6b, #17694f) padding-box,
+    repeating-linear-gradient(92deg, rgba(70, 34, 10, 0.24) 0 2px, transparent 2px 9px, rgba(255, 220, 160, 0.14) 9px 10px, transparent 10px 17px) border-box,
+    linear-gradient(#c98a4c, #8f5628) border-box;
+  border: 12px solid transparent;
+  border-radius: 46px / 42px;
+  box-shadow: 0 0 0 3px var(--ink), 5px 9px 0 2px rgba(12, 20, 60, 0.35), inset 0 0 0 2.5px var(--ink), inset 0 9px 16px rgba(4, 28, 20, 0.45);
   cursor: pointer;
   touch-action: manipulation;
   font: inherit;
   color: var(--paper);
 }
 .spoons:active {
-  background: rgba(255, 255, 255, 0.13);
+  filter: brightness(1.08);
 }
 .spoons.locked {
   cursor: not-allowed;
@@ -308,7 +328,6 @@ body {
 }
 .spoons.hot {
   border-color: var(--sun);
-  border-style: solid;
   animation: pulse 0.5s ease-in-out infinite alternate;
 }
 .spoon-slot {
@@ -487,6 +506,25 @@ body {
   background: var(--coral);
   animation: nag 0.4s ease-in-out infinite;
 }
+/* a fresh deal: one card after another, off the deck */
+.hand.dealt .card:not(.slot) {
+  animation: deal-in 0.28s cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+}
+.hand.dealt .card:nth-child(2) {
+  animation-delay: 0.09s;
+}
+.hand.dealt .card:nth-child(3) {
+  animation-delay: 0.18s;
+}
+.hand.dealt .card:nth-child(4) {
+  animation-delay: 0.27s;
+}
+@keyframes deal-in {
+  from {
+    transform: translate(40px, -160px) rotate(-30deg);
+    opacity: 0;
+  }
+}
 @keyframes card-in {
   from {
     translate: 60px -8px;
@@ -570,6 +608,9 @@ body {
   }
   .table {
     min-height: 70px;
+  }
+  .spoons {
+    border-width: 8px;
   }
   .spoon-slot {
     height: clamp(40px, 18vh, 70px);
