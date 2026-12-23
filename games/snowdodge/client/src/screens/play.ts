@@ -20,6 +20,7 @@ import { frameGuard } from '@tggame/base/client/frame';
 import { createFpsLine } from '@tggame/base/client/fps';
 import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
 import { guardDrawing, noGlScreen } from '@tggame/base/client/gl/guard';
+import { createMotes, createSteps, decorated } from '@tggame/base/client/gl/motes';
 import { createTrace } from '@tggame/base/client/trace';
 import { BODY_R, CATCH_R, CATCH_WAIT_MS, CHARGE_MS, COURT_W, DIVE_WAIT_MS, HALF_L, HEARTBEAT_MS, JAIL_D, JAIL_SCOOP_MS, RANGE, SCOOP_MS, TEAMS, TICK_MS, halfAt, sideOf } from '../../../shared/src/constants';
 import { DID_CATCH, DID_DIVE, DID_SCOOP, DID_THROW, F_AWAY, F_BALL, F_CATCH, F_DIVE, F_JAIL, F_SCOOP, F_TEAM1, F_WIND, ballAt, type Cmd } from '../../../shared/src/sim';
@@ -88,6 +89,13 @@ export function playScreen(): Screen {
   let othersTick = 0;
   const flashes = new Map<string, number>();
   const splats: Splat[] = [];
+  const motes = createMotes(170);
+  const steps = createSteps();
+  /** Which way the court lay when the motes were last placed: they are in view units, so a turn lets go of them. */
+  let motesRot: Rot = 0;
+  /** When each kid last took a step, and last breathed out. */
+  const steppedAt = new Map<string, number>();
+  const breathAt = new Map<string, number>();
   const floats: Float[] = [];
   /** Balls that came down on us while our arms were out: was the catch the server's too? (for the lag run) */
   const expectCatch = new Set<number>();
@@ -305,8 +313,15 @@ export function playScreen(): Screen {
    * a frame happens here: a ball comes down and splashes, a flash fades, what has had its time is
    * let go of.
    */
-  function scene(now: number): Scene {
+  function scene(now: number, dtMs: number): Scene {
     const rot = view.rot;
+    const lively = decorated(dynRes.slow());
+    if (rot !== motesRot) {
+      motesRot = rot;
+      motes.clear();
+      steps.clear();
+    }
+    motes.step(dtMs);
     const me = selfId();
     const kids: SceneKid[] = [];
     const flashOf = (id: string): number => {
@@ -316,6 +331,21 @@ export function playScreen(): Screen {
       if (k <= 0) flashes.delete(id);
       return Math.max(0, Math.min(1, k));
     };
+    /** A kid's walk, and what it does to the snow and the air. */
+    const life = (id: string, x: number, y: number, fx: number, fy: number, away: boolean): { stride: number; walk: number } => {
+      const was = steps.walked(id);
+      const gone = steps.went(id, x, y, 24);
+      const stride = steps.walked(id);
+      if (stride - was > 0.15) steppedAt.set(id, now);
+      const walk = Math.max(0, 1 - (now - (steppedAt.get(id) ?? -1e9)) / 160);
+      if (lively && gone) motes.burst(x - fx * 8, y - fy * 8 + 8, 2, 26, { vy: -14, fall: 90, life: 380, r0: 3.6, r1: 1, color: '#d3e4f7', alpha: 0.95 });
+      if (lively && !away && now > (breathAt.get(id) ?? 0)) {
+        // (the first one is some way off, so they do not all breathe as one)
+        if (breathAt.has(id)) for (let i = 0; i < 3; i++) motes.add(x + fx * 17, y + fy * 17 - 5, { vx: fx * (16 + i * 7), vy: fy * (16 + i * 7) - 7, keep: 0.35, life: 700 + i * 130, r0: 2.5, r1: 7 + i * 2, color: '#e9f3ff', alpha: 0.42 });
+        breathAt.set(id, now + 1700 + Math.random() * 1500);
+      }
+      return { stride, walk };
+    };
     for (const o of bodies) {
       if (o.id === me && own) continue;
       const p = turn(o.x, o.y, rot);
@@ -323,6 +353,7 @@ export function playScreen(): Screen {
       kids.push({
         x: p.x, y: p.y, fx: f.x, fy: f.y, pose: poseOf(o.flags), charge: 0.6, team: o.flags & F_TEAM1 ? 1 : 0, hat: colorOf(o.id), self: false, name: player(o.id)?.name ?? '',
         jailed: (o.flags & F_JAIL) !== 0, flash: flashOf(o.id), scoop: o.flags & F_SCOOP ? (now % SCOOP_MS) / SCOOP_MS : 0, empty: (o.flags & F_BALL) === 0, away: (o.flags & F_AWAY) !== 0,
+        ...life(o.id, p.x, p.y, f.x, f.y, (o.flags & F_AWAY) !== 0),
       });
     }
     if (own) {
@@ -331,6 +362,7 @@ export function playScreen(): Screen {
       kids.push({
         x: p.x, y: p.y, fx: f.x, fy: f.y, pose: poseOf(own.flags), charge: own.windMs > 0 ? own.windMs / CHARGE_MS : 0, team: own.team, hat: colorOf(me), self: true, name: '',
         jailed: own.jailed, flash: flashOf(me), scoop: own.scoopMs / (own.jailed ? JAIL_SCOOP_MS : SCOOP_MS), empty: !own.ball, away: false,
+        ...life(me, p.x, p.y, f.x, f.y, false),
       });
     }
 
@@ -341,7 +373,13 @@ export function playScreen(): Screen {
       if (t >= b.t1) {
         live.balls.delete(key);
         const p = turn(b.x1, b.y1, rot);
-        if (b.end?.kind !== 'c') splats.push({ x: p.x, y: p.y, at: now, seed: (b.id * 2.1) % 6.28 });
+        if (b.end?.kind !== 'c') {
+          splats.push({ x: p.x, y: p.y, at: now, seed: (b.id * 2.1) % 6.28 });
+          if (lively) {
+            motes.burst(p.x, p.y, 9, 110, { vy: -70, fall: 330, life: 460, r0: 3.4, r1: 1.4, color: '#fff', kind: 'ink' });
+            for (let i = 0; i < 3; i++) motes.add(p.x + (i - 1) * 9, p.y - 3, { vx: (i - 1) * 16, vy: -14, life: 520, r0: 10, r1: 26, color: '#eaf3fd', alpha: 0.4 });
+          }
+        } else if (lively) motes.burst(p.x, p.y, 8, 120, { life: 420, keep: 0.2, r0: 4, r1: 0.5, color: SUN, kind: 'ink' });
         const near = own ? Math.hypot(own.x - b.x1, own.y - b.y1) < 200 : false;
         sfx.splat(near);
         // a ball coming down on us while our arms are out: the server should say it was caught
@@ -352,6 +390,7 @@ export function playScreen(): Screen {
       const at = ballAt(b, t);
       const p = turn(at.x, at.y, rot);
       const land = turn(b.x1, b.y1, rot);
+      if (lively && steps.went(`ball|${key}`, p.x, p.y - at.h, 15, 400)) motes.add(p.x, p.y - at.h, { vy: 12, life: 300, r0: 4.6, r1: 1, color: '#fff', alpha: 0.75 });
       const threat = !!own && !own.jailed && b.team !== own.team && Math.hypot(own.x - b.x1, own.y - b.y1) < 140;
       balls.push({ x: p.x, y: p.y, h: at.h, k: at.k, x1: land.x, y1: land.y, team: b.team, mine: b.owner === me, threat });
     }
@@ -375,7 +414,7 @@ export function playScreen(): Screen {
     }
     // the floats were placed in the world: turn them for the screen
     const shownFloats = floats.filter((f) => f.at <= now).map((f) => ({ ...f, ...turn(f.x, f.y, rot) }));
-    return { now, view, dpr: dynRes.dpr(view.cw, view.ch), half: half(), myTeam: own?.team ?? myTeam(), kids, balls, splats, floats: shownFloats, aim };
+    return { now, view, dpr: dynRes.dpr(view.cw, view.ch), half: half(), myTeam: own?.team ?? myTeam(), kids, balls, splats, floats: shownFloats, motes, lively, aim };
   }
 
   function labels(now: number): void {
@@ -467,7 +506,7 @@ export function playScreen(): Screen {
     const room = ch - TOP_ROOM;
     view.scale = Math.min(cw / (2 * vw), room / (2 * vh));
     view.dy = TOP_ROOM / 2;
-    draw(scene(now));
+    draw(scene(now, rawMs));
     if (netMeterShown()) setNetExtra('draw', renderer.info());
     labels(now);
     trace.work(performance.now() - began);

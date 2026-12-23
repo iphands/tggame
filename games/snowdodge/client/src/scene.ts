@@ -8,6 +8,7 @@
  * is -y, which is the way a snowball rises.
  */
 import type { Drawing } from '@tggame/base/client/gl/guard';
+import type { Motes } from '@tggame/base/client/gl/motes';
 import type { Hand } from '@tggame/base/client/label';
 import { INK, SUN, type Pose } from './art';
 
@@ -53,6 +54,9 @@ export type SceneKid = {
   scoop: number;
   /** Empty hands: the faint pack track shows round yours, so standing still to pack is visible before it starts. */
   empty: boolean;
+  /** How far it has walked (view units), and whether it is walking now (0 to 1): the swing of its boots and mitts. */
+  stride: number;
+  walk: number;
   /** Their player has dropped off. */
   away: boolean;
 };
@@ -76,6 +80,10 @@ export type Scene = {
   balls: SceneBall[];
   splats: Splat[];
   floats: Float[];
+  /** Snow kicked up, breath, the powder of a splash (view units). */
+  motes: Motes;
+  /** Decoration is wanted here: snow falls, breath shows. */
+  lively: boolean;
   /** A throw being wound up: where it would land (view units), its charge, and whether it is in range as aimed. */
   aim: { x: number; y: number; fromX: number; fromY: number; charge: number } | null;
 };

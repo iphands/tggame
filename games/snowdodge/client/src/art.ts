@@ -36,20 +36,11 @@ export const COURT_LOOK = {
   back: { w: 7, dash: 26, gap: 16 },
   /** A jail strip: its team's pale colour, with bars across it. */
   jailBars: { every: 34, w: 4, alpha: 0.35 },
+  /** How strongly that colour lies over the snow. */
+  jailTint: 0.82,
   /** Ground the squeeze has taken: deep snow, greyed. */
   lost: { color: '#b9c9dd', alpha: 1 },
-  /** Little drifts scattered on the snow, so it is not flat white. */
-  drift: { color: SNOW_SHADE, alpha: 0.9 },
 };
-
-/** Fixed little drifts on the snow, in world units: the same on every screen. */
-export const DRIFTS: readonly [number, number, number][] = (() => {
-  let s = 7;
-  const rnd = (): number => ((s = (s * 16807) % 2147483647) / 2147483647);
-  const out: [number, number, number][] = [];
-  for (let i = 0; i < 46; i++) out.push([(rnd() - 0.5) * 1260, (rnd() - 0.5) * 720, 8 + rnd() * 22]);
-  return out;
-})();
 
 // ---- a snowball
 
@@ -123,11 +114,6 @@ export function kidLayout(r: number, fx: number, fy: number, pose: Pose, charge:
 }
 
 export function kidCoat(g: CanvasRenderingContext2D, r: number, color: string, dark: string): void {
-  // a soft shadow under it
-  g.beginPath();
-  g.ellipse(r * 0.1, r * 0.35, r * 1.02, r * 0.8, 0, 0, Math.PI * 2);
-  g.fillStyle = 'rgba(27,36,64,.18)';
-  g.fill();
   g.beginPath();
   g.arc(0, 0, r, 0, Math.PI * 2);
   g.fillStyle = color;
@@ -141,7 +127,25 @@ export function kidCoat(g: CanvasRenderingContext2D, r: number, color: string, d
   g.globalAlpha = 1;
   g.fillStyle = shade(color, 1.45);
   g.fillRect(-r, -r * 0.2, 2 * r, r * 0.28);
+  // quilted: two seams, and the light on one shoulder
+  g.strokeStyle = dark;
+  g.globalAlpha = 0.5;
+  g.lineWidth = 1.6;
+  for (const y of [0.36, 0.66]) {
+    g.beginPath();
+    g.moveTo(-r, y * r);
+    g.quadraticCurveTo(0, (y + 0.16) * r, r, y * r);
+    g.stroke();
+  }
+  g.globalAlpha = 1;
+  const lit = g.createRadialGradient(-r * 0.45, -r * 0.5, 0, -r * 0.45, -r * 0.5, r * 1.1);
+  lit.addColorStop(0, 'rgba(255,255,255,.42)');
+  lit.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = lit;
+  g.fillRect(-r, -r, 2 * r, 2 * r);
   g.restore();
+  g.beginPath();
+  g.arc(0, 0, r, 0, Math.PI * 2);
   g.lineWidth = 3;
   g.strokeStyle = INK;
   g.stroke();
@@ -166,7 +170,16 @@ export function kidHat(g: CanvasRenderingContext2D, r: number, color: string): v
   g.lineWidth = 2.5;
   g.strokeStyle = INK;
   g.stroke();
-  // ribs
+  // the light on it, then the ribs
+  g.save();
+  g.clip();
+  const shine = g.createRadialGradient(-r * 0.18, -r * 0.2, 0, 0, 0, r * 0.5);
+  shine.addColorStop(0, 'rgba(255,255,255,.5)');
+  shine.addColorStop(0.6, 'rgba(255,255,255,0)');
+  shine.addColorStop(1, 'rgba(27,36,64,.25)');
+  g.fillStyle = shine;
+  g.fillRect(-r, -r, r * 2, r * 2);
+  g.restore();
   g.strokeStyle = shade(color, 0.75);
   g.lineWidth = 1.5;
   for (const a of [-0.5, 0, 0.5]) {
@@ -188,6 +201,17 @@ export function kidMitt(g: CanvasRenderingContext2D, r: number, color: string): 
   g.beginPath();
   g.arc(0, 0, r * 0.26, 0, Math.PI * 2);
   g.fillStyle = color;
+  g.fill();
+  g.lineWidth = 2;
+  g.strokeStyle = INK;
+  g.stroke();
+}
+
+/** The toe of a boot, showing past the coat as it walks. */
+export function kidBoot(g: CanvasRenderingContext2D, r: number): void {
+  g.beginPath();
+  g.arc(0, 0, r * 0.27, 0, Math.PI * 2);
+  g.fillStyle = '#4a3b52';
   g.fill();
   g.lineWidth = 2;
   g.strokeStyle = INK;

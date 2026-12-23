@@ -21,6 +21,7 @@ is imported from `@tggame/base`. Read `README.md` for the rules.
 | `client/src/screens/play.ts` | the camera (turned so your side is nearest), which clock each ball is drawn by, the heartbeat, the HUD, `scene()`, the lag run's `window.snowdodge` |
 | `client/src/scene.ts` | what a frame is (`Scene`, in view units: the world turned) and `turn`/`unturn` |
 | `client/src/gl/renderer.ts` | the court and everything on it, drawn by the GPU on base's `gl/stage.ts` |
+| `client/src/ground.ts` | what the court lies on, one picture painted once a round (packed snow, the bank, the pines); nothing on it is a rule |
 | `client/src/art.ts` | colours, the court's numbers, and the kid's parts and where they go (`kidLayout`) |
 
 ## Rules that must hold
@@ -62,6 +63,9 @@ is imported from `@tggame/base`. Read `README.md` for the rules.
   never dealt in.
 - **No round lasts for ever.** The back lines creep in after `SQUEEZE_AFTER_MS`; `MAX_ROUND_MS`
   is a guard, given to the side with more left on the court.
+- **Decoration goes first.** Snowfall, breath and kicked-up snow are motes in `Scene`, wanted only while
+  `lively` (base's `decorated`): a screen that had to step its picture down, or a player who asked for
+  less motion, gets none. No rule and no marker may ever be drawn as one.
 - **No binary assets.** Art is canvas code, sound is WebAudio, icons are generated.
 
 Tuning lives in `constants.ts`. When changing flights, catches or bot skill,
