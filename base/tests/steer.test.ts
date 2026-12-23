@@ -139,6 +139,24 @@ describe('createSteer', () => {
     expect(stick().kids[0].style.translate).toBe('46px 0px');
   });
 
+  it('says how hard the stick is pushed, and nothing for the keys or the mouse', () => {
+    const { el, fire, fireWin } = fakeEnv();
+    const steer = createSteer(el, { leash: 100 });
+    expect(steer.push()).toBeNull();
+    fire('pointerdown', at());
+    fire('pointermove', at({ clientX: 5 }));
+    expect(steer.push()).toBeNull(); // at rest
+    fire('pointermove', at({ clientX: 23 }));
+    expect(steer.push()).toBeCloseTo((0.5 - 0.18) / 0.82, 6);
+    fire('pointermove', at({ clientX: 400 }));
+    expect(steer.push()).toBe(1);
+    fireWin('keydown', key('KeyD'));
+    expect(steer.push()).toBeNull();
+    fireWin('keyup', key('KeyD'));
+    fire('pointerup', at());
+    expect(steer.push()).toBeNull();
+  });
+
   it('follows the first finger only', () => {
     const { el, fire } = fakeEnv();
     const steer = createSteer(el, { leash: 100 });

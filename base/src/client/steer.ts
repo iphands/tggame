@@ -132,6 +132,15 @@ export function createSteer(el: HTMLElement, opts: { leash: number }) {
       // let go: head nowhere
       return { x: pos.x, y: pos.y };
     },
+    /**
+     * How hard the stick is pushed, 0 to 1 from the edge of its rest to its rim; null while something
+     * else steers (keys, a mouse, nothing). For a game whose body goes slower on a gentle push.
+     */
+    push(): number | null {
+      const long = Math.hypot(sx, sy);
+      if (keys.size || long <= DEAD) return null;
+      return Math.min(1, (long - DEAD) / (1 - DEAD));
+    },
     /** Drop the stick and start again (after what is steered was moved for us). */
     reset: dropStick,
     /** Let go of whatever is held (a hidden tab, a lost focus). */
