@@ -1,6 +1,6 @@
 import { h } from '@tggame/base/client/dom';
 import { confetti } from '@tggame/base/client/fx';
-import { TIER_NAMES } from '../art';
+import { TIERS } from '../../../shared/src/constants';
 import { sfx } from '../audio';
 import { finaleBar, most } from '@tggame/base/party/finale';
 import { isHost, nameOf, send, store } from '../store';
@@ -95,7 +95,7 @@ export function finaleScreen(): Screen {
               h(
                 'span',
                 { class: 'medals' },
-                [...(medals[st.id] ?? []), st.biggest >= 0 ? `biggest bite: ${TIER_NAMES[st.biggest].replace(/(ie)?s$/, (m) => (m === 'ies' ? 'y' : ''))}` : 'still hungry'].join(' · '),
+                [...(medals[st.id] ?? []), st.biggest >= 0 ? `biggest bite: ${TIERS[st.biggest].name}` : 'still hungry'].join(' · '),
               ),
             ),
             h('span', { class: 'ate' }, st.eaten),

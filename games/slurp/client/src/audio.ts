@@ -14,10 +14,10 @@ export const sfx = {
   /** Something went down a hole: bigger food, deeper gulp. Quieter when it was not yours. */
   gulp: (tier: number, mine: boolean) => {
     const now = performance.now();
-    // a sweep through a pile of berries is a patter, not a wall of noise
+    // a sweep through a pile of strawberries is a patter, not a wall of noise
     if (now - lastGulp < (mine ? 45 : 110)) return;
     lastGulp = now;
-    const f = 620 - tier * 95 + Math.random() * 60;
+    const f = 620 - tier * 80 + Math.random() * 60;
     tone('sine', f, f * 0.42, 0.09 + tier * 0.03, mine ? 0.42 : 0.14);
     if (tier >= 3) tone('triangle', f * 0.5, f * 0.2, 0.2, mine ? 0.3 : 0.1, 0.03);
   },

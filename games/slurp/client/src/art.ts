@@ -32,21 +32,27 @@ function shine(c: Ctx, r: number): void {
 
 /** Each drawn centred on the origin, to fit a circle of radius `r`. */
 const DRAW: ((c: Ctx, r: number) => void)[] = [
-  // berry
+  // strawberry
   (c, r) => {
-    circle(c, 0, 0, r);
+    c.beginPath();
+    c.moveTo(0, r);
+    c.bezierCurveTo(-r * 0.5, r * 0.9, -r * 1.05, r * 0.1, -r * 0.92, -r * 0.35);
+    c.bezierCurveTo(-r * 0.8, -r * 0.85, -r * 0.3, -r * 0.85, 0, -r * 0.65);
+    c.bezierCurveTo(r * 0.3, -r * 0.85, r * 0.8, -r * 0.85, r * 0.92, -r * 0.35);
+    c.bezierCurveTo(r * 1.05, r * 0.1, r * 0.5, r * 0.9, 0, r);
+    c.closePath();
     c.fillStyle = '#ff5d73';
     c.fill();
     ink(c, 2);
     c.fillStyle = '#ffe3a6';
-    for (const [x, y] of [[-0.3, 0.25], [0.3, 0.1], [0, 0.55], [-0.45, -0.2]]) {
+    for (const [x, y] of [[-0.35, 0.2], [0.35, 0.2], [0, 0.55], [-0.55, -0.2], [0.55, -0.2], [0, -0.05]]) {
       circle(c, x * r, y * r, r * 0.09);
       c.fill();
     }
     c.beginPath();
-    c.moveTo(-r * 0.55, -r * 0.75);
-    c.quadraticCurveTo(0, -r * 0.2, r * 0.55, -r * 0.75);
-    c.quadraticCurveTo(0, -r * 1.25, -r * 0.55, -r * 0.75);
+    c.moveTo(-r * 0.6, -r * 0.7);
+    c.quadraticCurveTo(0, -r * 0.2, r * 0.6, -r * 0.7);
+    c.quadraticCurveTo(0, -r * 1.25, -r * 0.6, -r * 0.7);
     c.fillStyle = '#3ddc97';
     c.fill();
     ink(c, 1.6);
@@ -94,60 +100,179 @@ const DRAW: ((c: Ctx, r: number) => void)[] = [
     c.strokeStyle = INK;
     c.stroke();
   },
-  // pie
+  // burger: seen from the side, so its layers show
   (c, r) => {
-    circle(c, 0, 0, r);
-    c.fillStyle = '#e2a868';
+    // the bottom bun
+    c.beginPath();
+    c.roundRect(-r * 0.84, r * 0.42, r * 1.68, r * 0.42, [r * 0.1, r * 0.1, r * 0.3, r * 0.3]);
+    c.fillStyle = '#e3aa62';
     c.fill();
-    ink(c, 2.6);
-    circle(c, 0, 0, r * 0.78);
-    c.fillStyle = '#c0304a';
+    ink(c, 2.4);
+    // the patty
+    c.beginPath();
+    c.roundRect(-r * 0.93, r * 0.16, r * 1.86, r * 0.34, r * 0.16);
+    c.fillStyle = '#6b3f26';
+    c.fill();
+    ink(c, 2.4);
+    // cheese, its corners hanging over the patty
+    c.beginPath();
+    c.moveTo(-r * 0.88, r * 0.08);
+    c.lineTo(r * 0.88, r * 0.08);
+    c.lineTo(r * 0.5, r * 0.36);
+    c.lineTo(r * 0.16, r * 0.17);
+    c.lineTo(-r * 0.3, r * 0.4);
+    c.lineTo(-r * 0.62, r * 0.17);
+    c.closePath();
+    c.fillStyle = '#ffd23f';
     c.fill();
     ink(c, 1.8);
-    c.save();
-    circle(c, 0, 0, r * 0.78);
-    c.clip();
-    c.lineWidth = r * 0.14;
-    c.strokeStyle = '#f0c486';
-    for (let i = -2; i <= 2; i++) {
-      c.beginPath();
-      c.moveTo(i * r * 0.36 - r, -r);
-      c.lineTo(i * r * 0.36 + r, r);
-      c.moveTo(i * r * 0.36 + r, -r);
-      c.lineTo(i * r * 0.36 - r, r);
-      c.stroke();
+    // tomato
+    c.beginPath();
+    c.roundRect(-r * 0.8, -r * 0.1, r * 1.6, r * 0.18, r * 0.08);
+    c.fillStyle = '#ff5d73';
+    c.fill();
+    ink(c, 1.8);
+    // a frill of lettuce
+    c.beginPath();
+    c.moveTo(-r * 0.95, -r * 0.2);
+    for (let i = 0; i < 6; i++) {
+      const x = -r * 0.95 + (i / 6) * r * 1.9;
+      c.quadraticCurveTo(x + r * 0.16, r * 0.12, x + (r * 1.9) / 6, -r * 0.1);
     }
-    c.restore();
-    c.lineWidth = r * 0.07;
-    c.strokeStyle = '#c98b4a';
-    c.setLineDash([r * 0.16, r * 0.14]);
-    circle(c, 0, 0, r * 0.89);
+    c.lineTo(r * 0.95, -r * 0.2);
+    c.closePath();
+    c.fillStyle = '#3ddc97';
+    c.fill();
+    ink(c, 1.8);
+    // the top bun and its seeds
+    c.beginPath();
+    c.moveTo(-r * 0.9, -r * 0.14);
+    c.bezierCurveTo(-r * 0.95, -r * 1.2, r * 0.95, -r * 1.2, r * 0.9, -r * 0.14);
+    c.closePath();
+    c.fillStyle = '#e3aa62';
+    c.fill();
+    ink(c, 2.6);
+    c.fillStyle = '#fff3d6';
+    for (const [x, y, turn] of [[-0.1, -0.76, 0.2], [0.28, -0.68, 0.5], [-0.42, -0.4, -0.5], [0.06, -0.46, -0.1], [0.52, -0.38, 0.6]]) {
+      c.beginPath();
+      c.ellipse(x * r, y * r, r * 0.075, r * 0.045, turn, 0, Math.PI * 2);
+      c.fill();
+    }
+    c.beginPath();
+    c.arc(0, -r * 0.1, r * 0.66, Math.PI * 1.12, Math.PI * 1.36);
+    c.lineWidth = r * 0.08;
+    c.strokeStyle = 'rgba(255,255,255,.7)';
     c.stroke();
-    c.setLineDash([]);
   },
-  // melon
+  // pizza: whole, cut in eight
   (c, r) => {
     circle(c, 0, 0, r);
-    c.fillStyle = '#46b356';
+    c.fillStyle = '#d9964a';
+    c.fill();
+    ink(c, 2.8);
+    circle(c, 0, 0, r * 0.84);
+    c.fillStyle = '#d63d3d';
+    c.fill();
+    circle(c, 0, 0, r * 0.78);
+    c.fillStyle = '#ffd56b';
+    c.fill();
+    // the cuts, under the toppings
+    c.beginPath();
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI;
+      c.moveTo(Math.cos(a) * r * 0.96, Math.sin(a) * r * 0.96);
+      c.lineTo(-Math.cos(a) * r * 0.96, -Math.sin(a) * r * 0.96);
+    }
+    c.lineWidth = r * 0.035;
+    c.strokeStyle = '#a8641f';
+    c.stroke();
+    // a slice of pepperoni on each piece, near in and far out by turns
+    for (let i = 0; i < 8; i++) {
+      const a = ((i + 0.5) / 8) * Math.PI * 2;
+      const d = r * (i % 2 ? 0.58 : 0.44);
+      circle(c, Math.cos(a) * d, Math.sin(a) * d, r * 0.13);
+      c.fillStyle = '#c0304a';
+      c.fill();
+      ink(c, 1.8);
+    }
+    // basil
+    for (const [x, y, turn] of [[0.12, 0.1, 0.6], [-0.3, 0.62, -0.4], [0.66, -0.08, 1.2], [-0.68, 0.06, 0.3], [0.1, -0.68, -0.8]]) {
+      c.beginPath();
+      c.ellipse(x * r, y * r, r * 0.1, r * 0.05, turn, 0, Math.PI * 2);
+      c.fillStyle = '#3f9d4c';
+      c.fill();
+    }
+    shine(c, r * 1.32);
+  },
+  // lasagna: a thick slab, its layers showing along the front
+  (c, r) => {
+    const w = r * 0.88;
+    const top = -r * 0.68;
+    const lip = r * 0.02;
+    const foot = r * 0.7;
+    const slab = (): void => {
+      c.beginPath();
+      c.roundRect(-w, top, w * 2, foot - top, r * 0.16);
+    };
+    slab();
+    c.fillStyle = '#c0304a';
     c.fill();
     c.save();
     c.clip();
-    c.strokeStyle = '#237a3a';
-    c.lineWidth = r * 0.13;
-    c.lineCap = 'round';
-    for (let i = -3; i <= 3; i++) {
-      c.beginPath();
-      c.moveTo(i * r * 0.33, -r);
-      c.bezierCurveTo(i * r * 0.5, -r * 0.3, i * r * 0.5, r * 0.3, i * r * 0.33, r);
-      c.stroke();
+    // sheets of pasta with white sauce under them, and the red between
+    const deep = (foot - lip) / 3;
+    for (let i = 0; i < 3; i++) {
+      const y = lip + (i + 0.62) * deep;
+      for (const [dy, width, color] of [[deep * 0.2, 0.09, '#fff3d6'], [0, 0.1, '#f2c46b']] as const) {
+        c.beginPath();
+        c.moveTo(-w, y + dy);
+        for (let k = 0; k < 6; k++) {
+          const x = -w + (k / 6) * w * 2;
+          c.quadraticCurveTo(x + w / 6, y + dy + (k % 2 ? -1 : 1) * r * 0.06, x + w / 3, y + dy);
+        }
+        c.lineWidth = r * width;
+        c.strokeStyle = color;
+        c.stroke();
+      }
     }
     c.restore();
-    circle(c, 0, 0, r);
-    ink(c, 3);
-    shine(c, r);
-    circle(c, 0, -r * 0.93, r * 0.07);
-    c.fillStyle = '#5b3a24';
+    // the baked cheese on top, running down the front
+    c.beginPath();
+    c.moveTo(-w, lip);
+    c.lineTo(-w, top + r * 0.16);
+    c.quadraticCurveTo(-w, top, -w + r * 0.16, top);
+    c.lineTo(w - r * 0.16, top);
+    c.quadraticCurveTo(w, top, w, top + r * 0.16);
+    c.lineTo(w, lip);
+    const drips = [0.1, 0.26, 0.06, 0.2, 0.08];
+    drips.forEach((d, i) => {
+      const x = w - (i / drips.length) * w * 2;
+      const next = w - ((i + 1) / drips.length) * w * 2;
+      c.bezierCurveTo(x - r * 0.04, lip + d * r * 1.3, next + r * 0.04, lip + d * r * 1.3, next, lip);
+    });
+    c.closePath();
+    c.fillStyle = '#ffc94d';
     c.fill();
+    ink(c, 2);
+    // browned patches, sauce coming through, and a sprig of basil
+    for (const [x, y, rx, ry, color] of [
+      [-0.55, -0.45, 0.16, 0.08, '#d9862f'], [0.5, -0.5, 0.18, 0.07, '#d9862f'], [0.6, -0.16, 0.12, 0.07, '#d9862f'], [-0.24, -0.12, 0.14, 0.06, '#d9862f'],
+      [-0.62, -0.16, 0.1, 0.06, '#d63d3d'], [0.24, -0.14, 0.09, 0.05, '#d63d3d'], [-0.12, -0.56, 0.11, 0.05, '#d63d3d'],
+    ] as const) {
+      c.beginPath();
+      c.ellipse(x * r, y * r, rx * r, ry * r, 0, 0, Math.PI * 2);
+      c.fillStyle = color;
+      c.fill();
+    }
+    for (const side of [-1, 1]) {
+      c.beginPath();
+      c.ellipse(side * r * 0.12, -r * 0.35, r * 0.16, r * 0.08, side * -0.45, 0, Math.PI * 2);
+      c.fillStyle = '#3f9d4c';
+      c.fill();
+      ink(c, 1.8);
+    }
+    slab();
+    ink(c, 3);
   },
   // turkey: a whole roast bird seen from above, drumsticks towards the bottom
   (c, r) => {
@@ -443,7 +568,7 @@ export function blanketPicture(w: number, h: number, k: number): HTMLCanvasEleme
   drawBlanket(c, w, h, 0, 0, w, h);
   return pic;
 }
-export const TIER_NAMES = ['berries', 'cookies', 'sandwiches', 'pies', 'melons', 'turkeys'] as const;
+export const TIER_NAMES = ['strawberries', 'cookies', 'sandwiches', 'burgers', 'pizzas', 'lasagnas', 'turkeys'] as const;
 
 /** What the Use button and the banners call each power, in `POWERS` order. */
 export const POWER_NAMES = ['🧲 Super Gravity', '⚡ Turbo', '🍗 Feast'] as const;

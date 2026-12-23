@@ -19,7 +19,8 @@ Phones on the same Wi-Fi join at `http://<your-ip>:5178`.
 - **Steer.** Drag anywhere on the screen (the hole moves the way your finger does), point with
   the mouse, or use the arrow keys / WASD.
 - **Eat.** Food goes down when it fits: its radius must be at most 90 % of the hole's. A new hole
-  eats berries only. Then cookies, sandwiches, pies, melons and whole roast turkeys as it grows.
+  eats strawberries only. Then cookies, sandwiches, burgers, pizzas, lasagnas and whole roast
+  turkeys as it grows.
 - **Grow.** Your hole grows by what it eats. Every other hole grows by a quarter of each bite, so
   nobody is left behind and the team's biggest hole can always reach the next size.
 - **Push.** Food too big for your hole is solid to it: you shove it along. Herd it into a bigger
@@ -28,7 +29,7 @@ Phones on the same Wi-Fi join at `http://<your-ip>:5178`.
 - **Clock.** One shared clock per course. Half of what is left (up to 12 s) carries into the next.
   Clear the table for 1 to 3 stars (time to spare, few spills). Run out and the run is over.
 - **Courses.** Eight of them. Each has a bigger table, more food, more food near the edge and,
-  up to course 5, one more size of food. Clear all eight to finish the banquet.
+  up to course 6, one more size of food. Clear all eight to finish the banquet.
 - **Prize boxes.** Swallow a wrapped box and your hole carries a power: 🧲 Super Gravity (draws
   in food from far off for 6 s), ⚡ Turbo (much faster for 6 s) or 🍗 Feast (grows at once). Press
   **Use** (or Space) to set it off. One at a time; a new box replaces what you carry. Boxes come back.

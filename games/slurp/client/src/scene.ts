@@ -58,9 +58,12 @@ export const FLOAT_MS = 1100;
 /** How one piece of food is drawn this frame: where, how big beside its own size, how far turned, how faded, and whether it wears the ring that says "too big for you". */
 export type FoodPose = { x: number; y: number; size: number; turn: number; alpha: number; warn: boolean };
 
+/** Food drawn from the side (strawberry, sandwich, burger, lasagna): on its head it would look wrong. */
+const UPRIGHT = new Set([0, 2, 3, 5]);
+
 export function foodPose(f: FoodView, now: number, holes: readonly SceneHole[], me: Scene['me'], out: FoodPose): FoodPose {
   // every piece lies at its own angle; round food at any angle, the rest only a little askew
-  const lie = f.tier === 0 || f.tier === 2 || f.tier >= TIERS.length ? (((f.id * 53) % 100) / 100 - 0.5) * 0.9 : (f.id * 2.399) % 6.283;
+  const lie = UPRIGHT.has(f.tier) || f.tier >= TIERS.length ? (((f.id * 53) % 100) / 100 - 0.5) * 0.9 : (f.id * 2.399) % 6.283;
   const turn = lie + Math.sin(now / 70 + f.id) * 0.16 * f.nudge;
   out.x = f.x;
   out.y = f.y;

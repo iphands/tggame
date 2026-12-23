@@ -4,7 +4,7 @@ import { INK, type Scene } from './scene';
 type Ctx = CanvasRenderingContext2D;
 
 /** Minimap dot colours, by tier. */
-const DOT = ['#ff5d73', '#c98b4a', '#e9c46a', '#c0304a', '#2f9e44', '#c97a2b', '#ffd23f', '#8e44d9'];
+const DOT = ['#ff5d73', '#c98b4a', '#e9c46a', '#6b3f26', '#ff9f1c', '#c0304a', '#c97a2b', '#ffd23f', '#8e44d9'];
 
 /**
  * The whole table, small, with its top left at `(ox, oy)` in CSS pixels and `mw` wide: every piece

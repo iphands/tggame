@@ -5,7 +5,7 @@ import { statsRun, wireLine } from '@tggame/base/smoke';
 
 const courses = Number(process.argv[4] ?? 2);
 /** A piece of this radius or smaller is worth eating (EAT: the hole has to reach it). */
-const R = [10, 18, 28, 40, 56];
+const R = [10, 18, 28, 38, 49, 62, 76];
 const EAT = 0.9;
 
 statsRun({
