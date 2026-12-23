@@ -16,8 +16,8 @@ Phones on the same Wi-Fi join at `http://<your-ip>:5178`.
 
 ## Rules
 
-- **Steer.** Drag anywhere on the screen (the hole moves the way your finger does), point with
-  the mouse, or use the arrow keys / WASD.
+- **Steer.** Put a thumb anywhere on the screen: a stick appears under it, and the hole goes the way
+  you push it until you let go. Or point with the mouse, or use the arrow keys / WASD.
 - **Eat.** Food goes down when it fits: its radius must be at most 90 % of the hole's. A new hole
   eats strawberries only. Then cookies, sandwiches, burgers, pizzas, lasagnas and whole roast
   turkeys as it grows.

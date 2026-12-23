@@ -222,7 +222,6 @@ export function playScreen(): Screen {
         self.ax = self.x;
         self.ay = self.y;
         sentAims.length = 0;
-        input.reset();
       }
       self.ready = true;
     }
@@ -532,9 +531,8 @@ export function playScreen(): Screen {
       teamAt = 0;
     },
     visible(on: boolean) {
-      // a hidden tab is not a player: let go of the keys, and start again from the hole
-      if (on) input.reset();
-      else input.release();
+      // a hidden tab is not a player: let go of the stick and the keys
+      if (!on) input.release();
     },
     destroy() {
       cancelAnimationFrame(raf);
