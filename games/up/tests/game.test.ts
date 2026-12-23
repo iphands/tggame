@@ -49,7 +49,12 @@ describe('a round', () => {
     run(g, 50);
     expect(g.phase).toBe('over');
     expect(g.viewFor(ids[0]).winner).toBe(ids[1]);
-    run(g, OVER_MS);
+    // the clock stops where it was
+    const { left } = g.snapFor(ids[0], g.frame()!);
+    expect(left).toBeGreaterThan(ROUND_MS - 1000);
+    run(g, OVER_MS / 2);
+    expect(g.snapFor(ids[0], g.frame()!).left).toBe(left);
+    run(g, OVER_MS / 2);
     expect(g.phase).toBe('finale');
     expect(g.result!.standings.map((s) => s.id)).toEqual([ids[1], ids[2], ids[0]]);
     run(g, FINALE_MS);

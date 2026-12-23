@@ -68,8 +68,8 @@ export class World {
     for (const c of this.climbers.values()) {
       stepCat(this.deck, c.cat);
       const h = heightOf(c.cat);
-      c.best = Math.max(c.best, h);
       if (!c.cat.grounded) continue;
+      c.best = Math.max(c.best, h);
       if (c.stood - h > CLIMB.fallH) c.falls++;
       c.stood = h;
       if (c.cat.platIdx === tower.goal && !this.winner) this.winner = c.id;

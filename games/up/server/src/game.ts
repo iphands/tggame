@@ -28,6 +28,8 @@ export class Game extends Roster<Seated> {
   private acc = 0;
   /** Ticks left of whatever is on now: whole ticks, so a screen counts the very same ones. */
   private leftTicks = 0;
+  /** What the round's clock shows, in ms: it stops when the round is won. */
+  private clockMs = 0;
   private readonly lines = new Map<string, Line<Cmd>>();
 
   constructor(rng: () => number = Math.random) {
@@ -119,6 +121,7 @@ export class Game extends Roster<Seated> {
     this.result = null;
     this.lines.clear();
     this.world = new World(TOWER, this.participants().map((p) => p.id), this.rng);
+    this.clockMs = ROUND_MS;
     this.enter('countdown', COUNTDOWN_MS);
   }
 
@@ -175,6 +178,7 @@ export class Game extends Roster<Seated> {
       }
     }
     this.leftTicks--;
+    if (this.phase === 'play') this.clockMs = Math.max(0, Math.round(this.leftTicks * TICK_MS));
     if (this.phase === 'play' && (world?.winner || this.leftTicks <= 0)) this.finish();
     else if (this.leftTicks > 0) return;
     else if (this.phase === 'countdown') this.enter('play', ROUND_MS);
@@ -197,6 +201,6 @@ export class Game extends Roster<Seated> {
   snapFor(id: string, cats: CatSnap[]): SnapMessage {
     const cat = this.world?.climbers.get(id)?.cat;
     const me: SelfSnap | null = cat ? { ...told(this.lines.get(id)), cat } : null;
-    return { type: 'snap', simTimeMs: Math.round(this.simTimeMs), k: this.tick, cd: this.phase === 'countdown' ? this.leftTicks : 0, left: this.phase === 'play' ? Math.round(this.leftTicks * TICK_MS) : this.phase === 'countdown' ? ROUND_MS : 0, cats, me };
+    return { type: 'snap', simTimeMs: Math.round(this.simTimeMs), k: this.tick, cd: this.phase === 'countdown' ? this.leftTicks : 0, left: this.clockMs, cats, me };
   }
 }

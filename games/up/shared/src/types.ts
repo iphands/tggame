@@ -5,7 +5,7 @@ import type { Cat } from './sim.js';
 export type Phase = 'lobby' | 'countdown' | 'play' | 'over' | 'finale';
 export type PlayerView = SeatView;
 
-/** How a cat did: how high it ended, how high it had been, and how often it came down the quick way. */
+/** How a cat did: how high it ended, the highest it had stood, and how often it came down the quick way. */
 export type Standing = { id: string; h: number; best: number; falls: number };
 export type ResultView = { /** Who got to the top, if anybody did, and how long that took. */ winner: string | null; ms: number; standings: Standing[] };
 
