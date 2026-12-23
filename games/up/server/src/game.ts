@@ -5,22 +5,30 @@
 import { Roster, seatView, type Joined, type Seated } from '@tggame/base/party/roster';
 import { due, enqueue, newLine, told, type Line } from '@tggame/base/server/stamped';
 import type { Stamp } from '@tggame/base/shared/stamp';
-import { COUNTDOWN_MS, FINALE_MS, MAX_CATCH_UP_MS, MAX_PLAYERS, MIN_PLAYERS, OVER_MS, PLAYER_COLORS, ROUND_MS, TICK_MS } from '../../shared/src/constants.js';
+import { COUNTDOWN_MS, FINALE_MS, LOOKS, MAX_CATCH_UP_MS, MAX_PLAYERS, MIN_PLAYERS, OVER_MS, PLAYER_COLORS, ROUND_MS, TICK_MS } from '../../shared/src/constants.js';
 import type { SnapMessage } from '../../shared/src/protocol.js';
 import type { Cmd } from '../../shared/src/sim.js';
-import { TOWER } from '../../shared/src/tower.js';
-import type { CatSnap, Phase, ResultView, SelfSnap, StateView } from '../../shared/src/types.js';
+import { ZONES } from '../../shared/src/layouts.js';
+import { build, type Rope } from '../../shared/src/tower.js';
+import type { CatSnap, Fx, Phase, ResultView, SelfSnap, StateView } from '../../shared/src/types.js';
 import { BOT_NAMES } from './names.js';
 import { World } from './world.js';
 
 /** Players plus watchers a server will hold on to. */
 const MAX_PEOPLE = 32;
 export type JoinResult = Joined | 'full';
+type Player = Seated & { look?: number; wins?: number };
+/** What everybody is told alike, worked out once a broadcast. */
+export type Frame = { cats: CatSnap[]; crumbs: [number, number][]; ropes: Rope[]; gone: number[]; fx: Fx[] };
 
-export class Game extends Roster<Seated> {
+export class Game extends Roster<Player> {
   phase: Phase = 'lobby';
   gameNo = 0;
   world: World | null = null;
+  /** Boxes to come back to after a long fall, or not. */
+  boxes = true;
+  /** Which layout of each zone this round's tower has. */
+  tower: number[] = [0, 0, 0];
   /** Fixed ticks run so far. Never reset, so snapshots stay in order and a stamp always means one tick. */
   tick = 0;
   result: ResultView | null = null;
@@ -30,6 +38,8 @@ export class Game extends Roster<Seated> {
   private leftTicks = 0;
   /** What the round's clock shows, in ms: it stops when the round is won. */
   private clockMs = 0;
+  /** Ticks since somebody won, or -1. */
+  private out = -1;
   private readonly lines = new Map<string, Line<Cmd>>();
 
   constructor(rng: () => number = Math.random) {
@@ -57,7 +67,8 @@ export class Game extends Roster<Seated> {
     this.makeRoom(watch);
     if (this.players.size >= MAX_PEOPLE) return 'full';
     // whoever turns up in the middle of a round starts there and then, from the ground
-    const p = this.newSeat(rawName, 'Cat', this.phase !== 'finale', watch);
+    const p: Player = this.newSeat(rawName, 'Cat', this.phase !== 'finale', watch);
+    p.look = Math.floor(this.rng() * LOOKS);
     this.players.set(p.id, p);
     if (!p.spectator && this.live) this.world?.add(p.id);
     return { id: p.id, token: p.token, resumed: false };
@@ -83,9 +94,19 @@ export class Game extends Roster<Seated> {
     this.remove(id);
   }
 
+  /** What a player's cat looks like. Between rounds, or it would be somebody else half way up. */
+  setLook(id: string, n: number): void {
+    const p = this.players.get(id);
+    if (p && this.phase === 'lobby') p.look = n % LOOKS;
+  }
+  setBoxes(by: string, on: boolean): void {
+    if (this.phase === 'lobby' && by === this.hostId()) this.boxes = on;
+  }
+
   addBot(by: string): void {
     if (!this.canAddBot(by)) return;
-    const bot = this.botSeat(BOT_NAMES, 'Cat');
+    const bot: Player = this.botSeat(BOT_NAMES, 'Cat');
+    bot.look = Math.floor(this.rng() * LOOKS);
     this.players.set(bot.id, bot);
   }
 
@@ -105,7 +126,7 @@ export class Game extends Roster<Seated> {
   }
 
   /** A player would rather watch: their cat goes home. */
-  protected override unseat(p: Seated): void {
+  protected override unseat(p: Player): void {
     p.spectator = true;
     this.lines.delete(p.id);
     this.world?.remove(p.id);
@@ -120,7 +141,10 @@ export class Game extends Roster<Seated> {
     this.gameNo++;
     this.result = null;
     this.lines.clear();
-    this.world = new World(TOWER, this.participants().map((p) => p.id), this.rng);
+    this.out = -1;
+    // a tower unlike the last one, floor for floor
+    this.tower = this.tower.map((was, z) => (this.gameNo === 1 ? Math.floor(this.rng() * ZONES[z].layouts.length) : (was + 1 + Math.floor(this.rng() * (ZONES[z].layouts.length - 1))) % ZONES[z].layouts.length));
+    this.world = new World(build(this.tower), this.participants().map((p) => p.id), this.rng, this.boxes);
     this.clockMs = ROUND_MS;
     this.enter('countdown', COUNTDOWN_MS);
   }
@@ -141,6 +165,9 @@ export class Game extends Roster<Seated> {
   private finish(): void {
     const w = this.world!;
     this.result ??= { winner: w.winner, ms: Math.round(w.ticks * TICK_MS), standings: w.standings() };
+    const won = w.winner && this.players.get(w.winner);
+    if (won) won.wins = (won.wins ?? 0) + 1;
+    this.out = 0;
     this.enter('over', OVER_MS);
   }
 
@@ -173,11 +200,12 @@ export class Game extends Roster<Seated> {
       world.begin(this.tick);
       for (const [id, line] of this.lines) for (const q of due(line, this.tick)) world.command(id, q.act, go);
       if (go) {
-        for (const p of this.players.values()) if (p.bot) world.think(p.id);
+        for (const p of this.players.values()) if (p.bot) world.think(p.id, (id) => !this.players.get(id)?.bot);
         world.step();
       }
     }
     this.leftTicks--;
+    if (this.out >= 0) this.out++;
     if (this.phase === 'play') this.clockMs = Math.max(0, Math.round(this.leftTicks * TICK_MS));
     if (this.phase === 'play' && (world?.winner || this.leftTicks <= 0)) this.finish();
     else if (this.leftTicks > 0) return;
@@ -189,18 +217,20 @@ export class Game extends Roster<Seated> {
   // ---- what goes over the wire
 
   viewFor(id: string): StateView {
-    return { game: this.gameNo, phase: this.phase, selfId: id, hostId: this.hostId(), players: [...this.players.values()].map(seatView), winner: this.world?.winner ?? null, result: this.result };
+    return { game: this.gameNo, phase: this.phase, selfId: id, hostId: this.hostId(), boxes: this.boxes, tower: this.tower, players: [...this.players.values()].map((p) => ({ ...seatView(p), look: p.look ?? 0, wins: p.wins ?? 0 })), winner: this.world?.winner ?? null, result: this.result };
   }
 
-  /** Everybody, worked out once a broadcast. */
-  frame(): CatSnap[] | null {
-    return this.live && this.world ? this.world.snaps((id) => !this.players.get(id)?.connected) : null;
+  /** What everybody is told alike. Forgets the news: once a broadcast. */
+  frame(): Frame | null {
+    const { world } = this;
+    if (!this.live || !world) return null;
+    return { cats: world.snaps((id) => !this.players.get(id)?.connected), crumbs: [...world.deck.crumbs], ropes: world.deck.ropes, gone: [...world.taken.keys()], fx: world.news() };
   }
 
   /** What one player is told: everybody, and their own cat in full. Forgets the slack: once per snapshot. */
-  snapFor(id: string, cats: CatSnap[]): SnapMessage {
+  snapFor(id: string, frame: Frame): SnapMessage {
     const cat = this.world?.climbers.get(id)?.cat;
     const me: SelfSnap | null = cat ? { ...told(this.lines.get(id)), cat } : null;
-    return { type: 'snap', simTimeMs: Math.round(this.simTimeMs), k: this.tick, cd: this.phase === 'countdown' ? this.leftTicks : 0, left: this.clockMs, cats, me };
+    return { type: 'snap', simTimeMs: Math.round(this.simTimeMs), k: this.tick, cd: this.phase === 'countdown' ? this.leftTicks : 0, left: this.clockMs, out: this.phase === 'over' ? this.out : -1, ...frame, me };
   }
 }

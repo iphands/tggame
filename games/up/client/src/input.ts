@@ -1,123 +1,107 @@
 /**
- * The controls. Keys: the arrows or A and D to run, Space, W or the up arrow to jump, S or the
- * down arrow to drop. Thumbs: a pad to run on (slide across it to turn round, pull down to drop)
- * and a button to jump. Everything acts on the press, from the event's own handler.
+ * The controls. Running and dropping are base's joystick (`client/steer.ts`): it appears under the
+ * thumb wherever that lands, sideways to run and down to drop; the arrows or WASD do the same. Jump
+ * is Space, W or up, or the big button; the paw is E, X, Shift or a click, or the other button.
+ * Everything acts on the press, from the event's own handler.
  */
+import { createSteer } from '@tggame/base/client/steer';
 import { bitsOf } from '../../shared/src/sim';
 
-const LEFT = new Set(['KeyA', 'ArrowLeft']);
-const RIGHT = new Set(['KeyD', 'ArrowRight']);
 const JUMP = new Set(['Space', 'KeyW', 'ArrowUp']);
-const DOWN = new Set(['KeyS', 'ArrowDown']);
-/** How far the thumb goes to choose a side, and to pull down, in CSS pixels. */
-const SIDE = 10;
-const PULL = 44;
+const PAW = new Set(['KeyE', 'KeyX', 'KeyF', 'ShiftLeft', 'ShiftRight', 'Enter']);
+/** This far over is running; this far down is dropping, and it is over once it is back up here. */
+const SIDE = 0.34;
+const DOWN = 0.78;
+const UP_AGAIN = 0.45;
 
-export type InputHooks = { /** What is held has changed. */ changed(): void; drop(): void };
+export type InputHooks = { /** What is held has changed. */ changed(): void; drop(): void; paw(): void };
 
-export function createInput(pad: HTMLElement, jumpBtn: HTMLElement, hooks: InputHooks) {
-  const keys = new Set<string>();
-  const [leftMark, , rightMark] = [...pad.children] as HTMLElement[];
-  let padId = -1;
-  let downY = 0;
-  let pulled = false;
-  let side = 0;
-  const jumpers = new Set<number>();
-  const any = (of: Set<string>): boolean => [...of].some((k) => keys.has(k));
+export function createInput(el: HTMLElement, jumpBtn: HTMLElement, pawBtn: HTMLElement, hooks: InputHooks) {
+  const jumping = new Set<string>();
+  let dropped = false;
 
-  function steer(to: number): void {
-    if (to === side) return;
-    side = to;
-    leftMark.classList.toggle('on', side < 0);
-    rightMark.classList.toggle('on', side > 0);
-    hooks.changed();
-  }
+  const steer = createSteer(el, {
+    leash: 1,
+    changed() {
+      const { y } = steer.stick();
+      if (y > DOWN && !dropped) {
+        dropped = true;
+        hooks.drop();
+      } else if (y < UP_AGAIN) dropped = false;
+      hooks.changed();
+    },
+  });
 
+  const hold = (who: string, on: boolean): void => {
+    const was = jumping.size;
+    if (on) jumping.add(who);
+    else jumping.delete(who);
+    jumpBtn.classList.toggle('held', jumping.size > 0);
+    if (was !== jumping.size) hooks.changed();
+  };
   const onKeyDown = (ev: KeyboardEvent): void => {
     if (ev.target instanceof HTMLInputElement || ev.ctrlKey || ev.metaKey || ev.altKey) return;
-    if (DOWN.has(ev.code)) {
+    if (PAW.has(ev.code)) {
       ev.preventDefault();
-      if (!ev.repeat) hooks.drop();
-    } else if (LEFT.has(ev.code) || RIGHT.has(ev.code) || JUMP.has(ev.code)) {
+      if (!ev.repeat) hooks.paw();
+    } else if (JUMP.has(ev.code)) {
       ev.preventDefault();
-      if (keys.has(ev.code)) return;
-      keys.add(ev.code);
-      hooks.changed();
+      hold(ev.code, true);
     }
   };
-  const onKeyUp = (ev: KeyboardEvent): void => {
-    if (keys.delete(ev.code)) hooks.changed();
+  const onKeyUp = (ev: KeyboardEvent): void => hold(ev.code, false);
+  const letGo = (): void => {
+    jumping.clear();
+    dropped = false;
+    jumpBtn.classList.remove('held');
+    hooks.changed();
   };
   /** Let go of everything (a hidden tab, a lost focus). */
   const release = (): void => {
-    keys.clear();
-    jumpers.clear();
-    jumpBtn.classList.remove('held');
-    padId = -1;
-    side = 0;
-    leftMark.classList.remove('on');
-    rightMark.classList.remove('on');
-    hooks.changed();
+    steer.release();
+    letGo();
   };
 
-  const onPad = (ev: PointerEvent): void => {
-    ev.preventDefault();
-    if (ev.type === 'pointerdown') {
-      if (padId !== -1) return;
-      padId = ev.pointerId;
-      pad.setPointerCapture?.(padId);
-      downY = ev.clientY;
-      pulled = false;
-    }
-    if (ev.pointerId !== padId) return;
-    const box = pad.getBoundingClientRect();
-    const dx = ev.clientX - (box.left + box.width / 2);
-    if (Math.abs(dx) > SIDE) steer(Math.sign(dx));
-    const dy = ev.clientY - downY;
-    if (!pulled && dy > PULL) {
-      pulled = true;
-      hooks.drop();
-    } else if (pulled && dy < PULL / 2) pulled = false;
-  };
-  const offPad = (ev: PointerEvent): void => {
-    if (ev.pointerId !== padId) return;
-    padId = -1;
-    steer(0);
-  };
+  // the buttons are pressed, not clicked, and a press on one must not start the stick
   const onJump = (ev: PointerEvent): void => {
+    ev.stopPropagation();
     ev.preventDefault();
     jumpBtn.setPointerCapture?.(ev.pointerId);
-    jumpers.add(ev.pointerId);
-    jumpBtn.classList.add('held');
-    hooks.changed();
+    hold(`p${ev.pointerId}`, true);
   };
-  const offJump = (ev: PointerEvent): void => {
-    if (!jumpers.delete(ev.pointerId) || jumpers.size) return;
-    jumpBtn.classList.remove('held');
-    hooks.changed();
+  const offJump = (ev: PointerEvent): void => hold(`p${ev.pointerId}`, false);
+  const onPaw = (ev: PointerEvent): void => {
+    ev.stopPropagation();
+    ev.preventDefault();
+    hooks.paw();
+  };
+  const onClick = (ev: PointerEvent): void => {
+    if (ev.pointerType === 'mouse' && ev.button === 0) hooks.paw();
   };
   const noMenu = (ev: Event): void => ev.preventDefault();
 
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
-  window.addEventListener('blur', release);
-  for (const type of ['pointerdown', 'pointermove'] as const) pad.addEventListener(type, onPad);
-  for (const type of ['pointerup', 'pointercancel'] as const) {
-    pad.addEventListener(type, offPad);
-    jumpBtn.addEventListener(type, offJump);
-  }
+  window.addEventListener('blur', letGo);
   jumpBtn.addEventListener('pointerdown', onJump);
-  pad.addEventListener('contextmenu', noMenu);
-  jumpBtn.addEventListener('contextmenu', noMenu);
+  jumpBtn.addEventListener('pointerup', offJump);
+  jumpBtn.addEventListener('pointercancel', offJump);
+  pawBtn.addEventListener('pointerdown', onPaw);
+  el.addEventListener('pointerdown', onClick);
+  el.addEventListener('contextmenu', noMenu);
 
   return {
     /** What is held, in the bits a command carries. */
-    bits: (): number => bitsOf({ left: any(LEFT) !== any(RIGHT) ? any(LEFT) : side < 0, right: any(LEFT) !== any(RIGHT) ? any(RIGHT) : side > 0, jump: any(JUMP) || jumpers.size > 0 }),
+    bits(): number {
+      const { x } = steer.stick();
+      return bitsOf({ left: x < -SIDE, right: x > SIDE, jump: jumping.size > 0 });
+    },
     release,
     destroy(): void {
+      steer.destroy();
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
-      window.removeEventListener('blur', release);
+      window.removeEventListener('blur', letGo);
     },
   };
 }

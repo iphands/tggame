@@ -6,8 +6,10 @@
  * snapshot comes in the cat starts again from the server's word and what the server has not got
  * to yet is replayed on top. Nothing is ever pulled toward anything.
  *
- * The ledges are functions of the tick and cats pass through each other, so on a steady line the
- * guess is never wrong. Pure: no DOM, and every clock is passed in.
+ * The ledges and everything in the way are functions of the tick, and cats pass through each other,
+ * so on a steady line the guess is only ever wrong when another cat has booped us. What others do
+ * to the tower (a biscuit stood on, a rope let down) takes effect a moment after it is done, so
+ * that we have heard of it by then. Pure: no DOM, and every clock is passed in.
  */
 import { SlewClock } from '@tggame/base/client/simClock';
 import { ERR_DECAY, StampLead, clamp } from '@tggame/base/client/stamps';
@@ -17,7 +19,7 @@ import type { SnapMessage } from '../../shared/src/protocol';
 import { applyCmd, stepCat, type Cat, type Cmd } from '../../shared/src/sim';
 import { newDeck, setDeck, type Deck, type Tower } from '../../shared/src/tower';
 
-/** A correction this large is cut, not slid (a new round). */
+/** A correction this large is cut, not slid (a new round, or the winner put beside the glass). */
 const SNAP_UNITS = 260;
 /** A correction the eye catches even eased: more than a cat's width. */
 const BIG_UNITS = 40;
@@ -41,7 +43,8 @@ export type Drawn = {
 
 export class Predictor extends StampLead<Cmd> {
   /** How often the cat had to be put right, and by how much: for the net graph and the lag run. */
-  readonly net = { corrections: 0, big: 0, last: 0, worst: 0, cuts: 0 };
+  readonly net = { corrections: 0, big: 0, last: 0, worst: 0, cuts: 0, /** Not a wrong guess: somebody booped us. */ hits: 0 };
+  private hits = 0;
   protected override easeMs = 6;
 
   private base: SnapMessage | null = null;
@@ -63,6 +66,12 @@ export class Predictor extends StampLead<Cmd> {
   constructor(tower: Tower, private readonly onDid: (did: number) => void = () => {}) {
     super();
     this.deck = newDeck(tower);
+  }
+
+  /** Another round: another tower. */
+  setTower(tower: Tower, boxes: boolean): void {
+    this.deck = newDeck(tower, boxes);
+    this.reset();
   }
 
   /** Forget everything (a new connection, a new round, a tab that was away). */
@@ -116,6 +125,10 @@ export class Predictor extends StampLead<Cmd> {
   private takeWord(base: SnapMessage): void {
     const was = this.simTick >= 0 && this.cat ? { tick: this.simTick, x: this.cat.x, y: this.cat.y } : null;
     const from = base.me!.cat;
+    this.deck.crumbs = new Map(base.crumbs);
+    this.deck.ropes = base.ropes;
+    const booped = from.hits !== this.hits;
+    this.hits = from.hits;
     this.cat = { ...from, input: { ...from.input } };
     this.prev = { x: from.x, y: from.y };
     this.baseTick = this.simTick = base.k;
@@ -131,7 +144,7 @@ export class Predictor extends StampLead<Cmd> {
     const dy = was.y - this.cat.y;
     const d = Math.hypot(dx, dy);
     if (d > SNAP_UNITS) {
-      this.net.cuts++;
+      if (!booped) this.net.cuts++;
       this.errX = this.errY = 0;
       return;
     }
@@ -140,6 +153,10 @@ export class Predictor extends StampLead<Cmd> {
       this.errY += dy;
     }
     if (d <= CORRECT_EPS) return;
+    if (booped) {
+      this.net.hits++;
+      return;
+    }
     this.net.corrections++;
     this.net.last = d;
     this.net.worst = Math.max(this.net.worst, d);

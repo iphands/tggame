@@ -4,13 +4,28 @@ Cats. A tower. Up. One to sixteen players on their own screens race to the top o
 bots fill in. The first to the top wins, and after six minutes the highest cat does. Nobody is ever
 out: whoever falls off lands on whatever is below, looking as if they meant to.
 
-**Not finished**: so far there are the Rooftops, in plain shapes, to try how climbing feels.
+The way up goes over the **Rooftops**, through **Pigeon City** and to the **Moon**. Each has three
+layouts, picked afresh every round.
 
 | | keys | touch |
 |---|---|---|
-| run | arrows, or A and D | the pad under the left thumb; slide across it to turn |
+| run | arrows, or A and D | a thumb anywhere: the stick appears under it |
 | jump (twice, with one in the air) | Space, W or up; hold for higher, and to float down | the big button |
-| drop through a ledge | S or down | pull the pad down |
+| drop through a ledge | S or down | pull the stick down |
+| the paw: boop a cat, or use what you hold | E, X, F, Shift, Enter or a click | the paw button |
+
+**In the way:** a duck driving a robot vacuum, cucumbers, pigeons with ties and meetings to get to,
+fans, sprinklers, wet floors, and biscuits that crumble. Awnings bounce you; so does Jean Ralphio, who
+is asleep. Obie runs the lift.
+
+**In the parcels:** catnip (zoomies), a tuna rocket, buttered toast (it always lands butter down, so
+you hover), loaf mode (bread cannot be booped) and yarn (a rope down for those below). The further
+behind a cat is, the better its parcels.
+
+**Boxes:** sit in a cardboard box and it is yours: a long fall puts you back in it. The host can
+choose **No boxes**, and then you fall as far as you fall.
+
+Whoever wins pushes a glass of water off the top shelf. It lands on you.
 
 ```sh
 npm run dev      # page on http://localhost:5186, server on 8103

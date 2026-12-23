@@ -25,15 +25,19 @@ serveParty({
   budgetPerSec: MSG_BUDGET_PER_SEC,
   isMessage: isClientMessage,
   open: () => ({ lastState: '' }),
-  own: (id, msg) => game.command(id, cmdOf(msg), stampOf(msg)),
+  own: (id, msg) => {
+    if (msg.type === 'look') game.setLook(id, msg.n);
+    else if (msg.type === 'boxes') game.setBoxes(id, msg.on);
+    else game.command(id, cmdOf(msg), stampOf(msg));
+  },
   busy: isCmd,
 });
 
 /** One snapshot each: everybody, and each player's own cat in full. */
 function broadcast(): void {
-  const cats = game.frame();
-  if (!cats) return;
-  for (const [ws, peer] of peers) if (peer.id && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(game.snapFor(peer.id, cats)));
+  const frame = game.frame();
+  if (!frame) return;
+  for (const [ws, peer] of peers) if (peer.id && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(game.snapFor(peer.id, frame)));
 }
 
 realtimeLoop(game, (dtMs) => game.step(dtMs), () => `${game.phase}:${game.gameNo}`, sync, broadcast);

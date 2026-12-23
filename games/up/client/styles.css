@@ -69,11 +69,16 @@ body {
 }
 
 .demo {
-  height: 120px;
+  display: flex;
+  justify-content: center;
+  max-width: 100%;
+  height: 112px;
 }
-.demo canvas {
-  width: 320px;
-  height: 120px;
+.demo .cat {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0 -8px;
+  object-fit: contain;
 }
 
 .screen.play {
@@ -85,6 +90,12 @@ body {
   animation: none;
   touch-action: none;
   cursor: default;
+}
+/* (a TV is read from across the room) */
+@media (min-height: 900px) and (min-width: 1500px) {
+  .hud {
+    font-size: 30px;
+  }
 }
 .hud {
   position: absolute;
@@ -103,7 +114,7 @@ body {
   line-height: 1;
   white-space: nowrap;
   color: var(--sun);
-  -webkit-text-stroke: 3px var(--ink);
+  -webkit-text-stroke: 9px var(--ink);
   paint-order: stroke fill;
 }
 .count.word {
@@ -173,59 +184,219 @@ body {
   display: none;
 }
 
-/* the thumbs: one pad to run (slide across it to turn, pull down to drop), one button to jump */
-.pad,
-.jump {
+/* the thumbs: the stick is wherever the left one lands; these two are under the right one */
+.jump,
+.paw {
   position: absolute;
-  bottom: calc(16px + env(safe-area-inset-bottom));
   display: none;
+  place-items: center;
   pointer-events: auto;
   touch-action: none;
   border: var(--line);
+  border-radius: 50%;
   color: var(--ink);
-  background: rgba(255, 246, 232, 0.62);
-}
-.touch .pad,
-.touch .jump {
-  display: grid;
-  place-items: center;
-}
-.watcher .pad,
-.watcher .jump {
-  display: none;
-}
-.pad {
-  left: calc(14px + env(safe-area-inset-left));
-  width: min(46vw, 210px);
-  height: 104px;
-  border-radius: 52px;
-  grid-template-columns: 1fr 1fr 1fr;
   font-family: var(--display);
-  font-size: 1.7em;
-}
-.pad b {
-  font-weight: 400;
-  opacity: 0.45;
-}
-.pad b.on {
-  opacity: 1;
-  color: #c93a52;
 }
 .jump {
   right: calc(38px + env(safe-area-inset-right));
+  bottom: calc(18px + env(safe-area-inset-bottom));
   width: 116px;
   height: 116px;
-  border-radius: 50%;
-  font-family: var(--display);
   font-size: 1.35em;
   background: rgba(255, 210, 63, 0.82);
+}
+.touch .jump {
+  display: grid;
 }
 .jump.held {
   scale: 0.94;
   background: #fff0b0;
 }
+/* the paw shows what is in it; with keys it is only a picture of that */
+.paw {
+  display: grid;
+  right: calc(38px + env(safe-area-inset-right));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  width: 88px;
+  height: 88px;
+  background: rgba(255, 246, 232, 0.7);
+}
+.touch .paw {
+  right: calc(140px + env(safe-area-inset-right));
+  bottom: calc(98px + env(safe-area-inset-bottom));
+}
+.paw canvas {
+  position: absolute;
+  inset: 6%;
+  width: 88%;
+  height: 88%;
+}
+.paw b {
+  position: absolute;
+  left: 50%;
+  bottom: -9px;
+  translate: -50% 0;
+  padding: 0 10px;
+  font-size: 0.85em;
+  font-weight: 400;
+  white-space: nowrap;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 99px;
+}
+.paw kbd {
+  position: absolute;
+  top: -8px;
+  right: -4px;
+  padding: 0 8px;
+  font: 400 0.9em var(--display);
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+}
+.touch .paw kbd {
+  display: none;
+}
+.paw.full {
+  background: #ffe04d;
+  animation: ready 0.7s ease-in-out infinite alternate;
+}
+@keyframes ready {
+  to {
+    scale: 1.1;
+    rotate: 4deg;
+  }
+}
+.watcher .jump,
+.watcher .paw,
+.done .jump,
+.done .paw {
+  display: none;
+}
 .touch .hint {
-  bottom: calc(142px + env(safe-area-inset-bottom));
+  bottom: auto;
+  top: 54px;
+}
+
+/* what is going on, elsewhere */
+.feed {
+  position: absolute;
+  top: 2.6em;
+  left: calc(10px + env(safe-area-inset-left));
+  max-width: 60%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  font-size: 0.85em;
+}
+.feed li {
+  padding: 0 10px;
+  color: var(--paper);
+  background: rgba(42, 32, 54, 0.62);
+  border-radius: 99px;
+  animation: said 4.2s both;
+}
+.feed li.me {
+  color: var(--ink);
+  background: var(--sun);
+}
+@keyframes said {
+  0% {
+    opacity: 0;
+    translate: -20px 0;
+  }
+  5%,
+  88% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.place:not(:empty) {
+  color: var(--sun);
+}
+.zone {
+  position: absolute;
+  top: 17%;
+  left: 50%;
+  translate: -50% 0;
+  width: 94%;
+  text-align: center;
+  animation: arrive 2.6s both;
+}
+.zone[hidden] {
+  display: none;
+}
+.zone b {
+  display: block;
+  font: 400 min(13vw, 74px) / 1 var(--display);
+  color: var(--paper);
+  -webkit-text-stroke: 7px var(--ink);
+  paint-order: stroke fill;
+}
+.zone span {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 2px 16px;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 99px;
+}
+@keyframes arrive {
+  0% {
+    scale: 0.3;
+    opacity: 0;
+  }
+  10% {
+    scale: 1.08;
+    opacity: 1;
+  }
+  16%,
+  85% {
+    scale: 1;
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ---- dressing up */
+
+.wardrobe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 14px;
+}
+.wardrobe[hidden] {
+  display: none;
+}
+.picks {
+  display: grid;
+  gap: 6px;
+}
+.pick {
+  display: grid;
+  grid-template-columns: auto 8.5em auto;
+  align-items: center;
+  text-align: center;
+}
+.pick .btn {
+  padding: 2px 12px;
+}
+.boxes .btn:disabled {
+  opacity: 0.6;
+}
+.boxes .btn.primary:disabled {
+  opacity: 1;
 }
 
 /* ---- the end */
@@ -253,6 +424,13 @@ body {
 }
 .crew li.me {
   outline: 2px dashed var(--coral);
+}
+.crew .rank {
+  font-family: var(--display);
+  font-size: 1.4em;
+}
+.crew .cat {
+  margin: -4px -8px;
 }
 .crew .who {
   flex: 1;

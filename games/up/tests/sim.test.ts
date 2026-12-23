@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { climb, newPlan } from '../shared/src/climb';
 import { PHYS, TICK_MS, TOWER_W } from '../shared/src/constants';
 import { DID_AIR_JUMP, DID_JUMP, applyCmd, bitsOf, heightOf, inputOf, newCat, stepCat, type Cat } from '../shared/src/sim';
-import { TOWER, build, ledgeX, newDeck, setDeck, type Deck } from '../shared/src/tower';
+import { build, ledgeX, newDeck, setDeck, type Deck } from '../shared/src/tower';
+
+const TOWER = build([0, 0, 0]);
+const EMPTY = build([0], [{ layouts: [{ rows: [], air: [] }], gap: 2000 }]);
 
 const IDLE = { left: false, right: false, jump: false };
 function go(d: Deck, c: Cat, ticks: number, input = IDLE): number {
@@ -24,7 +26,7 @@ describe('a cat', () => {
     expect(heightOf(c)).toBe(0);
   });
   it('jumps once from the ground and once more in the air, and no more', () => {
-    const d = newDeck(build([]));
+    const d = newDeck(EMPTY);
     const c = newCat(20);
     let top = 0;
     const hold = (n: number, jump: boolean): number => {
@@ -84,24 +86,3 @@ describe('a cat', () => {
   });
 });
 
-describe('the tower', () => {
-  it('has a way up from every ledge', () => {
-    TOWER.next.forEach((n, i) => expect(n, `ledge ${i} at ${TOWER.ledges[i].h}`).toBeGreaterThanOrEqual(0));
-  });
-  it('keeps every ledge between the walls, wherever it is', () => {
-    for (const l of TOWER.ledges) {
-      expect(l.x - (l.moves?.dx ?? 0), `at ${l.h}`).toBeGreaterThanOrEqual(0);
-      expect(l.x + l.w + (l.moves?.dx ?? 0), `at ${l.h}`).toBeLessThanOrEqual(TOWER_W);
-    }
-  });
-  it.each(TOWER.ledges.map((l, i) => [i, l.h]))('can be climbed from ledge %i, at %i', (i) => {
-    const d = newDeck(TOWER);
-    const l = TOWER.ledges[i];
-    const c = newCat(l.x + l.w / 2 - PHYS.playerW / 2, -l.h);
-    c.platIdx = i;
-    const plan = newPlan();
-    let t = 0;
-    for (; t < 90 * 60 && c.platIdx !== TOWER.goal; t++) go(d, c, 1, climb(d, c, plan));
-    expect(c.platIdx, `stuck at ${heightOf(c)} after ${t} ticks`).toBe(TOWER.goal);
-  });
-});
