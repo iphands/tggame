@@ -18,6 +18,7 @@ The skeleton (roster, lobby, screens, GPU drawing, stamped commands, replaying p
 | `client/src/screens/play.ts` | camera, sending, buttons, HUD and hints, `scene()`, the lag run's `window.fleas` |
 | `client/src/scene.ts`, `gl/renderer.ts` | what a frame is, and drawing it on base's `gl/stage.ts` |
 | `client/src/art.ts` | the fleas, as canvas code; Jean Ralphio and Obie are `base/src/client/pals.ts` |
+| `client/src/yard.ts` | the lawn, the fence and the bushes over it: one picture painted once. A flea's camera comes nearer than it is sharp, so daisies, tufts and the hose are the renderer's |
 
 ## Rules that must hold
 
@@ -37,6 +38,8 @@ The skeleton (roster, lobby, screens, GPU drawing, stamped commands, replaying p
 - **The two counters stay different.** Red is run, yellow is hold on. A new attack must be one of them
   or bring its own colour and hint.
 - **Seat players only through `unseated`, `promote` and `reseat`.** A watcher is never dealt in.
+- **Decoration goes first.** Butterflies, tufts of fur and the bow in the water are only for `lively`
+  screens (base's `decorated`).
 - **No binary assets.** Art is canvas code, sound is WebAudio, icons are generated.
 
 The round is tuned by `itchCap`: with bots of normal skill, both sides should win some rounds at

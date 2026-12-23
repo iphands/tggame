@@ -3,24 +3,30 @@
  * show the game (`base/src/client/gl/guard.ts`).
  *
  * The animals and the fleas are `art.ts`'s parts, each baked once into the stage's atlas; an
- * animal's are turned to the way it faces. The lawn, the fence, the hose, the water, dry fur and
- * markers are drawn flat from base's `gl/stage.ts`.
+ * animal's are turned to the way it faces. The lawn and the fence are one picture painted once
+ * (`yard.ts`); the hose, the water, dry fur and markers are drawn flat from base's `gl/stage.ts`.
  */
 import { clipTransform } from '@tggame/base/client/gl/batch';
 import { colorOf } from '@tggame/base/client/gl/color';
+import { drawMotes } from '@tggame/base/client/gl/motes';
+import { createGround, type Ground } from '@tggame/base/client/gl/picture';
 import { about, theStage, type Sprite } from '@tggame/base/client/gl/stage';
 import { bakeText } from '@tggame/base/client/label';
 import { CAT, DOG, FLEA_R, PETS, REEL, SPRAY_R, TAP, YARD_H, YARD_W, type Kind } from '../../../shared/src/constants';
 import { ACT_GROOM, ACT_SCRATCH, frameOf, patchMid, patchOnFur, toWorld } from '../../../shared/src/sim';
 import {
-  BEYOND, COATS, FENCE, FLEA_BOX, HEAD_AT, HOLD, HOSE, INK, LAWN, LAWN_2, PAPER, PAWS, PET_BOX, RUN, SUN, TAIL_AT, WET, flea, petBody, petHead, petPaw, petTail,
+  BEYOND, COATS, FLEA_BOX, HEAD_AT, HOLD, HOSE, INK, PAPER, PAWS, PET_BOX, RUN, SUN, TAIL_AT, WET, flea, petBody, petHead, petPaw, petTail,
 } from '../art';
 import { FLOAT, FLOAT_MS, NAME, PET_NAME, PUFF_MS, type Renderer, type Scene, type SceneFlea } from '../scene';
+import { YARD_PAST, yardPicture } from '../yard';
 
 /** Can this screen draw with the GPU at all? (Asking makes the page's context, which is then kept.) */
 export function glCan(): boolean {
   return !!theStage();
 }
+
+/** The colours of the bow in the hose's water, outermost first. */
+const BOW = ['#ff7a7a', '#ffb35c', '#ffe66b', '#7fe08a', '#6cc6ff', '#b79bff'];
 
 /** Daisies and tufts, the same on every screen. */
 const LAWN_BITS: readonly [number, number, number][] = (() => {
@@ -29,12 +35,16 @@ const LAWN_BITS: readonly [number, number, number][] = (() => {
   return Array.from({ length: 70 }, (_, i): [number, number, number] => [(rnd() - 0.5) * (YARD_W - 60), (rnd() - 0.5) * (YARD_H - 60), i % 3]);
 })();
 
+/** The yard last painted: kept from round to round, like the page's stage. */
+let ground: Ground | null = null;
+
 /** The renderer, or null where WebGL is not to be had. */
 export function createGlRenderer(): Renderer | null {
   const got = theStage();
   if (!got) return null;
   const st = got;
   const { gl, canvas } = st;
+  const land = (ground ??= createGround(st));
   let calls = 0;
   let sc: Scene;
   const beyond = colorOf(BEYOND);
@@ -68,24 +78,15 @@ export function createGlRenderer(): Renderer | null {
       }),
   };
 
-  const q = [0, 0, 0, 0, 0, 0, 0, 0];
-  function rect(x0: number, y0: number, x1: number, y1: number, color: string, alpha = 1): void {
-    q[0] = q[6] = x0;
-    q[1] = q[3] = y0;
-    q[2] = q[4] = x1;
-    q[5] = q[7] = y1;
-    st.flat(q, color, alpha);
-  }
-
-  function yard(): void {
-    rect(-HW - 16, -HH - 16, HW + 16, HH + 16, INK);
-    rect(-HW - 12, -HH - 12, HW + 12, HH + 12, FENCE);
-    rect(-HW - 2, -HH - 2, HW + 2, HH + 2, INK);
-    rect(-HW, -HH, HW, HH, LAWN);
-    // mown in stripes
-    for (let x = -HW, i = 0; x < HW; x += 100, i++) if (i % 2) rect(x, -HH, x + 100, HH, LAWN_2);
-    for (let x = -HW; x <= HW; x += 60) for (const y of [-HH - 7, HH + 7]) st.disc(x, y, 3, INK, 0.5);
-    for (let y = -HH; y <= HH; y += 60) for (const x of [-HW - 7, HW + 7]) st.disc(x, y, 3, INK, 0.5);
+  function yard(px: number): void {
+    const { batch } = st;
+    const X = HW + YARD_PAST;
+    const Y = HH + YARD_PAST;
+    batch.blend(false);
+    batch.texture(land.texture('yard', px, X * 2, yardPicture));
+    batch.quad4(-X, -Y, X, -Y, X, Y, -X, Y, 0, 0, 1, 1, 1, 1, 1, 1);
+    batch.blend(true);
+    batch.texture(st.atlas.texture());
     for (const [x, y, kind] of LAWN_BITS) {
       if (kind === 0) st.put(S.daisy(), x, y);
       else {
@@ -109,8 +110,10 @@ export function createGlRenderer(): Renderer | null {
       const bow = Math.sin(t * Math.PI * 2) * 38 * Math.min(1, d / 300) + Math.sin(t * Math.PI) * wiggle;
       pts.push([TAP.x + dx * t - (dy / d) * bow, TAP.y - 25 + dy * t + (dx / d) * bow]);
     }
+    for (let i = 0; i < n; i++) st.line(null, pts[i][0] + 4, pts[i][1] + 6, pts[i + 1][0] + 4, pts[i + 1][1] + 6, 11, INK, 0.16);
     for (const [w, color] of [[12, INK], [7, HOSE]] as const) for (let i = 0; i < n; i++) st.line(null, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], w, color, 1);
     for (let i = 0; i <= n; i++) st.disc(pts[i][0], pts[i][1], 3.5, HOSE, 1);
+    for (let i = 0; i < n; i++) st.line(null, pts[i][0] - 1, pts[i][1] - 1.6, pts[i + 1][0] - 1, pts[i + 1][1] - 1.6, 1.8, '#c6f5dc', 0.6);
     st.disc(hose.x, hose.y, 11, INK, 1);
     st.disc(hose.x, hose.y, 7.5, SUN, 1);
     // the tap: a post, and a wheel that shows how full the tank is
@@ -138,7 +141,8 @@ export function createGlRenderer(): Renderer | null {
     const X = (u: number, v: number): number => o.x + u * c - v * s;
     const Y = (u: number, v: number): number => o.y + u * s + v * c;
     const alpha = 1;
-    st.oval(o.x + 5, o.y + 12, PETS[k].a * 1.02 * Math.abs(c) + PETS[k].b * 1.1 * Math.abs(s), PETS[k].a * 1.02 * Math.abs(s) + PETS[k].b * 1.1 * Math.abs(c), INK, 0.2);
+    // (a round shade under each end of it and one in the middle: together they lie the way it does)
+    for (const u of [-0.55, 0, 0.55]) st.soft(X(u * PETS[k].a, 0) + 8, Y(u * PETS[k].a, 0) + 16, PETS[k].b * 1.75, PETS[k].b * 1.6, '#15301c', 0.42);
     if (o.self) st.dashRing(o.x, o.y, PETS[k].a + 34, 4, SUN, 0.8, 16, 12, now / 40);
     const paw = S.paw(k);
     const scratching = o.act === ACT_SCRATCH;
@@ -182,6 +186,8 @@ export function createGlRenderer(): Renderer | null {
         const u = -80 + i * 20;
         const v = (i % 2 ? 1 : -1) * (24 + t * 40);
         st.disc(X(u, v), Y(u, v), 4.5 * (1 - t * 0.5), WET, o.wet * (1 - t));
+        // and the wet coat shines
+        if (i % 3 === 0) st.glow(X(u * 0.8, v * 0.3), Y(u * 0.8, v * 0.3) - 8, 26, '#bfe9ff', o.wet * (0.2 + 0.12 * Math.sin(now / 160 + i)));
       }
     }
   }
@@ -210,6 +216,17 @@ export function createGlRenderer(): Renderer | null {
   function water(): void {
     const { hose, now } = sc;
     if (hose.sputter < 0 && !hose.spray) return;
+    if (hose.spray) {
+      st.glow(hose.x, hose.y - 20, SPRAY_R * 1.1, '#bfeaff', 0.3);
+      // the sun through it
+      if (sc.lively) BOW.forEach((color, i) => st.ring(hose.x, hose.y + 30, SPRAY_R * 0.86 - i * 7, 7.5, color, 0.32, -2.75, -0.4));
+      for (let i = 0; i < 10; i++) {
+        const t = (now / 520 + i * 0.31) % 1;
+        const a = i * 2.399 + Math.floor(now / 520 + i * 0.31);
+        const d = SPRAY_R * (0.35 + ((i * 53) % 60) / 100);
+        st.ring(hose.x + Math.cos(a) * d, hose.y + Math.sin(a) * d * 0.9, 4 + t * 15, 2.4 * (1 - t) + 0.6, '#e6f8ff', 0.75 * (1 - t));
+      }
+    }
     const n = hose.spray ? 90 : 12;
     for (let i = 0; i < n; i++) {
       const a = i * 2.399 + (hose.spray ? now / 900 : 0);
@@ -220,10 +237,29 @@ export function createGlRenderer(): Renderer | null {
     }
   }
 
+  /** Two butterflies about their own business, over everything. Worked out from the time alone. */
+  function butterflies(): void {
+    const { now } = sc;
+    for (let i = 0; i < 2; i++) {
+      const t = now / 1000 + i * 47;
+      const x = Math.sin(t * 0.13 + i * 2) * HW * 0.8 + Math.sin(t * 0.9) * 40;
+      const y = Math.cos(t * 0.17 + i) * HH * 0.75 + Math.sin(t * 1.7) * 26;
+      const flap = 0.25 + 0.75 * Math.abs(Math.sin(now / 85 + i));
+      st.oval(x + 5, y + 34, 7 * flap + 2, 4, INK, 0.16);
+      for (const s of [-1, 1]) {
+        st.oval(x + s * 6.5 * flap, y - 3, 7.5 * flap, 7.5, INK, 1);
+        st.oval(x + s * 5 * flap, y + 5, 5.5 * flap, 5.5, INK, 1);
+        st.oval(x + s * 6.5 * flap, y - 3, 5.7 * flap, 5.7, i ? '#ffd23f' : '#9fd8ff', 1);
+        st.oval(x + s * 5 * flap, y + 5, 3.8 * flap, 3.8, i ? '#ff9a4d' : '#d9f0ff', 1);
+      }
+      st.oval(x, y, 1.9, 8, INK, 1);
+    }
+  }
+
   return {
     canvas,
     alive: () => st.alive(),
-    info: () => `gl max${st.longest} ${calls} draws`,
+    info: () => `gl max${st.longest} ${calls} draws · yard ${land.ms().toFixed(0)} ms`,
     stale() {
       st.stale();
     },
@@ -245,7 +281,7 @@ export function createGlRenderer(): Renderer | null {
       batch.begin(clipTransform(px, dpr * (cw / 2 - view.x * scale), dpr * (ch / 2 - view.y * scale), w, h));
       batch.texture(st.atlas.texture());
 
-      yard();
+      yard(px);
       plumbing();
       for (const o of sc.fleas) if (o.on === 0 && o.h === 0) bug(o);
       // an animal, then the fleas on it, then the other on top of both
@@ -280,6 +316,7 @@ export function createGlRenderer(): Renderer | null {
       }
       for (const o of sc.fleas) if (o.h > 0) bug(o);
       water();
+      drawMotes(st, sc.motes, INK, 0.9);
       for (const p of sc.puffs) {
         const t = (now - p.at) / PUFF_MS;
         if (t < 0 || t >= 1) continue;
@@ -290,6 +327,8 @@ export function createGlRenderer(): Renderer | null {
           st.disc(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, (p.kind === 'dust' ? 4 : 6.5) * (1 - t) + 1, color, 1 - t);
         }
       }
+
+      if (sc.lively) butterflies();
 
       // everything below is drawn in screen pixels
       batch.begin(clipTransform(dpr, 0, 0, w, h));

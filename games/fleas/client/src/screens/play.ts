@@ -16,6 +16,7 @@ import { frameGuard } from '@tggame/base/client/frame';
 import { createFpsLine } from '@tggame/base/client/fps';
 import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
 import { guardDrawing, noGlScreen } from '@tggame/base/client/gl/guard';
+import { createMotes, createSteps, decorated } from '@tggame/base/client/gl/motes';
 import { createTrace } from '@tggame/base/client/trace';
 import {
   CAT, DOG, HEARTBEAT_MS, HOSE_R, KNOCK_MS, LICK_R, NUZZLE_R, PETS, SCRATCH_WAIT_MS, SPRAY_R, SPUTTER_MS, TAP, TAP_R, TAP_WAIT_MS, TICK_MS, JUMP_WAIT_MS, YARD_H, YARD_W, type Kind,
@@ -80,6 +81,10 @@ export function playScreen(): Screen {
   const gait = [{ x: 0, y: 0, stride: 0, walk: 0 }, { x: 0, y: 0, stride: 0, walk: 0 }];
   const wetUntil = [0, 0];
   const puffs: Puff[] = [];
+  const motes = createMotes(120);
+  const steps = createSteps();
+  /** The puffs up to here have had their tufts. */
+  let tuftedAt = 0;
   const floats: Float[] = [];
   let got = 0;
   let top: 0 | 1 = DOG;
@@ -337,6 +342,22 @@ export function playScreen(): Screen {
     const s = store.state!;
     const mineIs = selfId();
     const told = tells();
+    const lively = decorated(dynRes.slow());
+    motes.step(dt);
+    for (const p of puffs) {
+      if (p.at <= tuftedAt || !lively || p.kind === 'dust') continue;
+      // whose fur it is: the nearer of the two
+      const k = Math.hypot(p.x - places[0].x, p.y - places[0].y) < Math.hypot(p.x - places[1].x, p.y - places[1].y) ? CAT : DOG;
+      if (p.kind === 'lick') motes.burst(p.x, p.y, 7, 90, { kind: 'ink', color: '#d8f3ff', vy: -40, fall: 220, life: 420, r0: 3, r1: 1 });
+      else motes.burst(p.x, p.y, 9, 110, { color: COATS[k].dry, vy: -30, fall: 46, keep: 0.08, life: 1100, r0: 4.2, r1: 2.4, alpha: 0.9 });
+    }
+    tuftedAt = now;
+    if (lively) {
+      for (const k of [CAT, DOG] as const) {
+        const p = places[k];
+        if (steps.went(k, p.x, p.y, 46)) motes.burst(p.x - Math.cos(p.a) * 60, p.y - Math.sin(p.a) * 60, 3, 46, { color: '#4f9a4c', vy: -46, fall: 210, life: 420, r0: 2.6, r1: 1.4 });
+      }
+    }
     if (told.length) top = told.some((t) => !t.neck && t.on === frameOf(DOG)) ? CAT : told.some((t) => !t.neck) ? DOG : top;
 
     const petOf = (k: Kind): ScenePet => {
@@ -403,7 +424,7 @@ export function playScreen(): Screen {
     const mouth = carried && mineP?.kind === DOG && mineP.carry ? noseOf(places[DOG], DOG) : { x: hx, y: hy };
     return {
       now, view: { cw: el.clientWidth, ch: el.clientHeight, ...cam, sharp: sharpest(el.clientWidth, el.clientHeight) }, dpr: dynRes.dpr(el.clientWidth, el.clientHeight),
-      pets, top, fleas, tells: shown, puffs, floats, pointers, aim,
+      pets, top, fleas, tells: shown, puffs, floats, motes, lively, pointers, aim,
       hose: { ...mouth, tapReady: tapMs <= 0 && waterMs < 0, tank: 1 - Math.min(1, tapMs / TAP_WAIT_MS), sputter: waterMs >= 0 && waterMs < SPUTTER_MS ? waterMs / SPUTTER_MS : -1, spray: waterMs >= SPUTTER_MS },
     };
   }

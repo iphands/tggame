@@ -50,6 +50,12 @@ export function flea(g: Ctx, r: number, color: string, sipping: boolean): void {
   g.fillStyle = 'rgba(34,36,46,.2)';
   g.fillRect(-r, r * 0.35, 2 * r, r * 0.2);
   g.fillRect(-r, r * 0.72, 2 * r, r * 0.2);
+  const lit = g.createRadialGradient(-r * 0.4, -r * 0.5, 0, -r * 0.2, -r * 0.2, r * 1.4);
+  lit.addColorStop(0, 'rgba(255,255,255,.65)');
+  lit.addColorStop(0.4, 'rgba(255,255,255,0)');
+  lit.addColorStop(1, 'rgba(34,36,46,.35)');
+  g.fillStyle = lit;
+  g.fillRect(-r * 1.1, -r * 1.1, r * 2.2, r * 2.2);
   g.restore();
   g.lineWidth = r * 0.24;
   g.stroke();

@@ -4,6 +4,7 @@
  * draws what it is handed. Everything is in world units, a flea's place already worked out.
  */
 import type { Drawing } from '@tggame/base/client/gl/guard';
+import type { Motes } from '@tggame/base/client/gl/motes';
 import type { Hand } from '@tggame/base/client/label';
 import type { Place } from '../../shared/src/sim';
 import { INK, PAPER, SUN } from './art';
@@ -61,6 +62,10 @@ export type Scene = {
   tells: Tell[];
   puffs: Puff[];
   floats: Float[];
+  /** Tufts of fur, and grass kicked up. */
+  motes: Motes;
+  /** Decoration is wanted here: butterflies, and a bow in the water. */
+  lively: boolean;
   pointers: Pointer[];
   hose: { x: number; y: number; tapReady: boolean; /** How full the tank is, 0 to 1. */ tank: number; /** Sputtering: 0 to 1 until the water comes; -1 when not. */ sputter: number; spray: boolean };
   /** Where our flea's jump would land. */
