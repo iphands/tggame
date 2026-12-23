@@ -55,6 +55,8 @@ port does this well: touch start, move and end, then a screenshot).
 - **One finger means one thing.** It paints if it starts on a cell of the colour in hand,
   otherwise it moves the picture; a second finger ends a stroke and never undoes it. Keep new
   gestures out of the way of both (long presses and double taps fight with fast colouring).
+- **The one animation of the picture is its end** (`Board.celebrate`): a sweep of light, then the board is still
+  again and draws nothing.
 - **Calm.** No timers, no penalties, no countdowns, nothing to buy, no limit on the tools. A
   fill gets a tick and a tiny buzz, not an animation: people colour dozens of cells a second.
 - **The streak is the device's own.** Local calendar days, local clock. With one player and no

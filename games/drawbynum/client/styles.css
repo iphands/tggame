@@ -67,18 +67,19 @@ a.btn {
   border: var(--line);
   border-radius: 12px 14px 11px 15px / 14px 11px 15px 12px;
   box-shadow: 3px 4px 0 rgba(12, 20, 60, 0.35);
-  transition: translate 0.1s;
+  transition: translate 0.12s, rotate 0.12s;
 }
 
 .tile:hover {
-  translate: 0 -2px;
+  translate: 0 -4px;
+  rotate: -1deg;
 }
 
 .tile-art {
   display: grid;
   place-items: center;
   aspect-ratio: 1;
-  background: var(--dots) 0 0 / 12px 12px;
+  background: var(--dots) 0 0 / 12px 12px, var(--grain) 0 0 / 160px 160px;
   border-radius: 6px;
 }
 
@@ -233,7 +234,7 @@ a.btn {
   padding: 0;
   font-family: system-ui, sans-serif;
   color: #fff;
-  background: var(--c);
+  background: linear-gradient(rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 45%), var(--c);
   border: 2.5px solid var(--ink);
   border-radius: 12px;
   cursor: pointer;

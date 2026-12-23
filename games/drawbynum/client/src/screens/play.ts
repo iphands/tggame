@@ -210,6 +210,7 @@ export function playScreen(p: Puzzle, hooks: PlayHooks): Screen {
     hooks.setProgress('100%');
     if (justNow) {
       board.fit();
+      board.celebrate();
       confetti();
       sfx.tada();
       buzz(120);

@@ -18,6 +18,27 @@ const GRID_MIN = 5;
 const BLANK = [255, 250, 240];
 const WANTED = [176, 190, 232];
 const INK = '31, 36, 64';
+/** How long the colour takes to sweep over a picture just finished. */
+const SWEEP_MS = 1300;
+
+/** The paper the picture is printed on: a small tile of fibres and specks, laid over the cells. */
+function paperTile(): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const ctx = c.getContext('2d')!;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 110; i++) {
+    const x = 6 + Math.random() * 104;
+    const y = 8 + Math.random() * 112;
+    const long = i < 45 ? 4 + Math.random() * 9 : 0.1;
+    ctx.strokeStyle = i % 3 ? 'rgba(90, 66, 30, 0.09)' : 'rgba(255, 255, 255, 0.17)';
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + long / 2, y + (Math.random() - 0.5) * 6, x + long, y + (Math.random() - 0.5) * 5);
+    ctx.stroke();
+  }
+  return c;
+}
 
 export class Board {
   view: View = { x: 0, y: 0, k: 1 };
@@ -37,6 +58,9 @@ export class Board {
   private observer: ResizeObserver;
   /** A camera move in progress. */
   private glide: { from: View; to: View; t0: number; ms: number } | null = null;
+  /** When the sweep over a finished picture began. */
+  private sweep = 0;
+  private paper: CanvasPattern | null;
   /** The cell the hint is pointing at, and since when. */
   private pulse: { cell: number; t0: number } | null = null;
   /** A cell that was tapped with the wrong colour in hand, and when. */
@@ -48,6 +72,7 @@ export class Board {
     private pr: Progress,
   ) {
     this.ctx = canvas.getContext('2d')!;
+    this.paper = this.ctx.createPattern(paperTile(), 'repeat');
     this.sheet.width = p.w;
     this.sheet.height = p.h;
     this.sctx = this.sheet.getContext('2d')!;
@@ -106,6 +131,8 @@ export class Board {
   }
 
   fit(): void {
+    // what was just shown or hidden under the board has changed its size, and the observer has yet to say so
+    this.resize();
     this.glideTo(fit(this.p.w, this.p.h, this.vw, this.vh));
   }
 
@@ -118,6 +145,13 @@ export class Board {
     this.pulse = { cell: i, t0: performance.now() };
   }
 
+  /** The picture is done: its colours come up from corner to corner behind a band of light. */
+  celebrate(): void {
+    if (reducedMotion()) return;
+    this.sweep = performance.now();
+    this.redraw();
+  }
+
   /** Marks cell `i` as "not this colour" for a moment. */
   refuse(i: number): void {
     this.wrong = { cell: i, t0: performance.now() };
@@ -127,12 +161,15 @@ export class Board {
   private resize(): void {
     const r = this.canvas.getBoundingClientRect();
     if (!r.width || !r.height) return;
+    const dpr = fitDpr(r.width, r.height, 3);
+    // the same size again must not stop a glide
+    if (this.sized && r.width === this.vw && r.height === this.vh && dpr === this.dpr) return;
     // what was in the middle of the screen stays in the middle
     const cx = this.view.x + this.vw / this.view.k / 2;
     const cy = this.view.y + this.vh / this.view.k / 2;
     this.vw = r.width;
     this.vh = r.height;
-    this.dpr = fitDpr(r.width, r.height, 3);
+    this.dpr = dpr;
     this.canvas.width = Math.round(r.width * this.dpr);
     this.canvas.height = Math.round(r.height * this.dpr);
     if (!this.sized) {
@@ -178,6 +215,33 @@ export class Board {
     const ox = -v.x * k;
     const oy = -v.y * k;
     ctx.drawImage(this.sheet, ox, oy, p.w * k, p.h * k);
+
+    // over the cells and nowhere else: an empty cell stays a hole
+    ctx.globalCompositeOperation = 'source-atop';
+    if (this.paper) {
+      // the paper goes where the picture goes
+      ctx.translate(ox, oy);
+      ctx.fillStyle = this.paper;
+      ctx.fillRect(-ox, -oy, vw, vh);
+      ctx.translate(-ox, -oy);
+    }
+    if (this.sweep) {
+      const t = (now - this.sweep) / SWEEP_MS;
+      if (t >= 1 || !this.finished) this.sweep = 0;
+      else {
+        const at = Math.min(0.999, Math.max(0, t * 1.25 - 0.1));
+        const pale = 0.75 * Math.min(1, t * 8);
+        const g = ctx.createLinearGradient(ox, oy, ox + p.w * k, oy + p.h * k);
+        g.addColorStop(Math.max(0, at - 0.16), 'rgba(255, 250, 240, 0)');
+        g.addColorStop(at, `rgba(255, 255, 255, ${0.95 * (1 - Math.max(0, t - 0.88) / 0.12)})`);
+        // ahead of the light the picture is still pale paper
+        g.addColorStop(Math.min(1, at + 0.03), `rgba(255, 250, 240, ${at < 0.999 ? pale : 0})`);
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, vw, vh);
+        again = true;
+      }
+    }
+    ctx.globalCompositeOperation = 'source-over';
 
     // only the cells in view get lines and numbers
     const x0 = Math.max(0, Math.floor(v.x));
