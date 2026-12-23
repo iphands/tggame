@@ -40,6 +40,9 @@ serveParty({
       case 'boost':
         game.boost(id, msg.on);
         break;
+      case 'brake':
+        game.brake(id, msg.on, msg.t, msg.seq);
+        break;
       case 'bust':
         game.bust(id, msg.t);
         break;
@@ -49,7 +52,7 @@ serveParty({
     }
   },
   // riding changes nothing the state carries
-  busy: (msg) => msg.type === 'turn' || msg.type === 'boost' || msg.type === 'bust',
+  busy: (msg) => msg.type === 'turn' || msg.type === 'boost' || msg.type === 'brake' || msg.type === 'bust',
 });
 
 // -------------------------------------------------------------- game loop

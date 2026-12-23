@@ -454,27 +454,90 @@ input[type='text']::placeholder {
     opacity: 0.55;
   }
 }
-.steer {
+/* the arrows under a thumb (`input.ts`): the whole square answers, not only the arrows */
+.arrows {
+  --size: 168px;
   display: none;
   position: absolute;
-  left: 50%;
-  bottom: calc(52px + env(safe-area-inset-bottom));
-  translate: -50% 0;
-  min-height: 40px;
-  padding: 6px 16px;
-  font: inherit;
-  font-size: 0.85rem;
-  white-space: nowrap;
-  color: var(--ink);
-  background: rgba(16, 9, 38, 0.85);
-  border: 1px solid var(--edge);
-  border-radius: 99px;
+  left: calc(10px + env(safe-area-inset-left));
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  width: var(--size);
+  height: var(--size);
   pointer-events: auto;
+  touch-action: none;
 }
 @media (any-pointer: coarse) {
-  .steer:not([hidden]) {
+  .arrows:not([hidden]) {
     display: block;
   }
+}
+.arrows i {
+  position: absolute;
+  width: 36%;
+  height: 36%;
+  background: rgba(16, 9, 38, 0.6);
+  border: 2px solid var(--neon);
+  border-radius: 12px;
+  box-shadow: 0 0 12px rgba(61, 224, 224, 0.4);
+}
+.arrows i::after {
+  content: '';
+  position: absolute;
+  inset: 26%;
+  background: var(--neon);
+  clip-path: polygon(10% 0, 100% 50%, 10% 100%);
+}
+.arrows .a0 {
+  right: 0;
+  top: 32%;
+}
+.arrows .a1 {
+  bottom: 0;
+  left: 32%;
+}
+.arrows .a2 {
+  left: 0;
+  top: 32%;
+}
+.arrows .a3 {
+  top: 0;
+  left: 32%;
+}
+.arrows .a1::after {
+  rotate: 90deg;
+}
+.arrows .a2::after {
+  rotate: 180deg;
+}
+.arrows .a3::after {
+  rotate: 270deg;
+}
+.arrows[data-on='0'] .a0,
+.arrows[data-on='1'] .a1,
+.arrows[data-on='2'] .a2,
+.arrows[data-on='3'] .a3 {
+  background: rgba(61, 224, 224, 0.5);
+}
+/* straight back: the brake */
+.arrows[data-back='0'] .a0,
+.arrows[data-back='1'] .a1,
+.arrows[data-back='2'] .a2,
+.arrows[data-back='3'] .a3 {
+  border-color: #ff3d6e;
+  box-shadow: 0 0 12px rgba(255, 61, 110, 0.4);
+}
+.arrows[data-on='0'][data-back='0'] .a0,
+.arrows[data-on='1'][data-back='1'] .a1,
+.arrows[data-on='2'][data-back='2'] .a2,
+.arrows[data-on='3'][data-back='3'] .a3 {
+  background: rgba(255, 61, 110, 0.35);
+}
+.arrows[data-back='0'] .a0::after,
+.arrows[data-back='1'] .a1::after,
+.arrows[data-back='2'] .a2::after,
+.arrows[data-back='3'] .a3::after {
+  background: #ff3d6e;
+  clip-path: inset(8% round 3px);
 }
 .watching {
   position: absolute;
@@ -490,7 +553,7 @@ input[type='text']::placeholder {
   border: 1px solid rgba(124, 108, 255, 0.6);
   border-radius: 14px;
 }
-/* the bar boost and buster both drink from; the notch is what a buster costs */
+/* the bar boost, buster and brake all drink from; the notch is what a buster costs */
 .energy {
   position: absolute;
   left: 50%;
@@ -513,6 +576,12 @@ input[type='text']::placeholder {
 .energy.low {
   border-color: var(--edge);
   box-shadow: none;
+}
+.energy.braking {
+  border-color: #ff3d6e;
+}
+.energy.braking i {
+  background: #ff3d6e;
 }
 .energy b {
   display: none;
@@ -668,6 +737,24 @@ input[type='text']::placeholder {
     width: 70px;
     height: 70px;
     font-size: 0.8em;
+  }
+}
+
+/* the arrows have the left thumb: the buttons stack under the right one, and the bar sits over the arrows */
+@media (any-pointer: coarse) {
+  .pad.boost,
+  .pad.bust {
+    left: auto;
+    right: calc(14px + env(safe-area-inset-right));
+  }
+  .pad.bust {
+    bottom: calc(118px + env(safe-area-inset-bottom));
+  }
+  .energy {
+    left: calc(10px + env(safe-area-inset-left));
+    bottom: calc(190px + env(safe-area-inset-bottom));
+    translate: none;
+    width: 168px;
   }
 }
 

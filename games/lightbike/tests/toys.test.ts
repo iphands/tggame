@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOOST_SECONDS, BUST_COST, BUST_MS, EXTRA_MAX, FLAG_BOOST, FLAG_BUST, FLAG_SLIP, PACE_SPEED, TICK_HZ, TICK_MS } from '../shared/src/constants';
+import { BOOST_SECONDS, BRAKE_MAX, BRAKE_QUEUE, BRAKE_SECONDS, BUST_COST, BUST_MS, EXTRA_MAX, FLAG_BOOST, FLAG_BRAKE, FLAG_BUST, FLAG_SLIP, PACE_SPEED, TICK_HZ, TICK_MS } from '../shared/src/constants';
 import { ALL_ON, PLAIN, floor, line, place, ride, steps } from './helpers';
 
 const base = PACE_SPEED.normal;
@@ -36,6 +36,107 @@ describe('boost', () => {
     steps(w, TICK_HZ);
     expect(a.speed).toBe(base);
     expect(a.energy).toBe(1);
+  });
+});
+
+describe('brake', () => {
+  const alone = (settings = ALL_ON) => {
+    const { w } = floor(['a', 'b'], settings, 400, 30);
+    place(w, 'b', 5, 25, 0);
+    return { w, a: place(w, 'a', 5, 5, 0) };
+  };
+
+  it('slows the bike while held, and lets it pick up its pace again after', () => {
+    const { w, a } = alone();
+    w.brake('a', true);
+    steps(w, TICK_HZ / 2);
+    expect(a.speed).toBeCloseTo(base * (1 - BRAKE_MAX));
+    expect(a.energy).toBeCloseTo(1 - 0.5 / BRAKE_SECONDS, 2);
+    expect(w.bikeList()[0][6] & FLAG_BRAKE).toBe(FLAG_BRAKE);
+    w.brake('a', false);
+    steps(w, TICK_HZ);
+    expect(a.speed).toBe(base);
+    expect(w.bikeList()[0][6] & FLAG_BRAKE).toBe(0);
+  });
+
+  it('is gone with the bar, which does not fill again until it is let go', () => {
+    const { w, a } = alone();
+    w.brake('a', true);
+    steps(w, TICK_HZ * (BRAKE_SECONDS + 1));
+    expect(a.energy).toBe(0);
+    expect(a.speed).toBe(base);
+    expect(w.bikeList()[0][6] & FLAG_BRAKE).toBe(0);
+    w.brake('a', false);
+    steps(w, TICK_HZ);
+    expect(a.energy).toBeGreaterThan(0.05);
+  });
+
+  it('beats the boost, and only the brake is paid for', () => {
+    const { w, a } = alone();
+    w.boost('a', true);
+    w.brake('a', true);
+    steps(w, TICK_HZ / 2);
+    expect(a.speed).toBeCloseTo(base * (1 - BRAKE_MAX));
+    expect(a.energy).toBeCloseTo(1 - 0.5 / BRAKE_SECONDS, 2);
+  });
+
+  it('waits for its time, keeps its order, and never loses a release', () => {
+    const { w, a } = alone();
+    w.now = 1000;
+    w.brake('a', true, 1100, 1);
+    w.brake('a', false, 1050, 2);
+    expect(w.you('a')![0]).toBe(2);
+    steps(w, 1);
+    expect(a.braking).toBe(false);
+    expect(a.brakes).toEqual([{ on: true, t: 1100 }, { on: false, t: 1100 }]);
+    for (let i = 0; i < BRAKE_QUEUE * 2; i++) w.brake('a', i % 2 === 0, 1100);
+    expect(a.brakes.length).toBeLessThanOrEqual(BRAKE_QUEUE);
+    w.now = 1100;
+    steps(w, 1);
+    expect(a.braking).toBe(false);
+    expect(a.brakes).toEqual([]);
+  });
+
+  it('puts the bike where it would have been when a press comes late, freeing what it laid meanwhile', () => {
+    const go = (heardAt: number) => {
+      const { w, a } = alone();
+      a.lateMs = 300;
+      for (let i = 1; i <= 60; i++) {
+        w.now = i * TICK_MS;
+        if (i === heardAt) w.brake('a', true, 20 * TICK_MS);
+        w.step();
+      }
+      return { w, a };
+    };
+    const [late, prompt] = [go(35), go(20)];
+    expect(late.a.odo + late.a.p).toBeCloseTo(prompt.a.odo + prompt.a.p, 5);
+    expect(late.a.extra).toBeCloseTo(prompt.a.extra, 5);
+    expect(late.a.energy).toBeCloseTo(prompt.a.energy, 1);
+    expect([...late.w.occ]).toEqual([...prompt.w.occ]);
+    // but not further back than the rider's line can excuse
+    const { w, a } = alone();
+    for (let i = 1; i <= 60; i++) (w.now = i * TICK_MS), w.step();
+    const at = a.odo + a.p;
+    w.brake('a', true, 1);
+    w.now += TICK_MS;
+    w.step();
+    expect(a.odo + a.p).toBeGreaterThan(at - 0.5);
+  });
+
+  it('is let go when nobody is there to hold it, and does nothing when the host has it off', () => {
+    const { w, a } = alone();
+    w.brake('a', true);
+    steps(w, 1);
+    w.brake('a', true, 400);
+    w.handsOff('a');
+    steps(w, TICK_HZ);
+    expect(a.braking).toBe(false);
+    expect(a.speed).toBe(base);
+    const plain = alone(PLAIN);
+    plain.w.brake('a', true);
+    steps(plain.w, TICK_HZ / 2);
+    expect(plain.a.speed).toBe(base);
+    expect(plain.a.energy).toBe(1);
   });
 });
 

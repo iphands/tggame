@@ -18,6 +18,8 @@ export type Settings = {
   boost: boolean;
   /** Spend half a bar to pass through lines for a moment. */
   bust: boolean;
+  /** Hold the way you came from to go slower, while the bar lasts. */
+  brake: boolean;
   /** Riding beside somebody else's line speeds you up. */
   slip: boolean;
   /** A crashed rider's line disappears. */
@@ -108,10 +110,11 @@ export type BikeSnap = [string, number, number, number, number, number, number, 
 
 /**
  * What a snapshot says to one rider about their own bike: `[ack, slack, energy, skid, skidMs, heldMs]`.
- * `ack` is the `seq` of the last turn the server has had from them. `slack` is how many ms the
+ * `ack` is the `seq` of the last turn (or brake) the server has had from them. `slack` is how many ms the
  * turns since the last snapshot had to spare when they arrived (the least of them; negative: too
- * late for their cell; null: none came). `energy` is the bar and `skid` what is left of the skid,
- * in hundredths; `skidMs` how long a whole one is; `heldMs` how long the bike has been held.
+ * late for their cell; null: none came). `energy` is the bar, in ten-thousandths (a brake
+ * that runs out a tick sooner or later puts the bike elsewhere), and `skid` what is left of the
+ * skid, in hundredths; `skidMs` how long a whole one is; `heldMs` how long the bike has been held.
  */
 export type You = [number, number | null, number, number, number, number];
 

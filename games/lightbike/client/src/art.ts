@@ -175,6 +175,8 @@ export const BIKE = {
   mine: { r: 1.7, swell: 0.25, w: 0.1 },
   /** The streaks either side of a bike that is slipping along a wall. */
   slip: { side: 0.62, from: -0.2, to: -0.9, w: 0.08, color: 'rgba(255,255,255,0.6)' },
+  /** The brake lights: a red bar across the tail, and the glow it throws behind. */
+  brake: { x: -0.82, side: 0.5, w: 0.3, r: 1.8, color: '#ff2d4f' },
 };
 /** The light under a bike, in its own units, and how strong; and the haze a line of light throws on the floor (cells wide). */
 export const POOL = { r: 3.4, alpha: 0.55 };

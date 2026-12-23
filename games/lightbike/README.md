@@ -22,9 +22,11 @@ Phones on the same Wi-Fi join at `http://<your-ip>:5179`.
 
 - **Ride.** Your bike goes by itself. All you do is turn, a quarter turn at a time. It cannot
   reverse, though two quick turns make a U-turn one cell wide.
-- **Steer.** Tap the left or right half of the screen to turn that way, or use the arrow keys /
-  WASD; Q and E turn left and right. To swipe instead, press the steering button that shows on a
-  touch screen while the round counts down; the device remembers.
+- **Steer.** Press an arrow and the bike goes that way on your screen, whichever way it is
+  heading: the arrow pad on a touch screen (a thumb can slide from one arrow to the next), or the
+  arrow keys / WASD. A swipe anywhere on the floor does the same. Q and E turn left and right.
+- **Brake.** Hold the arrow straight behind you to drop to half the pace. It empties a full bar in
+  a second and a half, and the bar does not refill while you hold on, so keep it for tight spots.
 - **Crash.** Any line (your own included), any block and the rim take you out. You
   get a moment first: the bike skids to a stop in front of it, and a turn saves you. The farther
   you are from the server, the longer the moment. Two bikes into the same square both go, unless
@@ -35,7 +37,8 @@ Phones on the same Wi-Fi join at `http://<your-ip>:5179`.
 - **Boost.** Hold BOOST (or Shift) to pick up speed while the bar lasts: about three seconds
   from full. The bar refills in about twelve when you let go.
 - **Buster.** BUST (or Space) spends half a bar and lets you pass through lines for 0.7 seconds.
-  It does nothing for walls. It shares the bar with the boost, so you cannot have both for long.
+  It does nothing for walls. It shares the bar with the boost and the brake, so you cannot have
+  them all for long.
 - **Slipstream.** Riding within two lanes of somebody else's line speeds you up. Your own line
   does not count, and neither does a wall.
 - **Tidy up.** A crashed rider's line vanishes, unless the host switches that off; then it stays
@@ -69,8 +72,8 @@ turn it sends names the cell it is for, so both sides turn in the same place, ev
 comes late. Everybody else is drawn where they are known to be, with a faint line to where they are
 headed. See `AGENTS.md`.
 
-On a tall screen the floor is shown turned a quarter, so an upright phone sees more of it; taps
-still mean "my left" and "my right", and swipes point the way they look.
+On a tall screen the floor is shown turned a quarter, so an upright phone sees more of it; arrows
+and swipes still point the way they look.
 
 Everything on screen is drawn in code (`client/src/art.ts`); sounds are synthesised. No binary
 assets.

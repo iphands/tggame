@@ -235,6 +235,11 @@ export function createGlRenderer(): Renderer | null {
       // (the dashes start from the bike's nose, wherever that is pointing)
       st.dashRing(x, y, r, bust.w * unit, '#fff', 1, bust.dash * unit, bust.gap * unit, bustOffset(t) * k - rot * r);
     }
+    if (b.brake) {
+      const { brake } = BIKE;
+      st.glow(m.x(brake.x, 0), m.y(brake.x, 0), brake.r * unit, brake.color, 0.9);
+      st.line(m, brake.x, -brake.side, brake.x, brake.side, brake.w, brake.color, 1);
+    }
     if (b.mine) st.ring(x, y, mineR(t) * unit, BIKE.mine.w * unit, b.color, mineAlpha(t));
   }
 

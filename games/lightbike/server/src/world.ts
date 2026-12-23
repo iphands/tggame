@@ -3,7 +3,9 @@
  * comes from `step()` being called once per tick, chance from the injected RNG.
  */
 import {
+  BRAKE_QUEUE,
   FLAG_BOOST,
+  FLAG_BRAKE,
   FLAG_BUST,
   FLAG_BUST_SHIFT,
   FLAG_SLIP,
@@ -34,7 +36,7 @@ export type Bike = Riding & {
   gone: boolean;
   /** The cell a bot last made its mind up in. */
   thought: number;
-  /** The `seq` of the last turn had from its rider. */
+  /** The `seq` of the last turn or brake had from its rider. */
   ack: number;
   /** The least any turn since the last snapshot had to spare, in ms; null when none came. */
   slack: number | null;
@@ -52,7 +54,7 @@ export class World implements Floor<Bike> {
   ring = 0;
   ageMs = 0;
   tick = 0;
-  /** The sim time of the tick being stepped: turns made at a wall name theirs. */
+  /** The sim time, also while the bikes still stand: turns made at a wall, and brakes, name theirs. */
   now = 0;
   /** Who is out, in the order they went, how, and whose line (or nose) it was. */
   readonly out: { id: string; by: string; how: How }[] = [];
@@ -112,7 +114,7 @@ export class World implements Floor<Bike> {
       const [x, y, dir] = places[idx];
       const bike: Bike = {
         id, idx, x, y, dir, p: 0, odo: 0, queue: [], alive: true, turns: 0, energy: 1, extra: 0, speed: 0,
-        boosting: false, bustMs: 0, bustAt: 0, slipping: false, pts: [x, y], gone: false, arrivedAt: 0, thought: -1, ack: 0, slack: null, ping: 0, cornerOdo: 0, fresh: 0, lateMs: LATE_BASE_MS, heldMs: 0, skid: 1, skidMs: skidFor(this.base, 0),
+        boosting: false, braking: false, brakes: [], bustMs: 0, bustAt: 0, slipping: false, pts: [x, y], gone: false, arrivedAt: 0, thought: -1, ack: 0, slack: null, ping: 0, cornerOdo: 0, fresh: 0, lateMs: LATE_BASE_MS, heldMs: 0, skid: 1, skidMs: skidFor(this.base, 0),
       };
       this.bikes.push(bike);
       this.byId.set(id, bike);
@@ -169,6 +171,27 @@ export class World implements Floor<Bike> {
   boost(id: string, on: boolean): void {
     const b = this.byId.get(id);
     if (b) b.boosting = on && this.settings.boost;
+  }
+
+  /** Hold the brake, or let it go, from sim time `t` on. One that has passed is made good (`ride.ts`), as a late turn is. */
+  brake(id: string, on: boolean, t = this.now, seq = 0): void {
+    const b = this.byId.get(id);
+    if (!b) return;
+    if (seq > b.ack) b.ack = seq;
+    if (!b.alive || !this.settings.brake) return;
+    // (never dropped: a release that went missing would leave the brake on)
+    if (b.brakes.length >= BRAKE_QUEUE) b.braking = b.brakes.shift()!.on;
+    // in the order they came, whatever times they name: a release must not overtake its press
+    const last = b.brakes[b.brakes.length - 1]?.t ?? 0;
+    b.brakes.push({ on, t: Math.max(last, Math.min(t, this.now + TURN_LEAD_MS)) });
+  }
+
+  /** Nobody is holding this bike's buttons any more. */
+  handsOff(id: string): void {
+    const b = this.byId.get(id);
+    if (!b) return;
+    b.boosting = b.braking = false;
+    b.brakes = [];
   }
 
   /** `t`: the sim time to do it at, when that is still to come. */
@@ -316,7 +339,7 @@ export class World implements Floor<Bike> {
         b.dir,
         Math.round(b.p * 1000),
         Math.round(b.speed * 100),
-        (b.boosting && b.energy > 0 ? FLAG_BOOST : 0) | (b.slipping ? FLAG_SLIP : 0) | (b.bustMs > 0 ? FLAG_BUST | (Math.ceil(b.bustMs / TICK_MS - 1e-6) << FLAG_BUST_SHIFT) : 0),
+        (b.boosting && b.energy > 0 ? FLAG_BOOST : 0) | (b.slipping ? FLAG_SLIP : 0) | (b.braking && b.energy > 0 ? FLAG_BRAKE : 0) | (b.bustMs > 0 ? FLAG_BUST | (Math.ceil(b.bustMs / TICK_MS - 1e-6) << FLAG_BUST_SHIFT) : 0),
         b.odo,
         ...b.queue.flatMap((t) => [t.d, t.at]),
       ]);
@@ -328,7 +351,7 @@ export class World implements Floor<Bike> {
     if (!b?.alive) return null;
     const slack = b.slack === null ? null : Math.round(b.slack);
     b.slack = null;
-    return [b.ack, slack, Math.round(b.energy * 100), Math.round(b.skid * 100), Math.round(b.skidMs), Math.round(b.heldMs)];
+    return [b.ack, slack, Math.round(b.energy * 10_000), Math.round(b.skid * 100), Math.round(b.skidMs), Math.round(b.heldMs)];
   }
 
   trails(): TrailInit[] {

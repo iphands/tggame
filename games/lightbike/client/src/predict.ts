@@ -17,12 +17,12 @@
  * Pure: no DOM, and every clock is passed in.
  */
 import { SnapshotBuffer } from '@tggame/base/client/interp';
-import { BUST_COST, FLAG_BOOST, FLAG_BUST, FLAG_BUST_SHIFT, LATE_MAX_MS, SHRINK_AFTER_MS, SHRINK_EVERY_MS, TICK_MS } from '../../shared/src/constants';
+import { BUST_COST, FLAG_BOOST, FLAG_BRAKE, FLAG_BUST, FLAG_BUST_SHIFT, LATE_MAX_MS, SHRINK_AFTER_MS, SHRINK_EVERY_MS, TICK_MS } from '../../shared/src/constants';
 import type { Rect } from '../../shared/src/arenas';
 import { solidGrid } from '../../shared/src/arenas';
 import type { ArenaMessage, SnapMessage } from '../../shared/src/protocol';
-import { WALL, bookTurn, cellAt, stepBikes, type Bike, type Floor, type Hooks } from '../../shared/src/ride';
-import { DX, DY, queueTurn, relative, type Rider, type Turn } from '../../shared/src/sim';
+import { WALL, bookTurn, cellAt, stepBikes, type Bike, type Brake, type Floor, type Hooks } from '../../shared/src/ride';
+import { DX, DY, heading, queueTurn, relative, type Rider, type Turn } from '../../shared/src/sim';
 import type { How } from '../../shared/src/types';
 import { buildGrid, wallRim } from './grid';
 import { LeadSteer, RideClock, leadFor } from './lead';
@@ -76,7 +76,7 @@ type Scene = {
   ring: number;
   grid: Uint8Array;
   bikes: Line[];
-  /** The last of our turns the server has had, and our bar. */
+  /** The last of our turns and brakes the server has had, and our bar. */
   ack: number;
   energy: number;
   /** And our skid: what is left of it, how long a whole one is, and how long we have been held. */
@@ -87,6 +87,8 @@ type Scene = {
 
 /** A turn of ours the server may not have had yet. */
 type Sent = Turn & { seq: number };
+/** The same of the brake: pressed or let go. */
+type SentBrake = Brake & { seq: number };
 
 /** A bike while it is being ridden on in a replay. */
 type Riding = Bike & {
@@ -179,7 +181,11 @@ export class Predictor {
   private last: Frame | null = null;
   private lastAt = 0;
   private sent: Sent[] = [];
-  private turnSeq = 0;
+  /** Counts our turns and brakes together, as the server acknowledges them. */
+  private seqNo = 0;
+  /** The brake as our hand has it, and the presses and releases the snapshots do not show yet. */
+  private brakeOn = false;
+  private brakes: SentBrake[] = [];
   /** The sim time we last set off the buster at: ours to show until the snapshots have got that far. */
   private bustAt = 0;
   /** Our last turn made at a wall: snapshots list it among the booked ones without its time. */
@@ -202,6 +208,8 @@ export class Predictor {
     this.sent = [];
     this.timed = null;
     this.bustAt = 0;
+    this.brakeOn = false;
+    this.brakes = [];
     this.eased.clear();
     this.ended = false;
   }
@@ -272,7 +280,7 @@ export class Predictor {
     let ack = this.scene?.ack ?? 0;
     if (msg.you) {
       ack = msg.you[0];
-      this.energy = msg.you[2] / 100;
+      this.energy = msg.you[2] / 10_000;
       if (msg.you[1] !== null) this.steer.told(msg.you[1]);
       this.net.late = this.steer.late;
     }
@@ -326,7 +334,7 @@ export class Predictor {
     const t = f.me.held && !this.rider.queue.length ? Math.round(Math.ceil(f.tipMs / TICK_MS) * TICK_MS) : undefined;
     const at = queueTurn(this.rider, d);
     if (!at) return null;
-    const seq = ++this.turnSeq;
+    const seq = ++this.seqNo;
     this.sent.push({ d, at, seq, t });
     if (t !== undefined) this.timed = { d, at, t };
     return t === undefined ? { type: 'turn', d, at, seq } : { type: 'turn', d, at, seq, t };
@@ -339,6 +347,26 @@ export class Predictor {
     this.bustAt = Math.round(Math.ceil(f.tipMs / TICK_MS) * TICK_MS);
     this.onEvent?.({ kind: 'bust', id: this.selfId });
     return { type: 'bust', t: this.bustAt };
+  }
+
+  /**
+   * Hold the brake, or let it go. It names the tick it is from, so that the server slows the bike
+   * in the same place. Returns what to send, or null when there is nothing to change.
+   */
+  brake(on: boolean, localNow: number, rttMs: number): { type: 'brake'; on: boolean; t: number; seq: number } | null {
+    const f = this.frame(localNow, rttMs);
+    if (!f?.me || this.ended || on === this.brakeOn) return null;
+    this.brakeOn = on;
+    // (pressed while the bikes still stand: from their first tick)
+    const t = Math.max(Math.round(Math.ceil(f.tipMs / TICK_MS) * TICK_MS), Math.round(this.goMs + TICK_MS));
+    const seq = ++this.seqNo;
+    this.brakes.push({ on, t, seq });
+    return { type: 'brake', on, t, seq };
+  }
+
+  /** Is `d` straight back the way our bike came (counting the turns it has booked)? */
+  isBack(d: number): boolean {
+    return !!this.rider && (heading(this.rider) + 2) % 4 === d;
   }
 
   /** Our own bike as it is ridden right now (as of the last frame), or null. */
@@ -401,6 +429,7 @@ export class Predictor {
     this.drawnFrom = scene;
     // (kept until now: the scene before this one was still waiting for them)
     if (this.sent.length && this.sent[0].seq <= scene.ack) this.sent = this.sent.filter((t) => t.seq > scene.ack);
+    if (this.brakes.length) this.brakes = this.brakes.filter((k) => coming(k, scene));
 
     const bikes: Drawn[] = [];
     let me: Drawn | null = null;
@@ -469,9 +498,11 @@ export class Predictor {
         queue,
         alive: true,
         energy: own ? s.energy : 1,
-        extra: l.speed > 0 ? Math.max(0, l.speed / this.base - 1) : 0,
+        extra: l.speed > 0 ? l.speed / this.base - 1 : 0,
         speed: l.speed,
         boosting: !!(l.flags & FLAG_BOOST),
+        braking: !!(l.flags & FLAG_BRAKE),
+        brakes: own ? this.brakes.filter((k) => coming(k, s)) : [],
         bustMs: (l.flags >> FLAG_BUST_SHIFT) * TICK_MS,
         bustAt: own && this.bustAt > s.simMs ? this.bustAt : 0,
         slipping: false,
@@ -546,15 +577,18 @@ export class Predictor {
       tip: spot(b),
       made: b.made,
       // (a glow that outlasts the buster, or comes a round trip late, gets people killed)
-      flags: b.id === this.selfId ? (b.flags & ~FLAG_BUST) | (b.bustMs > 0 ? FLAG_BUST : 0) : b.flags,
+      flags: b.id === this.selfId ? (b.flags & ~(FLAG_BUST | FLAG_BRAKE)) | (b.bustMs > 0 ? FLAG_BUST : 0) | (b.braking && b.energy > 0 ? FLAG_BRAKE : 0) : b.flags,
       cornerOdo: b.cornerOdo,
       rider: { x: b.x, y: b.y, dir: b.dir, p: b.p, odo: b.odo, queue: b.queue },
     }));
   }
 }
 
+/** Is this press or release of ours still to happen, as of this scene? The server has not had it, or holds it for its time. */
+const coming = (k: SentBrake, s: { ack: number; simMs: number }): boolean => k.seq > s.ack || k.t - 2 > s.simMs;
+
 /** A place in the floor's list of bikes for somebody who is not riding. */
 const GONE: Riding = {
   id: '', idx: 0, x: -1, y: -1, dir: 0, p: 0, odo: 0, queue: [], alive: false, energy: 0, extra: 0, speed: 0,
-  boosting: false, bustMs: 0, bustAt: 0, slipping: false, arrivedAt: -1, flags: 0, made: [], cornerOdo: 0, fresh: 0, lateMs: 0, heldMs: 0, skid: 1, skidMs: 1,
+  boosting: false, braking: false, brakes: [], bustMs: 0, bustAt: 0, slipping: false, arrivedAt: -1, flags: 0, made: [], cornerOdo: 0, fresh: 0, lateMs: 0, heldMs: 0, skid: 1, skidMs: 1,
 };

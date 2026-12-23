@@ -28,6 +28,8 @@ export const sfx = {
   },
   /** The boost came on. */
   boost: () => tone('sawtooth', 180, 520, 0.22, 0.22),
+  /** The brake came on. */
+  brake: () => noise(0.16, 0.14, 2600, 700),
   /** Somebody set off a buster. */
   bust: (mine: boolean) => {
     tone('sine', 1320, 330, 0.3, mine ? 0.32 : 0.1);

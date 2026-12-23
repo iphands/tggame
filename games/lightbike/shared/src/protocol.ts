@@ -8,15 +8,17 @@ import { LOBBY_NO_ARGS, isLobbyMessage, type LobbyMessage } from '@tggame/base/p
 
 export type ClientMessage =
   | LobbyMessage
-  | { type: 'settings'; pace?: Pace; length?: Length; boost?: boolean; bust?: boolean; slip?: boolean; erase?: boolean }
+  | { type: 'settings'; pace?: Pace; length?: Length; boost?: boolean; bust?: boolean; brake?: boolean; slip?: boolean; erase?: boolean }
   /**
    * Turn to face this way (0 right, 1 down, 2 left, 3 up) in the `at`-th cell of the round (0: the
-   * next one). `seq` counts this rider's turns, so a snapshot can say which ones the server has had.
+   * next one). `seq` counts this rider's turns and brakes, so a snapshot can say which ones the server has had.
    * `t` is the sim time of a turn made while held at the face of something.
    */
   | { type: 'turn'; d: number; at?: number; seq?: number; t?: number }
   /** The boost is being held, or was let go. */
   | { type: 'boost'; on: boolean }
+  /** The brake is being held, or was let go, from this sim time on (as with `bust`). `seq` as in `turn`. */
+  | { type: 'brake'; on: boolean; t?: number; seq?: number }
   /** Set off the buster, at this sim time (the one the rider's own bike was drawn at). */
   | { type: 'bust'; t?: number };
 
@@ -77,6 +79,7 @@ export function isClientMessage(x: unknown): x is ClientMessage {
         (m.length === undefined || (LENGTHS as readonly unknown[]).includes(m.length)) &&
         optional(m.boost, 'boolean') &&
         optional(m.bust, 'boolean') &&
+        optional(m.brake, 'boolean') &&
         optional(m.slip, 'boolean') &&
         optional(m.erase, 'boolean')
       );
@@ -84,6 +87,8 @@ export function isClientMessage(x: unknown): x is ClientMessage {
       return isDir(m.d) && count(m.at) && count(m.seq) && count(m.t);
     case 'bust':
       return count(m.t);
+    case 'brake':
+      return typeof m.on === 'boolean' && count(m.t) && count(m.seq);
     case 'boost':
       return typeof m.on === 'boolean';
     default:

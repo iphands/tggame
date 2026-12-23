@@ -6,7 +6,7 @@ import type { ClientMessage, ServerMessage } from '../shared/src/protocol';
 import { PretendLine } from '@tggame/base/testing/line';
 import { seat } from '@tggame/base/testing/party';
 import { line, place, seeded } from './helpers';
-import { FLAG_BUST } from '../shared/src/constants';
+import { FLAG_BRAKE, FLAG_BUST } from '../shared/src/constants';
 
 const V = PACE_SPEED.normal;
 
@@ -89,6 +89,7 @@ function rig(o: Opts) {
     for (const m of line.arrivedUp()) {
       if (m.type === 'turn') g.turn(a, m.d, m.at, m.seq, m.t);
       else if (m.type === 'bust') g.bust(a, m.t);
+      else if (m.type === 'brake') g.brake(a, m.on, m.t, m.seq);
     }
     const rb = w.bike(b)!;
     if (o.rival !== false && rb.alive && nextB < LOOP.length && rb.odo >= turnAtB - 1 && rb.queue.length === 0) {
@@ -124,11 +125,15 @@ function rig(o: Opts) {
     const m = pred.bust(line.now, rtt);
     if (m) line.up(m);
   };
+  const brakeNow = (on: boolean): void => {
+    const m = pred.brake(on, line.now, rtt);
+    if (m) line.up(m);
+  };
   const run = (ms: number, steer = true): void => {
     for (let t = 0; t < ms; t += TICK_MS) frame(steer);
   };
   /** The server's sim clock is at this many ticks when the truth is compared. */
-  return { g, w, a, b, pred, frame, run, turnNow, bustNow, frames, worstMiss: () => worstMiss, now: () => line.now };
+  return { g, w, a, b, pred, frame, run, turnNow, bustNow, brakeNow, frames, worstMiss: () => worstMiss, now: () => line.now };
 }
 
 describe('our own bike, ridden ahead of a server a trip away', () => {
@@ -239,6 +244,71 @@ describe('our own bike, ridden ahead of a server a trip away', () => {
     expect(glow * TICK_MS).toBeGreaterThan(660);
     expect(glow * TICK_MS).toBeLessThan(740);
     expect(r.pred.net.corrections).toBe(0);
+  });
+
+  it('brakes at once, and where the server will brake, also in a short tap', () => {
+    const r = rig({ lagMs: 125, jitterMs: 20 });
+    r.run(COUNTDOWN_MS + 700, false);
+    const pace = (): number => {
+      const [p, q] = r.frames.slice(-2);
+      return (q.path - p.path) / ((q.now - p.now) / 1000);
+    };
+    r.brakeNow(true);
+    let f = r.frame(false)!;
+    f = r.frame(false)!;
+    expect(f.me!.flags & FLAG_BRAKE).toBe(FLAG_BRAKE);
+    // long before the server has heard of it
+    for (let i = 0; i < 12; i++) r.frame(false);
+    expect(pace()).toBeLessThan(V * 0.6);
+    for (let i = 0; i < 12; i++) r.frame(false);
+    r.brakeNow(false);
+    r.brakeNow(false);
+    r.run(800, false);
+    for (let tap = 0; tap < 3; tap++) {
+      r.brakeNow(true);
+      for (let i = 0; i < 4; i++) r.frame(false);
+      r.brakeNow(false);
+      r.run(150, false);
+    }
+    r.run(500, false);
+    const bike = r.w.bike(r.a)!;
+    expect(bike.alive).toBe(true);
+    expect(bike.energy).toBeLessThan(0.8);
+    expect(r.pred.net.corrections).toBe(0);
+    expect(r.worstMiss()).toBeLessThan(0.1);
+  });
+
+  it('brakes where it was braked even when the press, or the release, sat in a stall', () => {
+    for (const stall of [[950, 1250], [1100, 1400], [1250, 1550]] as [number, number][]) {
+      const r = rig({ lagMs: 125, jitterMs: 20, stall });
+      r.run(COUNTDOWN_MS + 1000, false);
+      r.brakeNow(true);
+      r.run(350, false);
+      r.brakeNow(false);
+      r.run(900, false);
+      expect(r.w.bike(r.a)!.alive).toBe(true);
+      expect(r.w.bike(r.a)!.energy).toBeLessThan(0.95);
+      expect(r.pred.net.corrections, `stall at ${stall[0]}`).toBeLessThanOrEqual(1);
+      expect(r.pred.net.worstCells).toBeLessThan(0.5);
+    }
+  });
+
+  it('brakes from the first tick when it was held while the bikes stood', () => {
+    const r = rig({ lagMs: 125, jitterMs: 20 });
+    r.run(COUNTDOWN_MS - 1000, false);
+    r.brakeNow(true);
+    r.run(1500, false);
+    expect(r.w.bike(r.a)!.braking).toBe(true);
+    expect(r.pred.net.corrections).toBe(0);
+    expect(r.worstMiss()).toBeLessThan(0.1);
+  });
+
+  it('knows which way is back, whatever turn is booked', () => {
+    const r = rig({ lagMs: 125 });
+    r.run(COUNTDOWN_MS + 500, false);
+    expect([0, 1, 2, 3].filter((d) => r.pred.isBack(d))).toEqual([2]);
+    r.turnNow(1);
+    expect([0, 1, 2, 3].filter((d) => r.pred.isBack(d))).toEqual([3]);
   });
 
   it('stays where it was drawn when the round is decided', () => {

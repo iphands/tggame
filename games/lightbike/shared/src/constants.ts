@@ -50,6 +50,15 @@ export const ENERGY_REFILL_SECONDS = 12;
 /** Buster: what it costs, and how long the bike then passes through lines. */
 export const BUST_COST = 0.5;
 export const BUST_MS = 700;
+/** Brake: speed lost per second of holding it, as a share of the pace, and the most it takes off. */
+export const BRAKE_GAIN = 3;
+export const BRAKE_MAX = 0.5;
+/** Let go, the bike picks up its pace again at this share of it per second. */
+export const BRAKE_RELEASE = 1.5;
+/** A full bar is this many seconds of braking: it is for getting out of trouble, not for cruising. */
+export const BRAKE_SECONDS = 1.5;
+/** At most this many presses and releases of the brake wait for their time at once. */
+export const BRAKE_QUEUE = 8;
 /** A crashed rider's line fades over this long when the host has "erase" on. */
 export const ERASE_FADE_MS = 1000;
 /** Turns a rider may have waiting. Two quick taps make a U-turn. */
@@ -107,6 +116,7 @@ export const BOT_WHIM = 0.03;
 export const FLAG_BOOST = 2;
 export const FLAG_BUST = 4;
 export const FLAG_SLIP = 8;
+export const FLAG_BRAKE = 16;
 /** From this bit up, the flags hold how many ticks of buster are left. */
 export const FLAG_BUST_SHIFT = 8;
 

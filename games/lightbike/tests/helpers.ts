@@ -22,8 +22,8 @@ export function started(n: number, seed = 1): { g: Game; ids: string[] } {
   return t;
 }
 
-export const ALL_ON: Settings = { pace: 'normal', length: 'normal', boost: true, bust: true, slip: true, erase: true };
-export const PLAIN: Settings = { pace: 'normal', length: 'normal', boost: false, bust: false, slip: false, erase: false };
+export const ALL_ON: Settings = { pace: 'normal', length: 'normal', boost: true, bust: true, brake: true, slip: true, erase: true };
+export const PLAIN: Settings = { pace: 'normal', length: 'normal', boost: false, bust: false, brake: false, slip: false, erase: false };
 
 export const stat = (id: string): PlayerStats => ({ id, score: 0, wins: 0, cuts: 0, own: 0, walls: 0, firsts: 0, cells: 0, shaves: 0 });
 

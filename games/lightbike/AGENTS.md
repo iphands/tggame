@@ -26,14 +26,14 @@ rules.
 | `client/src/gl/renderer.ts` | the floor drawn by the GPU (WebGL 1, on base's `gl/stage.ts`), the only drawing: a screen with no WebGL is told it cannot show the game. The ground is one picture; lines, bikes and sparks are quads |
 | `client/src/gl/lines.ts` | a line of light cut into pieces that never overlap, so a see-through stroke is no stronger at its corners; pure |
 | `client/src/minimap.ts` | the little map of the whole floor, on a small 2D canvas over the corner (`.minimap`) |
-| `client/src/input.ts` | taps, swipes and keys |
+| `client/src/input.ts` | the arrow pad, swipes and keys: all of them name a way across the *screen* (`face`), which `play.ts` turns into one on the floor; `padArrow` is pure |
 | `client/src/art.ts` | floor, lines and bikes: all drawn in code, with the numbers the GPU's drawing goes by (`lineStrokes`, `BIKE`, `groundPicture`); the join page draws from the same parts |
 
 ## Rules that must hold
 
 - **`Game` and `World` are pure.** No sockets, timers, `Date.now()` or `Math.random()`: time
   comes from `step(dtMs)`, chance from the injected RNG. Tests drive them directly.
-- **The server owns the simulation.** A client sends `turn`, `boost` and `bust` and nothing else
+- **The server owns the simulation.** A client sends `turn`, `boost`, `brake` and `bust` and nothing else
   during play. Never trust a position from a client.
 - **One replay, no state.** Every frame, every bike is ridden again from the newest snapshot by
   `stepBikes`, the code the server runs. Nothing is nudged toward a snapshot. A change to riding
@@ -53,6 +53,12 @@ rules.
   and a round is not decided while the last bike is held (`World.settled`).
 - **What is done at a wall, or with the buster, names its time** (`t`), because there is no cell to
   name. It is never done before that time, wherever the bike is by then.
+- **The brake is a press and a release, each with its time** (`t`, and a `seq` shared with the
+  turns). It is far too strong to be learnt of from a snapshot, as the boost is: both sides start
+  it on the same tick, the server by holding it (`Bike.brakes`) and the client by replaying it
+  until a snapshot shows it (`coming` in `predict.ts`). One that comes late is made good
+  (`makeGood` in `ride.ts`), within the same limit as a late turn, and by both sides. The bar travels in ten-thousandths for its
+  sake: in hundredths, a brake that ran dry put the bike back a dozen times a minute.
 - **Collisions are cells.** `World.occ` holds 0, `WALL`, or 1 + the bike's index. A bike claims a
   cell on arriving in it. Keep it that way: no line segments, no widths. A cell holds exactly the
   lines drawn through it (`tests/grid.test.ts` compares both sides): whatever frees a cell hands it
@@ -69,7 +75,7 @@ rules.
   rivals swerve so often that it caused ten corrections for every one it saved.
 - **Every floor works for 2 to 16.** `tests/arenas.test.ts` checks every floor and rider count:
   blocks on the floor, spawns clear for ten cells, nobody walled off. New floors go in `PLANS`.
-- **Bots play by the rules.** They only queue turns and press the same two buttons. They treat
+- **Bots play by the rules.** They only queue turns and press the same two buttons (they never brake). They treat
   the two cells in front of every other bike as taken; that one rule removed most head-ons.
 - **No round lasts for ever.** The rim closes in (`SHRINK_AFTER_MS`). A bot test checks it.
 - **Tuning lives in `constants.ts`.**
@@ -111,7 +117,7 @@ node scripts/lagcheck.mjs 'http://localhost:18096/?lag=125&jitter=20' 120
 node scripts/lagcheck.mjs 'http://localhost:18096/?lag=125&jitter=20&stall=300' 120
 ```
 
-It steers a bike among bots and fails when the bike was put back more than six times a minute.
+It steers (and brakes) a bike among bots and fails when the bike was put back more than six times a minute.
 Its headless Chrome has a GPU in software, and the run fails if the page said it could not draw;
 `SHOT=file.png` takes a picture.
 Restart the server between runs. `tests/predict.test.ts` plays the client against a real `Game` a

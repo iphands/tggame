@@ -7,8 +7,8 @@ import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
 import { guardDrawing, noGlScreen } from '@tggame/base/client/gl/guard';
 import { createMotes, decorated } from '@tggame/base/client/gl/motes';
 import { createTrace } from '@tggame/base/client/trace';
-import { BUST_COST, ERASE_FADE_MS, FLAG_BOOST, FLAG_BUST, FLAG_SLIP } from '../../../shared/src/constants';
-import { DX, DY } from '../../../shared/src/sim';
+import { BUST_COST, ERASE_FADE_MS, FLAG_BOOST, FLAG_BRAKE, FLAG_BUST, FLAG_SLIP } from '../../../shared/src/constants';
+import { DX, DY, heading } from '../../../shared/src/sim';
 import type { How } from '../../../shared/src/types';
 import { buzz, sfx } from '../audio';
 import { createInput } from '../input';
@@ -16,7 +16,7 @@ import { live, type Drawn, type FloorEvent, type Frame } from '../live';
 import { createGlRenderer } from '../gl/renderer';
 import { drawMap, mapSize } from '../minimap';
 import { floorX, floorY, type MapLine, type Scene, type SceneBike, type SceneLine, type Spark, type View } from '../scene';
-import { isSeated, player, send, store, swipes } from '../store';
+import { isSeated, player, send, store } from '../store';
 import type { Screen } from './index';
 
 /** Cells are never drawn smaller than this; on a small screen the camera follows the bike instead. */
@@ -46,11 +46,9 @@ export function playScreen(): Screen {
   const bar = h('div', { class: 'energy' }, fill, h('b'));
   const boostBtn = h('button', { class: 'pad boost', type: 'button' }, 'BOOST', h('small', null, 'hold'));
   const bustBtn = h('button', { class: 'pad bust', type: 'button' }, 'BUST', h('small', null, 'half a bar'));
-  /** On a touch screen, while the bikes stand: tap to turn, or swipe. Remembered on this device. */
-  const steer = h('button', { class: 'steer', type: 'button', onclick: () => (swipes.set(!swipes.get()), nameSteer()) });
-  const nameSteer = (): void => void (steer.textContent = swipes.get() ? 'Steering: swipe' : 'Steering: tap left / right');
-  nameSteer();
-  const hud = h('div', { class: 'hud' }, h('div', { class: 'corner' }, board, feed), steer, count, alarm, status, bar, boostBtn, bustBtn);
+  /** On a touch screen: right, down, left, up, as they lie on the screen. The one straight back is the brake. */
+  const arrows = h('div', { class: 'arrows', hidden: true }, [0, 1, 2, 3].map((d) => h('i', { class: `a${d}` })));
+  const hud = h('div', { class: 'hud' }, h('div', { class: 'corner' }, board, feed), count, alarm, status, bar, arrows, boostBtn, bustBtn);
   const el = h('section', { class: 'screen play' }, renderer.canvas, mapBox, hud);
   const draw = guardDrawing(renderer, el);
 
@@ -65,6 +63,8 @@ export function playScreen(): Screen {
   const sparks: Spark[] = [];
   const motes = createMotes(140);
   let lively = true;
+  /** The thumbs' end of the screen, in pixels: an upright phone keeps the floor clear of it, or can scroll it clear. */
+  let foot = 0;
   const calmMotion = reducedMotion();
   let raf = 0;
   let last = performance.now();
@@ -105,9 +105,22 @@ export function playScreen(): Screen {
     if (turn) send(turn);
   }
   const controls = {
-    // a swipe or an arrow key points across the screen, which may not be how the floor lies
-    face(d: number): void {
-      turnTo(view.turned ? (d + 3) % 4 : d);
+    // an arrow points across the screen, which may not be how the floor lies
+    face(d: number): boolean {
+      const way = view.turned ? (d + 3) % 4 : d;
+      if (!live.isBack(way)) return turnTo(way), false;
+      if (!store.state?.settings.brake) return false;
+      const brake = live.brake(true, performance.now(), clock.rtt);
+      if (brake) {
+        send(brake);
+        if (live.energy < 0.03) sfx.nope();
+        else sfx.brake();
+      }
+      return true;
+    },
+    ease(): void {
+      const brake = live.brake(false, performance.now(), clock.rtt);
+      if (brake) send(brake);
     },
     veer(side: -1 | 1): void {
       const d = live.side(side);
@@ -126,7 +139,7 @@ export function playScreen(): Screen {
       send(bust);
     },
   };
-  const input = createInput(el, controls, swipes.get);
+  const input = createInput(el, arrows, controls);
   // pressed, not clicked: they must answer at once, and the press must not count as a tap on the floor
   boostBtn.addEventListener('pointerdown', (e) => {
     e.preventDefault();
@@ -245,7 +258,9 @@ export function playScreen(): Screen {
     view.turned = turned;
     const fw = turned ? live.h : live.w;
     const fh = turned ? live.w : live.h;
-    const fit = Math.min(cw / (fw + 2), ch / (fh + 2));
+    // (kept once we are out and the arrows are gone, so that nothing jumps)
+    if (arrows.offsetHeight) foot = arrows.offsetHeight + 24;
+    const fit = Math.min(cw / (fw + 2), (turned ? ch - foot : ch) / (fh + 2));
     view.k = Math.max(fit, MIN_CELL_PX);
     view.follow = view.k > fit + 0.01;
     let tx = fw / 2;
@@ -265,10 +280,11 @@ export function playScreen(): Screen {
         ty = sy(ax, ay);
       }
       const halfW = cw / view.k / 2;
-      const halfH = ch / view.k / 2;
       tx = halfW * 2 >= fw + 2 ? fw / 2 : Math.min(fw + 1 - halfW, Math.max(halfW - 1, tx));
-      ty = halfH * 2 >= fh + 2 ? fh / 2 : Math.min(fh + 1 - halfH, Math.max(halfH - 1, ty));
     }
+    const halfH = ch / view.k / 2;
+    const low = fh + 1 - halfH + foot / view.k;
+    ty = halfH - 1 >= low ? (halfH - 1 + low) / 2 : Math.min(low, Math.max(halfH - 1, ty));
     const pull = view.ready ? Math.min(1, dt * 5) : 1;
     view.x += (tx - view.x) * pull;
     view.y += (ty - view.y) * pull;
@@ -314,6 +330,7 @@ export function playScreen(): Screen {
         dir: b.dir,
         color,
         boost: !!(b.flags & FLAG_BOOST),
+        brake: !!(b.flags & FLAG_BRAKE),
         bust: !!(b.flags & FLAG_BUST),
         slip: !!(b.flags & FLAG_SLIP),
         mine: b.mine && counting,
@@ -433,15 +450,22 @@ export function playScreen(): Screen {
       alarm.classList.toggle('on', live.ring > 0);
     }
 
-    // the bar and the two buttons
+    // the arrows, the bar and the two buttons
     const me = mine();
-    steer.hidden = !me || left === 0;
-    const toys = s.settings.boost || s.settings.bust;
+    arrows.hidden = !me;
+    const own = live.own;
+    if (own) {
+      const back = String((heading(own) + (view.turned ? 3 : 2)) % 4);
+      const brakes = s.settings.brake ? back : '';
+      if (arrows.dataset.back !== brakes) arrows.dataset.back = brakes;
+    }
+    const toys = s.settings.boost || s.settings.bust || s.settings.brake;
     bar.hidden = !me || !toys;
     boostBtn.hidden = !me || !s.settings.boost;
     bustBtn.hidden = !me || !s.settings.bust;
     if (me && toys) {
       fill.style.width = `${Math.round(live.energy * 100)}%`;
+      bar.classList.toggle('braking', !!((shown?.me?.flags ?? 0) & FLAG_BRAKE));
       bar.classList.toggle('half', s.settings.bust);
       bar.classList.toggle('low', live.energy < BUST_COST);
       bustBtn.classList.toggle('spent', live.energy < BUST_COST);

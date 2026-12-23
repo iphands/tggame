@@ -17,6 +17,9 @@ describe('isClientMessage', () => {
       { type: 'turn', d: 3, at: 12 },
       { type: 'turn', d: 3, at: 12, seq: 4 },
       { type: 'boost', on: true },
+      { type: 'settings', brake: false },
+      { type: 'brake', on: true },
+      { type: 'brake', on: false, t: 5000, seq: 3 },
       { type: 'bust' },
       { type: 'bust', t: 5000 },
       { type: 'again' },
@@ -52,6 +55,10 @@ describe('isClientMessage', () => {
       { type: 'boost' },
       { type: 'bust', t: 'now' },
       { type: 'boost', on: 1 },
+      { type: 'brake' },
+      { type: 'brake', on: true, t: -1 },
+      { type: 'brake', on: true, seq: 0.5 },
+      { type: 'settings', brake: 'hard' },
     ]) {
       expect(isClientMessage(m), JSON.stringify(m)).toBe(false);
     }

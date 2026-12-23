@@ -23,6 +23,7 @@ export type SceneBike = {
   dir: number;
   color: string;
   boost: boolean;
+  brake: boolean;
   bust: boolean;
   slip: boolean;
   /** Ringed, as our own bike is while the count runs. */

@@ -38,7 +38,7 @@ export class Game extends Roster<Player> {
   phase: Phase = 'lobby';
   /** Bumped each time a match starts. */
   gameNo = 0;
-  settings: Settings = { pace: DEFAULT_PACE, length: DEFAULT_LENGTH, boost: true, bust: true, slip: true, erase: true };
+  settings: Settings = { pace: DEFAULT_PACE, length: DEFAULT_LENGTH, boost: true, bust: true, brake: true, slip: true, erase: true };
   /** 1-based round number; 0 in the lobby. */
   round = 0;
   /** Bumped each time a floor is laid. */
@@ -76,8 +76,8 @@ export class Game extends Roster<Player> {
   join(rawName: unknown, token: string | undefined, watch = false): JoinResult {
     const back = this.resume(token, watch);
     if (back) {
-      // whatever the autopilot was doing with their bike, they take over with hands off the boost
-      this.world?.boost(back.id, false);
+      // whatever the autopilot was doing with their bike, they take over with hands off the buttons
+      this.world?.handsOff(back.id);
       this.world?.forget(back.id);
       return back;
     }
@@ -95,7 +95,7 @@ export class Game extends Roster<Player> {
     if (this.phase === 'lobby' || this.phase === 'finale' || p.spectator) this.remove(id);
     else {
       p.connected = false;
-      this.world?.boost(id, false);
+      this.world?.handsOff(id);
       // nobody far away is steering it now
       this.notePing(id, 0);
     }
@@ -122,7 +122,7 @@ export class Game extends Roster<Player> {
 
   configure(by: string, change: Partial<Settings>): void {
     if (this.phase !== 'lobby' || by !== this.hostId()) return;
-    for (const key of ['pace', 'length', 'boost', 'bust', 'slip', 'erase'] as const) {
+    for (const key of ['pace', 'length', 'boost', 'bust', 'brake', 'slip', 'erase'] as const) {
       if (change[key] !== undefined) (this.settings as Record<string, unknown>)[key] = change[key];
     }
   }
@@ -151,6 +151,10 @@ export class Game extends Roster<Player> {
     if (this.phase === 'countdown' || this.phase === 'play') this.world?.boost(id, on);
   }
 
+  brake(id: string, on: boolean, t?: number, seq?: number): void {
+    if (this.phase === 'countdown' || this.phase === 'play') this.world?.brake(id, on, t, seq);
+  }
+
   bust(id: string, t?: number): void {
     if (this.phase === 'play' && !this.decided) this.world?.bust(id, t);
   }
@@ -168,6 +172,7 @@ export class Game extends Roster<Player> {
     this.tick++;
     this.simTimeMs += TICK_MS;
     const world = this.world;
+    if (world) world.now = this.simTimeMs;
     const before = this.phase;
     if (this.phase === 'countdown') {
       if (this.simTimeMs >= this.goAtMs - 1e-6) this.phase = 'play';
@@ -191,7 +196,6 @@ export class Game extends Roster<Player> {
     for (let i = 0; i < steps && !this.decided; i++) {
       this.autopilot(world);
       const out = world.out.length;
-      world.now = this.simTimeMs;
       world.step();
       if (world.out.length !== out) this.rev++;
       if (world.settled) {

@@ -1,11 +1,15 @@
 /**
  * One tick of riding, as the server runs it and as the client replays it: speed (boost,
- * slipstream), reaching the next cell, and what is found there. Pure: the floor is passed in, and
+ * brake, slipstream), reaching the next cell, and what is found there. Pure: the floor is passed in, and
  * whoever calls decides what a crash, a claimed cell or a corner means to them (`Hooks`).
  */
 import {
   BOOST_GAIN,
   BOOST_SECONDS,
+  BRAKE_GAIN,
+  BRAKE_MAX,
+  BRAKE_RELEASE,
+  BRAKE_SECONDS,
   BUST_COST,
   BUST_MS,
   ENERGY_REFILL_SECONDS,
@@ -17,6 +21,7 @@ import {
   SLIP_GAIN,
   SLIP_REACH,
   TICK_HZ,
+  TICK_MS,
   TURN_LEAD_MIN_CELLS,
   TURN_LEAD_MS,
   TURN_QUEUE_SERVER,
@@ -27,17 +32,23 @@ import type { How } from './types.js';
 /** What a cell holds: 0 for nothing, `WALL`, or 1 + the index of the bike whose line runs through it. */
 export const WALL = 255;
 
+/** The brake pressed or let go, from this sim time on. */
+export type Brake = { on: boolean; t: number };
+
 export type Bike = Rider & {
   /** Its place in `Floor.bikes`; cells of its line hold `idx + 1`. */
   idx: number;
   alive: boolean;
   /** The bar, 0 to 1. */
   energy: number;
-  /** Speed above the pace, as a share of it. */
+  /** Speed above the pace (or, braking, below it), as a share of it. */
   extra: number;
   /** Cells per second right now; 0 while standing. */
   speed: number;
   boosting: boolean;
+  /** The brake is held; and the presses and releases still to come, in order. */
+  braking: boolean;
+  brakes: Brake[];
   /** Left of the buster. */
   bustMs: number;
   /** The sim time the buster is to go off at, or 0. */
@@ -120,27 +131,73 @@ export function setOff(b: Bike): boolean {
   return true;
 }
 
-/** The bar, the extra speed it buys, and the buster running down. */
+/**
+ * The brake was pressed or let go `ticks` ago and is only heard of now (it sat in a stall): put the
+ * bike where it would be had it been heard in time, as a late turn is. The bike is taken to have
+ * ridden steadily since. Going back it frees cells it laid itself, and never rounds a corner.
+ */
+function makeGood<B extends Bike>(f: Floor<B>, b: B, ticks: number, hooks: Hooks<B>): void {
+  const dt = TICK_MS / 1000;
+  const was = b.extra;
+  // what the bar did in each of those ticks, to be undone
+  const did = b.braking ? (b.energy > 0 ? -dt / BRAKE_SECONDS : 0) : b.boosting ? 0 : dt / ENERGY_REFILL_SECONDS;
+  for (let i = ticks; i > 0; i--) {
+    while (b.brakes.length && f.now - i * TICK_MS >= b.brakes[0].t - 2) b.braking = b.brakes.shift()!.on;
+    if (b.braking && b.energy > 0) {
+      b.energy = Math.max(0, b.energy - did - dt / BRAKE_SECONDS);
+      b.extra = Math.max(-BRAKE_MAX, b.extra - BRAKE_GAIN * dt);
+    } else {
+      b.energy = Math.min(1, b.energy - did + (b.braking || b.boosting ? 0 : dt / ENERGY_REFILL_SECONDS));
+      if (b.extra < 0) b.extra = Math.min(0, b.extra + BRAKE_RELEASE * dt);
+    }
+    b.p += (b.extra - was) * f.base * dt;
+  }
+  while (b.p < 0 && b.odo > b.cornerOdo && b.fresh > 0) {
+    const cell = b.y * f.w + b.x;
+    if (f.occ[cell] === b.idx + 1) {
+      f.occ[cell] = 0;
+      hooks.freed?.(b, cell);
+    }
+    b.x -= DX[b.dir];
+    b.y -= DY[b.dir];
+    b.odo--;
+    b.fresh--;
+    b.p += 1;
+  }
+  b.p = Math.max(0, b.p);
+}
+
+/** The bar, the speed it buys or takes off, and the buster running down. */
 function power<B extends Bike>(f: Floor<B>, b: B, dt: number, hooks: Hooks<B>): void {
   if (b.bustMs > 0) b.bustMs -= dt * 1000;
   if (b.bustAt && f.now >= b.bustAt - 2) {
     b.bustAt = 0;
     if (setOff(b)) hooks.busted?.(b);
   }
+  if (b.brakes.length && b.speed > 0 && b.heldMs <= 0) {
+    const late = Math.floor((Math.min(b.lateMs, f.now - b.brakes[0].t) + 2) / TICK_MS);
+    if (late > 0) makeGood(f, b, late, hooks);
+  }
+  while (b.brakes.length && f.now >= b.brakes[0].t - 2) b.braking = b.brakes.shift()!.on;
   // standing at a wall earns nothing and costs nothing
   if (b.heldMs > 0) return;
   b.skid = Math.min(1, b.skid + (dt * 1000) / SKID_REFILL_MS);
   let gain = 0;
-  if (b.boosting && b.energy > 0) {
+  // both held: the brake wins, and only the brake is paid for
+  const braking = b.braking && b.energy > 0;
+  if (braking) b.energy = Math.max(0, b.energy - dt / BRAKE_SECONDS);
+  else if (b.boosting && b.energy > 0) {
     b.energy = Math.max(0, b.energy - dt / BOOST_SECONDS);
     gain += BOOST_GAIN;
-  } else if (!b.boosting) b.energy = Math.min(1, b.energy + dt / ENERGY_REFILL_SECONDS);
+  } else if (!b.boosting && !b.braking) b.energy = Math.min(1, b.energy + dt / ENERGY_REFILL_SECONDS);
   b.slipping = f.slip && besideALine(f, b);
   if (b.slipping) {
     gain += SLIP_GAIN;
     hooks.slipped?.(b);
   }
-  b.extra = gain > 0 ? Math.min(EXTRA_MAX, b.extra + gain * dt) : Math.max(0, b.extra - EXTRA_DECAY * dt);
+  if (braking) b.extra = Math.max(-BRAKE_MAX, b.extra - BRAKE_GAIN * dt);
+  else if (b.extra < 0) b.extra = Math.min(0, b.extra + (BRAKE_RELEASE + gain) * dt);
+  else b.extra = gain > 0 ? Math.min(EXTRA_MAX, b.extra + gain * dt) : Math.max(0, b.extra - EXTRA_DECAY * dt);
   b.speed = f.base * (1 + b.extra);
 }
 

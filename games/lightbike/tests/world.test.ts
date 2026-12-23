@@ -152,7 +152,7 @@ describe('a turn booked for a cell', () => {
     const a = place(w, 'a', 5, 5, 0);
     park(w, 'b');
     steps(w, 2); // half a cell in
-    expect(w.you('a')).toEqual([0, null, 100, 100, Math.round(skidFor(PACE_SPEED.normal, 0)), 0]);
+    expect(w.you('a')).toEqual([0, null, 10_000, 100, Math.round(skidFor(PACE_SPEED.normal, 0)), 0]);
     w.turn('a', 1, 3, 1);
     w.turn('a', 2, 4, 2);
     const [ack, slack] = w.you('a')!;
