@@ -4,6 +4,9 @@
  * along; a mouse points at where it should go. Letting go of the stick or the keys stops the body.
  * What the steering is *of* (a body, a hole) is the game's word; the aim maths is everyone's.
  *
+ * A game that wants only the direction (a platformer: left, right, down) reads `stick()`, and gives
+ * `changed` to hear of it from the event itself, not at the next frame.
+ *
  * The stick is drawn by `css/party-canvas.css` (`.stick`).
  */
 import { h } from './dom.js';
@@ -22,8 +25,8 @@ const MOVE: Record<string, [number, number]> = {
 export type SteerView = { x: number; y: number; scale: number; cw: number; ch: number };
 type Point = { x: number; y: number };
 
-export function createSteer(el: HTMLElement, opts: { leash: number }) {
-  const { leash } = opts;
+export function createSteer(el: HTMLElement, opts: { leash: number; /** The keys or the stick have changed. */ changed?: () => void }) {
+  const { leash, changed } = opts;
   const keys = new Set<string>();
   const knob = h('i');
   const base = h('div', { class: 'stick', hidden: true }, knob);
@@ -51,16 +54,19 @@ export function createSteer(el: HTMLElement, opts: { leash: number }) {
     keys.clear();
     mouse = null;
     dropStick();
+    changed?.();
   };
 
   const onKeyDown = (ev: KeyboardEvent): void => {
     if (ev.target instanceof HTMLInputElement) return;
     if (!MOVE[ev.code] || ev.metaKey || ev.ctrlKey || ev.altKey) return;
     ev.preventDefault();
+    if (keys.has(ev.code)) return;
     keys.add(ev.code);
+    changed?.();
   };
   const onKeyUp = (ev: KeyboardEvent): void => {
-    keys.delete(ev.code);
+    if (keys.delete(ev.code)) changed?.();
   };
   const onDown = (ev: PointerEvent): void => {
     if (stickId !== null || ev.pointerType === 'mouse') return;
@@ -89,9 +95,12 @@ export function createSteer(el: HTMLElement, opts: { leash: number }) {
     sx = dx / long;
     sy = dy / long;
     knob.style.translate = `${sx * STICK_R}px ${sy * STICK_R}px`;
+    changed?.();
   };
   const onUp = (ev: PointerEvent): void => {
-    if (ev.pointerId === stickId) dropStick();
+    if (ev.pointerId !== stickId) return;
+    dropStick();
+    changed?.();
   };
 
   window.addEventListener('keydown', onKeyDown);
@@ -102,6 +111,18 @@ export function createSteer(el: HTMLElement, opts: { leash: number }) {
   el.addEventListener('pointerup', onUp);
   el.addEventListener('pointercancel', onUp);
 
+  /** Which way the keys push, or else the stick (nowhere while it is as good as let go). */
+  const pushed = (): Point => {
+    let x = 0;
+    let y = 0;
+    for (const code of keys) {
+      x += MOVE[code][0];
+      y += MOVE[code][1];
+    }
+    if (x === 0 && y === 0 && Math.hypot(sx, sy) > DEAD) return { x: sx, y: sy };
+    return { x, y };
+  };
+
   /** The point `leash` away from `pos` in this direction, however long the direction is. */
   const toward = (pos: Point, dx: number, dy: number): Point => {
     const d = Math.hypot(dx, dy) || 1;
@@ -111,16 +132,7 @@ export function createSteer(el: HTMLElement, opts: { leash: number }) {
   return {
     /** Where the thing at `pos` should head, given what the player is doing. Call once a frame. */
     aim(pos: Point, view: SteerView): Point {
-      let x = 0;
-      let y = 0;
-      for (const code of keys) {
-        x += MOVE[code][0];
-        y += MOVE[code][1];
-      }
-      if (x === 0 && y === 0 && Math.hypot(sx, sy) > DEAD) {
-        x = sx;
-        y = sy;
-      }
+      const { x, y } = pushed();
       if (x !== 0 || y !== 0) return toward(pos, x, y);
       if (mouse) {
         // a mouse points at a place; never let it run far ahead of what is steered
@@ -132,6 +144,8 @@ export function createSteer(el: HTMLElement, opts: { leash: number }) {
       // let go: head nowhere
       return { x: pos.x, y: pos.y };
     },
+    /** Which way it is pushed, `y` down: the keys as -1, 0 or 1 each way, the stick no longer than 1. */
+    stick: pushed,
     /**
      * How hard the stick is pushed, 0 to 1 from the edge of its rest to its rim; null while something
      * else steers (keys, a mouse, nothing). For a game whose body goes slower on a gentle push.

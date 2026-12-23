@@ -201,4 +201,24 @@ describe('createSteer', () => {
     fire('pointermove', at({ pointerType: 'mouse', clientX: 50, clientY: 50 }));
     expect(steer.aim({ x: 0, y: 0 }, view)).toEqual({ x: 0, y: 0 });
   });
+
+  it('says which way it is pushed, and tells the game at once', () => {
+    const env = fakeEnv();
+    let told = 0;
+    const steer = createSteer(env.el, { leash: 1, changed: () => told++ });
+    env.fireWin('keydown', key('KeyA'));
+    env.fireWin('keydown', key('KeyA')); // (held down: it repeats)
+    expect(steer.stick()).toEqual({ x: -1, y: 0 });
+    expect(told).toBe(1);
+    env.fireWin('keyup', key('KeyA'));
+    expect(steer.stick()).toEqual({ x: 0, y: 0 });
+    env.fire('pointerdown', at({ clientX: 100, clientY: 100 }));
+    env.fire('pointermove', at({ clientX: 100, clientY: 146 }));
+    expect(steer.stick()).toEqual({ x: 0, y: 1 });
+    env.fire('pointermove', at({ clientX: 103, clientY: 100 }));
+    expect(steer.stick()).toEqual({ x: 0, y: 0 });
+    env.fire('pointerup', at());
+    expect(told).toBe(5);
+    steer.destroy();
+  });
 });
