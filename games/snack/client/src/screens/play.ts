@@ -14,6 +14,7 @@ import { frameGuard } from '@tggame/base/client/frame';
 import { createFpsLine } from '@tggame/base/client/fps';
 import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
 import { guardDrawing, noGlScreen } from '@tggame/base/client/gl/guard';
+import { decorated } from '@tggame/base/client/gl/motes';
 import { createTrace } from '@tggame/base/client/trace';
 import { CAGE_MS, CAT, DOG, HEARTBEAT_MS, HEAVE_MS, HEAVE_R, HOUSE_H, HOUSE_W, ITEMS, MOUSE_R, PET_NAMES, TICK_MS, TIPTOE_STICK, WARN_MS, type Kind } from '../../../shared/src/constants';
 import { heaveNeed, houseOf, padNeed, type House } from '../../../shared/src/houses';
@@ -384,7 +385,7 @@ export function playScreen(): Screen {
       vac: vacAt(house, own ? own.tick : v.tick),
       chime: strikes ? { on: strikes.on, k: strikes.on ? 1 : 1 - Math.min(1, strikes.ms / 13500) } : null,
       fridgeOpen: !!house.fridge && flags.has(house.fridge),
-      landing, wide: !isSeated(), trim: dynRes.slow(), trail, puffs, floats, pointers,
+      landing, wide: !isSeated(), trim: dynRes.slow(), lively: decorated(dynRes.slow()), trail, puffs, floats, pointers,
     };
   }
 

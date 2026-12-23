@@ -15,7 +15,7 @@ import { clipTransform } from '@tggame/base/client/gl/batch';
 import type { Stage } from '@tggame/base/client/gl/stage';
 import { createTarget, drawInto, sizeTarget, type Target } from '@tggame/base/client/gl/target';
 import { HOUSE_H, HOUSE_W, ITEMS } from '../../../shared/src/constants';
-import { PRIZE_HOME } from '../../../shared/src/types';
+import { PRIZE_CARRIED, PRIZE_HOME } from '../../../shared/src/types';
 import { STAIRS, WINDOW, candlesOf, lipOf, windowsOf } from '../room';
 import type { Scene } from '../scene';
 
@@ -47,6 +47,8 @@ export type Lights = {
   lay(sc: Scene): void;
   /** The moonbeams, over the picture. */
   shafts(sc: Scene): void;
+  /** Now and then a glint on the prize and the cheese. */
+  glints(sc: Scene): void;
   /** Light of our own round a point, added to what is there: in the lightmap, or over the picture. */
   glow(x: number, y: number, r: number, c: Rgb, k: number): void;
 };
@@ -197,6 +199,22 @@ export function createLights(st: Stage): Lights {
       at(X(a, 1.05), Y(1.05), SHAFT, ka * k * 0.12, 0);
     }
     if (sc.trim) return;
+    // the open fridge: its light lies out across the floor in a fan, and its cold rolls off after it
+    if (sc.fridgeOpen) for (const s of sc.house.solids) {
+      if (s.style !== 'fridge') continue;
+      const [l, r, foot] = [s.x, s.x + s.w, s.y + s.h];
+      const far = 230;
+      const spread = 90;
+      at(l, foot, COLD, 0.3 * k, 0);
+      at(r, foot, COLD, 0.3 * k, 0);
+      at(r + spread, foot + far, COLD, 0, 0);
+      at(l - spread, foot + far, COLD, 0, 0);
+      if (sc.lively) for (let i = 0; i < 7; i++) {
+        const t = (sc.now / 4200 + i * 0.143) % 1;
+        const x = l + s.w * (0.12 + 0.76 * ((i * 0.618) % 1)) + Math.sin(sc.now / 900 + i * 2) * 10;
+        st.glow(x, foot + 8 + t * 130, 26 + t * 46, '#dff1ff', 0.2 * Math.sin(t * Math.PI) * k);
+      }
+    }
     // dust, sinking slowly through them
     windowsOf(sc.house).forEach((x, j) => {
       for (let i = 0; i < 18; i++) {
@@ -209,8 +227,30 @@ export function createLights(st: Stage): Lights {
     });
   }
 
+  /** A glint on something worth having: a small star that comes and goes, one at a time. */
+  function glint(x: number, y: number, r: number, now: number, own: number): void {
+    const t = ((now / 2600 + own * 0.37) % 1) * 4;
+    if (t >= 1) return;
+    const n = Math.floor(now / 2600 + own * 0.37);
+    const a = n * 2.4 + own;
+    const gx = x + Math.cos(a) * r * 0.55;
+    const gy = y + Math.sin(a) * r * 0.45;
+    const big = Math.sin(t * Math.PI);
+    st.glow(gx, gy, 12 * big, '#fff3c4', 0.7 * big);
+    for (const turn of [0, Math.PI / 2]) {
+      const [dx, dy] = [Math.cos(turn + 0.4) * 11 * big, Math.sin(turn + 0.4) * 11 * big];
+      st.beam(gx - dx, gy - dy, gx + dx, gy + dy, 3.4, '#ffffff', 0.9 * big);
+    }
+  }
+
   return {
     glow,
+    glints(sc) {
+      if (!sc.lively) return;
+      const { prize: p, now, house } = sc;
+      if (p.state !== PRIZE_CARRIED && p.state !== PRIZE_HOME) glint(p.x, p.y, 44, now, 0);
+      house.cheese.forEach(([x, y], i) => sc.cheese[i] && glint(x, y, 13, now, i + 1.6));
+    },
     shafts,
     paint(sc) {
       const white = st.white();

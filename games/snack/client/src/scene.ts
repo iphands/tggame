@@ -63,6 +63,8 @@ export type Scene = {
   wide: boolean;
   /** This screen is struggling: decoration is what to cut. */
   trim: boolean;
+  /** Glints and drifting cold are wanted: not struggling, and nobody asked for less motion. */
+  lively: boolean;
   /** From what we hold to where it goes, round the furniture. */
   trail: { x: number; y: number }[] | null;
   puffs: Puff[];

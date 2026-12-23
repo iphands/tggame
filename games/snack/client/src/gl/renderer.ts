@@ -389,6 +389,7 @@ export function createGlRenderer(): Renderer | null {
       batch.begin(world);
       batch.texture(st.atlas.texture());
       lights.shafts(sc);
+      lights.glints(sc);
       // flames are brighter than anything they light
       candlesOf(house).forEach(([x, y], i) => {
         const f = flicker(now, i);
