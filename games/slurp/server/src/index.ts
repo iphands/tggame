@@ -34,7 +34,7 @@ serveParty({
   own: (id, msg) => {
     switch (msg.type) {
       case 'aim':
-        game.aim(id, msg.x, msg.y);
+        game.aim(id, msg.x, msg.y, msg.pace);
         break;
       case 'use':
         game.use(id);

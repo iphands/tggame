@@ -112,6 +112,12 @@ export const HOLE_SPEED = 480;
 export const HOLE_FOLLOW = 10;
 /** The aim point is kept within this distance of the hole. */
 export const AIM_LEASH = 240;
+/**
+ * The thumb stick's share of the top speed: just off its rest, and pushed to the rim. A stick held
+ * over never pauses as a dragging finger does, so all of `HOLE_SPEED` is far too much for it.
+ */
+export const STICK_MIN_PACE = 0.12;
+export const STICK_MAX_PACE = 0.7;
 
 // ---- physics
 

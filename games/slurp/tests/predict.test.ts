@@ -10,8 +10,8 @@ const H = 2000;
  * A server a one-way trip of `lag` ms away: it moves the hole every tick toward the newest aim
  * that has reached it, and its snapshots take as long to come back.
  */
-function line(lag: number, script: (t: number) => { x: number; y: number }, endMs: number) {
-  const hole = { x: 1000, y: 1000, ax: 1000, ay: 1000 };
+function line(lag: number, script: (t: number) => { x: number; y: number; pace?: number }, endMs: number) {
+  const hole = { x: 1000, y: 1000, ax: 1000, ay: 1000, pace: 1 };
   const aims: SentAim[] = [];
   const snaps: { at: number; x: number; y: number }[] = []; // `at` = when it reaches the client
   let sentAt = -Infinity;
@@ -20,8 +20,8 @@ function line(lag: number, script: (t: number) => { x: number; y: number }, endM
       noteAim(aims, { at: t, ...script(t) });
       sentAt = t;
     }
-    for (const a of aims) if (a.at + lag <= t) (hole.ax = a.x), (hole.ay = a.y);
-    moveHole(hole, W, H, TICK_MS / 1000);
+    for (const a of aims) if (a.at + lag <= t) (hole.ax = a.x), (hole.ay = a.y), (hole.pace = a.pace ?? 1);
+    moveHole(hole, W, H, TICK_MS / 1000, hole.pace);
     snaps.push({ at: t + lag, x: hole.x, y: hole.y });
   }
   return { aims, snaps, hole };
@@ -45,6 +45,17 @@ describe('carrying our hole forward from a snapshot', () => {
     expect(Math.hypot(guess.x - truth.x, guess.y - truth.y)).toBeLessThan(12);
     // the stale snapshot itself is far behind that
     expect(Math.hypot(seen.x - truth.x, seen.y - truth.y)).toBeGreaterThan(60);
+  });
+
+  it('follows a stick pushed harder and softer', () => {
+    const lag = 125;
+    const script = (t: number) => ({ x: 1900, y: 1000, pace: 0.35 + 0.3 * Math.sin(t / 150) });
+    const now = 1500;
+    const { aims, snaps } = line(lag, script, now + lag + 100);
+    const seen = snaps.filter((s) => s.at <= now).pop()!;
+    const guess = predictHole(seen, seen.at, 2 * lag, aims.filter((a) => a.at <= now), now, W, H, 1);
+    const truth = snaps.find((s) => s.at - lag >= now + lag)!;
+    expect(Math.abs(guess.x - truth.x)).toBeLessThan(12);
   });
 
   it('does not run away on a hopeless line', () => {

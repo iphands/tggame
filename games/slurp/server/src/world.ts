@@ -73,6 +73,8 @@ export type Hole = {
   y: number;
   ax: number;
   ay: number;
+  /** The share of its top speed it goes at, 0 to 1: a gentle push on the stick is slower. */
+  pace: number;
   mass: number;
   r: number;
   /** 0, or 1 + the index in `POWERS` of the power it is carrying. */
@@ -120,7 +122,7 @@ export class World {
     this.h = course.h;
     playerIds.forEach((id, i) => {
       const p = holeStart(i, playerIds.length, this.w, this.h);
-      this.holes.push({ id, x: p.x, y: p.y, ax: p.x, ay: p.y, mass: 0, r: holeRadius(0), held: 0, slowUntil: 0, turboUntil: 0, gravityUntil: 0 });
+      this.holes.push({ id, x: p.x, y: p.y, ax: p.x, ay: p.y, pace: 1, mass: 0, r: holeRadius(0), held: 0, slowUntil: 0, turboUntil: 0, gravityUntil: 0 });
     });
     course.foods.forEach((f, id) => {
       this.foods.push({
@@ -152,11 +154,12 @@ export class World {
     return this.holes.find((h) => h.id === id);
   }
 
-  setAim(id: string, x: number, y: number): void {
+  setAim(id: string, x: number, y: number, pace = 1): void {
     const hole = this.hole(id);
     if (!hole) return;
     hole.ax = Math.min(this.w, Math.max(0, x));
     hole.ay = Math.min(this.h, Math.max(0, y));
+    hole.pace = Math.min(1, Math.max(0, pace));
   }
 
   /** Someone left for good. What they ate goes to the biggest hole left, so the table stays clearable. */
@@ -204,7 +207,7 @@ export class World {
 
   /** Holes glide to their aim points; nothing else happens (the countdown). */
   moveHoles(): void {
-    for (const hole of this.holes) moveHole(hole, this.w, this.h, DT_S, speedFactor(this.flagsOf(hole)));
+    for (const hole of this.holes) moveHole(hole, this.w, this.h, DT_S, speedFactor(this.flagsOf(hole)) * hole.pace);
   }
 
   /** One tick of play. */

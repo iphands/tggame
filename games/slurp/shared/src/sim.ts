@@ -1,5 +1,5 @@
 /** The rules both sides must agree on: the server runs them, the client predicts its own hole with them. */
-import { EAT_RATIO, GROW_K, HOLE_FOLLOW, HOLE_R0, HOLE_SPEED, TIERS } from './constants.js';
+import { EAT_RATIO, GROW_K, HOLE_FOLLOW, HOLE_R0, HOLE_SPEED, STICK_MAX_PACE, STICK_MIN_PACE, TIERS } from './constants.js';
 
 export function holeRadius(mass: number): number {
   return HOLE_R0 * Math.sqrt(1 + mass / GROW_K);
@@ -40,6 +40,11 @@ export function moveHole(m: Mover, w: number, h: number, dtS: number, speed = 1)
   }
   m.x = Math.min(w, Math.max(0, m.x));
   m.y = Math.min(h, Math.max(0, m.y));
+}
+
+/** The share of its top speed a hole goes at for a stick pushed this hard (0 to 1): fine near the middle, brisk at the rim. */
+export function stickPace(push: number): number {
+  return STICK_MIN_PACE + (STICK_MAX_PACE - STICK_MIN_PACE) * push ** 1.5;
 }
 
 /** Where player `i` of `n` starts: a ring round the middle of the table. */

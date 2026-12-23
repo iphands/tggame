@@ -7,8 +7,8 @@ import { LOBBY_NO_ARGS, isLobbyMessage, type LobbyMessage } from '@tggame/base/p
 export type ClientMessage =
   | LobbyMessage
   | { type: 'settings'; difficulty?: Difficulty; finale?: boolean }
-  /** Where this player's hole should head, in table coordinates. */
-  | { type: 'aim'; x: number; y: number }
+  /** Where this player's hole should head, in table coordinates, and at what share of its top speed (all of it, unless said). */
+  | { type: 'aim'; x: number; y: number; pace?: number }
   /** Set off the power this player's hole is carrying. */
   | { type: 'use' };
 
@@ -61,7 +61,7 @@ export function isClientMessage(x: unknown): x is ClientMessage {
     case 'settings':
       return (m.difficulty === undefined || (DIFFICULTIES as readonly unknown[]).includes(m.difficulty)) && (m.finale === undefined || typeof m.finale === 'boolean');
     case 'aim':
-      return Number.isFinite(m.x) && Number.isFinite(m.y);
+      return Number.isFinite(m.x) && Number.isFinite(m.y) && (m.pace === undefined || Number.isFinite(m.pace));
     default:
       return isLobbyMessage(m);
   }

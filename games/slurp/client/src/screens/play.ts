@@ -10,7 +10,7 @@ import { createTrace } from '@tggame/base/client/trace';
 import { lerp } from '@tggame/base/client/interp';
 import { createSteer, type SteerView } from '@tggame/base/client/steer';
 import { AIM_LEASH, EAT_INSET, EXTRAS, FLAG_GRAVITY, FLAG_SLOW, FLAG_TURBO, PRIZE, SPILL_PENALTY_MS, SWALLOW_MS, TIERS, speedFactor } from '../../../shared/src/constants';
-import { canEat, massForRadius, massForTier, moveHole, tiersEdible } from '../../../shared/src/sim';
+import { canEat, massForRadius, massForTier, moveHole, stickPace, tiersEdible } from '../../../shared/src/sim';
 import { CRUMBS, POWER_NAMES, TIER_NAMES, foodSprites, foodStale } from '../art';
 import { buzz, sfx } from '../audio';
 import { clockLeft, countdownLeft, guessEat, live, settleGuesses, type FoodView, type LiveEvent } from '../live';
@@ -96,6 +96,7 @@ export function playScreen(): Screen {
   let snaps = 0;
   let sentX = Infinity;
   let sentY = Infinity;
+  let sentPace = 1;
   let edible = 0;
   let shownCount = -1;
   let shownSecond = -1;
@@ -229,8 +230,11 @@ export function playScreen(): Screen {
     const aim = input.aim(self, view);
     self.ax = Math.min(live.w, Math.max(0, aim.x));
     self.ay = Math.min(live.h, Math.max(0, aim.y));
+    // a gentle push on the stick goes gently; the mouse and the keys have all of the speed
+    const push = input.push();
+    const pace = push === null ? 1 : Math.round(stickPace(push) * 100) / 100;
     // slowed or boosted exactly as the server moves it, so the prediction stays true
-    moveHole(self, live.w, live.h, dt, speed);
+    moveHole(self, live.w, live.h, dt, speed * pace);
     // the server has the last word: close on the forecast, which is its word carried forward
     const pull = Math.min(1, dt * 8);
     self.x += (ahead.x - self.x) * pull;
@@ -251,14 +255,15 @@ export function playScreen(): Screen {
       setNetExtra('others', `${live.buffer.delayMs.toFixed(0)} ms behind · ran dry ${live.buffer.underruns}×`);
     }
 
-    if (now - lastAimAt >= AIM_EVERY_MS && (Math.abs(self.ax - sentX) > 0.5 || Math.abs(self.ay - sentY) > 0.5)) {
+    if (now - lastAimAt >= AIM_EVERY_MS && (Math.abs(self.ax - sentX) > 0.5 || Math.abs(self.ay - sentY) > 0.5 || pace !== sentPace)) {
       lastAimAt = now;
       sentX = self.ax;
       sentY = self.ay;
+      sentPace = pace;
       const x = Math.round(sentX * 10) / 10;
       const y = Math.round(sentY * 10) / 10;
-      send({ type: 'aim', x, y });
-      noteAim(sentAims, { at: now, x, y });
+      send({ type: 'aim', x, y, pace });
+      noteAim(sentAims, { at: now, x, y, pace });
     }
   }
 

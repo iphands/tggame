@@ -43,7 +43,9 @@ Read `README.md` for the rules.
   holes free of anything the client cannot predict (they are never blocked or pushed).
 - **A finger steers with base's thumb stick** (`createSteer`, `client/steer.ts`, which Sumo uses too). It gives an
   aim *point* `AIM_LEASH` from the hole, so the protocol carries `aim`, never a direction; let go, the aim is
-  the hole itself and it stops.
+  the hole itself and it stops. How hard it is pushed goes along as `pace`, a share of the top speed (`stickPace`,
+  `STICK_MAX_PACE`): never shorten the aim to go slower, or the hole runs into it and stops whenever the line stalls.
+  The mouse and the keys send a pace of 1.
 - **Tuning lives in `constants.ts`.** The bot test prints how long bot teams take per course;
   the normal clock is roughly twice a solo bot's time.
 - **Decoration goes first.** Crumbs, steam, glints and the prize's glow are drawn only while `lively`

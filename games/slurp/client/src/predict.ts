@@ -10,8 +10,8 @@
 import { TICK_MS } from '../../shared/src/constants';
 import { moveHole } from '../../shared/src/sim';
 
-/** An aim point sent to the server, and when (local clock, ms). */
-export type SentAim = { at: number; x: number; y: number };
+/** An aim point sent to the server, when (local clock, ms), and the share of the top speed it asked for (all, unless said). */
+export type SentAim = { at: number; x: number; y: number; pace?: number };
 
 /** Never carry a hole forward by more than this: beyond it the line is too poor to guess across. */
 const MAX_AHEAD_MS = 600;
@@ -53,7 +53,7 @@ export function predictHole(
     m.ay = aims[i].y;
     while (t < until) {
       const step = Math.min(TICK_MS, until - t);
-      moveHole(m, w, h, step / 1000, speed);
+      moveHole(m, w, h, step / 1000, speed * (aims[i].pace ?? 1));
       t += step;
     }
     i++;

@@ -133,9 +133,9 @@ export class Game extends Roster<Player> {
   }
 
   /** Where this player's hole should head. */
-  aim(id: string, x: number, y: number): void {
+  aim(id: string, x: number, y: number, pace?: number): void {
     if (this.phase !== 'countdown' && this.phase !== 'play') return;
-    this.world?.setAim(id, x, y);
+    this.world?.setAim(id, x, y, pace);
   }
 
   /** Advance by real elapsed time, in fixed ticks. */

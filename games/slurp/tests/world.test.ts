@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GONE, ON, FALLEN } from '../server/src/world';
-import { RESPAWN_MS, SPILL_PENALTY_MS, SWALLOW_MS, TEAM_SHARE, TIERS } from '../shared/src/constants';
-import { canEat, holeRadius, massForTier, moveHole, tiersEdible } from '../shared/src/sim';
+import { HOLE_SPEED, RESPAWN_MS, SPILL_PENALTY_MS, STICK_MAX_PACE, SWALLOW_MS, TEAM_SHARE, TIERS } from '../shared/src/constants';
+import { canEat, holeRadius, massForTier, moveHole, stickPace, tiersEdible } from '../shared/src/sim';
 import { place, steps, world } from './helpers';
 
 describe('shared rules', () => {
@@ -20,6 +20,26 @@ describe('shared rules', () => {
     for (let i = 0; i < 600; i++) moveHole(m, 300, 200, 1 / 60);
     expect(m.x).toBe(0);
     expect(m.y).toBe(200);
+  });
+  it('the harder the stick is pushed the faster the hole, and never at the mouse\'s full speed', () => {
+    const paces = [0, 0.25, 0.5, 0.75, 1].map(stickPace);
+    expect(paces).toEqual([...paces].sort((a, b) => a - b));
+    expect(paces[0]).toBeGreaterThan(0);
+    expect(paces[2]).toBeLessThan(STICK_MAX_PACE / 2);
+    expect(paces[4]).toBeCloseTo(STICK_MAX_PACE, 6);
+  });
+  it('a hole goes at the pace its aim asked for, and never faster than its top speed', () => {
+    const went = (pace?: number): number => {
+      const { w } = world([{ tier: 0, x: 900, y: 650 }]);
+      place(w, 'a', 100, 350);
+      w.setAim('a', 900, 350, pace);
+      steps(w, 500);
+      return w.hole('a')!.x - 100;
+    };
+    expect(went()).toBeCloseTo(HOLE_SPEED / 2, -1);
+    expect(went(0.5)).toBeCloseTo(went() / 2, 6);
+    expect(went(50)).toBe(went());
+    expect(went(-1)).toBe(0);
   });
 });
 
