@@ -35,6 +35,8 @@ export const about = (rx: number, ry = rx): Box => ({ x0: -rx, y0: -ry, x1: rx, 
 const GIVE_UP_MS = 3000;
 /** How big the disc every filled circle is drawn from is baked, in world units. */
 const DISC_R = 6;
+/** And the soft round every glow is drawn from, in its own pixels. */
+const GLOW_R = 32;
 
 /**
  * The gaps and dashes of a dashed ring: `[from, to]` angles of each dash between `a0` and `a1`,
@@ -108,6 +110,10 @@ export type Stage = {
   cover(s: Sprite | null, w: number, h: number, alpha: number): void;
   /** `s` about `(x, y)`, `size` times its own size and turned by `turn` (radians), faded to `alpha`. */
   putTurned(s: Sprite | null, x: number, y: number, size: number, turn: number, alpha?: number): void;
+  /** A soft round light, `r` from its middle to nothing, added to what is there (one quad; no blur, and no pass of its own). */
+  glow(x: number, y: number, r: number, color: string, alpha: number): void;
+  /** The same soft round in ordinary paint: a shadow with no edge, or a patch of haze. Stretched to `rx` by `ry`. */
+  soft(x: number, y: number, rx: number, ry: number, color: string, alpha: number): void;
   /** A small filled circle: one quad, from a little baked disc. Soft at the edge when drawn many times its size: for a big one use `circle`. */
   disc(x: number, y: number, r: number, color: string, alpha: number): void;
   /** A small filled oval, `rx` across and `ry` up and down from its middle: the little disc, stretched. */
@@ -255,6 +261,22 @@ export function theStage(): Stage | null {
       g.arc(0, 0, DISC_R, 0, Math.PI * 2);
       g.fill();
     });
+
+  /** A round of light fading to nothing, baked small once: it is smooth, so it is drawn at any size. */
+  const glowSprite = (): Sprite | null =>
+    sprites.get('~glow') ??
+    sprite(
+      '~glow',
+      about(GLOW_R),
+      (g) => {
+        const fade = g.createRadialGradient(0, 0, 0, 0, 0, GLOW_R);
+        // (steeper than a straight ramp, which looks like a cone)
+        for (const [at, a] of [[0, 1], [0.2, 0.72], [0.4, 0.4], [0.6, 0.17], [0.8, 0.045], [1, 0]]) fade.addColorStop(at, `rgba(255,255,255,${a})`);
+        g.fillStyle = fade;
+        g.fillRect(-GLOW_R, -GLOW_R, GLOW_R * 2, GLOW_R * 2);
+      },
+      1,
+    );
 
   function white(): [number, number] | null {
     const s = whiteSprite();
@@ -438,6 +460,19 @@ export function theStage(): Stage | null {
       const wx = (rx * s.w) / (DISC_R * 2);
       const wy = (ry * s.h) / (DISC_R * 2);
       batch.quad4(x - wx, y - wy, x + wx, y - wy, x + wx, y + wy, x - wx, y + wy, s.at.u0, s.at.v0, s.at.u1, s.at.v1, k[0] * a, k[1] * a, k[2] * a, a);
+    },
+    glow(x, y, r, color, alpha) {
+      const k = colorOf(color);
+      const a = k[3] * alpha;
+      // (no alpha of its own: with a premultiplied blend that adds, in the same batch as everything else)
+      putTinted(glowSprite(), x, y, r / GLOW_R, k[0] * a, k[1] * a, k[2] * a, 0);
+    },
+    soft(x, y, rx, ry, color, alpha) {
+      const s = glowSprite();
+      if (!s) return;
+      const k = colorOf(color);
+      const a = k[3] * alpha;
+      batch.quad4(x - rx, y - ry, x + rx, y - ry, x + rx, y + ry, x - rx, y + ry, s.at.u0, s.at.v0, s.at.u1, s.at.v1, k[0] * a, k[1] * a, k[2] * a, a);
     },
     disc(x, y, r, color, alpha) {
       const k = colorOf(color);
