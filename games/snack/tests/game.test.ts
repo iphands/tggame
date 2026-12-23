@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BIG_CREW, COUNTDOWN_MS, FINALE_MS, LIVES, MAX_PLAYERS, MIN_CREW, ROUND_END_MS } from '../shared/src/constants';
+import { BIG_CREW, COUNTDOWN_MS, FINALE_MS, MAX_PLAYERS, MIN_CREW, ROUND_END_MS } from '../shared/src/constants';
 import { NIGHTS } from '../shared/src/houses';
 import { join, run, runUntil, started, table } from './helpers';
 
@@ -38,22 +38,23 @@ describe('a match', () => {
       runUntil(g, () => g.phase !== 'roundover', ROUND_END_MS + 100);
     }
     expect(g.phase).toBe('finale');
-    expect(g.result!.all).toBe(true);
-    expect(g.result!.nights.length).toBe(NIGHTS);
+    expect(g.result!.nights.map((x) => [x.how, x.go])).toEqual(Array(NIGHTS).fill(['home', 1]));
     run(g, FINALE_MS + 50);
     expect(g.phase).toBe('lobby');
   });
-  it('has the same night again after a bad one, until the lives are gone', () => {
+  it('has the same night again after a bad one, until it is won, and the next one starts afresh', () => {
     const { g } = started(3);
-    for (let n = 1; n <= LIVES; n++) {
-      expect(g.night).toBe(1);
+    for (let n = 1; n <= 6; n++) {
+      expect([g.night, g.go, g.tries]).toEqual([1, n, n]);
       lose(g);
-      expect(g.lives).toBe(LIVES - n);
-      expect(g.nightResult!.how).toBe('dawn');
+      expect(g.nightResult).toMatchObject({ how: 'dawn', go: n });
       runUntil(g, () => g.phase !== 'roundover', ROUND_END_MS + 100);
+      expect(g.phase).toBe('countdown');
     }
-    expect(g.phase).toBe('finale');
-    expect(g.result!.all).toBe(false);
+    win(g);
+    expect(g.nights).toMatchObject([{ no: 1, how: 'home', go: 7 }]);
+    runUntil(g, () => g.phase !== 'roundover', ROUND_END_MS + 100);
+    expect([g.night, g.go]).toEqual([2, 1]);
   });
   it('is as long as the host says, and only the host', () => {
     const { g, ids } = table(2);
@@ -124,8 +125,8 @@ describe('bots by themselves', () => {
     g.drop(ids[0]);
     const token = g.players.get(ids[0]);
     expect(token).toBeTruthy();
-    // (a night may be lost and played again: three lives are what a crew has)
-    for (let go = 0; go < NIGHTS + LIVES && g.phase !== 'finale'; go++) {
+    // (a night may be lost and played again, but if it takes more than this there is something wrong with it)
+    for (let go = 0; go < NIGHTS + 3 && g.phase !== 'finale'; go++) {
       runUntil(g, () => g.phase === 'roundover', NIGHT);
       runUntil(g, () => g.phase !== 'roundover', ROUND_END_MS + 100);
     }

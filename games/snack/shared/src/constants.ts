@@ -155,8 +155,6 @@ export const CHEESE_QUIET = 6;
 export const COUNTDOWN_MS = 5000;
 export const ROUND_END_MS = 7000;
 export const FINALE_MS = 16000;
-/** How often the crew may wake the house (or be caught by the dawn) before it is all over. */
-export const LIVES = 3;
 export const NIGHTS_CHOICES = [3, 5] as const;
 export const DEFAULT_NIGHTS = 5;
 export const LEVELS = ['low', 'med', 'high'] as const;

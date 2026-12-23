@@ -12,7 +12,8 @@ export function finaleScreen(): Screen {
   const s0 = store.state!;
   const r = s0.result!;
   const name = (id: string): string => s0.players.find((p) => p.id === id)?.name ?? 'somebody';
-  const got = r.nights.filter((n) => n?.how === 'home');
+  const got = r.nights;
+  const again = got.reduce((n, x) => n + x.go - 1, 0);
   const stars = got.reduce((n, x) => n + x.stars.filter(Boolean).length, 0);
 
   const medals: Record<string, string[]> = {};
@@ -29,10 +30,10 @@ export function finaleScreen(): Screen {
   const el = h(
     'section',
     { class: 'screen finale' },
-    h('h2', { class: 'headline big' }, r.all ? 'What a feast!' : got.length ? 'Not a bad haul!' : 'Straight to bed!'),
-    h('p', { class: 'award' }, `${got.length} of ${s0.nights} prizes, ${stars} of ${s0.nights * 3} stars.`),
-    pals(got.length ? 'happy' : 'calm', '&', 100),
-    got.length > 0 && h('div', { class: 'haul' }, got.map((n) => h('figure', null, plate(houseOf(n.no, false).prize, 92), starRow(n)))),
+    h('h2', { class: 'headline big' }, 'What a feast!'),
+    h('p', { class: 'award' }, `${got.length} prizes, ${stars} of ${got.length * 3} stars, ${again ? `with ${again} extra ${again === 1 ? 'try' : 'tries'}.` : 'and every night at the first try!'}`),
+    pals('happy', '&', 100),
+    h('div', { class: 'haul' }, got.map((n) => h('figure', null, plate(houseOf(n.no, false).prize, 92), starRow(n)))),
     h(
       'div',
       { class: 'sheet spiral' },
@@ -53,8 +54,7 @@ export function finaleScreen(): Screen {
     ),
     h('p', { class: 'share' }, 'Back to the lobby shortly. Another go is one click from there.'),
   );
-  if (r.all) confetti();
-  if (got.length) sfx.tada();
-  else sfx.lose();
+  confetti();
+  sfx.tada();
   return { el, update() {} };
 }

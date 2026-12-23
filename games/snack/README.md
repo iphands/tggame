@@ -18,8 +18,8 @@ Phones on the same Wi-Fi join at `http://<your-ip>:5185`.
 
 - **A night** is one house and one prize: get it into the dog bed before the humans wake or the sun
   comes up. There are five, or three if the host likes: the roast chicken, the whole salmon, a string
-  of sausages, the cheese board and the birthday cake. The crew shares three lives; a bad night costs
-  one, and is played again.
+  of sausages, the cheese board and the birthday cake. A night that goes
+  wrong is played again, as often as it takes; the host can end the game from the menu.
 - **Jean Ralphio climbs and knocks things down. Obie catches and carries.** They get on with the next
   step as soon as you have made it possible, and stop where they need you: the bubble over a head says
   what for. Keep them waiting too long and they say so, out loud.

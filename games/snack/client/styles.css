@@ -114,7 +114,7 @@ body {
   pointer-events: none;
   color: var(--ink);
 }
-/* across the top: how loud it has been, how long is left, and lives */
+/* across the top: how loud it has been, how long is left, and which try it is */
 .score {
   position: absolute;
   top: 8px;
@@ -174,11 +174,10 @@ body {
   color: #ffb26b;
   animation: rattle 0.5s linear infinite;
 }
-.lives {
+.go {
   white-space: nowrap;
-  font-size: 0.9em;
-  letter-spacing: 0.04em;
-  color: #ff7d8d;
+  font-size: 0.8em;
+  color: #ffb3c1;
 }
 
 /* the plan, ticked off as it goes */
@@ -606,7 +605,7 @@ body {
   color: var(--sun);
   text-shadow: 0 2px 0 var(--ink);
 }
-.roundover .lives {
+.roundover .go {
   color: #c22f45;
   margin: 8px 0 0;
   text-align: center;

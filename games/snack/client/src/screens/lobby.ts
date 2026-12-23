@@ -1,4 +1,4 @@
-import { CAGE_MS, LEVELS, LIVES, MAX_PLAYERS, MIN_CREW, MIN_PLAYERS, NIGHTS_CHOICES, PET_NAMES } from '../../../shared/src/constants';
+import { CAGE_MS, LEVELS, MAX_PLAYERS, MIN_CREW, MIN_PLAYERS, NIGHTS_CHOICES, PET_NAMES } from '../../../shared/src/constants';
 import { sfx } from '../audio';
 import { h } from '@tggame/base/client/dom';
 import { glCan } from '../gl/renderer';
@@ -24,7 +24,7 @@ export function lobbyScreen(): Screen {
     h('div', { class: 'sheet spiral' }, h('h2', null, 'Who is on the job?'), hostRow, notes, status, settings, start, kit.tv, kit.gl, share),
     howto(
       [h('b', null, jean), ' climbs, ', h('b', null, obie), ' carries, and they have a plan. You are ', h('b', null, 'the mice'), ' who make it work. Everybody is on the same side.'],
-      ['Every night: get the prize into the ', h('b', null, 'dog bed'), ' before the humans wake or the sun comes up. The crew has ', h('b', null, `${LIVES} lives`), '.'],
+      ['Every night: get the prize into the ', h('b', null, 'dog bed'), ' before the humans wake or the sun comes up. If it goes wrong, you ', h('b', null, 'try that night again'), '.'],
       [h('b', null, 'GRAB'), ' something (Space) and carry it to its ', h('b', null, 'dashed outline'), '. One mouse can drag a heavy thing, but it scrapes. Together you lift it, and that is silent.'],
       ['They run their own errands, and stop when they need you: look at the ', h('b', null, 'bubble'), ' over their heads. A shut door is no trouble for a mouse, but they need you to hold it.'],
       [h('b', null, 'Noise'), ' wakes the house: crashes, squeaky boards, scraping, and the patter of running feet. Put rugs on the boards, and go on ', h('b', null, 'TIPTOE'), ' (Shift) over bare ones, and whenever it is getting loud. Eating ', h('b', null, 'cheese'), ' quiets things down: save it for after a crash.'],

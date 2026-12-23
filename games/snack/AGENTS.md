@@ -13,7 +13,7 @@ The skeleton (roster, lobby, screens, GPU drawing, stamped commands, replaying p
 | `shared/src/nav.ts` | the way round the furniture: the animals, bots, and the dotted trail |
 | `shared/src/protocol.ts`, `types.ts` | messages and views |
 | `server/src/world.ts` | one night: the crew, noise, light, doors, and `stepPet`, which plays the beats |
-| `server/src/game.ts` | `Game extends Roster`: stamped lines, nights, lives, results, per-player snapshots |
+| `server/src/game.ts` | `Game extends Roster`: stamped lines, nights, results, per-player snapshots |
 | `server/src/bots.ts` | bot mice, and the mice of humans who dropped off |
 | `client/src/predict.ts` | `Predictor`: our mouse and what it holds, replayed from the newest snapshot |
 | `client/src/live.ts` | the night as the page knows it: the snapshot buffer, events held until the others are drawn at them |

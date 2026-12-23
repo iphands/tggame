@@ -14,8 +14,7 @@ export function roundScreen(): Screen {
   const house = houseOf(s.night, s.big);
   const home = r?.how === 'home';
   const what = PRIZE_NAME[house.prize];
-  const lives = r?.lives ?? s.lives;
-  const next = home ? (s.night < s.nights ? `Tomorrow night: ${houseOf(s.night + 1, s.big).title}` : 'That was the last night…') : lives > 0 ? 'Back to bed, and try again…' : 'No lives left…';
+  const next = home ? (s.night < s.nights ? `Tomorrow night: ${houseOf(s.night + 1, s.big).title}` : 'That was the last night…') : 'Everybody hide… and then try again';
   const star = (on: boolean, text: string): HTMLElement => h('li', { class: on ? 'done' : '' }, text);
   const el = h(
     'section',
@@ -35,7 +34,7 @@ export function roundScreen(): Screen {
             : [star(false, r.how === 'dawn' ? `They ran out of night. ${what[0].toUpperCase()}${what.slice(1)} is still theirs for the taking.` : 'Too much noise. Rugs on the boards, something soft under the prize, and more of you on the heavy things.')],
           h('li', { class: 'cheese' }, `Cheese: ${r.cheese} of ${r.of}`),
         ),
-        h('p', { class: 'lives' }, lives > 0 ? `Lives: ${'♥'.repeat(lives)}` : 'That was the last life.'),
+        r.go > 1 && h('p', { class: 'go' }, home ? `It took ${r.go} tries.` : `That was try ${r.go}.`),
       ),
     h('div', { class: 'nextbar' }, h('i', { style: `animation: drain ${ROUND_END_MS}ms linear forwards` })),
     h('p', { class: 'sub' }, next),

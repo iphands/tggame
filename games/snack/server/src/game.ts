@@ -3,7 +3,7 @@
  * it player commands and elapsed time, and asks it what to send.
  */
 import {
-  BIG_CREW, BOT_THINK_MS, COUNTDOWN_MS, DEFAULT_LEVEL, DEFAULT_NIGHTS, FINALE_MS, LEVELS, LIVES, MAX_PLAYERS, MIN_CREW, MIN_PLAYERS, NIGHTS_CHOICES, PLAYER_COLORS, ROUND_END_MS, STAR_LEFT, STAR_NOISE, TICK_MS, type Level,
+  BIG_CREW, BOT_THINK_MS, COUNTDOWN_MS, DEFAULT_LEVEL, DEFAULT_NIGHTS, FINALE_MS, LEVELS, MAX_PLAYERS, MIN_CREW, MIN_PLAYERS, NIGHTS_CHOICES, PLAYER_COLORS, ROUND_END_MS, STAR_LEFT, STAR_NOISE, TICK_MS, type Level,
 } from '../../shared/src/constants.js';
 import { houseOf } from '../../shared/src/houses.js';
 import type { Cmd } from '../../shared/src/sim.js';
@@ -32,7 +32,8 @@ export class Game extends Roster<Seated> {
   /** Which night it is (from 1; 0 in the lobby), and how many times one has been started. */
   night = 0;
   tries = 0;
-  lives = LIVES;
+  /** Which go at this night it is: a night is played until the prize is home. */
+  go = 0;
   /** This house has its extra jobs. */
   big = false;
   /** The night being played, or the last one played. */
@@ -163,7 +164,6 @@ export class Game extends Roster<Seated> {
     this.result = null;
     this.nightResult = null;
     this.tries = 0;
-    this.lives = LIVES;
     this.begin(1);
   }
 
@@ -171,6 +171,7 @@ export class Game extends Roster<Seated> {
     // whoever has been waiting gets a seat now, and bots make up the crew
     this.promote();
     while (this.participants().length < MIN_CREW) this.newBot();
+    this.go = night === this.night ? this.go + 1 : 1;
     this.night = night;
     this.tries++;
     const ids = this.participants().map((p) => p.id);
@@ -188,7 +189,6 @@ export class Game extends Roster<Seated> {
     const w = this.world!;
     const home = how === 'home';
     const leftMs = Math.max(0, Math.round(w.house.ms - w.playMs));
-    if (!home) this.lives--;
     this.nightResult = {
       no: this.night,
       how,
@@ -197,7 +197,7 @@ export class Game extends Roster<Seated> {
       peak: Math.round(w.peak),
       cheese: w.eaten,
       of: w.house.cheese.length,
-      lives: this.lives,
+      go: this.go,
     };
     this.nights[this.night - 1] = this.nightResult;
     this.phase = 'roundover';
@@ -205,22 +205,22 @@ export class Game extends Roster<Seated> {
   }
 
   private afterNight(): void {
-    const won = this.nightResult?.how === 'home';
-    if (won ? this.night >= this.settings.nights : this.lives <= 0) this.finish(won);
-    else this.begin(won ? this.night + 1 : this.night);
+    if (this.nightResult?.how !== 'home') this.begin(this.night);
+    else if (this.night < this.settings.nights) this.begin(this.night + 1);
+    else this.finish();
   }
 
-  private finish(all: boolean): void {
+  private finish(): void {
     this.phase = 'finale';
     this.phaseLeftMs = FINALE_MS;
     const standings = [...this.stats.values()].filter((s) => this.players.has(s.id)).sort((a, b) => b.jobs - a.jobs || b.cheese - a.cheese || a.spotted - b.spotted);
-    this.result = { all, nights: this.nights, standings };
+    this.result = { nights: this.nights, standings };
   }
 
   protected toLobby(): void {
     this.phase = 'lobby';
     this.night = 0;
-    this.lives = LIVES;
+    this.go = 0;
     this.world = null;
     this.nightResult = null;
     this.result = null;
@@ -302,7 +302,7 @@ export class Game extends Roster<Seated> {
     const players: PlayerView[] = [...this.players.values()].map(seatView);
     return {
       game: this.gameNo, phase: this.phase, selfId: id, hostId: this.hostId(), players, settings: { ...this.settings },
-      night: this.night, nights: this.settings.nights, tries: this.tries, lives: this.lives, big: this.big, nightResult: this.nightResult, result: this.result,
+      night: this.night, nights: this.settings.nights, tries: this.tries, go: this.go, big: this.big, nightResult: this.nightResult, result: this.result,
     };
   }
 

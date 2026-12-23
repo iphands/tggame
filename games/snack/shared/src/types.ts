@@ -3,7 +3,8 @@ import type { Level } from './constants.js';
 
 /**
  * `countdown`: the plan is on the screen. `play`: the night is on. `roundover`: it is over, one way
- * or the other. `finale`: the last night is done, or the last life is.
+ * or the other. `finale`: the last night is done. A night that went
+ * wrong is played again, as often as it takes.
  */
 export type Phase = 'lobby' | 'countdown' | 'play' | 'roundover' | 'finale';
 
@@ -26,8 +27,8 @@ export type NightResult = {
   /** Cheese eaten, of how much. */
   cheese: number;
   of: number;
-  /** Lives left after it. */
-  lives: number;
+  /** Which go at this night it was, from 1. */
+  go: number;
 };
 
 /** What the match keeps on each mouse. */
@@ -45,9 +46,7 @@ export type Standing = {
 };
 
 export type ResultView = {
-  /** Every night was won. */
-  all: boolean;
-  /** The last try at each night that was played. */
+  /** Each night, as it went the time they got it home. */
   nights: NightResult[];
   standings: Standing[];
 };
@@ -65,7 +64,8 @@ export type StateView = {
   night: number;
   nights: number;
   tries: number;
-  lives: number;
+  /** Which go at this night it is, from 1. */
+  go: number;
   /** The house has its extra jobs (`houses.ts`). */
   big: boolean;
   nightResult: NightResult | null;

@@ -51,7 +51,7 @@ export function playScreen(): Screen {
   const fill = h('i');
   const meter = h('div', { class: 'meter' }, fill, h('span', null, 'noise'));
   const clockEl = h('b', { class: 'clock' });
-  const lives = h('span', { class: 'lives', 'aria-label': `${s0.lives} lives` }, '♥'.repeat(s0.lives));
+  const go = s0.go > 1 && h('span', { class: 'go' }, `Try ${s0.go}`);
   const jobs = house.slots.map((s) => h('li', null, s.job));
   const signalAt = house.pads.findIndex((p) => p.door === undefined);
   const signalJob = signalAt >= 0 ? h('li', null, house.pads[signalAt].job) : null;
@@ -64,7 +64,7 @@ export function playScreen(): Screen {
   const pressWord = h('small');
   const pressBtn = h('button', { class: 'btn act main', type: 'button', hidden: true }, pressWord);
   const quietBtn = h('button', { class: 'btn act second', type: 'button', hidden: true }, h('small', null, 'TIPTOE'));
-  const hud = h('div', { class: 'hud' }, h('div', { class: 'score' }, meter, clockEl, lives), list, banner, card, hint, h('div', { class: 'acts' }, quietBtn, pressBtn), watching);
+  const hud = h('div', { class: 'hud' }, h('div', { class: 'score' }, meter, clockEl, go), list, banner, card, hint, h('div', { class: 'acts' }, quietBtn, pressBtn), watching);
   const el = h('section', { class: 'screen play' }, renderer.canvas, hud);
   const draw = guardDrawing(renderer, el);
 
