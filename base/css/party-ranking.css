@@ -42,24 +42,68 @@
   animation: note-in 0.4s cubic-bezier(0.2, 1.6, 0.5, 1) backwards;
 }
 
+/* last place first, the winner last of all */
+.rank:nth-child(1) {
+  animation-delay: 0.5s;
+}
+.rank:nth-child(2) {
+  animation-delay: 0.36s;
+}
+.rank:nth-child(3) {
+  animation-delay: 0.22s;
+}
+.rank:nth-child(4) {
+  animation-delay: 0.1s;
+}
+
 .rank.me {
   outline: 2px dashed var(--coral);
 }
 
 .rank-1 {
-  background: var(--sun);
+  background: linear-gradient(100deg, #ffe88a, var(--sun) 45%, #ffbf2e);
   font-size: 1.3em;
+  box-shadow: 0 0 0 2px var(--ink), 3px 4px 0 rgba(12, 20, 60, 0.3);
 }
 
 .rank-2 {
-  background: #e3e6f2;
+  background: linear-gradient(100deg, #f3f5fb, #d8ddec);
   font-size: 1.12em;
+}
+
+.rank-3 {
+  background: linear-gradient(100deg, #f9dfc6, #eebf95);
 }
 
 .rank-no {
   width: 1.4em;
   text-align: center;
   font-family: var(--display);
+}
+
+/* medals */
+.rank-1 .rank-no,
+.rank-2 .rank-no,
+.rank-3 .rank-no {
+  --medal: #ffd23f;
+  flex: none;
+  width: 1.55em;
+  height: 1.55em;
+  display: grid;
+  place-items: center;
+  line-height: 1;
+  color: var(--ink);
+  background: radial-gradient(circle at 35% 30%, #fff 0 12%, var(--medal) 55%);
+  border: 2.5px solid var(--ink);
+  border-radius: 50%;
+}
+
+.rank-2 .rank-no {
+  --medal: #b9c2d8;
+}
+
+.rank-3 .rank-no {
+  --medal: #d99058;
 }
 
 .rank-name {

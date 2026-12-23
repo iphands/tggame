@@ -35,7 +35,8 @@ p {
   border: var(--line);
   border-radius: 14px 11px 15px 10px / 10px 15px 11px 14px;
   padding: 0.35em 1em;
-  box-shadow: 3px 4px 0 var(--ink);
+  /* light along its top edge and shade along its foot: a thing with a thickness, to be pressed */
+  box-shadow: 3px 4px 0 var(--ink), inset 0 2px 0 rgba(255, 255, 255, 0.55), inset 0 -4px 0 rgba(12, 20, 60, 0.1);
   cursor: pointer;
   transition: transform 0.08s, box-shadow 0.08s, filter 0.15s;
   touch-action: manipulation;
@@ -44,12 +45,12 @@ p {
 .btn:hover:not(:disabled) {
   filter: brightness(1.04);
   transform: translate(-1px, -1px);
-  box-shadow: 4px 5px 0 var(--ink);
+  box-shadow: 4px 5px 0 var(--ink), inset 0 2px 0 rgba(255, 255, 255, 0.55), inset 0 -4px 0 rgba(12, 20, 60, 0.1);
 }
 
 .btn:active:not(:disabled) {
   transform: translate(2px, 3px);
-  box-shadow: 1px 1px 0 var(--ink);
+  box-shadow: 1px 1px 0 var(--ink), inset 0 2px 4px rgba(12, 20, 60, 0.22);
 }
 
 .btn:disabled {
@@ -71,7 +72,7 @@ p {
 .btn.small {
   font-size: 0.85em;
   padding: 0.15em 0.6em;
-  box-shadow: 2px 3px 0 var(--ink);
+  box-shadow: 2px 3px 0 var(--ink), inset 0 1.5px 0 rgba(255, 255, 255, 0.55), inset 0 -3px 0 rgba(12, 20, 60, 0.08);
 }
 
 :focus-visible {
@@ -378,6 +379,15 @@ input[type='text']::placeholder {
   paint-order: stroke fill;
   text-shadow: 0.05em 0.06em 0 var(--ink);
   rotate: -3deg;
+  animation: headline-in 0.5s cubic-bezier(0.2, 1.7, 0.4, 1) backwards;
+}
+
+/* (`scale` and `opacity` alone: a big word that lands costs no layout) */
+@keyframes headline-in {
+  from {
+    scale: 0.5;
+    opacity: 0;
+  }
 }
 
 .screen > .headline,
@@ -601,6 +611,7 @@ input {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
