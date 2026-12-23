@@ -62,12 +62,14 @@ export async function lagcheck({ name, defaultAddress, look, tapGapMs = 180, pol
   const chrome = spawn(
     process.env.CHROME ?? 'google-chrome-stable',
     [
-      '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--no-first-run', '--no-sandbox', '--mute-audio',
+      // without the basic password store, every page load can hang for good, waiting for the desktop's keyring
+      '--headless=new', '--password-store=basic', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--no-first-run', '--no-sandbox', '--mute-audio',
       // a GPU in software: a headless Chrome has no other, and a game drawn with WebGL needs one
       '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist',
       '--window-size=1000,700', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', 'about:blank',
     ],
-    { stdio: 'ignore' },
+    // no DISPLAY: the software GPU would try that screen, and where it is refused there is no WebGL at all
+    { stdio: 'ignore', env: { ...process.env, DISPLAY: undefined } },
   );
   const quit = (code) => {
     chrome.kill();

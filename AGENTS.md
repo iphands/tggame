@@ -26,6 +26,13 @@ change that touches input, movement, timing or messages is judged at that distan
   the real page in a headless Chrome and fails on too many corrections. The shared part is
   `@tggame/base/lagcheck`; a new game needs only a small driver. Its Chrome has a GPU in
   software, as all seven draw with WebGL and nothing else.
+- **Always start headless Chrome with `--password-store=basic`**, whatever it is for (a lag run, a
+  screenshot, a probe). Without it Chrome can wait for the desktop's keyring: every http page load
+  hangs for good, with no output and no error, while `about:blank` and the server are fine.
+  `base/scripts/lagcheck.mjs` passes it; so must anything else that starts a Chrome. If a run hangs
+  in silence, check this first, not the game, and give every headless run a `timeout`.
+  Start it without `DISPLAY` as well (`env -u DISPLAY …`): where the desktop's screen refuses the
+  connection, the software GPU gives no WebGL, and a lag run says "the page never showed its floor".
 - Private servers only: `PORT=18xxx npx tsx server/src/index.ts`, with the client built to a
   scratch directory (`npx vite build --outDir <scratch>`, `STATIC_DIR=<scratch>`). Stop a test run
   with `./scripts/kill-test-leftovers.sh` (`-n` to see first): it finds the private test servers by
