@@ -232,6 +232,19 @@ export function makeCommonTextures(scene: Phaser.Scene, items: readonly IconName
     ctx.stroke();
   });
 
+  // the star at a gun's mouth: a long point the way it fires, short ones across
+  add('flare', 64, 32, (ctx) => {
+    const g = ctx.createRadialGradient(14, 16, 0, 14, 16, 46);
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    g.addColorStop(0.4, 'rgba(255,255,255,0.8)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    for (const [x, y] of [[0, 16], [10, 12], [13, 0], [19, 10], [40, 7], [32, 14], [64, 16], [32, 18], [40, 25], [19, 22], [13, 32], [10, 20]]) ctx.lineTo(x, y);
+    ctx.closePath();
+    ctx.fill();
+  });
+
   add('puff', 24, 24, (ctx) => {
     ctx.fillStyle = '#fff';
     ctx.beginPath();

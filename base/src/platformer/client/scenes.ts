@@ -44,6 +44,21 @@ export function glow(scene: Phaser.Scene, x: number, y: number, color: number, s
   scene.tweens.add({ targets: g, alpha: 0, scale: g.scale * 1.4, duration: dur, onComplete: () => g.destroy() });
 }
 
+/**
+ * Light thrown on the platforms round a flash: wide, dim, over them and under the fighters. An
+ * extra for the tiers that have light shafts; the flash itself is everyone's.
+ */
+export function light(scene: Phaser.Scene, x: number, y: number, color: number, size: number, dur: number, alpha = 0.4): void {
+  const g = scene.add.image(x, y, 'soft').setTint(color).setDepth(1).setBlendMode(Phaser.BlendModes.ADD).setDisplaySize(size, size).setAlpha(alpha);
+  scene.tweens.add({ targets: g, alpha: 0, duration: dur, ease: 'Quad.easeOut', onComplete: () => g.destroy() });
+}
+
+/** The star at a gun's mouth, pointing the way it fires. */
+export function flare(scene: Phaser.Scene, x: number, y: number, face: number, color: number, size: number, dur = 80): void {
+  const g = scene.add.image(x, y, 'flare').setOrigin(0.2, 0.5).setTint(color).setDepth(26).setBlendMode(Phaser.BlendModes.ADD).setScale((size / 64) * (face < 0 ? -1 : 1), (size / 64) * (0.8 + Math.random() * 0.5));
+  scene.tweens.add({ targets: g, alpha: 0, scaleX: g.scaleX * 0.6, duration: dur, onComplete: () => g.destroy() });
+}
+
 /** A word that pops up over the world, rises, and fades. */
 export function popup(scene: Phaser.Scene, x: number, y: number, msg: string, color: string, size = 22): void {
   const t = scene.add

@@ -4,6 +4,7 @@
  */
 import type { PlatformKind, ThemeId } from '../levels.js';
 import { canvas, gradeCanvas, mulberry32, rgba, shade } from './color.js';
+import { CORNERS, CORNER_H, CORNER_W, city, cloud, isles, pines, ridge as litRidge, ruins, works, type RidgeLook } from './scenery.js';
 
 export const W = 1280;
 export const H = 720;
@@ -18,6 +19,9 @@ export type ThemeLayer = {
   speed: number;
   depth: number;
   alpha: number;
+  /** The part of the screen it covers, top and bottom (all of it unless said): only that is drawn. A layer that names both is handed its own height to paint in. */
+  y0?: number;
+  y1?: number;
   paint: (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
 };
 
@@ -47,6 +51,8 @@ export type Theme = {
   layers: ThemeLayer[];
   ambient: Ambient;
   ambientColor: number;
+  /** What boots kick up here. */
+  dust: number[];
   paintPlatform: (ctx: CanvasRenderingContext2D, w: number, h: number, kind: PlatformKind, seed: number) => void;
 };
 
@@ -58,49 +64,17 @@ function vgrad(ctx: CanvasRenderingContext2D, y0: number, y1: number, stops: [nu
   return g;
 }
 
-function ridge(
-  ctx: CanvasRenderingContext2D,
-  rand: () => number,
-  baseY: number,
-  amp: number,
-  step: number,
-  color: string,
-  jag = 0.5
-): void {
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.moveTo(0, H);
-  let y = baseY - rand() * amp;
-  for (let x = 0; x <= W + step; x += step) {
-    y = Math.max(baseY - amp, Math.min(baseY, y + (rand() - 0.5) * amp * jag * 2));
-    ctx.lineTo(x, y);
-  }
-  ctx.lineTo(W, H);
-  ctx.closePath();
-  ctx.fill();
+function ridge(ctx: CanvasRenderingContext2D, rand: () => number, baseY: number, amp: number, step: number, color: string, jag = 0.5, look?: RidgeLook): void {
+  litRidge(ctx, rand, baseY, amp, step, color, jag, W, H, look);
 }
 
-function cloud(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, color: string, shadow: string): void {
-  const blobs: [number, number, number][] = [
-    [0, 0, 1],
-    [0.9, -0.35, 0.85],
-    [1.8, 0, 0.95],
-    [0.9, 0.25, 1],
-    [-0.8, 0.15, 0.7],
-    [2.6, 0.2, 0.65],
-  ];
-  ctx.fillStyle = shadow;
-  for (const [bx, by, r] of blobs) {
-    ctx.beginPath();
-    ctx.arc(x + bx * s, y + by * s + s * 0.18, r * s, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.fillStyle = color;
-  for (const [bx, by, r] of blobs) {
-    ctx.beginPath();
-    ctx.arc(x + bx * s, y + by * s, r * s, 0, Math.PI * 2);
-    ctx.fill();
-  }
+/** A round light that fades out: a moon's halo, a furnace. */
+function halo(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string, alpha: number): void {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, rgba(color, alpha));
+  g.addColorStop(1, rgba(color, 0));
+  ctx.fillStyle = g;
+  ctx.fillRect(x - r, y - r, r * 2, r * 2);
 }
 
 function stars(ctx: CanvasRenderingContext2D, rand: () => number, n: number, maxY: number, color = '255,248,230'): void {
@@ -156,6 +130,7 @@ const sky: Theme = {
   grade: { saturate: 0.18, contrast: 0.06, brightness: 1.03 },
   ambient: 'none',
   ambientColor: 0xffffff,
+  dust: [0xf4ffe0, 0xb9e59a, 0xc79a6a],
   paintBackdrop(ctx) {
     const rand = mulberry32(11);
     ctx.fillStyle = vgrad(ctx, 0, H, [
@@ -172,23 +147,8 @@ const sky: Theme = {
     sun.addColorStop(1, 'rgba(255,240,190,0)');
     ctx.fillStyle = sun;
     ctx.fillRect(800, 0, 480, 400);
-    ridge(ctx, rand, 560, 170, 70, '#a9cdee', 0.35);
-    ridge(ctx, rand, 610, 120, 50, '#8fbbe3', 0.4);
-    // distant floating islets
-    for (let i = 0; i < 5; i++) {
-      const x = 80 + rand() * 1100;
-      const y = 120 + rand() * 220;
-      const s = 20 + rand() * 30;
-      ctx.fillStyle = 'rgba(120,170,200,0.55)';
-      ctx.beginPath();
-      ctx.moveTo(x - s, y);
-      ctx.lineTo(x + s, y);
-      ctx.lineTo(x + s * 0.2, y + s * 0.9);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = 'rgba(140,200,150,0.6)';
-      ctx.fillRect(x - s, y - 3, s * 2, 4);
-    }
+    ridge(ctx, rand, 560, 170, 70, '#a3c8ec', 0.35, { sun: 1, lit: '#fff3d6', haze: '#d3ecfc', cap: 'rgba(255,255,255,0.75)' });
+    ridge(ctx, rand, 610, 120, 50, '#86b4df', 0.4, { sun: 1, lit: '#fff3d6', haze: '#cfeafb' });
     vignette(ctx, 0.25);
   },
   layers: [
@@ -196,20 +156,24 @@ const sky: Theme = {
       key: 'sky-clouds',
       speed: -9,
       depth: -80,
-      alpha: 0.85,
+      alpha: 0.9,
+      y1: 340,
       paint(ctx, w) {
         const rand = mulberry32(5);
-        for (let i = 0; i < 7; i++) cloud(ctx, (i / 7) * w + rand() * 80, 70 + rand() * 200, 18 + rand() * 22, '#ffffff', 'rgba(170,205,235,0.9)');
+        for (let i = 0; i < 7; i++) cloud(ctx, (i / 7) * w + rand() * 80, 70 + rand() * 200, 18 + rand() * 22, '#ffffff', '#b4d3ee');
       },
     },
+    // (faint: they must never be taken for something to stand on)
+    { key: 'sky-isles', speed: -4, depth: -75, alpha: 0.42, y0: 170, y1: 560, paint: isles },
     {
       key: 'sky-sea',
       speed: -22,
       depth: 40,
       alpha: 1,
+      y0: 610,
       paint(ctx, w, h) {
         const rand = mulberry32(9);
-        for (let i = 0; i < 26; i++) cloud(ctx, (i / 26) * w + rand() * 30, h - 40 + rand() * 30, 22 + rand() * 16, '#ffffff', 'rgba(185,215,240,1)');
+        for (let i = 0; i < 26; i++) cloud(ctx, (i / 26) * w + rand() * 30, h - 40 + rand() * 30, 22 + rand() * 16, '#ffffff', '#b9d7f0');
       },
     },
   ],
@@ -235,7 +199,9 @@ const sky: Theme = {
       ctx.fillRect(x, rand() < 0.5 ? 0 : 2, 2, 3);
       if (rand() < 0.18) {
         ctx.fillStyle = '#3ba83f';
-        ctx.fillRect(x, 9, 2, 3 + rand() * 6);
+        ctx.fillRect(x, 9, 2, 4 + rand() * 9);
+        ctx.fillStyle = '#6fdc62';
+        ctx.fillRect(x, 9, 1, 3 + rand() * 4);
       }
     }
     if (rand() < 0.9) {
@@ -253,6 +219,7 @@ const frost: Theme = {
   grade: { saturate: 0.12, contrast: 0.1, brightness: 1.02 },
   ambient: 'snow',
   ambientColor: 0xffffff,
+  dust: [0xffffff, 0xe3f3ff, 0xbfdcf5],
   paintBackdrop(ctx) {
     const rand = mulberry32(23);
     ctx.fillStyle = vgrad(ctx, 0, H, [
@@ -264,6 +231,7 @@ const frost: Theme = {
     ctx.fillRect(0, 0, W, H);
     stars(ctx, rand, 220, 420);
     // moon
+    halo(ctx, 230, 110, 210, '#bcd8ff', 0.42);
     ctx.fillStyle = 'rgba(235,245,255,0.95)';
     ctx.beginPath();
     ctx.arc(230, 110, 34, 0, Math.PI * 2);
@@ -273,10 +241,9 @@ const frost: Theme = {
     ctx.arc(220, 100, 7, 0, Math.PI * 2);
     ctx.arc(244, 122, 5, 0, Math.PI * 2);
     ctx.fill();
-    ridge(ctx, rand, 520, 230, 90, '#30487a', 0.7);
-    // snow caps
-    ridge(ctx, rand, 590, 140, 60, '#3d5d94', 0.6);
-    ridge(ctx, rand, 650, 90, 40, '#4a6da6', 0.5);
+    ridge(ctx, rand, 520, 230, 90, '#2c4375', 0.7, { sun: -1, lit: '#b9d4ff', haze: '#3a5a92', cap: 'rgba(222,236,255,0.8)' });
+    ridge(ctx, rand, 590, 140, 60, '#38578d', 0.6, { sun: -1, lit: '#b9d4ff', haze: '#4a6da6', cap: 'rgba(214,230,252,0.65)' });
+    ridge(ctx, rand, 650, 90, 40, '#4a6da6', 0.5, { sun: -1, lit: '#cfe2ff' });
     ctx.fillStyle = vgrad(ctx, 620, H, [
       [0, 'rgba(20,50,90,0)'],
       [1, 'rgba(8,24,50,0.95)'],
@@ -290,6 +257,7 @@ const frost: Theme = {
       speed: -6,
       depth: -80,
       alpha: 0.55,
+      y1: 340,
       paint(ctx, w) {
         for (let band = 0; band < 3; band++) {
           const g = ctx.createLinearGradient(0, 40, 0, 300);
@@ -311,11 +279,13 @@ const frost: Theme = {
         }
       },
     },
+    { key: 'frost-pines', speed: 0, depth: -72, alpha: 1, y0: 520, y1: 720, paint: pines },
     {
       key: 'frost-mist',
       speed: -18,
       depth: 40,
       alpha: 0.8,
+      y0: 630,
       paint(ctx, w, h) {
         const rand = mulberry32(3);
         for (let i = 0; i < 22; i++) cloud(ctx, (i / 22) * w + rand() * 40, h - 30 + rand() * 20, 18 + rand() * 14, 'rgba(200,225,255,0.55)', 'rgba(140,180,230,0.3)');
@@ -386,6 +356,7 @@ const temple: Theme = {
   grade: { saturate: 0.22, contrast: 0.08, brightness: 1.04 },
   ambient: 'dust',
   ambientColor: 0xffd59a,
+  dust: [0xffe3b0, 0xe0b070, 0xc08a55],
   paintBackdrop(ctx) {
     const rand = mulberry32(31);
     ctx.fillStyle = vgrad(ctx, 0, H, [
@@ -397,7 +368,8 @@ const temple: Theme = {
     ]);
     ctx.fillRect(0, 0, W, H);
     stars(ctx, rand, 60, 160, '255,220,240');
-    // big low sun
+    // big low sun, and thin clouds across it
+    halo(ctx, 640, 500, 460, '#ffd98a', 0.5);
     ctx.fillStyle = 'rgba(255,214,140,0.95)';
     ctx.beginPath();
     ctx.arc(640, 520, 130, Math.PI, 0);
@@ -406,6 +378,15 @@ const temple: Theme = {
     ctx.beginPath();
     ctx.arc(640, 520, 190, Math.PI, 0);
     ctx.fill();
+    for (let i = 0; i < 16; i++) {
+      const cx = rand() * W;
+      const cy = 210 + rand() * 230;
+      const cw = 90 + rand() * 230;
+      ctx.fillStyle = i % 2 ? 'rgba(255,200,150,0.22)' : 'rgba(120,40,90,0.2)';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, cw, 3 + rand() * 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
     // pyramids + obelisks
     const sil = '#5a2a4a';
     const pyr = (x: number, base: number, s: number, c: string) => {
@@ -416,28 +397,39 @@ const temple: Theme = {
       ctx.lineTo(x + s, base);
       ctx.closePath();
       ctx.fill();
+      // the face towards the sun, and its courses of stone
+      const to = x < 640 ? 1 : -1;
+      ctx.fillStyle = 'rgba(255,160,100,0.34)';
+      ctx.beginPath();
+      ctx.moveTo(x, base - s * 0.8);
+      ctx.lineTo(x + to * s, base);
+      ctx.lineTo(x + to * s * 0.22, base);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = 'rgba(40,12,44,0.16)';
+      for (let y = base - s * 0.7; y < base; y += 11) {
+        const half = ((y - base + s * 0.8) / 0.8) * 0.98;
+        ctx.fillRect(x - half, y, half * 2, 1.5);
+      }
     };
     pyr(250, 560, 200, '#7a3a55');
     pyr(1020, 560, 240, '#7a3a55');
     pyr(420, 560, 120, sil);
     pyr(900, 560, 110, sil);
-    for (const ox of [120, 560, 760, 1180]) {
-      ctx.fillStyle = sil;
-      ctx.fillRect(ox - 9, 380 + rand() * 60, 18, 200);
-      ctx.beginPath();
-      ctx.moveTo(ox - 9, 380);
-      ctx.lineTo(ox, 360);
-      ctx.lineTo(ox + 9, 380);
-      ctx.fill();
-    }
     // dunes
-    ctx.fillStyle = '#c9714f';
+    ctx.fillStyle = vgrad(ctx, 545, 640, [
+      [0, '#e8925c'],
+      [1, '#b9614a'],
+    ]);
     ctx.beginPath();
     ctx.moveTo(0, H);
     for (let x = 0; x <= W; x += 40) ctx.lineTo(x, 560 + Math.sin(x / 140) * 18);
     ctx.lineTo(W, H);
     ctx.fill();
-    ctx.fillStyle = '#a65644';
+    ctx.fillStyle = vgrad(ctx, 606, H, [
+      [0, '#bf6a4c'],
+      [1, '#843f40'],
+    ]);
     ctx.beginPath();
     ctx.moveTo(0, H);
     for (let x = 0; x <= W; x += 40) ctx.lineTo(x, 620 + Math.sin(x / 90 + 1) * 14);
@@ -446,11 +438,13 @@ const temple: Theme = {
     vignette(ctx, 0.4);
   },
   layers: [
+    { key: 'temple-ruins', speed: 0, depth: -75, alpha: 1, y0: 430, y1: 600, paint: ruins },
     {
       key: 'temple-haze',
       speed: -12,
       depth: 40,
       alpha: 0.7,
+      y0: 620,
       paint(ctx, w, h) {
         const rand = mulberry32(13);
         for (let i = 0; i < 18; i++) cloud(ctx, (i / 18) * w + rand() * 50, h - 26 + rand() * 20, 20 + rand() * 18, 'rgba(255,190,140,0.45)', 'rgba(200,110,110,0.25)');
@@ -475,6 +469,13 @@ const temple: Theme = {
     }
     ctx.fillStyle = shade(base, 0.35);
     ctx.fillRect(0, 0, w, 3);
+    // moss along the top, hanging over in places
+    ctx.fillStyle = 'rgba(122,150,74,0.85)';
+    for (let x = 2; x < w - 8; x += 9 + rand() * 26) {
+      const mw = 6 + rand() * 13;
+      ctx.fillRect(x, 1, Math.min(mw, w - x), 3);
+      if (rand() < 0.5) ctx.fillRect(x + 2, 3, 3, 3 + rand() * 7);
+    }
     // carved glyphs
     ctx.fillStyle = shade(base, -0.3);
     for (let x = 16; x < w - 10; x += 36) {
@@ -510,6 +511,7 @@ const forge: Theme = {
   grade: { saturate: 0.25, contrast: 0.14, brightness: 1.0 },
   ambient: 'embers',
   ambientColor: 0xff9a3d,
+  dust: [0x8d8088, 0x5c5058, 0xffa552],
   paintBackdrop(ctx) {
     const rand = mulberry32(41);
     ctx.fillStyle = vgrad(ctx, 0, H, [
@@ -520,7 +522,8 @@ const forge: Theme = {
     ]);
     ctx.fillRect(0, 0, W, H);
     // machinery silhouettes: gears, pipes, chains
-    const metal = '#1c0d10';
+    halo(ctx, 640, 760, 620, '#ff5a1a', 0.35);
+    const metal = '#2a1215';
     const gear = (x: number, y: number, r: number) => {
       ctx.fillStyle = metal;
       ctx.beginPath();
@@ -531,9 +534,22 @@ const forge: Theme = {
       }
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = '#2e1416';
+      // lit from the fire below, with spokes cut through
+      ctx.strokeStyle = 'rgba(255,110,50,0.4)';
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.arc(x, y, r * 0.35, 0, Math.PI * 2);
+      ctx.arc(x, y, r * 0.98, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.stroke();
+      ctx.fillStyle = '#150709';
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.arc(x + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.62, r * 0.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#43201f';
+      ctx.beginPath();
+      ctx.arc(x, y, r * 0.28, 0, Math.PI * 2);
       ctx.fill();
     };
     gear(160, 180, 90);
@@ -544,6 +560,10 @@ const forge: Theme = {
     ctx.fillRect(0, 300, W, 14);
     ctx.fillRect(420, 0, 14, 300);
     ctx.fillRect(850, 0, 14, 320);
+    ctx.fillStyle = 'rgba(255,110,50,0.3)';
+    ctx.fillRect(0, 312, W, 2);
+    ctx.fillRect(432, 0, 2, 300);
+    ctx.fillRect(850, 0, 2, 320);
     for (let y = 20; y < 420; y += 14) {
       ctx.fillStyle = y % 28 ? '#2a1214' : '#1a0b0d';
       ctx.fillRect(637, y, 6, 10);
@@ -558,11 +578,13 @@ const forge: Theme = {
     vignette(ctx, 0.5);
   },
   layers: [
+    { key: 'forge-works', speed: 0, depth: -75, alpha: 0.95, y0: 380, y1: 700, paint: works },
     {
       key: 'forge-lava',
       speed: -26,
       depth: 40,
       alpha: 1,
+      y0: 650,
       paint(ctx, w, h) {
         const top = h - 46;
         ctx.fillStyle = vgrad(ctx, top, h, [
@@ -575,6 +597,12 @@ const forge: Theme = {
         for (let x = 0; x <= w; x += 8) ctx.lineTo(x, top + Math.sin((x / w) * Math.PI * 12) * 5);
         ctx.lineTo(w, h);
         ctx.fill();
+        // the bright skin on top of it
+        ctx.strokeStyle = 'rgba(255,248,200,0.9)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        for (let x = 0; x <= w; x += 8) ctx.lineTo(x, top + 1 + Math.sin((x / w) * Math.PI * 12) * 5);
+        ctx.stroke();
         const rand = mulberry32(2);
         for (let i = 0; i < 40; i++) {
           ctx.fillStyle = rand() < 0.5 ? 'rgba(255,240,170,0.8)' : 'rgba(140,20,0,0.6)';
@@ -628,6 +656,7 @@ const neon: Theme = {
   grade: { saturate: 0.35, contrast: 0.12, brightness: 1.02 },
   ambient: 'stars',
   ambientColor: 0xb9f6ff,
+  dust: [0xb9f6ff, 0xff9be8, 0xffffff],
   paintBackdrop(ctx) {
     const rand = mulberry32(53);
     ctx.fillStyle = vgrad(ctx, 0, H, [
@@ -640,6 +669,7 @@ const neon: Theme = {
     ctx.fillRect(0, 0, W, H);
     stars(ctx, rand, 180, 480, '220,240,255');
     // striped synth sun
+    halo(ctx, 640, 500, 420, '#ff5ac0', 0.45);
     const cy = 505;
     const r = 150;
     const sg = vgrad(ctx, cy - r, cy, [
@@ -685,7 +715,7 @@ const neon: Theme = {
     ctx.fillRect(0, 518, W, 2);
     vignette(ctx, 0.5);
   },
-  layers: [],
+  layers: [{ key: 'neon-city', speed: 0, depth: -78, alpha: 1, y0: 398, y1: 518, paint: city }],
   paintPlatform(ctx, w, h, kind, seed) {
     void seed;
     const edge = kind === 'bounce' ? '#ff4fd8' : '#3df2ff';
@@ -753,6 +783,24 @@ export function platformCanvas(theme: ThemeId, w: number, h: number, kind: Platf
   ctx.fill();
   ctx.restore();
   THEMES[theme].paintPlatform(ctx, w, h, kind, seed);
+  // light from above, falling away down the body and round its ends
+  ctx.save();
+  ctx.globalCompositeOperation = 'source-atop';
+  ctx.fillStyle = vgrad(ctx, 0, h, [
+    [0, 'rgba(255,255,255,0.2)'],
+    [0.4, 'rgba(255,255,255,0)'],
+    [1, 'rgba(12,4,30,0.34)'],
+  ]);
+  ctx.fillRect(0, 0, w, h);
+  const ends = ctx.createLinearGradient(0, 0, w, 0);
+  const e = Math.min(0.3, 12 / w);
+  ends.addColorStop(0, 'rgba(12,4,30,0.26)');
+  ends.addColorStop(e, 'rgba(12,4,30,0)');
+  ends.addColorStop(1 - e, 'rgba(12,4,30,0)');
+  ends.addColorStop(1, 'rgba(12,4,30,0.26)');
+  ctx.fillStyle = ends;
+  ctx.fillRect(0, 4, w, h);
+  ctx.restore();
   // crisp top highlight + darker underside line for depth
   ctx.fillStyle = 'rgba(255,255,255,0.22)';
   ctx.fillRect(3, 0, w - 6, 1);
@@ -771,13 +819,30 @@ export function backdropCanvas(theme: ThemeId): HTMLCanvasElement {
 
 /** Scrolling layers are painted three times (shifted by ±W) so the tile wraps without a seam. */
 export function layerCanvas(layer: ThemeLayer, theme: ThemeId): HTMLCanvasElement {
-  const [c, ctx] = canvas(W, H);
+  const { y0, h } = layerSpan(layer);
+  const [c, ctx] = canvas(W, h);
+  // a strip that names both its ends is painted in itself; the rest are painted where they are on the screen
+  const own = layer.y0 !== undefined && layer.y1 !== undefined;
   for (const dx of [-W, 0, W]) {
     ctx.save();
-    ctx.translate(dx, 0);
-    layer.paint(ctx, W, H);
+    ctx.translate(dx, own ? 0 : -y0);
+    layer.paint(ctx, W, own ? h : H);
     ctx.restore();
   }
+  gradeCanvas(c, THEMES[theme].grade);
+  return c;
+}
+
+/** Where on the screen a layer is, and how tall. */
+export function layerSpan(layer: ThemeLayer): { y0: number; h: number } {
+  const y0 = layer.y0 ?? 0;
+  return { y0, h: (layer.y1 ?? H) - y0 };
+}
+
+/** The silhouette for an arena's lower left corner; turn it for the right. */
+export function cornerCanvas(theme: ThemeId): HTMLCanvasElement {
+  const [c, ctx] = canvas(CORNER_W, CORNER_H);
+  CORNERS[theme](ctx, CORNER_W, CORNER_H);
   gradeCanvas(c, THEMES[theme].grade);
   return c;
 }
