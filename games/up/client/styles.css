@@ -1,0 +1,275 @@
+/* Purrpendicular: rooftops at sunset, on the same paper and ink as the other games. */
+@import '@tggame/base/css/party.css';
+@import '@tggame/base/css/party-ranking.css';
+@import '@tggame/base/css/party-paper.css';
+@import '@tggame/base/css/party-canvas.css';
+
+:root {
+  --desk: #a9576f;
+  --desk-deep: #5b2f58;
+  --paper: #fff6e8;
+  --ink: #2a2036;
+  --muted: #7a6680;
+  --sun: #ffd23f;
+  --coral: #ff5d73;
+  --mint: #3ddc97;
+  --accent: #ff8a5c;
+  --line: 3px solid var(--ink);
+  --shadow: 5px 6px 0 rgba(42, 20, 48, 0.4);
+  --hand: 'Patrick Hand', 'Comic Sans MS', 'Segoe Print', 'Bradley Hand', cursive;
+  --display: 'Chewy', 'Patrick Hand', 'Comic Sans MS', cursive;
+  --wobble: 20px 14px 22px 13px / 13px 22px 14px 20px;
+  --dots: radial-gradient(rgba(42, 32, 54, 0.14) 1.3px, transparent 1.5px);
+}
+
+body {
+  font-family: var(--hand);
+  font-size: 20px;
+  line-height: 1.25;
+  color: var(--ink);
+  background: linear-gradient(#ff9f6e, var(--desk) 55%, var(--desk-deep)) fixed;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.tagline {
+  text-align: center;
+  font-size: 1.5em;
+  color: var(--paper);
+  transform: rotate(-1deg);
+}
+.fineprint {
+  color: #ffe6d0;
+  font-size: 0.95em;
+  text-align: center;
+}
+.note {
+  background: var(--c, var(--sun));
+  border: var(--line);
+  box-shadow: 3px 4px 0 rgba(42, 20, 48, 0.35);
+  rotate: var(--tilt, 0deg);
+}
+.pencil-spin {
+  font-size: 3em;
+  animation: bob 0.9s ease-in-out infinite;
+}
+#top {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  color: var(--paper);
+  background: rgba(70, 32, 66, 0.6);
+  border-bottom: 2px solid rgba(42, 20, 48, 0.5);
+}
+
+.demo {
+  height: 120px;
+}
+.demo canvas {
+  width: 320px;
+  height: 120px;
+}
+
+.screen.play {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  animation: none;
+  touch-action: none;
+  cursor: default;
+}
+.hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: var(--ink);
+}
+
+.count {
+  position: absolute;
+  top: 24%;
+  left: 50%;
+  translate: -50% 0;
+  font-family: var(--display);
+  font-size: min(22vw, 130px);
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--sun);
+  -webkit-text-stroke: 3px var(--ink);
+  paint-order: stroke fill;
+}
+.count.word {
+  font-size: min(11vw, 64px);
+}
+.score {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  gap: 14px;
+  padding: 2px 16px;
+  font-family: var(--display);
+  font-size: 1.2em;
+  white-space: nowrap;
+  color: var(--paper);
+  background: rgba(42, 32, 54, 0.72);
+  border-radius: 99px;
+}
+.score .late {
+  color: #ffb26b;
+}
+
+/* how far up everybody is */
+.ladder {
+  position: absolute;
+  top: 56px;
+  bottom: 200px;
+  right: calc(12px + env(safe-area-inset-right));
+  width: 12px;
+  border: 2px solid var(--ink);
+  border-radius: 99px;
+  background: rgba(255, 246, 232, 0.75);
+}
+.ladder i {
+  position: absolute;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  margin: 0 0 -7px -7px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--c);
+}
+.ladder i.me {
+  width: 22px;
+  height: 22px;
+  margin: 0 0 -11px -11px;
+  z-index: 1;
+}
+.hint,
+.watching {
+  position: absolute;
+  left: 50%;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  translate: -50% 0;
+  padding: 2px 16px;
+  white-space: nowrap;
+  color: var(--ink);
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 99px;
+}
+.hint:empty,
+.watching[hidden] {
+  display: none;
+}
+
+/* the thumbs: one pad to run (slide across it to turn, pull down to drop), one button to jump */
+.pad,
+.jump {
+  position: absolute;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  display: none;
+  pointer-events: auto;
+  touch-action: none;
+  border: var(--line);
+  color: var(--ink);
+  background: rgba(255, 246, 232, 0.62);
+}
+.touch .pad,
+.touch .jump {
+  display: grid;
+  place-items: center;
+}
+.watcher .pad,
+.watcher .jump {
+  display: none;
+}
+.pad {
+  left: calc(14px + env(safe-area-inset-left));
+  width: min(46vw, 210px);
+  height: 104px;
+  border-radius: 52px;
+  grid-template-columns: 1fr 1fr 1fr;
+  font-family: var(--display);
+  font-size: 1.7em;
+}
+.pad b {
+  font-weight: 400;
+  opacity: 0.45;
+}
+.pad b.on {
+  opacity: 1;
+  color: #c93a52;
+}
+.jump {
+  right: calc(38px + env(safe-area-inset-right));
+  width: 116px;
+  height: 116px;
+  border-radius: 50%;
+  font-family: var(--display);
+  font-size: 1.35em;
+  background: rgba(255, 210, 63, 0.82);
+}
+.jump.held {
+  scale: 0.94;
+  background: #fff0b0;
+}
+.touch .hint {
+  bottom: calc(142px + env(safe-area-inset-bottom));
+}
+
+/* ---- the end */
+
+.finale .sheet {
+  width: 100%;
+  max-width: 560px;
+}
+.crew {
+  width: 100%;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+}
+.crew li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 8px;
+  border-radius: 10px;
+}
+.crew li.me {
+  outline: 2px dashed var(--coral);
+}
+.crew .who {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.crew .medals {
+  font-size: 0.8em;
+  color: var(--muted);
+  display: block;
+}
+.award {
+  color: var(--paper);
+  font-size: 1.2em;
+  text-align: center;
+}
+.finale .headline {
+  color: var(--c, var(--paper));
+  -webkit-text-stroke: 1.5px var(--ink);
+}
