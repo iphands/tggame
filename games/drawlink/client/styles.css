@@ -141,7 +141,7 @@
 }
 .fuse {
   grid-area: fuse;
-  height: 9px;
+  height: 11px;
   background: rgba(15, 28, 84, 0.45);
   border: 2px solid var(--ink);
   border-radius: 99px;
@@ -150,11 +150,17 @@
 .fuse i {
   display: block;
   height: 100%;
-  background: var(--sun);
+  /* a pencil that gets shorter: a painted barrel, bare wood and the lead */
+  --barrel: var(--sun);
+  background:
+    linear-gradient(90deg, transparent calc(100% - 14px), #f3cf9f calc(100% - 14px) calc(100% - 5px), var(--ink) calc(100% - 5px)),
+    linear-gradient(rgba(255, 255, 255, 0.45) 0 34%, transparent 34% 68%, rgba(12, 20, 60, 0.18) 68%),
+    var(--barrel);
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%);
   transition: width 0.2s linear;
 }
 .fuse i.low {
-  background: var(--coral);
+  --barrel: var(--coral);
 }
 .play .pad-stage {
   grid-area: stage;

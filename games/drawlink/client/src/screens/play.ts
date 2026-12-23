@@ -142,6 +142,8 @@ export function playScreen(): Screen {
   let wasDrawing = false;
   /** The last turn this player drew: the pad lives as long as the game, the tools start afresh every turn. */
   let drewTurn = -1;
+  /** The turn whose word has been written out. */
+  let inkedTurn = -1;
 
   return {
     el,
@@ -166,7 +168,11 @@ export function playScreen(): Screen {
 
       const res = s.phase === 'between' ? s.result : null;
       if (res) {
-        word.replaceChildren(h('span', { class: 'word-label' }, 'It was'), h('span', { class: 'prompt-word', style: `--tilt:${tilt(res.word, 1.5)}deg` }, res.word));
+        // written out once a turn: a chat line coming in must not write it again
+        if (inkedTurn !== r.turn) {
+          inkedTurn = r.turn;
+          word.replaceChildren(h('span', { class: 'word-label' }, 'It was'), h('span', { class: 'prompt-word', style: `--tilt:${tilt(res.word, 1.5)}deg` }, h('span', { class: 'inked' }, res.word)));
+        }
       } else if (drawing) {
         const w = store.task?.word ?? '…';
         word.replaceChildren(h('span', { class: 'word-label' }, 'Draw'), h('span', { class: 'prompt-word', style: `--tilt:${tilt(w, 1.5)}deg;--n:${Math.max(1, ...w.split(' ').map((p) => [...p].length))}` }, w), h('span', { class: 'prompt-rule' }, 'No letters or numbers!'));

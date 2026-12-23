@@ -83,6 +83,8 @@ node scripts/smoke.mjs ws://localhost:8193    # needs an empty lobby
   bar too (`Emulation.setSafeAreaInsetsOverride`): phones report its inset with the keyboard over it.
 - **The drawer has no chat**, neither the log nor the typing line, so no keyboard ever covers the page
   they draw on. `play.ts` hides it, and ends typing mode when a round ends and when the pen arrives.
+- **The answer inks itself in once a turn** (`inkedTurn` in `play.ts`): `update()` runs for every chat line, and
+  putting the word back each time would write it again each time.
 - **No binary assets.** Art is CSS/SVG/canvas, sounds are WebAudio, icons are generated.
 - **Tall screens are `:where(.tall)`, never `@media (max-aspect-ratio: …)`.** An upright iPad in Chrome
   sits on the 4:5 line, and its toolbar coming and going flipped the layout every frame: the screen

@@ -26,7 +26,11 @@ export function finaleScreen(): Screen {
       ranked.map((p) =>
         h(
           'li',
-          { class: `rank rank-${place(p.score)}${p.id === s0.selfId ? ' me' : ''}`, style: `--tilt:${tilt(p.id, 0.8)}deg` },
+          {
+            // no medal and no crown for a game in which nobody scored
+            class: `rank${p.score > 0 ? ` rank-${place(p.score)}` : ''}${p.id === s0.selfId ? ' me' : ''}`,
+            style: `--tilt:${tilt(p.id, 0.8)}deg`,
+          },
           h('span', { class: 'rank-no' }, place(p.score)),
           h('span', { class: 'avatar', style: `--c:${p.color}` }, p.name.slice(0, 1).toUpperCase()),
           h('span', { class: 'rank-name' }, p.name, p.bot && h('i', { class: 'tag' }, 'bot')),
