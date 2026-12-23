@@ -41,6 +41,41 @@ function el(tag, cls, text) {
 /** @param {number} n @param {string} one @param {string} many */
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
+/** A few stars that breathe and drift, each a small thing of its own: no layer over the whole page. */
+function hangStars() {
+  const sky = /** @type {HTMLElement} */ (document.getElementById('sky'));
+  for (let i = 0; i < 16; i++) {
+    const star = el('i', i % 4 ? 'star' : 'star big');
+    // spread by the golden ratio: scattered, and never two in one place
+    star.style.left = `${(3 + i * 61.8) % 97}%`;
+    star.style.top = `${(5 + i * 38.2 + (i % 3) * 7) % 94}%`;
+    star.style.animationDuration = `${5 + (i % 5) * 1.3}s`;
+    star.style.animationDelay = `${-i * 1.7}s`;
+    sky.append(star);
+  }
+  sky.append(el('i', 'comet'));
+}
+hangStars();
+
+/**
+ * A box leans towards the mouse. Only a mouse: a finger has no hover, and would leave it leaning.
+ * @param {HTMLElement} a
+ */
+function leans(a) {
+  a.addEventListener('pointermove', (ev) => {
+    if (ev.pointerType !== 'mouse') return;
+    const r = a.getBoundingClientRect();
+    const x = (ev.clientX - r.left) / r.width - 0.5;
+    const y = (ev.clientY - r.top) / r.height - 0.5;
+    a.style.setProperty('--ry', `${(x * 9).toFixed(1)}deg`);
+    a.style.setProperty('--rx', `${(-y * 7).toFixed(1)}deg`);
+    a.style.setProperty('--gx', `${(x * 60).toFixed(0)}%`);
+  });
+  a.addEventListener('pointerleave', () => {
+    for (const p of ['--rx', '--ry', '--gx']) a.style.removeProperty(p);
+  });
+}
+
 /** @param {Game} g @param {number} index */
 function buildCard(g, index) {
   const a = el('a', 'card');
@@ -74,6 +109,7 @@ function buildCard(g, index) {
   if (g.players) body.append(el('p', 'seats', g.players));
 
   a.append(cover, body);
+  leans(a);
   a.addEventListener('click', (ev) => {
     const now = cards.get(g.id)?.game;
     if (now?.up) return;

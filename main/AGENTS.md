@@ -9,6 +9,8 @@ Read `README.md` first: it has the ports, the `game.json` format and the `/healt
   touching real games, point `GAMES_DIR` at a scratch directory of `game.json` files whose ports
   are served by a stub `/health`.
 - `client/` has no build step. `app.js` is type-checked through JSDoc (`npm run typecheck`).
+- The sky's stars are small things that move with `transform` and `opacity`, never a layer over the whole
+  page, and a card leans only towards a mouse. A TV has to keep up with this page too.
 - Everything from a `game.json` or a `/health` reply reaches the page as text (`textContent`),
   never as HTML.
 - A new game lives in `games/` (the workspace glob picks it up), with a `game.json`, a cover

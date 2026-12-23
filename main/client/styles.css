@@ -57,6 +57,40 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* ------------------------------------------------------------ the sky */
+
+.sky {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.star {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  background: #fff;
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+  animation: twinkle 6s ease-in-out infinite;
+}
+.star.big {
+  width: 17px;
+  height: 17px;
+  background: var(--sun);
+}
+.comet {
+  position: absolute;
+  top: 12%;
+  left: 78%;
+  width: 130px;
+  height: 3px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #fff, rgba(255, 255, 255, 0));
+  opacity: 0;
+  animation: comet 17s linear 4s infinite;
+}
+
 /* ------------------------------------------------------------ header */
 
 .top {
@@ -314,8 +348,22 @@ body {
 }
 @media (hover: hover) {
   .card:hover {
-    transform: rotate(0deg) translate(-2px, -4px);
-    box-shadow: 9px 12px 0 rgba(5, 7, 26, 0.55);
+    transform: perspective(900px) translate(-2px, -7px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+    box-shadow: 10px 15px 0 rgba(5, 7, 26, 0.5);
+  }
+  /* the light slides over the lid as it leans */
+  .cover::after {
+    content: '';
+    position: absolute;
+    inset: -20% -60%;
+    pointer-events: none;
+    background: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, 0.34) 48%, rgba(255, 255, 255, 0.1) 53%, transparent 58%);
+    opacity: 0;
+    transform: translateX(var(--gx, 0));
+    transition: opacity 0.25s ease, transform 0.16s ease;
+  }
+  .card:not([data-state='down']):hover .cover::after {
+    opacity: 1;
   }
   .card[data-state='down']:hover {
     transform: rotate(var(--tilt, 0deg));
@@ -422,7 +470,7 @@ body {
   background: var(--accent);
   border: var(--line);
   border-radius: 14px 10px 15px 9px / 10px 15px 9px 14px;
-  box-shadow: 3px 3px 0 var(--ink);
+  box-shadow: 3px 3px 0 var(--ink), inset 0 2px 0 rgba(255, 255, 255, 0.5), inset 0 -3px 0 rgba(12, 20, 60, 0.12);
 }
 .go::after {
   content: ' ▸';
@@ -590,6 +638,31 @@ body {
 
 /* ------------------------------------------------------------ motion */
 
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: translate(0, 0) scale(0.7);
+  }
+  50% {
+    opacity: 0.85;
+    transform: translate(7px, -9px) scale(1) rotate(20deg);
+  }
+}
+@keyframes comet {
+  0% {
+    opacity: 0;
+    transform: rotate(-24deg) translateX(0);
+  }
+  1% {
+    opacity: 0.8;
+  }
+  5%,
+  100% {
+    opacity: 0;
+    transform: rotate(-24deg) translateX(-560px);
+  }
+}
 @keyframes drop-in {
   from {
     opacity: 0;

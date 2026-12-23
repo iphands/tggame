@@ -1,11 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice">
   <defs>
     <radialGradient id="floor" cx=".5" cy=".45" r=".8"><stop offset="0" stop-color="#1b1048"/><stop offset=".6" stop-color="#0d0729"/><stop offset="1" stop-color="#07041a"/></radialGradient>
+    <radialGradient id="pool"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".35" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="dusk" cx=".5" cy="1" r=".9"><stop offset="0" stop-color="#ff6bcb" stop-opacity=".28"/><stop offset="1" stop-color="#3de0e0" stop-opacity="0"/></radialGradient>
     <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#6d5bd0" stroke-opacity=".28" stroke-width="2"/></pattern>
     <filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="7"/></filter>
   </defs>
   <rect width="800" height="500" fill="url(#floor)"/>
+  <rect width="800" height="500" fill="url(#dusk)"/>
   <rect width="800" height="500" fill="url(#grid)"/>
+  <path d="M40 240v18h80v-18z" fill="#2a1d66"/><rect x="40" y="200" width="80" height="40" rx="4" fill="#4a3aa8"/><path d="M43 203h74M43 203v34" stroke="#b9acff" stroke-width="4" stroke-linecap="round"/><path d="M680 460v18h80v-18z" fill="#2a1d66"/><rect x="680" y="380" width="80" height="80" rx="4" fill="#4a3aa8"/><path d="M683 383h74M683 383v74" stroke="#b9acff" stroke-width="4" stroke-linecap="round"/><path d="M440 400v18h40v-18z" fill="#2a1d66"/><rect x="440" y="360" width="40" height="40" rx="4" fill="#4a3aa8"/><path d="M443 363h34M443 363v34" stroke="#b9acff" stroke-width="4" stroke-linecap="round"/>
   <g fill="none" stroke-linecap="round" stroke-linejoin="round">
     <!-- the lines, once blurred for the glow and once sharp -->
     <g filter="url(#glow)" stroke-width="18" stroke-opacity=".8">
@@ -24,6 +28,8 @@
       <path d="M100 -20V60H340V260H540"/>
     </g>
   </g>
+  <g><circle cx="515" cy="140" r="90" fill="url(#pool)"/><circle cx="380" cy="476" r="80" fill="url(#pool)"/><circle cx="566" cy="260" r="120" fill="url(#pool)"/></g>
+  <circle cx="600" cy="260" r="62" fill="none" stroke="#ffc23d" stroke-width="5" stroke-opacity=".7"/><circle cx="600" cy="260" r="84" fill="none" stroke="#ff6bcb" stroke-width="3" stroke-opacity=".45"/>
   <!-- the bikes at the front of each line -->
   <g stroke="#07041a" stroke-width="4" stroke-linejoin="round">
     <path d="M492 124h34l16 16-16 16h-34z" fill="#eaffff"/>
@@ -31,7 +37,7 @@
     <path d="M532 244h34l16 16-16 16h-34z" fill="#fff3d2"/>
   </g>
   <!-- the yellow one is about to have a bad day -->
-  <g stroke="#fff" stroke-width="5" stroke-linecap="round"><path d="M596 236l16-12M600 260h22M596 284l16 12"/></g>
+  <g stroke="#fff" stroke-width="5" stroke-linecap="round"><path d="M640 214l14-14M654 262h20M640 306l14 14M604 178v-18" stroke="#ffc23d"/><path d="M596 236l16-12M600 260h22M596 284l16 12"/></g>
   <g transform="rotate(-4 400 60)">
     <rect x="212" y="18" width="376" height="80" rx="14" fill="#07041a" stroke="#3de0e0" stroke-width="5"/>
     <text x="400" y="78" font-family="'Trebuchet MS','Segoe UI',system-ui,sans-serif" font-style="italic" font-weight="800" font-size="56" letter-spacing="3" text-anchor="middle" fill="#f1ecff">LIGHTBIKES</text>

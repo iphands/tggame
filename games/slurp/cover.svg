@@ -11,15 +11,20 @@
     <clipPath id="melon"><circle r="88"/></clipPath>
   </defs>
   <rect width="800" height="500" fill="url(#grass)"/>
+  <path d="M248 29q0-10 5-15M383 497q-3-10 -8-20M645 29q-4-10 -3-14M485 24q0-10 6-22M201 493q1-10 -7-20M411 30q-5-10 3-21M655 494q0-10 5-20M764 20q2-10 -8-17M781 479q-2-10 0-15M36 486q1-10 -1-20M614 490q-3-10 -8-19M409 496q0-10 0-15M142 34q2-10 -5-22M41 22q1-10 -5-19M269 491q4-10 -5-14M436 490q2-10 -4-17M551 29q1-10 -7-22M349 478q-4-10 -5-20M625 483q-3-10 -8-19M559 34q-4-10 -8-15M735 484q5-10 7-18M296 480q4-10 1-15M659 480q-5-10 8-22M73 26q-2-10 -5-22M305 26q-4-10 -7-22M50 29q0-10 -3-15M391 496q-2-10 -3-17M569 34q2-10 4-18M41 24q0-10 4-19M115 29q3-10 5-15M207 487q1-10 8-17M164 479q1-10 -3-20M326 482q4-10 8-21M390 494q-3-10 4-16M664 33q-3-10 -5-21M640 494q2-10 8-21M446 485q4-10 -3-16M452 494q-1-10 -2-16M566 478q4-10 8-19M598 478q-2-10 1-20M635 29q4-10 0-17M66 498q-1-10 -8-18M482 489q2-10 4-17M760 27q-3-10 3-17M697 489q0-10 7-16M648 487q1-10 7-17M186 483q2-10 -8-21M781 497q-4-10 4-14M312 32q2-10 -1-17M795 33q5-10 -6-17M322 485q-1-10 -1-17M249 483q-1-10 -4-16M670 31q4-10 -7-18M620 25q-3-10 -7-19M453 32q-3-10 5-15M349 31q-4-10 -5-15M792 155q-1-10 1-14M5 201q0-10 6-19M783 214q-5-10 -8-19M780 341q0-10 5-20M791 305q2-10 -6-17M792 364q5-10 7-20M787 330q-3-10 2-15M779 119q-1-10 -6-20M778 466q-4-10 6-22M794 326q-1-10 -5-22M24 421q0-10 3-21M794 318q-1-10 0-15M12 479q0-10 8-15M20 454q5-10 7-22M9 451q0-10 -7-18M24 260q5-10 -3-16M20 286q-3-10 3-21M783 162q-4-10 -5-22M778 67q-3-10 2-20M781 104q3-10 1-16M795 455q2-10 7-18M3 141q-3-10 -6-15M5 127q-3-10 4-19M9 461q-4-10 0-18M793 65q1-10 -7-16M785 356q-5-10 7-22M794 66q-1-10 -1-22M17 478q0-10 2-20M3 103q2-10 -6-19M780 56q2-10 -5-16M780 201q-1-10 -5-15M7 219q4-10 -5-16M798 340q-2-10 5-20M789 137q-3-10 -4-20" fill="none" stroke="#a4e07f" stroke-opacity=".75" stroke-width="4" stroke-linecap="round"/>
+  <g transform="translate(28 470) scale(1.1)"><g fill="#fff" stroke="#1f2440" stroke-width="2.5"><ellipse cy="-11" rx="6" ry="9" transform="rotate(0)"/><ellipse cy="-11" rx="6" ry="9" transform="rotate(60)"/><ellipse cy="-11" rx="6" ry="9" transform="rotate(120)"/><ellipse cy="-11" rx="6" ry="9" transform="rotate(180)"/><ellipse cy="-11" rx="6" ry="9" transform="rotate(240)"/><ellipse cy="-11" rx="6" ry="9" transform="rotate(300)"/></g><circle r="6.5" fill="#ffd23f" stroke="#1f2440" stroke-width="2.5"/></g><g transform="translate(772 30) scale(1)"><g fill="#fff" stroke="#1f2440" stroke-width="2.5"><ellipse cy="-11" rx="6" ry="9" transform="rotate(0)"/><ellipse cy="-11" rx="6" ry="9" transform="rotate(60)"/><ellipse cy="-11" rx="6" ry="9" transform="rotate(120)"/><ellipse cy="-11" rx="6" ry="9" transform="rotate(180)"/><ellipse cy="-11" rx="6" ry="9" transform="rotate(240)"/><ellipse cy="-11" rx="6" ry="9" transform="rotate(300)"/></g><circle r="6.5" fill="#ffd23f" stroke="#1f2440" stroke-width="2.5"/></g><g transform="translate(24 36) scale(0.85)"><g fill="#fff" stroke="#1f2440" stroke-width="2.5"><ellipse cy="-11" rx="6" ry="9" transform="rotate(0)"/><ellipse cy="-11" rx="6" ry="9" transform="rotate(60)"/><ellipse cy="-11" rx="6" ry="9" transform="rotate(120)"/><ellipse cy="-11" rx="6" ry="9" transform="rotate(180)"/><ellipse cy="-11" rx="6" ry="9" transform="rotate(240)"/><ellipse cy="-11" rx="6" ry="9" transform="rotate(300)"/></g><circle r="6.5" fill="#ffd23f" stroke="#1f2440" stroke-width="2.5"/></g>
   <g transform="rotate(-4 400 250)">
     <rect x="52" y="62" width="720" height="400" rx="26" fill="#143218" fill-opacity=".3"/>
     <rect x="40" y="46" width="720" height="400" rx="26" fill="url(#gingham)" stroke="#1f2440" stroke-width="7"/>
     <rect x="56" y="62" width="688" height="368" rx="16" fill="none" stroke="#1f2440" stroke-opacity=".35" stroke-width="3" stroke-dasharray="14 11"/>
+    <!-- folds in the cloth, and what the last bite left -->
+    <g fill="none" stroke-linecap="round" stroke-width="9"><path d="M330 60q24 90-6 180M560 440q-20-60 12-130" stroke="#1f2440" stroke-opacity=".07"/><path d="M342 60q24 90-6 180M572 440q-20-60 12-130" stroke="#fff" stroke-opacity=".6"/></g>
+    <g fill="#e3aa62" stroke="#1f2440" stroke-width="2.5"><circle cx="384" cy="355" r="3.3"/><circle cx="416" cy="254" r="5.3"/><circle cx="344" cy="148" r="3.7"/><circle cx="386" cy="201" r="3.5"/><circle cx="303" cy="111" r="4.9"/><circle cx="353" cy="375" r="3.6"/><circle cx="378" cy="183" r="5.3"/><circle cx="409" cy="296" r="3.6"/><circle cx="390" cy="311" r="5.4"/><circle cx="356" cy="380" r="5.8"/><circle cx="298" cy="126" r="5.8"/><circle cx="367" cy="316" r="3.3"/></g>
     <!-- the hole, mid-lunch -->
     <circle cx="250" cy="260" r="118" fill="#1f2440"/>
-    <circle cx="250" cy="260" r="112" fill="#ffd23f"/>
+    <circle cx="250" cy="260" r="112" fill="#ffd23f"/><path d="M150 232a104 104 0 0 1 128-72" fill="none" stroke="#fff3b8" stroke-width="9" stroke-linecap="round"/>
     <circle cx="250" cy="260" r="92" fill="#1f2440"/>
-    <circle cx="250" cy="260" r="88" fill="url(#pit)"/>
+    <circle cx="250" cy="260" r="88" fill="url(#pit)"/><path d="M172 224a86 86 0 0 1 156 0a92 70 0 0 0-156 0z" fill="#6b4a3a"/><path d="M190 200a86 86 0 0 1 120 0" fill="none" stroke="#a97a54" stroke-width="4" stroke-linecap="round" stroke-dasharray="3 16"/>
     <!-- a cookie on its way down -->
     <g transform="translate(292 236) rotate(24) scale(.8)" stroke="#1f2440" stroke-linejoin="round">
       <circle r="34" fill="#e3aa62" stroke-width="5"/>
@@ -36,6 +41,7 @@
     <!-- a pie -->
     <g transform="translate(470 350)">
       <circle r="80" fill="#e2a868" stroke="#1f2440" stroke-width="6"/>
+      <circle r="71" fill="none" stroke="#f7d29c" stroke-width="8" stroke-dasharray="12 11"/>
       <circle r="62" fill="#c0304a" stroke="#1f2440" stroke-width="4"/>
       <g clip-path="url(#pie)" stroke="#f0c486" stroke-width="11"><path d="M-110-80L50 80M-60-80L100 80M-10-80L150 80M-160-80L0 80M110-80L-50 80M60-80L-100 80M10-80L-150 80M160-80L0 80"/></g>
     </g>

@@ -1,9 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice">
   <defs>
+    <pattern id="grain" width="160" height="160" patternUnits="userSpaceOnUse"><path d="M108 128q7 -1 16 -6M54 84q5 3 16 0M17 81q-5 0 7 2M55 146q-2 2 16 6M124 109q-5 5 19 5M55 147q-2 -4 11 6M59 118q-4 1 18 5M67 94q-3 -4 14 5M102 105q0 -6 8 -4M96 11q6 1 7 6M94 30q-2 -3 15 6M88 20q7 3 19 -6M63 125q7 5 16 -1M53 6q-6 -3 12 6M128 32q-2 3 10 -5M63 26q6 4 9 -3M94 18q-5 4 8 3M7 34q-4 -2 9 -3M114 149q1 0 14 6M122 87q5 2 18 -3M65 51q2 -5 6 6M20 12q6 -5 9 -2M16 33q0 0 9 4M84 33q3 1 18 4M117 94q-1 3 16 1M105 34q-3 3 13 0" fill="none" stroke="#8a6a3a" stroke-opacity=".22" stroke-width="1.6" stroke-linecap="round"/></pattern>
     <pattern id="dots" width="26" height="26" patternUnits="userSpaceOnUse"><circle cx="13" cy="13" r="2.2" fill="#1f2440" fill-opacity=".13"/></pattern>
     <g id="page">
       <rect x="-98" y="-118" width="196" height="236" rx="16" fill="#1f2440" fill-opacity=".3" transform="translate(8 9)"/>
       <rect x="-98" y="-118" width="196" height="236" rx="16" fill="#fffaf0" stroke="#1f2440" stroke-width="6"/>
+      <rect x="-95" y="-115" width="190" height="230" rx="14" fill="url(#grain)"/><path transform="translate(-90 106) rotate(42) scale(.7)" d="M-52-15l5 7-5 8 5 8-5 7H52l-5-7 5-8-5-8 5-7z" fill="#fffef6" fill-opacity=".72" stroke="#1f2440" stroke-opacity=".25" stroke-width="2"/>
       <g fill="#1f2440"><circle cx="-60" cy="-100" r="5"/><circle cx="-20" cy="-100" r="5"/><circle cx="20" cy="-100" r="5"/><circle cx="60" cy="-100" r="5"/></g>
     </g>
   </defs>

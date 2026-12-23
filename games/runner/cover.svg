@@ -19,16 +19,18 @@
     </g>
   </defs>
   <rect width="800" height="500" fill="url(#sky)"/>
+  <circle cx="600" cy="300" r="150" fill="#ffe9a8" fill-opacity=".22"/>
   <circle cx="600" cy="300" r="90" fill="#ffe9a8" fill-opacity=".9"/>
   <g fill="#fff"><circle cx="90" cy="50" r="2.5"/><circle cx="240" cy="90" r="2"/><circle cx="420" cy="40" r="2.5"/><circle cx="700" cy="70" r="2"/><circle cx="560" cy="120" r="1.8"/></g>
   <path d="M0 360l90-80 80 60 110-110 120 110 90-70 110 90 100-60 100 70v130H0z" fill="#4a2a6b" fill-opacity=".75"/>
   <!-- the wall that eats slowpokes -->
   <path d="M0 0h46l26 42-26 42 26 42-26 42 26 42-26 42 26 42-26 42 26 42-26 42 26 42-26 38H0z" fill="#ff3d5a" stroke="#0b0e1a" stroke-width="5" stroke-linejoin="round"/>
-  <path d="M0 0h20l22 42-22 42 22 42-22 42 22 42-22 42 22 42-22 42 22 42-22 42 22 42-22 38H0z" fill="#ffd23f" fill-opacity=".55"/>
+  <path d="M0 0h52c30 30-22 44 10 78s-26 46 4 80-24 44 8 82-26 46 4 84-22 42 6 78-18 44-6 98H0z" fill="#ff8a3d"/>
+  <path d="M0 0h18l22 42-22 42 22 42-22 42 22 42-22 42 22 42-22 42 22 42-22 42 22 42-22 38H0z" fill="#ffd23f" fill-opacity=".55"/>
   <!-- ground with a pit -->
   <g stroke="#0b0e1a" stroke-width="5" stroke-linejoin="round">
-    <path d="M-10 400h330v110H-10z" fill="url(#dirt)"/><rect x="-10" y="386" width="336" height="26" rx="10" fill="#3ddc97"/>
-    <path d="M430 400h390v110H430z" fill="url(#dirt)"/><rect x="424" y="386" width="400" height="26" rx="10" fill="#3ddc97"/>
+    <path d="M-10 400h330v110H-10z" fill="url(#dirt)"/><rect x="-10" y="386" width="336" height="26" rx="10" fill="#3ddc97"/><path d="M0 393h312" stroke="#c8ffe2" stroke-linecap="round"/><path d="M60 412l9 11 9-11m70 0l9 13 9-13m90 0l9 11 9-11" fill="#3ddc97"/>
+    <path d="M430 400h390v110H430z" fill="url(#dirt)"/><rect x="424" y="386" width="400" height="26" rx="10" fill="#3ddc97"/><path d="M438 393h380" stroke="#c8ffe2" stroke-linecap="round"/><path d="M470 412l9 11 9-11m90 0l9 13 9-13m80 0l9 11 9-11" fill="#3ddc97"/>
   </g>
   <path d="M352 470l12-26 12 26m14 0l12-26 12 26" fill="#c9ccd9" stroke="#0b0e1a" stroke-width="4" stroke-linejoin="round"/>
   <!-- the finish -->
@@ -37,6 +39,11 @@
     <path d="M726 176h-100l22 34-22 34h100z" fill="#fff"/>
   </g>
   <g fill="#0b0e1a"><rect x="660" y="179" width="22" height="21"/><rect x="704" y="179" width="20" height="21"/><rect x="682" y="200" width="22" height="21"/><rect x="660" y="221" width="22" height="21"/><rect x="704" y="221" width="20" height="21"/><path d="M642 200h18v21h-12z"/></g>
+  <g stroke="#0b0e1a" stroke-width="4" stroke-linejoin="round">
+    <path d="M480 150q120 74 246 22" fill="none"/>
+    <path d="M504 163l26 12-20 20z" fill="#ff5d73"/><path d="M552 184l28 7-18 22z" fill="#ffd23f"/><path d="M604 196l28 0-13 25z" fill="#5ec8ff"/>
+    <rect x="474" y="140" width="10" height="250" rx="4" fill="#c9ccd9"/>
+  </g>
   <!-- crates -->
   <use href="#crate" x="560" y="386"/><use href="#crate" x="612" y="386"/><use href="#crate" x="586" y="334"/>
   <!-- runners -->

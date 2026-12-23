@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice">
   <defs>
     <radialGradient id="desk" cx=".5" cy="0" r="1.1"><stop offset="0" stop-color="#3d6fe0"/><stop offset=".6" stop-color="#2b59c3"/><stop offset="1" stop-color="#1e3f94"/></radialGradient>
+    <pattern id="grain" width="160" height="160" patternUnits="userSpaceOnUse"><path d="M108 128q7 -1 16 -6M54 84q5 3 16 0M17 81q-5 0 7 2M55 146q-2 2 16 6M124 109q-5 5 19 5M55 147q-2 -4 11 6M59 118q-4 1 18 5M67 94q-3 -4 14 5M102 105q0 -6 8 -4M96 11q6 1 7 6M94 30q-2 -3 15 6M88 20q7 3 19 -6M63 125q7 5 16 -1M53 6q-6 -3 12 6M128 32q-2 3 10 -5M63 26q6 4 9 -3M94 18q-5 4 8 3M7 34q-4 -2 9 -3M114 149q1 0 14 6M122 87q5 2 18 -3M65 51q2 -5 6 6M20 12q6 -5 9 -2M16 33q0 0 9 4M84 33q3 1 18 4M117 94q-1 3 16 1M105 34q-3 3 13 0" fill="none" stroke="#8a6a3a" stroke-opacity=".22" stroke-width="1.6" stroke-linecap="round"/></pattern>
     <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="12" cy="12" r="1.8" fill="#1f2440" fill-opacity=".13"/></pattern>
   </defs>
   <rect width="800" height="500" fill="url(#desk)"/>
@@ -12,10 +13,13 @@
     <rect x="98" y="70" width="470" height="380" rx="22" fill="#0c143c" fill-opacity=".4" transform="translate(10 12)"/>
     <rect x="98" y="70" width="470" height="380" rx="22" fill="#fffaf0" stroke="#1f2440" stroke-width="7"/>
     <rect x="98" y="70" width="470" height="380" rx="22" fill="url(#dots)"/>
+    <rect x="98" y="70" width="470" height="380" rx="22" fill="url(#grain)"/>
+    <path transform="translate(112 92) rotate(-42)" d="M-52-15l5 7-5 8 5 8-5 7H52l-5-7 5-8-5-8 5-7z" fill="#fffef6" fill-opacity=".72" stroke="#1f2440" stroke-opacity=".25" stroke-width="2"/><path transform="translate(112 430) rotate(42)" d="M-52-15l5 7-5 8 5 8-5 7H52l-5-7 5-8-5-8 5-7z" fill="#fffef6" fill-opacity=".72" stroke="#1f2440" stroke-opacity=".25" stroke-width="2"/>
     <!-- a rocket, half drawn -->
     <g fill="none" stroke="#1f2440" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
       <path d="M330 120c50 40 66 110 50 200h-100c-16-90 0-160 50-200z" fill="#fffaf0"/>
-      <circle cx="330" cy="220" r="26" fill="#5ec8ff"/>
+      <path d="M352 176q14 34 10 116" stroke="#1f2440" stroke-opacity=".18" stroke-width="16"/>
+      <circle cx="330" cy="220" r="26" fill="#5ec8ff"/><path d="M316 214q4-10 14-11" stroke="#fff" stroke-width="6"/>
       <path d="M280 290l-46 46 54-8m92-38l46 46-54-8" fill="#ff5d73"/>
       <path d="M300 334c0 40 14 56 30 76 16-20 30-36 30-76" fill="#ffd23f"/>
     </g>
