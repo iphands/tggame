@@ -43,6 +43,9 @@ Read `README.md` for the rules.
   holes free of anything the client cannot predict (they are never blocked or pushed).
 - **Tuning lives in `constants.ts`.** The bot test prints how long bot teams take per course;
   the normal clock is roughly twice a solo bot's time.
+- **Decoration goes first.** Crumbs, steam, glints and the prize's glow are drawn only while `lively`
+  (base's `decorated`): not on a screen that had to step its picture down, nor for a player who asked
+  for less motion.
 - **No binary assets.** Art is canvas code, sound is WebAudio, icons are generated.
 - **One drawing, its looks in `art.ts`.** `scene()` in `play.ts` is the only place a frame
   changes anything (food easing, a pulse fading, a spark forgotten); the `Renderer` only draws the

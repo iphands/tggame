@@ -5,12 +5,13 @@ import { h } from '@tggame/base/client/dom';
 import { createFpsLine } from '@tggame/base/client/fps';
 import { netMeterShown, setNetExtra } from '@tggame/base/client/netMeter';
 import { guardDrawing, noGlScreen } from '@tggame/base/client/gl/guard';
+import { createMotes, decorated } from '@tggame/base/client/gl/motes';
 import { createTrace } from '@tggame/base/client/trace';
 import { lerp } from '@tggame/base/client/interp';
 import { createSteer, type SteerView } from '@tggame/base/client/steer';
 import { AIM_LEASH, EAT_INSET, EXTRAS, FLAG_GRAVITY, FLAG_SLOW, FLAG_TURBO, PRIZE, SPILL_PENALTY_MS, SWALLOW_MS, TIERS, speedFactor } from '../../../shared/src/constants';
 import { canEat, massForRadius, massForTier, moveHole, tiersEdible } from '../../../shared/src/sim';
-import { POWER_NAMES, TIER_NAMES, foodSprites, foodStale } from '../art';
+import { CRUMBS, POWER_NAMES, TIER_NAMES, foodSprites, foodStale } from '../art';
 import { buzz, sfx } from '../audio';
 import { clockLeft, countdownLeft, guessEat, live, settleGuesses, type FoodView, type LiveEvent } from '../live';
 import { noteAim, predictHole, type SentAim } from '../predict';
@@ -108,8 +109,15 @@ export function playScreen(): Screen {
   let camReady = false;
   let teamAt = 0;
   let mapAt = 0;
+  const motes = createMotes(150);
+  /** Crumbs of a piece of food, flung up where it went. */
+  function crumbs(tier: number, x: number, y: number, n: number): void {
+    if (!sc.lively) return;
+    const two = CRUMBS[Math.min(tier, CRUMBS.length - 1)];
+    for (const color of two) motes.burst(x, y, Math.ceil(n / 2), 60 + tier * 12, { kind: 'ink', color, vy: -50, fall: 260, life: 460, r0: 2.2 + tier * 0.35, r1: 1 });
+  }
   /** The frame, as the drawing is handed it: one object, filled afresh each time. */
-  const sc: Scene = { now: 0, view, dpr: 1, w: 0, h: 0, x0: 0, y0: 0, x1: 0, y1: 0, holes: [], byTier, me: null, sparks, floats };
+  const sc: Scene = { now: 0, view, dpr: 1, w: 0, h: 0, x0: 0, y0: 0, x1: 0, y1: 0, holes: [], byTier, me: null, sparks, floats, motes, lively: true };
   /** Which of the hands the names and words are written in have arrived: a late one means they are baked again. */
   const hands = (): string => ['Chewy', '"Patrick Hand"'].map((f) => (document.fonts?.check(`16px ${f}`) ? '1' : '0')).join('');
   let handsWere = hands();
@@ -141,16 +149,20 @@ export function playScreen(): Screen {
       sfx.power(mine);
       if (mine) buzz(50);
       const at = holes.find((o) => o.id === e.hole);
+      if (at && sc.lively) motes.add(at.x, at.y, { kind: 'ring', color: colorOf(e.hole), life: 480, r0: at.r, r1: at.r * 2.1, alpha: 0.9 });
       if (at) floats.push({ x: at.x, y: at.y - at.r, at: performance.now(), text: POWER_NAMES[e.power] ?? '' });
     } else if (e.kind === 'eat' && e.food.tier >= TIERS.length) {
       // a prize box or a rotten fish
       pulses.set(e.hole, 1);
       if (e.hole !== selfId()) return;
       if (e.food.tier === PRIZE) {
+        crumbs(e.food.tier, e.food.x, e.food.y, 16);
+        if (sc.lively) motes.add(e.food.x, e.food.y, { kind: 'glow', color: '#ffd23f', life: 520, r0: 30, r1: 130, alpha: 0.8 });
         sfx.prize();
         buzz(30);
         floats.push({ x: e.food.x, y: e.food.y, at: performance.now(), text: 'Prize!' });
       } else {
+        crumbs(e.food.tier, e.food.x, e.food.y, 10);
         sfx.yuck();
         buzz(120);
         floats.push({ x: e.food.x, y: e.food.y, at: performance.now(), text: 'Yuck! Slowed…' });
@@ -160,6 +172,7 @@ export function playScreen(): Screen {
       pulses.set(e.hole, 1);
       sfx.gulp(e.food.tier, mine);
       if (mine) buzz(e.food.tier >= 3 ? 25 : 8);
+      crumbs(e.food.tier, e.food.x, e.food.y, 3 + e.food.tier * 2);
       const n = 2 + e.food.tier;
       for (let i = 0; i < n; i++) {
         const a = Math.random() * Math.PI * 2;
@@ -167,6 +180,7 @@ export function playScreen(): Screen {
         sparks.push({ x: e.food.x, y: e.food.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, at: performance.now(), color: colorOf(e.hole) });
       }
     } else if (e.kind === 'spill') {
+      crumbs(e.food.tier, e.food.x, e.food.y, 8);
       sfx.spill();
       floats.push({ x: e.food.x, y: e.food.y, at: performance.now(), text: `−${SPILL_PENALTY_MS / 1000}s` });
       clock.classList.remove('hit');
@@ -281,6 +295,8 @@ export function playScreen(): Screen {
    */
   function scene(now: number, dt: number): Scene {
     const { cw, ch, scale } = view;
+    sc.lively = decorated(dynRes.slow());
+    motes.step(dt * 1000);
     sc.now = now;
     sc.dpr = dynRes.dpr(cw, ch);
     sc.w = live.w;

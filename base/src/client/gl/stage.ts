@@ -112,6 +112,8 @@ export type Stage = {
   putTurned(s: Sprite | null, x: number, y: number, size: number, turn: number, alpha?: number): void;
   /** A soft round light, `r` from its middle to nothing, added to what is there (one quad; no blur, and no pass of its own). */
   glow(x: number, y: number, r: number, color: string, alpha: number): void;
+  /** A straight stretch of light, brightest along its middle and gone `w / 2` either side, added to what is there. Its ends are square. */
+  beam(x0: number, y0: number, x1: number, y1: number, w: number, color: string, alpha: number): void;
   /** The same soft round in ordinary paint: a shadow with no edge, or a patch of haze. Stretched to `rx` by `ry`. */
   soft(x: number, y: number, rx: number, ry: number, color: string, alpha: number): void;
   /** A small filled circle: one quad, from a little baked disc. Soft at the edge when drawn many times its size: for a big one use `circle`. */
@@ -466,6 +468,18 @@ export function theStage(): Stage | null {
       const a = k[3] * alpha;
       // (no alpha of its own: with a premultiplied blend that adds, in the same batch as everything else)
       putTinted(glowSprite(), x, y, r / GLOW_R, k[0] * a, k[1] * a, k[2] * a, 0);
+    },
+    beam(x0, y0, x1, y1, w, color, alpha) {
+      const s = glowSprite();
+      if (!s) return;
+      const k = colorOf(color);
+      const a = k[3] * alpha;
+      // (the soft round's middle column, pulled out along the line)
+      const u = (s.at.x + s.at.w / 2) / atlas.size;
+      const h = w / 2 / (Math.hypot(x1 - x0, y1 - y0) || 1);
+      const nx = -(y1 - y0) * h;
+      const ny = (x1 - x0) * h;
+      batch.quad4(x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny, u, s.at.v0, u, s.at.v1, k[0] * a, k[1] * a, k[2] * a, 0);
     },
     soft(x, y, rx, ry, color, alpha) {
       const s = glowSprite();

@@ -1,6 +1,8 @@
 /** Every picture in the game is drawn here, in code: food sprites, holes, the blanket. */
 import { EXTRAS, TIERS, itemRadius } from '../../shared/src/constants';
 
+import { makeRng } from '@tggame/base/shared/rng';
+
 const INK = '#1f2440';
 /** Sprites are drawn this many pixels per world unit, enough for a zoomed-in phone screen. */
 const RES = 3;
@@ -431,15 +433,50 @@ export type Sprite = { img: HTMLCanvasElement; /** Half the sprite's size in wor
 /** Half the size of a piece of food's picture, in world units: the food and the room round it. */
 export const foodHalf = (tier: number): number => itemRadius(tier) + PAD;
 
-/** One piece of food of `tier`, about the origin, with its shadow: what a sprite of it is a picture of. */
+/**
+ * One piece of food of `tier`, about the origin, with its shadow: what a sprite of it is a picture
+ * of. `c` must be empty there: the light is laid only over what the food has painted, and the
+ * shadow goes in behind it.
+ */
 export function paintFood(c: Ctx, tier: number): void {
   const r = itemRadius(tier);
-  // a soft shadow, so food sits on the blanket rather than in it
-  circle(c, r * 0.1, r * 0.16, r * 0.98);
-  c.fillStyle = 'rgba(31,36,64,.2)';
-  c.fill();
   DRAW[tier](c, r);
+  c.save();
+  // the sun is up and to the left of every blanket
+  c.globalCompositeOperation = 'source-atop';
+  const lit = c.createRadialGradient(-r * 0.45, -r * 0.55, r * 0.05, -r * 0.1, -r * 0.1, r * 1.25);
+  lit.addColorStop(0, 'rgba(255,255,255,.38)');
+  lit.addColorStop(0.4, 'rgba(255,255,255,0)');
+  lit.addColorStop(0.7, 'rgba(60,24,40,0)');
+  lit.addColorStop(1, 'rgba(60,24,40,.36)');
+  c.fillStyle = lit;
+  c.fillRect(-r - PAD, -r - PAD, (r + PAD) * 2, (r + PAD) * 2);
+  // a soft shadow, so food sits on the blanket rather than in it
+  c.globalCompositeOperation = 'destination-over';
+  const reach = r * 0.98 + PAD * 0.6;
+  const dark = c.createRadialGradient(r * 0.1, r * 0.18, r * 0.62, r * 0.1, r * 0.18, reach);
+  dark.addColorStop(0, 'rgba(31,36,64,.42)');
+  dark.addColorStop(1, 'rgba(31,36,64,0)');
+  c.fillStyle = dark;
+  circle(c, r * 0.1, r * 0.18, reach);
+  c.fill();
+  c.restore();
 }
+
+/** What is left in the air of a bite: two colours for each tier, then the prize box's and the fish's. */
+export const CRUMBS: readonly (readonly [string, string])[] = [
+  ['#ff5d73', '#ffe3a6'],
+  ['#e3aa62', '#5b3a24'],
+  ['#fbe8bd', '#3ddc97'],
+  ['#e3aa62', '#6b3f26'],
+  ['#ffd23f', '#e2483d'],
+  ['#ffd98a', '#d9472f'],
+  ['#c9782f', '#f3c07a'],
+  ['#ffd23f', '#fffaf0'],
+  ['#9bbf4d', '#5c7d2a'],
+];
+/** The food that comes out of an oven, and steams. */
+export const HOT_FROM = 3;
 
 function makeSprite(tier: number): Sprite {
   const half = foodHalf(tier);
@@ -502,8 +539,11 @@ export const holePit = (r: number, rim: number): number => Math.max(1, r - rim *
 /** The dark down a hole of radius `r` about the origin: deepest a little below the middle. */
 export function pitFill(c: Ctx, r: number): CanvasGradient {
   const g = c.createRadialGradient(0, r * 0.25, r * 0.1, 0, 0, r);
+  // black at the bottom, and the wall of it catching the light toward the lip
   g.addColorStop(0, '#05040c');
-  g.addColorStop(1, '#2b2350');
+  g.addColorStop(0.5, '#0f0b22');
+  g.addColorStop(0.8, '#2b2350');
+  g.addColorStop(1, '#5a4d96');
   return g;
 }
 
@@ -549,8 +589,146 @@ export function drawBlanket(c: Ctx, w: number, h: number, x0: number, y0: number
 
 export const GRASS = '#5fae57';
 
-/** Room round the blanket in its picture, in world units: its shadow falls down and to the right, and its hem is inked. */
-export const BLANKET_MARGIN = 16;
+/** Room round the blanket in its picture, in world units: the grass it lies on. */
+export const BLANKET_MARGIN = 230;
+
+/** The grass a blanket lies on, `m` past it on every side: mown a little unevenly, with blades, clover and daisies, thinning out to the plain colour the canvas is cleared to. */
+function drawGrass(c: Ctx, w: number, h: number, m: number): void {
+  const rnd = makeRng(w + h);
+  const spot = (): [number, number, number] => {
+    // somewhere off the blanket, and how close to it (1) or to the picture's edge (0)
+    for (;;) {
+      const x = -m + rnd() * (w + m * 2);
+      const y = -m + rnd() * (h + m * 2);
+      const out = Math.max(-x, x - w, -y, y - h);
+      if (out > 4) return [x, y, 1 - out / m];
+    }
+  };
+  const area = ((w + m * 2) * (h + m * 2) - w * h) / 1e6;
+  for (let i = 0; i < 90 * area; i++) {
+    const [x, y, near] = spot();
+    const r = 40 + rnd() * 80;
+    const patch = c.createRadialGradient(x, y, 0, x, y, r);
+    const tone = i % 2 ? '44,110,58' : '128,196,104';
+    patch.addColorStop(0, `rgba(${tone},${0.3 * near})`);
+    patch.addColorStop(1, `rgba(${tone},0)`);
+    c.fillStyle = patch;
+    c.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  c.lineCap = 'round';
+  for (let i = 0; i < 3600 * area; i++) {
+    const [x, y, near] = spot();
+    if (rnd() > near * 1.3) continue;
+    const s = 6 + rnd() * 9;
+    c.beginPath();
+    c.moveTo(x, y);
+    c.quadraticCurveTo(x, y - s * 0.6, x + (rnd() - 0.4) * s * 0.9, y - s);
+    c.lineWidth = 1.4 + rnd() * 1.2;
+    c.strokeStyle = ['rgba(47,116,60,.75)', 'rgba(126,196,100,.8)', 'rgba(74,150,74,.9)'][i % 3];
+    c.stroke();
+  }
+  for (let i = 0; i < 70 * area; i++) {
+    const [x, y, near] = spot();
+    if (rnd() > near * 1.5) continue;
+    if (i % 3) {
+      // clover
+      c.fillStyle = '#3f9150';
+      for (let a = 0; a < 3; a++) {
+        circle(c, x + Math.cos(a * 2.1) * 3.4, y + Math.sin(a * 2.1) * 3.4, 3.2);
+        c.fill();
+      }
+      continue;
+    }
+    c.fillStyle = 'rgba(28,70,36,.35)';
+    circle(c, x + 2, y + 3, 7);
+    c.fill();
+    c.fillStyle = '#fffaf0';
+    for (let a = 0; a < 7; a++) {
+      circle(c, x + Math.cos((a / 7) * 6.283) * 5, y + Math.sin((a / 7) * 6.283) * 5, 2.6);
+      c.fill();
+    }
+    c.fillStyle = '#ffc93c';
+    circle(c, x, y, 3);
+    c.fill();
+  }
+}
+
+/** What makes the gingham cloth: its weave, the creases it was folded along, and the light over it. Laid over the blanket. */
+function drawCloth(c: Ctx, w: number, h: number): void {
+  c.save();
+  c.beginPath();
+  c.roundRect(2, 2, w - 4, h - 4, 16);
+  c.clip();
+  // the weave: threads over and under, from one small square of it
+  const n = 8;
+  const bit = document.createElement('canvas');
+  bit.width = bit.height = n;
+  const b = bit.getContext('2d')!;
+  b.fillStyle = 'rgba(120,40,60,.085)';
+  b.fillRect(0, 0, n / 2, 1.4);
+  b.fillRect(n / 2, n / 2, n / 2, 1.4);
+  b.fillStyle = 'rgba(255,255,255,.3)';
+  b.fillRect(0, n / 2, 1.4, n / 2);
+  b.fillRect(n / 2, 0, 1.4, n / 2);
+  c.fillStyle = c.createPattern(bit, 'repeat')!;
+  c.fillRect(0, 0, w, h);
+  // folded in three one way and in two the other: a lit side and a dark side to each crease
+  const crease = (x0: number, y0: number, x1: number, y1: number): void => {
+    const g = c.createLinearGradient(x0, y0, x1, y1);
+    g.addColorStop(0, 'rgba(90,30,56,0)');
+    g.addColorStop(0.46, 'rgba(90,30,56,.13)');
+    g.addColorStop(0.5, 'rgba(255,255,255,.5)');
+    g.addColorStop(0.56, 'rgba(255,255,255,.18)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = g;
+  };
+  for (const k of [1 / 3, 2 / 3]) {
+    crease(w * k - 34, 0, w * k + 34, 0);
+    c.fillRect(w * k - 34, 0, 68, h);
+  }
+  crease(0, h / 2 - 34, 0, h / 2 + 34);
+  c.fillRect(0, h / 2 - 34, w, 68);
+  // it does not lie quite flat
+  const rnd = makeRng(w * 3 + h);
+  for (let i = 0; i < (w * h) / 42000; i++) {
+    const x = rnd() * w;
+    const y = rnd() * h;
+    const r = 60 + rnd() * 110;
+    const g = c.createRadialGradient(x, y, 0, x, y, r);
+    const tone = i % 2 ? '120,40,70' : '255,255,255';
+    g.addColorStop(0, `rgba(${tone},${i % 2 ? 0.07 : 0.2})`);
+    g.addColorStop(1, `rgba(${tone},0)`);
+    c.fillStyle = g;
+    c.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  // a few old crumbs, far too small to be food
+  for (let i = 0; i < (w * h) / 26000; i++) {
+    circle(c, rnd() * w, rnd() * h, 0.9 + rnd());
+    c.fillStyle = i % 2 ? 'rgba(160,104,56,.5)' : 'rgba(110,64,40,.35)';
+    c.fill();
+  }
+  c.restore();
+}
+
+/** The fringe at the two short ends of the blanket. */
+function drawFringe(c: Ctx, w: number, h: number): void {
+  const rnd = makeRng(9);
+  c.lineCap = 'round';
+  for (const [x, way] of [[0, -1], [w, 1]] as const) {
+    for (let y = 16; y < h - 12; y += 9) {
+      const tip = x + way * (15 + rnd() * 5);
+      const dy = (rnd() - 0.5) * 6;
+      for (const [lw, color] of [[5.4, INK], [2.8, '#fff1dc']] as const) {
+        c.beginPath();
+        c.moveTo(x, y);
+        c.quadraticCurveTo(x + way * 8, y + dy * 0.2, tip, y + dy);
+        c.lineWidth = lw;
+        c.strokeStyle = color;
+        c.stroke();
+      }
+    }
+  }
+}
 
 /**
  * The whole blanket on the grass as one picture with no holes in it, `k` pixels to the world unit,
@@ -565,7 +743,19 @@ export function blanketPicture(w: number, h: number, k: number): HTMLCanvasEleme
   c.fillStyle = GRASS;
   c.fillRect(0, 0, pic.width, pic.height);
   c.setTransform(k, 0, 0, k, BLANKET_MARGIN * k, BLANKET_MARGIN * k);
+  drawGrass(c, w, h, BLANKET_MARGIN);
+  // the shade it throws on the grass
+  c.save();
+  for (let i = 7; i >= 1; i--) {
+    c.beginPath();
+    c.roundRect(4 - i * 2.4, 9 - i * 2, w + i * 5, h + i * 5, 18 + i * 3);
+    c.fillStyle = 'rgba(16,48,24,.075)';
+    c.fill();
+  }
+  c.restore();
+  drawFringe(c, w, h);
   drawBlanket(c, w, h, 0, 0, w, h);
+  drawCloth(c, w, h);
   return pic;
 }
 export const TIER_NAMES = ['strawberries', 'cookies', 'sandwiches', 'burgers', 'pizzas', 'lasagnas', 'turkeys'] as const;

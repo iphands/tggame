@@ -7,6 +7,7 @@
  */
 import type { Drawing } from '@tggame/base/client/gl/guard';
 import { lerp } from '@tggame/base/client/interp';
+import type { Motes } from '@tggame/base/client/gl/motes';
 import type { Hand } from '@tggame/base/client/label';
 import type { SteerView } from '@tggame/base/client/steer';
 import { GRAVITY_REACH, PRIZE, PULL_REACH, SWALLOW_MS, TIERS } from '../../shared/src/constants';
@@ -39,6 +40,10 @@ export type Scene = {
   me: { x: number; y: number; r: number } | null;
   sparks: Spark[];
   floats: Float[];
+  /** Crumbs, and the glitter of a prize. */
+  motes: Motes;
+  /** Decoration is wanted here: hot food steams, a big piece glints. */
+  lively: boolean;
 };
 
 export interface Renderer extends Drawing<Scene> {
@@ -56,7 +61,7 @@ export const SPARK_MS = 380;
 export const FLOAT_MS = 1100;
 
 /** How one piece of food is drawn this frame: where, how big beside its own size, how far turned, how faded, and whether it wears the ring that says "too big for you". */
-export type FoodPose = { x: number; y: number; size: number; turn: number; alpha: number; warn: boolean };
+export type FoodPose = { x: number; y: number; size: number; turn: number; alpha: number; /** How far it has tipped over the edge of a hole: 0 lying flat, 1 on its way down. */ tip: number; warn: boolean };
 
 /** Food drawn from the side (strawberry, sandwich, burger, lasagna): on its head it would look wrong. */
 const UPRIGHT = new Set([0, 2, 3, 5]);
@@ -68,6 +73,7 @@ export function foodPose(f: FoodView, now: number, holes: readonly SceneHole[], 
   out.x = f.x;
   out.y = f.y;
   out.alpha = 1;
+  out.tip = 0;
   out.warn = false;
   if (f.state === 'on') {
     const age = (now - f.at) / LAID_MS;
@@ -86,7 +92,8 @@ export function foodPose(f: FoodView, now: number, holes: readonly SceneHole[], 
       out.x = lerp(f.x, to.x, k);
       out.y = lerp(f.y, to.y, k);
     }
-    out.size = 1 - 0.85 * t;
+    out.size = 1 - 0.85 * t * t;
+    out.tip = t;
     out.turn = turn + t * 2;
   } else {
     const t = (now - f.at) / SPILL_MS;
@@ -138,3 +145,10 @@ export const ARROW_IN = 18;
 /** How wide the little map of the whole table is drawn, in CSS pixels; and whether there is one (not when the whole table is on the screen). */
 export const mapWidth = (cw: number): number => Math.min(140, cw * 0.28);
 export const mapWanted = (sc: Scene): boolean => sc.w > 0 && !(sc.x0 <= 0 && sc.y0 <= 0 && sc.x1 >= sc.w && sc.y1 >= sc.h);
+
+/** Steam over hot food: how far puff `i` of a piece has risen (0 to 1), a little different for each piece. */
+export const steamAt = (now: number, id: number, i: number): number => (now / 2600 + id * 0.37 + i * 0.5) % 1;
+/** A glint crossing a big piece now and then: 0 mostly, up to 1 for a moment. */
+export const glintAt = (now: number, id: number): number => Math.max(0, 1 - Math.abs(((now + id * 1373) % 5200) - 260) / 260);
+/** How a prize box glows. */
+export const prizeGlow = (now: number, id: number): number => 0.34 + 0.14 * Math.sin(now / 240 + id);

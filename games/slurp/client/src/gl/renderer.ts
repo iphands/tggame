@@ -15,11 +15,12 @@
 import { clipTransform } from '@tggame/base/client/gl/batch';
 import { colorOf } from '@tggame/base/client/gl/color';
 import { Mat2d } from '@tggame/base/client/gl/mat';
+import { drawMotes } from '@tggame/base/client/gl/motes';
 import { about, theStage } from '@tggame/base/client/gl/stage';
 import { textureFrom } from '@tggame/base/client/gl/texture';
 import { bakeText } from '@tggame/base/client/label';
-import { EXTRAS, FLAG_GRAVITY, FLAG_SLOW, FLAG_TURBO, TIERS } from '../../../shared/src/constants';
-import { BLANKET_MARGIN, GRASS, HOLE_LINE, blanketPicture, foodHalf, holePit, holeRim, paintFood, pitFill } from '../art';
+import { EXTRAS, FLAG_GRAVITY, FLAG_SLOW, FLAG_TURBO, PRIZE, TIERS } from '../../../shared/src/constants';
+import { BLANKET_MARGIN, GRASS, HOLE_LINE, HOT_FROM, blanketPicture, foodHalf, holePit, holeRim, paintFood, pitFill } from '../art';
 import {
   ARROW,
   ARROW_IN,
@@ -38,12 +39,15 @@ import {
   floatX,
   floatY,
   foodPose,
+  glintAt,
   gravityIn,
   gravityOffset,
   gravityR,
+  prizeGlow,
   slowR,
   sparkFly,
   sparkR,
+  steamAt,
   turboOffset,
   warnOffset,
   type FoodPose,
@@ -82,7 +86,7 @@ export function createGlRenderer(): Renderer | null {
   let calls = 0;
   let sc: Scene;
   const grass = colorOf(GRASS);
-  const pose: FoodPose = { x: 0, y: 0, size: 1, turn: 0, alpha: 1, warn: false };
+  const pose: FoodPose = { x: 0, y: 0, size: 1, turn: 0, alpha: 1, tip: 0, warn: false };
   const m = new Mat2d();
   const names = new Map<string, string>();
   const floats = new Map<string, string>();
@@ -135,11 +139,17 @@ export function createGlRenderer(): Renderer | null {
 
   function hole(o: SceneHole): void {
     const rim = holeRim(o.r, o.pulse);
+    // the cloth dips toward it
+    st!.soft(o.x + rim * 0.3, o.y + rim * 0.5, o.r * 1.5 + rim, o.r * 1.5 + rim, INK, 0.5);
     st!.circle(o.x, o.y, o.r + rim * 0.5, INK, 1);
     st!.circle(o.x, o.y, o.r + rim * 0.5 - HOLE_LINE, o.color, 1);
     st!.circle(o.x, o.y, o.r - rim * 0.5, INK, 1);
     // the dark is the same picture whatever the hole's size: its own radius to the picture's
     st!.circle(o.x, o.y, holePit(o.r, rim), '#fff', 1, S.pit(), o.r);
+    // the rim is round: light along the top of it, shade under
+    st!.ring(o.x, o.y, o.r + rim * 0.08, rim * 0.24, '#fff', 0.55, -2.75, -1.0);
+    st!.ring(o.x, o.y, o.r + rim * 0.1, rim * 0.5, INK, 0.16, 0.2, 2.2);
+    if (o.pulse > 0) st!.glow(o.x, o.y, o.r * 1.5, o.color, o.pulse * 0.4);
   }
 
   /** Rings round a hole for whatever is acting on it. */
@@ -208,7 +218,21 @@ export function createGlRenderer(): Renderer | null {
       for (const list of sc.byTier) {
         for (const f of list) {
           const p = foodPose(f, now, holes, me, pose);
-          st.putTurned(S.food(f.tier), p.x, p.y, p.size, p.turn, p.alpha);
+          if (f.tier === PRIZE && sc.lively) st.glow(p.x, p.y, f.r * 2.3, '#ffd23f', prizeGlow(now, f.id) * p.alpha);
+          if (p.tip > 0) {
+            // over the edge: it tips up as it goes down, and the dark takes it
+            m.identity().translate(p.x, p.y).rotate(p.turn).scale(p.size, p.size * (1 - 0.45 * p.tip));
+            st.putThrough(m, S.food(f.tier), 0, 0, 1 - p.tip * p.tip * 0.6);
+          } else st.putTurned(S.food(f.tier), p.x, p.y, p.size, p.turn, p.alpha);
+          if (sc.lively && f.state === 'on' && f.tier >= HOT_FROM && f.tier < TIERS.length) {
+            for (let i = 0; i < 2; i++) {
+              const t = steamAt(now, f.id, i);
+              const s = f.r * (0.24 + t * 0.34);
+              st.soft(f.x + Math.sin(t * 5 + f.id + i * 2) * f.r * 0.16 + (i - 0.5) * f.r * 0.5, f.y - f.r * (0.3 + t * 1.1), s, s * 1.35, '#fff', 0.5 * Math.sin(t * Math.PI));
+            }
+            const g = glintAt(now, f.id);
+            if (g > 0) st.glow(f.x - f.r * 0.42, f.y - f.r * 0.46, f.r * 0.5 * (0.5 + g), '#fff', g * 0.8);
+          }
           if (p.warn) st.dashRing(f.x, f.y, f.r + WARN.out, WARN.w, WARN.color, 1, WARN.dash, WARN.gap, warnOffset(now));
         }
       }
@@ -221,6 +245,8 @@ export function createGlRenderer(): Renderer | null {
         st.disc(x, y, r + 0.5, INK, 1 - t);
         st.disc(x, y, r - 0.5, s.color, 1 - t);
       }
+
+      drawMotes(st, sc.motes, INK);
 
       // everything below is drawn in screen pixels
       batch.begin(clipTransform(dpr, 0, 0, w, h));

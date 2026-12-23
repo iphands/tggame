@@ -110,20 +110,29 @@ export function createMotes(most = 160, random: () => number = Math.random): Mot
   };
 }
 
-/** Draw the live ones, in the batch's current view. `ink` is the colour of the line round the inked ones, `line` how wide it is. */
-export function drawMotes(st: Stage, motes: Motes, ink = '#1f2440', line = 1.2): void {
+/** Where a mote's own units lie in the batch's view, for a game whose floor may lie turned: a point's x and y there, and how much bigger. */
+export type Place = { x(x: number, y: number): number; y(x: number, y: number): number; k: number };
+
+/**
+ * Draw the live ones, in the batch's current view (or where `place` puts them in it). `ink` is the
+ * colour of the line round the inked ones, `line` how wide it is.
+ */
+export function drawMotes(st: Stage, motes: Motes, ink = '#1f2440', line = 1.2, place?: Place): void {
   const n = motes.n();
   for (let i = 0; i < n; i++) {
     const m = motes.all[i];
     const k = m.t / m.life;
-    const r = m.r0 + (m.r1 - m.r0) * k;
+    const big = place ? place.k : 1;
+    const x = place ? place.x(m.x, m.y) : m.x;
+    const y = place ? place.y(m.x, m.y) : m.y;
+    const r = (m.r0 + (m.r1 - m.r0) * k) * big;
     const alpha = m.alpha * (1 - k * k);
     if (r <= 0 || alpha <= 0) continue;
-    if (m.kind === 'glow') st.glow(m.x, m.y, r, m.color, alpha);
-    else if (m.kind === 'ring') st.ring(m.x, m.y, r, Math.max(1, m.r0 * 0.35 * (1 - k)), m.color, alpha);
+    if (m.kind === 'glow') st.glow(x, y, r, m.color, alpha);
+    else if (m.kind === 'ring') st.ring(x, y, r, Math.max(1, m.r0 * big * 0.35 * (1 - k)), m.color, alpha);
     else {
-      if (m.kind === 'ink') st.disc(m.x, m.y, r + line, ink, alpha);
-      st.disc(m.x, m.y, r, m.color, alpha);
+      if (m.kind === 'ink') st.disc(x, y, r + line, ink, alpha);
+      st.disc(x, y, r, m.color, alpha);
     }
   }
 }
