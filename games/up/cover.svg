@@ -22,7 +22,7 @@
 <path d="M-13 -16V-3M-8 -16V-3M9 -16V-3M14 -16V-3" stroke-width="9.6"/><path d="M-13 -16V-3M-8 -16V-3M9 -16V-3M14 -16V-3" stroke="#4b4365" stroke-width="5"/>
 <rect x="-21" y="-32" width="42" height="21" rx="10" fill="#4b4365"/><path d="M6 -44L7 -59L16 -51H23L32 -59L33 -44" fill="#4b4365"/><ellipse cx="19" cy="-40" rx="15" ry="12.5" fill="#4b4365"/>
 <path d="M6 -30L2 -14L9 -11L12 -25z" fill="#2fc777"/><rect x="4" y="-31" width="27" height="7.5" rx="3.7" fill="#2fc777"/>
-<path d="M5 -50H34L36 -66H3z" fill="#aeb8c8"/><path d="M36 -61H56" stroke-width="5"/><g stroke="none"><ellipse cx="15" cy="-41" rx="2.6" ry="3.2" fill="#ffe04d"/><ellipse cx="26" cy="-41" rx="2.6" ry="3.2" fill="#ffe04d"/><ellipse cx="21" cy="-36.5" rx="2.2" ry="1.6" fill="#f0768b"/></g></g>
+<path d="M5 -50H34L36 -66H3z" fill="#aeb8c8"/><path d="M3 -61H-17" stroke-width="5"/><g stroke="none"><ellipse cx="15" cy="-41" rx="2.6" ry="3.2" fill="#ffe04d"/><ellipse cx="26" cy="-41" rx="2.6" ry="3.2" fill="#ffe04d"/><ellipse cx="21" cy="-36.5" rx="2.2" ry="1.6" fill="#f0768b"/></g></g>
 <g transform="translate(182 190) scale(2 2) rotate(0 0 -20)" stroke="#2a2036" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
 <path d="M-17 -24Q-32 -28 -27 -46" fill="none" stroke-width="10"/><path d="M-17 -24Q-32 -28 -27 -46" fill="none" stroke="#9aa3b5" stroke-width="5.4"/>
 <path d="M-13 -16V-3M-8 -16V-3M9 -16V-3M14 -16V-3" stroke-width="9.6"/><path d="M-13 -16V-3M-8 -16V-3M9 -16V-3M14 -16V-3" stroke="#9aa3b5" stroke-width="5"/>
