@@ -15,7 +15,7 @@
  *
  * It also watches itself: when the class or the height keeps flipping anyway, it says so once
  * through the page's error reporter, with the numbers, so a shaking screen gets to the server's
- * log (DEBUG on) instead of being described from memory.
+ * log (`?debug=1`) instead of being described from memory.
  */
 
 /** Width over height below which the page turns tall (the 4:5 the stylesheets used to ask for). */

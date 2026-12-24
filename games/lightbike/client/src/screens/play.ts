@@ -70,7 +70,7 @@ export function playScreen(): Screen {
   let last = performance.now();
   const fpsLine = createFpsLine();
   const dynRes = createDynRes();
-  /** The heartbeat the log catcher reads while the DEBUG switch is on: frames, pixels, step, line. */
+  /** The heartbeat the log catcher reads while debug mode is on: frames, pixels, step, line. */
   const trace = createTrace(() => ({ canvas: `${renderer.canvas.width}×${renderer.canvas.height} ${renderer.info()}`, tier: dynRes.tier() }));
   /** The floor as last worked out (`predict.ts`): where every bike and line is drawn. */
   let shown: Frame | null = null;

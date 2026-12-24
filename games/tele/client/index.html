@@ -72,15 +72,13 @@
 
     <!-- Traps the page's errors where nobody has to look at them: an old browser (a TV, say) has
          no developer tools, so every error the page traps is posted to the site's own /__errors,
-         where the server keeps it in its log — while the DEBUG switch beside the Game Night chip
-         is on, or ?debug=1 is in the address. ES5 on purpose: it has to parse even where the game
-         bundle does not. Plus polyfills for APIs that engine may lack. -->
+         where the server keeps it in its log — once ?debug=1 has been in the address on this
+         device, until ?debug=0 is. ES5 on purpose: it has to parse even where the game bundle
+         does not. Plus polyfills for APIs that engine may lack. -->
     <script>
       (function () {
         var DBG_KEY = 'page-error-debug';
         var MAX_POSTS = 40;
-        var MAX_KEPT = 20;
-        var errs = [];
         var posted = 0;
         var lastPost = { text: '', at: 0 };
         // debug mode: every error trapped is posted to the site's own endpoint, where the server
@@ -109,25 +107,11 @@
         }
         function report(text) {
           console.error(text);
-          errs.push(text);
-          if (errs.length > MAX_KEPT) errs = errs.slice(-MAX_KEPT);
           if (debugOn()) send(text);
         }
         // the game code reports through here too (its frame guard), so its words land in the same log
         window.reportPageError = report;
-        // the DEBUG switch talks through here: ask it, set it, and when it goes on, send whatever
-        // the page already trapped
-        window.pageErrorDebug = function (on) {
-          if (on === undefined) return debugOn();
-          try {
-            localStorage.setItem(DBG_KEY, on ? '1' : '0');
-          } catch (e) {
-            /* private mode: this page only */
-          }
-          if (on) for (var i = 0; i < errs.length; i++) send(errs[i]);
-          return debugOn();
-        };
-        // ?debug=1 / ?debug=0 flip the switch for this device without pressing anything
+        // ?debug=1 / ?debug=0 turn debug mode on or off, and this device remembers it
         try {
           var dm = location.search.match(/[?&]debug=([^&]*)/);
           if (dm) localStorage.setItem(DBG_KEY, dm[1] === '1' ? '1' : '0');

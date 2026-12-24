@@ -8,7 +8,6 @@
  * message passes through this file on its way to the game.
  */
 import { gameNightLink } from '../client/gameNight.js';
-import { debugToggle } from '../client/debugToggle.js';
 import { reportThrow } from '../client/errors.js';
 import { blockTouchZoom } from '../client/noZoom.js';
 import { trackTall } from '../client/tall.js';
@@ -90,8 +89,6 @@ export function partyShell<C extends { type: string }, S extends { type: string 
   let current: { key: string; screen: Screen } | null = null;
   // the chip back to the Game Night shelf, when this page is served under it
   const shelf = gameNightLink();
-  // the DEBUG switch beside it, when there is a shelf (its endpoint lives on the shelf's server)
-  const debug = debugToggle();
   const topEl = document.getElementById('top');
 
   // ---- connection
@@ -135,8 +132,8 @@ export function partyShell<C extends { type: string }, S extends { type: string 
     gameEl.hidden = !s;
     $('connecting').hidden = !!s || !client;
     document.body.dataset.phase = s?.phase ?? 'join';
-    // the chip and the DEBUG switch live on the join and lobby screens only: a corner pair on the
-    // join screen, and the first items in the header once the lobby is up
+    // the chip lives on the join and lobby screens only: in the corner of the join screen, and the
+    // first item in the header once the lobby is up
     if (shelf) {
       const lobby = s?.phase === 'lobby';
       const spot = lobby && topEl ? topEl : null;
@@ -148,16 +145,6 @@ export function partyShell<C extends { type: string }, S extends { type: string 
         shelf.el.classList.remove('in-header');
       }
       shelf.el.hidden = !!s && !lobby;
-      if (debug) {
-        if (spot) {
-          if (debug.el.parentElement !== spot) spot.insertBefore(debug.el, shelf.el.nextSibling);
-          debug.el.classList.add('in-header');
-        } else {
-          if (debug.el.parentElement !== document.body) document.body.append(debug.el);
-          debug.el.classList.remove('in-header');
-        }
-        debug.el.hidden = shelf.el.hidden;
-      }
     }
     if (!s) {
       current?.screen.destroy?.();

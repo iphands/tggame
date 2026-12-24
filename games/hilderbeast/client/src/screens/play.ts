@@ -133,7 +133,7 @@ export function playScreen(): Screen {
   const under = { n: 0, ms: 0 };
   /** The house has been drawn once under the catch showing now: it stands still, and is not drawn again till the catch goes. */
   let drawnUnder = false;
-  /** The heartbeat the log catcher reads while the DEBUG switch is on: frames, pixels, step, line. */
+  /** The heartbeat the log catcher reads while debug mode is on: frames, pixels, step, line. */
   const trace = createTrace(() => {
     const baked = renderer.baked();
     // the frames a catch was showing over, apart: its picture is the page's own, not the house's

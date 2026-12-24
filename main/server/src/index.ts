@@ -201,7 +201,7 @@ function serveHttp(req: http.IncomingMessage, res: http.ServerResponse): void {
   }
 
   // Where pages post what they trap and what they measure (the inline reporter in every index.html,
-  // the perf heartbeat, and the DEBUG switch behind both): one line each, to this process's log. In
+  // the perf heartbeat, both only with ?debug=1): one line each, to this process's log. In
   // the container that log is `docker logs`, which is how a page far from a console — a TV, say —
   // gets debugged and measured.
   if (req.method === 'POST' && route === '/__errors') {

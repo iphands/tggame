@@ -126,7 +126,7 @@ loop come from `slurp/`. Shared code is imported from `@tggame/base`. Read `READ
 
 The game is drawn with WebGL only. The lag run gives its headless Chrome a GPU in software and fails
 if the page said it could not draw; `SHOT=file.png` takes a picture. On a real screen, the heartbeat
-(DEBUG on) says the longest
+(`?debug=1`) says the longest
 texture the GPU allows, the draw calls, how the gaps between frames were shared out, and how long our
 own frame took (`js`): what is left of the gap is the browser's and the screen's, not ours to mend.
 While a catch is showing, the house under it is drawn once and left (the round stands still), and

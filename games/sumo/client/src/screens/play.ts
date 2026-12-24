@@ -102,7 +102,7 @@ export function playScreen(): Screen {
   let last = performance.now();
   const fpsLine = createFpsLine();
   const dynRes = createDynRes();
-  /** The heartbeat the log catcher reads while the DEBUG switch is on: frames, pixels, step, line. */
+  /** The heartbeat the log catcher reads while debug mode is on: frames, pixels, step, line. */
   const trace = createTrace(() => ({ canvas: `${renderer.canvas.width}×${renderer.canvas.height} ${renderer.info()}`, tier: dynRes.tier() }));
   /** Which of the hands the names and words are written in have arrived: a late one means they are baked again. */
   const hands = (): string => ['Chewy', '"Patrick Hand"'].map((f) => (document.fonts?.check(`16px ${f}`) ? '1' : '0')).join('');

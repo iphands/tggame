@@ -1,19 +1,20 @@
 /**
- * The perf heartbeat: while the DEBUG switch is on, the page posts a line of its own numbers —
+ * The perf heartbeat: while debug mode is on (`?debug=1` in the address turns it on for
+ * the device, `?debug=0` off), the page posts a line of its own numbers —
  * frame rate, canvas size, picture step, round trip — to the shelf's log catcher, the same door
  * the error reporter uses (`/__errors`). In the container that log is `docker logs`, which is how
  * a page far from a console — a TV, say — gets measured instead of photographed: the frames it
  * manages, the pixels it paints and the line it is on, read off the server instead of off the screen.
  *
- * It rides the same switch as the errors: debug off, silence. A heartbeat is a nicety, so nothing
+ * It follows the same setting as the errors: debug off, silence. A heartbeat is a nicety, so nothing
  * here may throw into the page it is measuring.
  */
 import { clock } from './clock.js';
 import { createFpsLine } from './fps.js';
 
-/** The key the DEBUG switch and the inline reporter read and write; it must keep matching. */
+/** The key the inline reporter in every index.html reads and writes; it must keep matching. */
 const KEY = 'page-error-debug';
-/** How often the heartbeat posts while the switch is on. */
+/** How often the heartbeat posts while debug mode is on. */
 const BEAT_MS = 3000;
 
 function debugOn(): boolean {

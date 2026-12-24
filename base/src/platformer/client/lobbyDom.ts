@@ -1,6 +1,5 @@
 /** A platformer's DOM overlay: join screen, lobby panels, in-game buttons, connection pill. */
 import { gameNightLink } from '../../client/gameNight.js';
-import { debugToggle } from '../../client/debugToggle.js';
 import { askName } from '../../client/rename.js';
 import { getItem, playerName, setItem, setPlayerName } from '../../client/storage.js';
 import { applyTextEdit } from '../../client/textedit.js';
@@ -64,8 +63,6 @@ export function platformerLobby<Snap extends LobbySnapshot>(deps: LobbyDeps<Snap
   const { store } = deps;
   // the chip back to the Game Night shelf, when this page is served under it
   const shelf = gameNightLink();
-  // the DEBUG switch beside it, on the same screens
-  const debug = debugToggle();
 
   function showScreen(screen: Screen): void {
     $('join')?.classList.toggle('hidden', screen !== 'join');
@@ -73,7 +70,6 @@ export function platformerLobby<Snap extends LobbySnapshot>(deps: LobbyDeps<Snap
     $('game-buttons')?.classList.toggle('hidden', screen === 'join');
     $('game-buttons')?.classList.toggle('in-game', screen === 'game');
     shelf?.el.classList.toggle('hidden', screen === 'game');
-    debug?.el.classList.toggle('hidden', screen === 'game');
     if (screen !== 'game') openMenu(false);
     syncRestartButton(screen === 'game');
     syncMuteButton();
@@ -228,8 +224,6 @@ export function platformerLobby<Snap extends LobbySnapshot>(deps: LobbyDeps<Snap
     // and the way back to the Game Night shelf, when there is one
     if (shelf) {
       ($('ui') ?? document.body).append(shelf.el);
-      // the DEBUG switch sits under it, on the same screens
-      if (debug) ($('ui') ?? document.body).append(debug.el);
       shelf.el.addEventListener('click', () => {
         // the seat is forgotten first: whatever the socket does with the leave, the token is gone
         try {

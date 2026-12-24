@@ -38,7 +38,7 @@ coming and going moves the ratio across a single threshold, and the layout flipp
 toolbar again: the whole screen shakes. `.tall` turns on below 0.8 and off only above 0.9
 (`client/tall.ts`), so the toolbar's swing cannot flip it. When it or the height still flips more
 than four times in two seconds, the page says so once through its error reporter (`tall flipped`,
-`height flipped`), which reaches the server's log with DEBUG on.
+`height flipped`), which reaches the server's log with `?debug=1`.
 
 ## What belongs here, and the performance rule
 

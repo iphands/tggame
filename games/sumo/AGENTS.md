@@ -132,7 +132,7 @@ node scripts/lagcheck.mjs 'http://localhost:18099/?lag=125&jitter=20&stall=300' 
 
 It steers a body among bots and fails when the body was put back more than six times a minute.
 Its headless Chrome has a GPU in software, and the run fails if the page said it could not draw;
-`SHOT=file.png` takes a picture. On a real screen the heartbeat (DEBUG on) says the draw calls, how
+`SHOT=file.png` takes a picture. On a real screen the heartbeat (`?debug=1`) says the draw calls, how
 long our own frame took (`js`), and what a fall costs to paint and hand over (`falls … ms`).
 
 Restart the server between runs.

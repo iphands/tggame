@@ -1,7 +1,6 @@
 import '@fontsource/patrick-hand/400.css';
 import '@fontsource/chewy/400.css';
 import { gameNightLink } from '@tggame/base/client/gameNight';
-import { debugToggle } from '@tggame/base/client/debugToggle';
 import { blockTouchZoom } from '@tggame/base/client/noZoom';
 import type { Screen } from '@tggame/base/party/shell';
 import { isMuted, setMuted, sfx, unlockAudio } from './audio';
@@ -20,15 +19,9 @@ const muteBtn = $<HTMLButtonElement>('mute');
 const TITLE = document.title;
 // the way back to the Game Night shelf, on the pictures screen only: the first item in the header
 const shelf = gameNightLink();
-// the DEBUG switch beside it, when there is a shelf
-const debug = debugToggle();
 if (shelf) {
   shelf.el.classList.add('in-header');
   $('top').prepend(shelf.el);
-  if (debug) {
-    debug.el.classList.add('in-header');
-    $('top').insertBefore(debug.el, shelf.el.nextSibling);
-  }
 }
 
 let screen: Screen | null = null;
@@ -58,7 +51,6 @@ function route(): void {
   const home = !puzzle && hash !== 'new';
   backBtn.hidden = home;
   if (shelf) shelf.el.hidden = !home;
-  if (debug) debug.el.hidden = !home;
   $('logo').hidden = !!puzzle;
   document.title = puzzle ? `${puzzle.title} · ${TITLE}` : TITLE;
   screenEl.replaceChildren(screen.el);

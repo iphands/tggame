@@ -89,7 +89,7 @@ node scripts/lagcheck.mjs 'http://localhost:18095/?lag=125&jitter=20' 60
 node scripts/lagcheck.mjs 'http://localhost:18095/?lag=125&jitter=20&stall=300' 60
 ```
 
-Restart the server between runs. On a real screen, the heartbeat (DEBUG on) says `gl` or `2d` and
+Restart the server between runs. On a real screen, the heartbeat (`?debug=1`) says `gl` or `2d` and
 the draw calls. `?debug` puts what the lag run reads on `window.slurp`.
 
 Commit in small conventional commits: `feat(slurp): …`, `fix(slurp): …`.
