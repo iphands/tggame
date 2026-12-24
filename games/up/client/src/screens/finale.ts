@@ -17,7 +17,8 @@ export function finaleScreen(): Screen {
   const of = (id: string) => s0.players.find((p) => p.id === id);
   const name = (id: string): string => of(id)?.name ?? 'Somebody';
   const color = (id: string): string => of(id)?.color ?? '#cccccc';
-  const secs = Math.round(r.ms / 1000);
+  const took = (ms: number): string => `${Math.floor(Math.round(ms / 1000) / 60)}:${String(Math.round(ms / 1000) % 60).padStart(2, '0')}`;
+  const tops = r.standings.filter((st) => st.ms !== null).length;
   const prizes = new Map(awards(r.standings).map((a) => [a.id, a]));
   const photo = (id: string, size: number, pose: Pose): HTMLElement => {
     const pic = catPicture(size);
@@ -29,9 +30,9 @@ export function finaleScreen(): Screen {
   const el = h(
     'section',
     { class: 'screen finale' },
-    h('h2', { class: 'headline big', style: `--c:${color(first?.id ?? '')}` }, first ? `${name(first.id)} ${r.winner ? 'made it!' : 'got highest!'}` : 'Nobody climbed'),
+    h('h2', { class: 'headline big', style: `--c:${color(first?.id ?? '')}` }, first ? `${name(first.id)} ${r.winner ? 'wins!' : 'got highest!'}` : 'Nobody climbed'),
     first && photo(first.id, 150, 'jump'),
-    h('p', { class: 'award' }, r.winner ? `All the way up in ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}, and one glass of water down.${wins > 1 ? ` That is ${wins} wins.` : ''}` : 'Nobody reached the top. The glass is safe, for now.'),
+    h('p', { class: 'award' }, r.winner ? `All the way up in ${took(first.ms ?? 0)}, and one glass of water down.${tops > 1 ? ` ${tops} cats made it to the top.` : ''}${wins > 1 ? ` That is ${wins} wins.` : ''}` : 'Nobody reached the top. The glass is safe, for now.'),
     h(
       'div',
       { class: 'sheet spiral' },
@@ -46,7 +47,7 @@ export function finaleScreen(): Screen {
             h('span', { class: 'rank' }, String(i + 1)),
             photo(st.id, 58, i ? 'idle' : 'paw'),
             h('span', { class: 'who' }, name(st.id), of(st.id)?.bot && h('i', { class: 'tag' }, 'bot'), h('span', { class: 'medals' }, h('b', null, prize.name), `: ${prize.why}`)),
-            h('b', null, st.id === r.winner ? 'Top!' : `${metres(st.h)} m`),
+            h('b', null, st.ms !== null ? `Top! ${took(st.ms)}` : `${metres(st.h)} m`),
           );
         }),
       ),

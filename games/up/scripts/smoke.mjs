@@ -6,7 +6,7 @@ import { statsRun, wireLine } from '@tggame/base/smoke';
 statsRun({
   defaultUrl: 'ws://localhost:8103',
   players: 3,
-  done: (s) => !!s.result,
+  done: (s) => s.tops.length > 0, // (the rest would hop about until time is up)
   timeoutMs: 170_000,
   timeoutMsg: 'timed out waiting for somebody to reach the top',
   init: (c) => {
@@ -22,9 +22,8 @@ statsRun({
     c.send(Math.random() < 0.1 ? { type: 'drop' } : { type: 'in', b: Math.floor(Math.random() * 8) });
   },
   report: (state, stats, secs) => {
-    const r = state.result;
-    console.log(`${r.winner ? `the top in ${Math.round(r.ms / 1000)} s` : 'nobody at the top'}: ${r.standings.map((s) => `${s.h}`).join(', ')}`);
+    console.log(`${state.players.find((p) => p.id === state.tops[0])?.name ?? 'nobody'} at the top after ${Math.round(secs)} s`);
     console.log(wireLine(stats, secs));
   },
-  verdict: (state, stats, secs) => !!state.result?.winner && stats.snaps / secs > 20,
+  verdict: (state, stats, secs) => state.tops.length > 0 && stats.snaps / secs > 20,
 });

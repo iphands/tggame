@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { join, run, runUntil, seat } from '@tggame/base/testing/party';
 import { seeded } from '@tggame/base/testing/seeded';
 import { Game } from '../server/src/game';
-import { COUNTDOWN_MS, FINALE_MS, MAX_PLAYERS, OVER_MS, PHYS, ROUND_MS, TICK_MS } from '../shared/src/constants';
+import { AWAY_MS, COUNTDOWN_MS, FINALE_MS, LAST_CALL_MS, MAX_PLAYERS, OVER_MS, PHYS, PLEASED_MS, ROUND_MS, TICK_MS } from '../shared/src/constants';
 import { DID_USE, applyCmd, newCat } from '../shared/src/sim';
 import { build, newDeck } from '../shared/src/tower';
 import { FX_BOOP, FX_GOT, FX_LOAF } from '../shared/src/types';
@@ -45,23 +45,105 @@ describe('a round', () => {
     expect(cat.x).toBeGreaterThan(x);
     expect(cat.grounded).toBe(true); // a jump held down all along is not a jump
   });
-  it('goes to the first to the top, and then to the lobby by way of the results', () => {
-    const { g, ids } = started(3);
+  it('goes to the first to the top, but only once the rest have had their chance, and then to the lobby by way of the results', () => {
+    const { g, ids } = started(4);
+    const { goal } = g.world!.deck.tower;
     stand(g, ids[2], 5);
-    stand(g, ids[1], g.world!.deck.tower.goal);
+    stand(g, ids[1], goal);
+    run(g, 50);
+    expect(g.phase).toBe('play');
+    expect(g.viewFor(ids[0]).tops).toEqual([ids[1]]);
+    expect(g.snapFor(ids[0], g.frame()!).left).toBeLessThanOrEqual(LAST_CALL_MS);
+    g.command(ids[0], { k: 'in', b: 1 }); // still at it, if only at the wall
+    run(g, 5000);
+    stand(g, ids[3], goal);
+    run(g, 50);
+    expect(g.phase).toBe('play');
+    // two at the top, side by side; and the other two never get there
+    const at = (i: number): number => g.world!.climbers.get(ids[i])!.cat.x;
+    expect(at(1) - at(3)).toBeGreaterThan(20);
+    run(g, LAST_CALL_MS - 5000);
+    expect(g.phase).toBe('over');
+    expect(g.result!.winner).toBe(ids[1]);
+    const [a, b, c] = g.result!.standings;
+    expect(b.ms! - a.ms!).toBeGreaterThan(4900);
+    expect(c.ms).toBeNull();
+    run(g, OVER_MS + FINALE_MS);
+    expect(g.phase).toBe('lobby');
+  });
+  it('is over at once when a cat alone with bots is the first up', () => {
+    const { g, ids } = started(1, 3);
+    stand(g, ids[0], g.world!.deck.tower.goal);
     run(g, 50);
     expect(g.phase).toBe('over');
-    expect(g.viewFor(ids[0]).winner).toBe(ids[1]);
+  });
+  it('is over a moment after the last person is up, and bots are not waited for', () => {
+    const { g, ids } = started(2, 3);
+    const { goal } = g.world!.deck.tower;
+    stand(g, ids[1], goal);
+    run(g, 1000);
+    expect(g.phase).toBe('play');
+    stand(g, ids[0], goal);
+    run(g, PLEASED_MS - 100);
+    expect(g.phase).toBe('play');
+    run(g, 200);
+    expect(g.phase).toBe('over');
+    expect(g.viewFor(ids[0]).tops).toEqual([ids[1], ids[0]]);
     // the clock stops where it was
     const { left } = g.snapFor(ids[0], g.frame()!);
-    expect(left).toBeGreaterThan(ROUND_MS - 1000);
+    expect(left).toBeGreaterThan(LAST_CALL_MS - 1500 - PLEASED_MS);
     run(g, OVER_MS / 2);
     expect(g.snapFor(ids[0], g.frame()!).left).toBe(left);
     run(g, OVER_MS / 2);
     expect(g.phase).toBe('finale');
-    expect(g.result!.standings.map((s) => s.id)).toEqual([ids[1], ids[2], ids[0]]);
+    expect(g.result!.standings.slice(0, 2).map((s) => s.id)).toEqual([ids[1], ids[0]]);
+    expect(g.players.get(ids[1])!.wins).toBe(1);
     run(g, FINALE_MS);
     expect(g.phase).toBe('lobby');
+  });
+  it('leaves people the whole clock when it is only bots that are up', () => {
+    const { g, ids } = started(1, 2);
+    const bot = [...g.players.values()].find((p) => p.bot)!.id;
+    stand(g, bot, g.world!.deck.tower.goal);
+    run(g, 1000);
+    expect(g.phase).toBe('play');
+    expect(g.snapFor(ids[0], g.frame()!).left).toBeGreaterThan(ROUND_MS - 3000);
+  });
+  it('does not wait long for somebody who has dropped off, but gives them a moment', () => {
+    const { g, ids } = started(2);
+    stand(g, ids[0], g.world!.deck.tower.goal);
+    run(g, 100);
+    g.drop(ids[1]);
+    run(g, AWAY_MS - 1000);
+    expect(g.phase).toBe('play');
+    run(g, 1100);
+    expect(g.phase).toBe('over');
+  });
+  it('does not wait long for somebody who is doing nothing either', () => {
+    const { g, ids } = started(2);
+    g.command(ids[1], { k: 'in', b: 1 });
+    run(g, AWAY_MS);
+    stand(g, ids[0], g.world!.deck.tower.goal);
+    run(g, 100);
+    expect(g.phase).toBe('play');
+    g.command(ids[1], { k: 'in', b: 0 });
+    run(g, AWAY_MS + 500);
+    expect(g.phase).toBe('over');
+  });
+  it('is won by the next one up when the first has left', () => {
+    const { g, ids } = started(3);
+    const { goal } = g.world!.deck.tower;
+    stand(g, ids[0], goal);
+    run(g, 100);
+    stand(g, ids[1], goal);
+    run(g, 100);
+    g.leave(ids[0]);
+    stand(g, ids[2], goal);
+    run(g, PLEASED_MS + 100);
+    expect(g.phase).toBe('over');
+    expect(g.result!.winner).toBe(ids[1]);
+    // and it has the seat by the glass
+    expect(g.world!.climbers.get(ids[1])!.cat.x).toBeGreaterThan(g.world!.climbers.get(ids[2])!.cat.x);
   });
   it('goes to the highest when time is up', () => {
     const { g, ids } = started(3);
@@ -86,8 +168,8 @@ describe('a round', () => {
   });
   it.each([1, 2, 3])('is won by bots, in good time but not at once (seed %i)', (seed) => {
     const { g } = started(1, 4, seed);
-    const ms = runUntil(g, () => g.phase === 'over', ROUND_MS);
-    expect(g.players.get(g.world!.winner!)?.bot).toBe(true);
+    const ms = runUntil(g, () => g.world!.tops.length > 0, ROUND_MS);
+    expect(g.players.get(g.world!.tops[0])?.bot).toBe(true);
     console.log(`bots, seed ${seed}: ${Math.round(ms / 1000)} s`);
     expect(ms).toBeGreaterThan(70_000);
     expect(ms).toBeLessThan(330_000);
@@ -211,14 +293,14 @@ describe('paws', () => {
     }
     expect(d.ropes.length).toBe(1);
   });
-  it('is not for the winner: it stands by the glass', () => {
+  it('is not for whoever is at the top: they sit by the glass', () => {
     const w = new World(build([1, 1, 1]), ['a', 'b'], seeded(1));
     const { cat } = w.climbers.get('a')!;
     const top = w.deck.plats[w.deck.tower.goal];
     Object.assign(cat, { x: top.x + 20, y: top.y - PHYS.playerH, platIdx: w.deck.tower.goal });
     w.begin(1);
     w.step();
-    expect(w.winner).toBe('a');
+    expect(w.tops).toEqual(['a']);
     const { x } = cat;
     for (let k = 2; k < 200; k++) {
       w.begin(k);

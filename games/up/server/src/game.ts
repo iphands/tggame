@@ -5,7 +5,7 @@
 import { Roster, seatView, type Joined, type Seated } from '@tggame/base/party/roster';
 import { due, enqueue, newLine, told, type Line } from '@tggame/base/server/stamped';
 import type { Stamp } from '@tggame/base/shared/stamp';
-import { COUNTDOWN_MS, FINALE_MS, LOOKS, MAX_CATCH_UP_MS, MAX_PLAYERS, MIN_PLAYERS, OVER_MS, PLAYER_COLORS, ROUND_MS, TICK_MS } from '../../shared/src/constants.js';
+import { AWAY_MS, COUNTDOWN_MS, FINALE_MS, LAST_CALL_MS, LOOKS, MAX_CATCH_UP_MS, MAX_PLAYERS, MIN_PLAYERS, OVER_MS, PLAYER_COLORS, PLEASED_MS, ROUND_MS, TICK_MS } from '../../shared/src/constants.js';
 import type { SnapMessage } from '../../shared/src/protocol.js';
 import type { Cmd } from '../../shared/src/sim.js';
 import { ZONES } from '../../shared/src/layouts.js';
@@ -36,10 +36,14 @@ export class Game extends Roster<Player> {
   private acc = 0;
   /** Ticks left of whatever is on now: whole ticks, so a screen counts the very same ones. */
   private leftTicks = 0;
-  /** What the round's clock shows, in ms: it stops when the round is won. */
+  /** What the round's clock shows, in ms: it stops when the round is over. */
   private clockMs = 0;
-  /** Ticks since somebody won, or -1. */
+  /** Ticks since the round was over, or -1. */
   private out = -1;
+  /** Has a person got to the top, and the clock been cut short for the rest? */
+  private called = false;
+  /** The last tick that somebody was here and still climbing. */
+  private climbedAt = 0;
   private readonly lines = new Map<string, Line<Cmd>>();
 
   constructor(rng: () => number = Math.random) {
@@ -142,6 +146,8 @@ export class Game extends Roster<Player> {
     this.result = null;
     this.lines.clear();
     this.out = -1;
+    this.called = false;
+    this.climbedAt = this.tick;
     // a tower unlike the last one, floor for floor
     this.tower = this.tower.map((was, z) => (this.gameNo === 1 ? Math.floor(this.rng() * ZONES[z].layouts.length) : (was + 1 + Math.floor(this.rng() * (ZONES[z].layouts.length - 1))) % ZONES[z].layouts.length));
     this.world = new World(build(this.tower), this.participants().map((p) => p.id), this.rng, this.boxes);
@@ -164,11 +170,33 @@ export class Game extends Roster<Player> {
 
   private finish(): void {
     const w = this.world!;
-    this.result ??= { winner: w.winner, ms: Math.round(w.ticks * TICK_MS), standings: w.standings() };
-    const won = w.winner && this.players.get(w.winner);
+    w.close();
+    const winner = w.tops[0] ?? null;
+    this.result = { winner, standings: w.standings() };
+    const won = winner && this.players.get(winner);
     if (won) won.wins = (won.wins ?? 0) + 1;
     this.out = 0;
     this.enter('over', OVER_MS);
+  }
+
+  /** Is there any person left to wait for? Bots are not waited for, nor for long somebody who has dropped off or wandered off. */
+  private climbing(): boolean {
+    const left = this.participants().filter((p) => !p.bot && !this.world!.tops.includes(p.id));
+    if (left.some((p) => p.connected && this.world!.idleMs(p.id) < AWAY_MS)) this.climbedAt = this.tick;
+    // (a page that has lost its line is given as long to come back)
+    return left.some((p) => !p.connected) ? (this.tick - this.climbedAt) * TICK_MS < AWAY_MS : left.length > 0 && this.climbedAt === this.tick;
+  }
+  /** Somebody is at the top: is the round over, or do the rest get their chance? With only bots up there, nobody is kept waiting and the clock is left alone. */
+  private lastCall(): boolean {
+    const { tops } = this.world!;
+    const waits = this.climbing();
+    if (!tops.length) return false;
+    if (!this.called && tops.some((id) => !this.players.get(id)?.bot)) {
+      this.called = true;
+      this.leftTicks = Math.min(this.leftTicks, Math.round(LAST_CALL_MS / TICK_MS));
+    }
+    // (whoever is first with nobody left to wait for is told so by the ending itself)
+    return !waits && (tops.length < 2 || tops.every((id) => this.players.get(id)?.bot || this.world!.topMs(id) >= PLEASED_MS));
   }
 
   /** A player's command. With a `stamp` it waits for the tick it names, where their own page has already done it. */
@@ -206,8 +234,9 @@ export class Game extends Roster<Player> {
     }
     this.leftTicks--;
     if (this.out >= 0) this.out++;
+    const done = this.phase === 'play' && this.lastCall();
     if (this.phase === 'play') this.clockMs = Math.max(0, Math.round(this.leftTicks * TICK_MS));
-    if (this.phase === 'play' && (world?.winner || this.leftTicks <= 0)) this.finish();
+    if (this.phase === 'play' && (done || this.leftTicks <= 0)) this.finish();
     else if (this.leftTicks > 0) return;
     else if (this.phase === 'countdown') this.enter('play', ROUND_MS);
     else if (this.phase === 'over') this.enter('finale', FINALE_MS);
@@ -217,7 +246,7 @@ export class Game extends Roster<Player> {
   // ---- what goes over the wire
 
   viewFor(id: string): StateView {
-    return { game: this.gameNo, phase: this.phase, selfId: id, hostId: this.hostId(), boxes: this.boxes, tower: this.tower, players: [...this.players.values()].map((p) => ({ ...seatView(p), look: p.look ?? 0, wins: p.wins ?? 0 })), winner: this.world?.winner ?? null, result: this.result };
+    return { game: this.gameNo, phase: this.phase, selfId: id, hostId: this.hostId(), boxes: this.boxes, tower: this.tower, players: [...this.players.values()].map((p) => ({ ...seatView(p), look: p.look ?? 0, wins: p.wins ?? 0 })), tops: this.world?.tops ?? [], result: this.result };
   }
 
   /** What everybody is told alike. Forgets the news: once a broadcast. */

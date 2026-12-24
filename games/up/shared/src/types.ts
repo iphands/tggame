@@ -1,7 +1,7 @@
 import type { SeatView } from '@tggame/base/party/types';
 import type { Cat } from './sim.js';
 
-/** `countdown`: everybody on the ground, wiggling. `play`: up. `over`: somebody is at the top and the glass goes, or time is up. `finale`: who got how far. */
+/** `countdown`: everybody on the ground, wiggling. `play`: up, also for those who are still climbing after somebody is at the top. `over`: everybody is there or time is up, and the glass goes. `finale`: who got how far. */
 export type Phase = 'lobby' | 'countdown' | 'play' | 'over' | 'finale';
 /** `look`: a number (`lookOf`). `wins`: rounds won since the server woke up. */
 export type PlayerView = SeatView & { look: number; wins: number };
@@ -22,9 +22,9 @@ export type Tally = {
   /** Seconds spent doing nothing at all. */
   naps: number;
 };
-/** How a cat did: how high it ended, the highest it had stood, and the rest. */
-export type Standing = { id: string; h: number; best: number; tally: Tally };
-export type ResultView = { /** Who got to the top, if anybody did, and how long that took. */ winner: string | null; ms: number; standings: Standing[] };
+/** How a cat did: how high it ended, the highest it had stood, how long it took to the top (null: it is not there), and the rest. */
+export type Standing = { id: string; h: number; best: number; ms: number | null; tally: Tally };
+export type ResultView = { /** Who got to the top first, if anybody did. */ winner: string | null; standings: Standing[] };
 
 /** Public game state, sent to a player whenever it changes. Where everybody is travels apart, in snapshots. */
 export type StateView = {
@@ -38,8 +38,8 @@ export type StateView = {
   /** Which layout of each zone this round's tower has. */
   tower: number[];
   players: PlayerView[];
-  /** Who reached the top, once somebody has. */
-  winner: string | null;
+  /** Who is at the top, in the order they got there: the first of them wins. */
+  tops: string[];
   result: ResultView | null;
 };
 
@@ -70,6 +70,7 @@ export const FX_LOAF = 1 << 21;
 export const FX_GOT = 1 << 22;
 /** Somebody used what was in it. */
 export const FX_USED = 1 << 23;
+/** Somebody is at the top: `more` is their place, from 1. */
 export const FX_TOP = 1 << 24;
 
 /** What a player's own page is told of its cat: all of it, unrounded, and what the server has had of its commands. */

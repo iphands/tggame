@@ -42,6 +42,11 @@ const SMALLEST = 0.68;
 const NUDGES = [1.1, 1.6] as const;
 const GOES = 1.75;
 const LANDS = 4.3;
+/** Somebody is at the top: a screen that follows them stays this long (ms) before it goes to look at whoever still climbs. */
+const BASK = 3200;
+const ORDINAL = ['th', 'st', 'nd', 'rd'];
+const nth = (n: number): string => `${n}${ORDINAL[n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? 'th'}`;
+const minutes = (ms: number): string => `${Math.floor(Math.ceil(ms / 1000) / 60)}:${String(Math.ceil(ms / 1000) % 60).padStart(2, '0')}`;
 const PASTEL = ['#ff5d73', '#ffd23f', '#3ddc97', '#4da3ff', '#b36bff'];
 
 /** What the page remembers of a cat from frame to frame, to draw it by. */
@@ -97,9 +102,15 @@ export function playScreen(): Screen {
   let nudged = 0;
   let landed = false;
   let victim = '';
+  /** Who the camera is on when it is not on us, and until when it stays with somebody who has just got there. */
+  let followed = '';
+  let basking = { id: '', until: 0 };
   const fpsLine = createFpsLine();
   const dynRes = createDynRes();
   const selfId = (): string => store.state?.selfId ?? '';
+  const atTop = (id: string): boolean => !!store.state?.tops.includes(id);
+  /** Is this screen about our own cat? Not for a TV, nor once we are at the top and look on. */
+  const mineOn = (): boolean => !!own && !atTop(selfId());
   const nameOf = (id: string): string => (id === selfId() ? 'You' : (player(id)?.name ?? 'Somebody'));
 
   const fontsIn = (): void => {
@@ -196,7 +207,7 @@ export function playScreen(): Screen {
     const p = where(id);
     if (!p || !near(p)) return;
     const mine = id === selfId();
-    const loud = mine || !own;
+    const loud = mine || !mineOn();
     const hurt = (n: number): void => {
       if (!mine) return;
       cam.shake = n;
@@ -298,6 +309,22 @@ export function playScreen(): Screen {
     window.setTimeout(() => li.remove(), 4200);
   }
 
+  /** Somebody is at the top. The first of them is worth stopping for, and so are we. */
+  function arrived(id: string, place: number): void {
+    const mine = id === selfId();
+    const now = performance.now();
+    tell(`${nameOf(id)} made it to the top!`, true);
+    const p = where(id);
+    if (p && near(p)) burst(26, p.x, p.y - 40, { kind: 'chip', colors: PASTEL, speed: 380, up: 220, size: 7, life: 1500 });
+    if (store.state?.phase !== 'play') return; // (nobody left to climb: the glass goes at once)
+    if (mine) sfx.tada();
+    else sfx.zone();
+    if (!mine && place > 1) return;
+    zoneEl.children[0].textContent = `${nameOf(id)} made it!`;
+    zoneEl.children[1].textContent = mine ? (place === 1 ? 'first! now watch the others suffer' : `${nth(place)}, and very dignified about it`) : `${minutes(live.snap?.left ?? 0)} left: you can still make it`;
+    zoneUntil = now + 2600;
+  }
+
   function news(fx: Fx): void {
     const [what, id, more] = fx;
     const mine = id === selfId();
@@ -308,7 +335,7 @@ export function playScreen(): Screen {
       const hit = where(whom);
       const us = mine || whom === selfId();
       if (hit && near(hit)) {
-        if (us || !own) (whom === selfId() ? sfx.booped : sfx.boop)();
+        if (us || !mineOn()) (whom === selfId() ? sfx.booped : sfx.boop)();
         burst(8, hit.x, hit.y - 24, { kind: 'star', colors: ['#ffffff', '#ffd23f', '#ff6b9d'], speed: 260, size: 9, g: 100, life: 500 });
         say(whom, 'booped', 1300);
         say(id, 'boop', 1000);
@@ -334,10 +361,10 @@ export function playScreen(): Screen {
       return;
     }
     if (what === FX_USED) {
-      if (near(p) && (mine || !own)) [null, sfx.zoom, sfx.tuna, sfx.toast, sfx.loaf, sfx.yarn][Number(more)]?.();
+      if (near(p) && (mine || !mineOn())) [null, sfx.zoom, sfx.tuna, sfx.toast, sfx.loaf, sfx.yarn][Number(more)]?.();
       return tell(more === TUNA ? `${name} left by tuna` : more === CATNIP ? `${name} ${mine ? 'have' : 'has'} the zoomies` : more === TOAST ? `${name} buttered the wrong side` : more === LOAF ? `${name} ${mine ? 'are' : 'is'} bread now` : `${name} let down some yarn`, mine);
     }
-    if (what === FX_TOP) return tell(`${name} made it to the top!`, true);
+    if (what === FX_TOP) return arrived(id, Number(more));
     if (what & DID_CUCUMBER) tell(`${name} met a cucumber`, mine);
     else if (what & DID_DUCK) tell(`${name} ${mine ? 'were' : 'was'} run over by a duck`, mine);
     else if (what & DID_WATER) tell(`${name} ${mine ? 'are' : 'is'} wet and furious`, mine);
@@ -414,7 +441,7 @@ export function playScreen(): Screen {
     const t = (now - overAt) / 1000;
     const { tower } = live.deck;
     const top = tower.ledges[tower.goal];
-    const winner = store.state?.winner ?? '';
+    const winner = store.state?.tops[0] ?? '';
     const from = { x: top.x + top.w - GLASS_IN, y: -top.h };
     const cat = cats.find((c) => c.id === winner);
     if (cat) {
@@ -422,9 +449,9 @@ export function playScreen(): Screen {
       cat.frame = 0;
     }
     if (!victim) {
-      // it lands on us; or if we did it (or only watch), on whoever was next
-      const next = cats.filter((c) => c.id !== winner).sort((a, b) => a.y - b.y)[0];
-      victim = own && winner !== selfId() ? selfId() : (next?.id ?? '-');
+      // it lands on us; or if we are up there (or only watch), on whoever was next; or if everybody is, on the ground
+      const next = cats.filter((c) => !atTop(c.id)).sort((a, b) => a.y - b.y)[0];
+      victim = mineOn() ? selfId() : (next?.id ?? '-');
     }
     if (nudged < NUDGES.length && t > NUDGES[nudged]) {
       nudged++;
@@ -466,8 +493,19 @@ export function playScreen(): Screen {
     return { x: -1e6, y: 0, turn: 0 };
   }
 
+  /** Who a screen that is not about its own cat looks at: whoever is highest of those still climbing, and people rather than bots once there is somebody at the top. */
+  function toFollow(cats: SceneCat[], now: number): SceneCat | null {
+    if (followed && atTop(followed) && basking.id !== followed) basking = { id: followed, until: now + BASK };
+    const stay = now < basking.until && cats.find((c) => c.id === basking.id);
+    if (stay) return stay;
+    const still = cats.filter((c) => !atTop(c.id));
+    const people = store.state?.tops.length ? still.filter((c) => !c.away && !player(c.id)?.bot) : [];
+    const of = people.length ? people : still.length ? still : cats;
+    return of.length ? of.reduce((a, b) => (b.y < a.y ? b : a)) : null;
+  }
+
   function hintFor(k: number): string {
-    if (!own || own.count > 0 || store.state?.phase !== 'play') return '';
+    if (!own || own.count > 0 || store.state?.phase !== 'play' || atTop(selfId())) return '';
     const { cat } = own;
     const touch = el.classList.contains('touch');
     if (cat.item) return touch ? '' : `E: ${ITEM_NAMES[cat.item]}`;
@@ -509,7 +547,7 @@ export function playScreen(): Screen {
     const secs = Math.ceil((left * TICK_MS) / 1000);
     const t = overAt ? (now - overAt) / 1000 : 0;
     const text =
-      s.phase === 'over' ? (s.winner ? (t < GOES + 0.2 ? `${s.winner === selfId() ? 'You' : (player(s.winner)?.name ?? 'Somebody')} made it!` : '') : 'Time!')
+      s.phase === 'over' ? (s.tops.length ? (t < GOES + 0.2 ? (s.tops[0] === selfId() ? 'You win!' : `${player(s.tops[0])?.name ?? 'Somebody'} wins!`) : '') : 'Time!')
       : secs > 0 && secs <= 3 ? String(secs) : secs > 3 ? 'Ready…' : now - countedAt < 800 ? 'UP!' : '';
     if (text !== shown) {
       if (/^\d$/.test(text)) sfx.count();
@@ -517,13 +555,13 @@ export function playScreen(): Screen {
         sfx.go();
         sfx.meow(1.1);
       }
-      if (s.phase === 'over' && text) (s.winner === selfId() ? sfx.tada : sfx.lose)();
+      if (s.phase === 'over' && text) (atTop(selfId()) ? sfx.tada : sfx.lose)();
       shown = count.textContent = text;
       count.classList.toggle('word', text.length > 3);
     }
     // a new zone, the first time we are in it
     const { floors } = live.deck.tower;
-    const high = own ? -me.y : -(cam.y + 60);
+    const high = mineOn() ? -me.y : -(cam.y + 60);
     const z = high >= floors[2] - 30 ? 2 : high >= floors[1] - 30 ? 1 : 0;
     if (left <= 0 && s.phase === 'play' && z !== zoneIn) {
       music.zone(z);
@@ -535,18 +573,21 @@ export function playScreen(): Screen {
       }
       if (z > zoneIn && now - countedAt > 900) zoneIn = z;
     }
-    zoneEl.hidden = now > zoneUntil;
+    zoneEl.hidden = now > zoneUntil || s.phase === 'over';
     if (own) showItem(own.cat.item);
 
     if (now - hudAt < 100) return;
     hudAt = now;
-    const secsLeft = Math.ceil(snap.left / 1000);
-    clockEl.textContent = `${Math.floor(secsLeft / 60)}:${String(secsLeft % 60).padStart(2, '0')}`;
-    clockEl.classList.toggle('late', secsLeft <= 30);
+    clockEl.textContent = minutes(snap.left);
+    clockEl.classList.toggle('late', snap.left <= 30_000);
+    const up0 = !!own && atTop(selfId());
+    el.classList.toggle('attop', up0);
+    watching.hidden = s.phase === 'over' || (isSeated() && !up0);
+    watching.textContent = up0 ? (followed && followed !== selfId() ? `Watching ${nameOf(followed)}` : 'You are at the top') : player(selfId())?.watcher ? (followed && s.tops.length ? `Watching ${nameOf(followed)}` : 'Watching the leader') : 'The tower is full: you are next in.';
     heightEl.textContent = own ? `${metres(-me.y)} m` : '';
     const up = (id: string, y: number): number => (id === selfId() && own ? -me.y : -(y + PHYS.playerH));
-    const place = 1 + view.cats.filter((c) => c.id !== selfId() && up(c.id, c.y) > -me.y + 10).length;
-    placeEl.textContent = own && view.cats.length > 1 ? `${place}${['th', 'st', 'nd', 'rd'][place % 100 > 10 && place % 100 < 14 ? 0 : place % 10] ?? 'th'}` : '';
+    const place = up0 ? 1 + s.tops.indexOf(selfId()) : 1 + view.cats.filter((c) => c.id !== selfId() && up(c.id, c.y) > -me.y + 10).length;
+    placeEl.textContent = own && view.cats.length > 1 ? nth(place) : '';
     const say0 = hintFor(tick);
     if (hint.textContent !== say0) hint.textContent = say0;
     const here = new Set<string>();
@@ -592,8 +633,10 @@ export function playScreen(): Screen {
       me.y = own.y + own.errY + PHYS.playerH;
     }
 
-    const tick = own ? own.tick : view.tick;
-    const deck = own ? pred.now.deck : deckAt(tick);
+    // (looking on, we see everything as it was for those we look at)
+    const climbs = own && mineOn() ? own : null;
+    const tick = climbs ? climbs.tick : view.tick;
+    const deck = climbs ? pred.now.deck : deckAt(tick);
     const { ledges } = deck.tower;
     const cats: SceneCat[] = [];
     for (const c of view.cats) {
@@ -624,10 +667,11 @@ export function playScreen(): Screen {
       overAt = now - live.snap.out * TICK_MS;
       music.stop();
     }
-    if (overAt && store.state.winner && now - overAt < OVER_MS + 3000) glass = ending(now, cats, cw, ch, dt);
+    if (overAt && store.state.tops.length && now - overAt < OVER_MS + 3000) glass = ending(now, cats, cw, ch, dt);
     else {
-      const top = own || !cats.length ? null : cats.reduce((a, b) => (b.y < a.y ? b : a));
-      look(cw, ch, dt, own ? me : top, false);
+      const other = mineOn() ? null : toFollow(cats, now);
+      followed = other?.id ?? (own ? selfId() : '');
+      look(cw, ch, dt, other ?? (own ? me : null), false);
     }
 
     bits = bits.filter((b) => now - b.at < b.life);
@@ -662,7 +706,7 @@ export function playScreen(): Screen {
         const { deck, cat } = pred.now;
         const on = !!own && own.count <= 0;
         const phase = store.state?.phase ?? '';
-        return { phase, riding: on && (phase === 'play' || phase === 'countdown'), round: store.state?.game ?? 0, height: cat ? Math.round(heightOf(cat)) : 0, item: cat?.item ?? 0, b: on && cat ? bitsOf(climb(deck, cat, plan)) : 0, net: { ...pred.net, late: pred.late, lead: Math.round(pred.leadMs) }, draw: renderer.info() };
+        return { phase, riding: on && !atTop(selfId()) && (phase === 'play' || phase === 'countdown'), round: store.state?.game ?? 0, height: cat ? Math.round(heightOf(cat)) : 0, item: cat?.item ?? 0, b: on && cat ? bitsOf(climb(deck, cat, plan)) : 0, net: { ...pred.net, late: pred.late, lead: Math.round(pred.leadMs) }, draw: renderer.info() };
       },
     };
   }
@@ -673,8 +717,6 @@ export function playScreen(): Screen {
       const seated = isSeated();
       el.classList.toggle('watcher', !seated);
       el.classList.toggle('done', store.state?.phase === 'over');
-      watching.hidden = seated;
-      watching.textContent = player(selfId())?.watcher ? 'Watching the leader' : 'The tower is full: you are next in.';
       hudAt = 0;
     },
     visible(on: boolean) {

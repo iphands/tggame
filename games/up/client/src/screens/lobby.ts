@@ -78,7 +78,7 @@ export function lobbyScreen(): Screen {
     { class: 'screen lobby' },
     h('div', { class: 'sheet spiral' }, h('h2', null, 'Who thinks they can climb?'), hostRow, notes, status, start, wardrobe, h('div', { class: 'row boxes' }, ...boxes), boxSays, kit.tv, kit.gl, share),
     howto(
-      ['Get to the ', h('b', null, 'top'), ' before anybody else: over the Rooftops, through Pigeon City, and up to the Moon.'],
+      ['Get to the ', h('b', null, 'top'), ' before anybody else: over the Rooftops, through Pigeon City, and up to the Moon. The first one there wins, and then the rest still have a chance to make it.'],
       ['On a phone, put a thumb ', h('b', null, 'anywhere'), ' and slide it to run; pull it down to drop through a ledge. ', h('b', null, 'JUMP'), ', and jump again in the air. With keys: arrows or WASD, and Space.'],
       ['The ', h('b', null, 'paw'), ' button (or E) boops whoever is in front of you. If you caught a ', h('b', null, 'parcel'), ' it uses what was inside instead: zoomies, a tuna rocket, toast, bread or yarn.'],
       ['Sit in a ', h('b', null, 'cardboard box'), ' on the way and it is yours. Take a big fall and that is where you wake up.'],

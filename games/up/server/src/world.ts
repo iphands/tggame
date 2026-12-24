@@ -17,6 +17,8 @@ type Climber = {
   trail: [number, number][];
   /** Ticks it has done nothing for. */
   idle: number;
+  /** The ticks it took to the top, or null. */
+  top: number | null;
 };
 type Mind = {
   plan: Plan;
@@ -42,14 +44,18 @@ export function unwrap(behind: number, roll: number): number {
 export class World {
   readonly deck: Deck;
   readonly climbers = new Map<string, Climber>();
-  /** The first to the top, and the ticks it took. */
-  winner: string | null = null;
-  ticks = 0;
+  /** Who is at the top, in the order they got there. */
+  tops: string[] = [];
+  /** Once the round is over nobody boops, and nobody gets there any more. */
+  private closed = false;
+  private ticks = 0;
   /** Parcels that were taken, and the tick each is back. */
   readonly taken = new Map<number, number>();
   private fx: Fx[] = [];
   private readonly minds = new Map<string, Mind>();
   private started = 0;
+  /** Places taken on the top shelf. */
+  private seats = 0;
 
   constructor(tower: Tower, ids: string[], private readonly rng: Rng, boxes = true) {
     this.deck = newDeck(tower, boxes);
@@ -60,10 +66,11 @@ export class World {
   add(id: string): void {
     if (this.climbers.has(id)) return;
     const tally: Tally = { falls: 0, boops: 0, booped: 0, cucumbers: 0, ducks: 0, soaked: 0, pigeons: 0, biscuits: 0, parcels: 0, jeans: 0, naps: 0 };
-    this.climbers.set(id, { id, cat: newCat(startX(this.started++)), best: 0, tally, stood: 0, trail: [], idle: 0 });
+    this.climbers.set(id, { id, cat: newCat(startX(this.started++)), best: 0, tally, stood: 0, trail: [], idle: 0, top: null });
   }
   remove(id: string): void {
     this.climbers.delete(id);
+    this.tops = this.tops.filter((x) => x !== id);
     this.minds.delete(id);
   }
   /** Its player is not there: it lets go of everything. */
@@ -100,7 +107,7 @@ export class World {
       near = Math.abs(ahead);
       whom = c;
     }
-    if (!whom || this.winner) return;
+    if (!whom || this.closed) return;
     if (k < whom.cat.loaf) {
       // one does not boop a loaf
       launch(this.deck, by.cat, -by.cat.face * HIT.loaf.vx, HIT.loaf.vy, HIT.loaf.stun);
@@ -118,10 +125,10 @@ export class World {
     this.fx.push([FX_BOOP, by.id, whom.id]);
   }
 
-  /** How high the highest cat with a player stands (bots do not run away from people). */
+  /** How high the highest cat with a player stands, of those still climbing (bots do not run away from people). */
   private bestOf(people: (id: string) => boolean): number {
     let h = -1;
-    for (const c of this.climbers.values()) if (people(c.id)) h = Math.max(h, c.stood);
+    for (const c of this.climbers.values()) if (people(c.id) && c.top === null) h = Math.max(h, c.stood);
     return h;
   }
 
@@ -129,7 +136,7 @@ export class World {
   think(id: string, people: (id: string) => boolean): void {
     const c = this.climbers.get(id);
     const { k } = this.deck;
-    if (!c || (k + c.id.length + this.climbers.size) % BOT_THINK_TICKS) return;
+    if (!c || c.top !== null || (k + c.id.length + this.climbers.size) % BOT_THINK_TICKS) return;
     let m = this.minds.get(id);
     if (!m) this.minds.set(id, (m = { plan: newPlan(this.rng() * 2 - 1), until: 0, on: -1, lazy: 0.55 + this.rng(), paws: 0 }));
     const { cat } = c;
@@ -187,15 +194,16 @@ export class World {
       this.parcel(c);
       const h = heightOf(c.cat);
       c.idle = c.cat.grounded && Math.abs(c.cat.x - was) < 2.5 && !(c.cat.input.left || c.cat.input.right || c.cat.input.jump) ? c.idle + 1 : 0;
-      if (c.idle > TICK_HZ) tally.naps += 1 / TICK_HZ;
+      // (sitting at the top is not a nap, it is a rest)
+      if (c.idle > TICK_HZ && c.top === null) tally.naps += 1 / TICK_HZ;
       if (!c.cat.grounded) continue;
       c.best = Math.max(c.best, h);
       if (!(did & DID_BACK) && c.stood - h > CLIMB.fallH) tally.falls++;
       c.stood = h;
-      if (c.cat.platIdx === tower.goal && !this.winner) {
-        this.winner = c.id;
-        this.fx.push([FX_TOP, c.id, 0]);
-        this.crown(c);
+      if (c.cat.platIdx === tower.goal && c.top === null && !this.closed) {
+        c.top = this.ticks;
+        this.fx.push([FX_TOP, c.id, this.tops.push(c.id)]);
+        this.sit(c, this.seats++);
       }
     }
     for (const [i, back] of this.taken) if (k >= back) this.taken.delete(i);
@@ -203,11 +211,19 @@ export class World {
     if (this.deck.ropes.length && k > this.deck.ropes[0][3] + LASTS.rope) this.deck.ropes = this.deck.ropes.slice(1);
   }
 
-  /** The winner is put beside the glass, and looks at it. */
-  private crown(c: Climber): void {
+  /** The round is over. Whoever won sits by the glass (somebody who has left may have had that seat). */
+  close(): void {
+    this.closed = true;
+    const first = this.climbers.get(this.tops[0]);
+    if (first) this.sit(first, 0);
+  }
+
+  /** At the top a cat sits down and looks at the glass: the first beside it, the rest in a line behind, and then in between. */
+  private sit(c: Climber, seat: number): void {
     const top = this.deck.tower.ledges[this.deck.tower.goal];
     const { cat } = c;
-    Object.assign(cat, { x: top.x + top.w - GLASS_IN - 62, y: -top.h - PHYS.playerH, vx: 0, vy: 0, face: 1, grounded: true, platIdx: this.deck.tower.goal, last: this.deck.tower.goal, stun: this.deck.k + 100_000, safe: this.deck.k + 100_000, zoom: 0, loaf: 0, tuna: 0, toast: 0, item: 0 });
+    const back = seat ? 62 * (1 + ((seat - 1) % 5)) - [0, 31, 15][Math.floor((seat - 1) / 5) % 3] : 0;
+    Object.assign(cat, { x: top.x + top.w - GLASS_IN - 62 - back, y: -top.h - PHYS.playerH, vx: 0, vy: 0, face: 1, grounded: true, platIdx: this.deck.tower.goal, last: this.deck.tower.goal, stun: this.deck.k + 100_000, safe: this.deck.k + 100_000, zoom: 0, loaf: 0, tuna: 0, toast: 0, item: 0 });
     cat.hits++;
   }
 
@@ -245,10 +261,20 @@ export class World {
     return fx;
   }
 
-  /** The winner first, then by how high each of them is. */
+  /** How long (ms) a cat has been at the top. */
+  topMs(id: string): number {
+    return (this.ticks - (this.climbers.get(id)?.top ?? this.ticks)) * TICK_MS;
+  }
+  /** How long (ms) a cat has done nothing at all. */
+  idleMs(id: string): number {
+    return (this.climbers.get(id)?.idle ?? 0) * TICK_MS;
+  }
+
+  /** Those at the top in the order they got there, then by how high each of them is. */
   standings(): Standing[] {
+    const place = (id: string): number => (this.tops.includes(id) ? this.tops.indexOf(id) : this.tops.length);
     return [...this.climbers.values()]
-      .map(({ id, cat, best, tally }) => ({ id, h: Math.round(heightOf(cat)), best: Math.round(best), tally: { ...tally, naps: Math.round(tally.naps) } }))
-      .sort((a, b) => Number(b.id === this.winner) - Number(a.id === this.winner) || b.h - a.h || b.best - a.best);
+      .map(({ id, cat, best, top, tally }) => ({ id, h: Math.round(heightOf(cat)), best: Math.round(best), ms: top === null ? null : Math.round(top * TICK_MS), tally: { ...tally, naps: Math.round(tally.naps) } }))
+      .sort((a, b) => place(a.id) - place(b.id) || b.h - a.h || b.best - a.best);
   }
 }

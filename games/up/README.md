@@ -1,8 +1,11 @@
 # Purrpendicular
 
 Cats. A tower. Up. One to sixteen players on their own screens race to the top of a very tall tower;
-bots fill in. The first to the top wins, and after six minutes the highest cat does. Nobody is ever
-out: whoever falls off lands on whatever is below, looking as if they meant to.
+bots fill in. The first to the top wins, and the rest go on climbing: they have two more minutes to
+get there too, while those at the top sit in a row and watch. (When only bots are up there you keep
+the whole clock, and nobody waits for a cat that has done nothing for a quarter of a minute.) After
+six minutes with nobody at the top the highest cat wins. Nobody is ever out: whoever falls off lands
+on whatever is below, looking as if they meant to.
 
 The way up goes over the **Rooftops**, through **Pigeon City** and to the **Moon**. Each has three
 layouts, picked afresh every round.
@@ -25,7 +28,8 @@ behind a cat is, the better its parcels.
 **Boxes:** sit in a cardboard box and it is yours: a long fall puts you back in it. The host can
 choose **No boxes**, and then you fall as far as you fall.
 
-Whoever wins pushes a glass of water off the top shelf. It lands on you.
+When it is all over, whoever won pushes a glass of water off the top shelf. It lands on you, unless you
+are up there too.
 
 ```sh
 npm run dev      # page on http://localhost:5186, server on 8103

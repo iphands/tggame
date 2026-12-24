@@ -70,7 +70,13 @@ export const BOX_TICKS = 42;
 export const COUNTDOWN_MS = 3500;
 /** Nobody at the top by now: the highest cat wins. */
 export const ROUND_MS = 6 * 60_000;
-/** Somebody has won: up to the top to see the glass go, and down with it. */
+/** From when the first person (not a bot) is at the top, the rest have at the most this long to get there too. */
+export const LAST_CALL_MS = 2 * 60_000;
+/** Nobody at the top waits longer than this for a climber whose player has dropped off, or touches nothing. */
+export const AWAY_MS = 15_000;
+/** The last one up has this long for being pleased about it, before the glass goes. */
+export const PLEASED_MS = 2600;
+/** The round is over: up to the top to see the glass go, and down with it. */
 export const OVER_MS = 6800;
 export const FINALE_MS = 30_000;
 

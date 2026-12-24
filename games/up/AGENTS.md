@@ -17,6 +17,10 @@ Read the root `AGENTS.md` first. `games/snack` is the game this one's plumbing w
 - **Cats pass through each other**, on purpose: a rival in our prediction would only make it wrong.
   On a steady line of any length the prediction is exact, and `tests/predict.test.ts` demands nought
   corrections. If that test fails, something the two ends do differs; do not loosen it.
+- **After the first is up** the phase stays `play` (`StateView.tops`: who is there, in order; `Game.lastCall`).
+  The round is over when no person is left climbing (whoever is away or idle for `AWAY_MS` does not count), `LAST_CALL_MS` after the first person got there, or when
+  the clock runs out. A cat at the top is stunned without end, so the prediction needs to know nothing about
+  it; its page looks at somebody still climbing (`toFollow`, and `mineOn()` for "is this screen about our cat").
 - **Who wins** is the first cat the server sees standing on the top ledge. A cat is ahead of the
   server by its lead whatever its line, and its commands are done on the ticks it named, so a slow
   line costs nothing here.

@@ -270,7 +270,9 @@ body {
 .watcher .jump,
 .watcher .paw,
 .done .jump,
-.done .paw {
+.done .paw,
+.attop .jump,
+.attop .paw {
   display: none;
 }
 .touch .hint {

@@ -40,4 +40,4 @@ function broadcast(): void {
   for (const [ws, peer] of peers) if (peer.id && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(game.snapFor(peer.id, frame)));
 }
 
-realtimeLoop(game, (dtMs) => game.step(dtMs), () => `${game.phase}:${game.gameNo}`, sync, broadcast);
+realtimeLoop(game, (dtMs) => game.step(dtMs), () => `${game.phase}:${game.gameNo}:${game.world?.tops.join()}`, sync, broadcast);
