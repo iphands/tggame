@@ -1,6 +1,6 @@
 import { h } from '@tggame/base/client/dom';
 import { howto, lobbyKit } from '@tggame/base/party/lobby';
-import { BODIES, COATS, HATS, LOOKS, MAX_PLAYERS, MIN_PLAYERS, ROUND_MS, lookNo, lookOf } from '../../../shared/src/constants';
+import { BODIES, COATS, FACES, HATS, LOOKS, MAX_PLAYERS, MIN_PLAYERS, ROUND_MS, lookNo, lookOf } from '../../../shared/src/constants';
 import { FRAMES, type Pose } from '../art/cats';
 import { catPicture } from '../art/picture';
 import { sfx } from '../audio';
@@ -12,6 +12,7 @@ import type { Screen } from './index';
 const BODY_NAMES = ['Bean', 'Big head', 'Stands up'];
 const COAT_NAMES = ['Orange', 'Grey tabby', 'Tuxedo', 'Calico', 'Siamese', 'Cow', 'The Void'];
 const HAT_NAMES = ['No hat', 'Party hat', 'Propeller', 'Cowboy', 'Saucepan', 'A fish', 'Bread', 'Cone of shame'];
+const FACE_NAMES = ['Unimpressed', 'Derp', 'Huge eyes', 'Smug', 'Dot eyes', 'Shocked'];
 /** What it does while you look at it. */
 const TRICKS: readonly Pose[] = ['idle', 'idle', 'run', 'idle', 'paw', 'idle', 'fall', 'idle', 'loaf'];
 
@@ -23,39 +24,41 @@ export function lobbyScreen(): Screen {
   const pic = catPicture(170);
   let look = 0;
   let color = '#ff5d73';
+  let tick = 0;
   /** What we last asked for: until the server has it, its own word is an old one. */
   let asked = -1;
-  const names = [h('b'), h('b'), h('b')];
+  const names = [h('b'), h('b'), h('b'), h('b')];
   const parts = (n: number): number[] => {
     const l = lookOf(n);
-    return [BODIES.indexOf(l.body), COATS.indexOf(l.coat), HATS.indexOf(l.hat)];
+    return [BODIES.indexOf(l.body), COATS.indexOf(l.coat), HATS.indexOf(l.hat), FACES.indexOf(l.face)];
   };
   function wear(n: number): void {
     look = asked = n;
+    tick = 0; // sit still for a moment: a loaf is asleep, and hides the face just picked
     saveLook(n);
     send({ type: 'look', n });
     label();
     paint();
   }
   function label(): void {
-    const [b, c, t] = parts(look);
+    const [b, c, t, f] = parts(look);
     names[0].textContent = BODY_NAMES[b];
     names[1].textContent = COAT_NAMES[c];
     names[2].textContent = HAT_NAMES[t];
+    names[3].textContent = FACE_NAMES[f];
   }
   const step = (which: number, by: number) => (): void => {
     const p = parts(look);
-    const many = [BODIES.length, COATS.length, HATS.length][which];
+    const many = [BODIES.length, COATS.length, HATS.length, FACES.length][which];
     p[which] = (p[which] + by + many) % many;
     sfx.pop();
-    wear(lookNo(p[0], p[1], p[2]));
+    wear(lookNo(p[0], p[1], p[2], p[3]));
   };
-  const rows = ['Shape', 'Coat', 'Hat'].map((what, i) =>
+  const rows = ['Shape', 'Coat', 'Hat', 'Face'].map((what, i) =>
     h('div', { class: 'pick' }, h('button', { class: 'btn', type: 'button', 'aria-label': `${what}: the one before`, onclick: step(i, -1) }, '◀'), names[i], h('button', { class: 'btn', type: 'button', 'aria-label': `${what}: the next`, onclick: step(i, 1) }, '▶')),
   );
   const shuffle = h('button', { class: 'btn', type: 'button', onclick: () => (sfx.meow(0.8 + Math.random() * 0.6), wear(Math.floor(Math.random() * LOOKS))) }, 'Surprise me');
   const wardrobe = h('div', { class: 'wardrobe' }, pic.el, h('div', { class: 'picks' }, ...rows, shuffle));
-  let tick = 0;
   function paint(): void {
     const pose = TRICKS[Math.floor(tick / 8) % TRICKS.length];
     const frame = pose === 'run' ? tick % FRAMES.run : Math.floor(tick / 4) % FRAMES[pose];

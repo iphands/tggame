@@ -92,6 +92,8 @@ export const PLAYER_COLORS = [
 export const BODIES = ['bean', 'bighead', 'upright'] as const;
 export const COATS = ['orange', 'grey', 'tuxedo', 'calico', 'siamese', 'moo', 'void'] as const;
 export const HATS = ['none', 'party', 'propeller', 'cowboy', 'saucepan', 'fish', 'toast', 'cone'] as const;
-export const LOOKS = BODIES.length * COATS.length * HATS.length;
-export const lookOf = (n: number) => ({ body: BODIES[n % 3], coat: COATS[Math.floor(n / 3) % 7], hat: HATS[Math.floor(n / 21) % 8] });
-export const lookNo = (body: number, coat: number, hat: number): number => body + coat * 3 + hat * 21;
+/** The face it has when nothing in particular is happening to it. Last, so older saved looks still mean the same outfit. */
+export const FACES = ['unimpressed', 'derp', 'huge', 'smug', 'dots', 'shocked'] as const;
+export const LOOKS = BODIES.length * COATS.length * HATS.length * FACES.length;
+export const lookOf = (n: number) => ({ body: BODIES[n % 3], coat: COATS[Math.floor(n / 3) % 7], hat: HATS[Math.floor(n / 21) % 8], face: FACES[Math.floor(n / 168) % 6] });
+export const lookNo = (body: number, coat: number, hat: number, face: number): number => body + coat * 3 + hat * 21 + face * 168;

@@ -1,5 +1,5 @@
 /** The cats: any body, coat, hat and pose together. Feet at 0,0, nose to the right, about 100 units tall. */
-import { lookOf } from '../../../shared/src/constants';
+import { type FACES, lookOf } from '../../../shared/src/constants';
 import { INK, TAU, at, blob, curve, dark, ell, place, poly, rr, tube, type Box, type P, type Pen } from './pen';
 
 const BODIES = {
@@ -17,8 +17,8 @@ const COATS: Record<ReturnType<typeof lookOf>['coat'], Coat> = {
   void: { fur: '#3a3350', belly: '#4b4365', mark: '#3a3350', mark2: '', kind: 'void' },
   moo: { fur: '#fbf8f1', belly: '#ffffff', mark: '#4a4555', mark2: '#4a4555', kind: 'patch' },
 };
-export type Face = 'unimpressed' | 'derp' | 'huge' | 'smug' | 'shocked' | 'dots' | 'asleep';
-const FACES: readonly Face[] = ['unimpressed', 'derp', 'huge', 'smug', 'dots'];
+/** Asleep is the one nobody picks: it comes with being a loaf. */
+export type Face = (typeof FACES)[number] | 'asleep';
 
 /** `fly`: thrown by something. `paw`: a swipe. */
 export type Pose = 'idle' | 'run' | 'jump' | 'fall' | 'loaf' | 'fly' | 'paw';
@@ -28,8 +28,8 @@ export const FRAMES: Record<Pose, number> = { idle: 2, run: 4, jump: 1, fall: 1,
 export const CAT_SIZE = 0.62;
 export const CAT_BOX: Box = { x0: -96, y0: -152, x1: 98, y1: 14 };
 
-/** The face a cat has when nothing is the matter goes with the rest of its looks. */
-const faceOf = (look: number, pose: Pose): Face => (pose === 'loaf' ? 'asleep' : pose === 'fly' ? 'shocked' : pose === 'fall' ? 'unimpressed' : FACES[(look * 7 + 3) % FACES.length]);
+/** Its own face, whatever it falls off; being thrown or being bread changes it for a moment. */
+const faceOf = (look: number, pose: Pose): Face => (pose === 'loaf' ? 'asleep' : pose === 'fly' ? 'shocked' : lookOf(look).face);
 
 export function cat(p: Pen, look: number, color: string, pose: Pose = 'idle', frame = 0, face: Face = faceOf(look, pose)): void {
   const { body, coat, hat } = lookOf(look);
