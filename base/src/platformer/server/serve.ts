@@ -4,6 +4,8 @@ import { SNAP_EVERY_TICKS } from '../../shared/loop.js';
 import { createGameServer } from '../../server/http.js';
 import { fixedLoop } from '../../server/loop.js';
 import { pump, reclaimSeat, send, type Peer } from '../../server/peers.js';
+import { PeopleLog, toStdout, type GameLog, type Person } from '../../server/stats.js';
+import { sanitizeName } from '../../shared/text.js';
 import { stampOf, type CoreClientMessage, type CoreServerMessage, type Stamp } from '../protocol.js';
 import type { Input } from '../sim.js';
 
@@ -12,10 +14,13 @@ const BACKED_UP_BYTES = 48 * 1024;
 /** Max messages a socket may send per second before extras are dropped. */
 const MSG_BUDGET_PER_SEC = 240;
 
+/** How many screens have come only to watch: their ids in the log. */
+let watcherNo = 0;
+
 /** What the server asks of a game (a `Table` with its snapshots). */
 export type ServedGame = {
   phase: string;
-  players: { size: number };
+  players: { size: number; values(): Iterable<{ id: string; name: string; bot: boolean }> };
   tick: number;
   botCount(): number;
   join(name?: string, token?: string): { id: string; token: string } | null;
@@ -32,6 +37,14 @@ export type ServedGame = {
   step(dtMs: number): void;
   snapshot(): object;
   selfState(id: string | null): object | null;
+  isGone(id: string): boolean;
+  log: GameLog;
+};
+
+/** A platformer's socket. */
+export type PlatformerPeer = Peer & {
+  /** A screen that only watches: it has no body, so nothing but the log knows of it. */
+  watching?: { id: string; name: string };
 };
 
 export type ServeOptions<X extends { type: string }> = {
@@ -52,7 +65,7 @@ export type ServeOptions<X extends { type: string }> = {
 /** What the dispatch asks of a game and its sockets. */
 export type PlatformerDeps<X extends { type: string }> = {
   game: ServedGame;
-  peers: Map<WebSocket, Peer>;
+  peers: Map<WebSocket, PlatformerPeer>;
   /** Most bodies in a round: what a welcome reports. */
   capacity: number;
   /** Tells every connected socket: the rename broadcast is for. */
@@ -70,7 +83,7 @@ export type PlatformerDeps<X extends { type: string }> = {
  */
 export function platformerMessage<X extends { type: string }>(deps: PlatformerDeps<X>) {
   const { game, peers, capacity, toAll, welcomed, other } = deps;
-  return (ws: WebSocket, peer: Peer, msg: CoreClientMessage | X): void => {
+  return (ws: WebSocket, peer: PlatformerPeer, msg: CoreClientMessage | X): void => {
     const m = msg as CoreClientMessage;
     if (m.type === 'join') {
       if (m.watch) {
@@ -78,10 +91,12 @@ export function platformerMessage<X extends { type: string }>(deps: PlatformerDe
         // the snapshots anyway
         if (peer.id) game.leave(peer.id);
         peer.id = null;
+        peer.watching = { id: peer.watching?.id ?? `w${++watcherNo}`, name: sanitizeName(m.name) || 'Watcher' };
         send(ws, { type: 'welcome', selfId: '', token: '', capacity, serverTimeMs: Date.now() });
         welcomed?.(ws);
         return;
       }
+      peer.watching = undefined;
       const joined = game.join(m.name, m.token);
       if (peer.id && peer.id !== joined?.id) game.leave(peer.id); // one identity per socket
       if (!joined) {
@@ -96,6 +111,7 @@ export function platformerMessage<X extends { type: string }>(deps: PlatformerDe
       return;
     }
 
+    if (m.type === 'leave') peer.watching = undefined;
     const id = peer.id;
     if (!id) return; // must join first
     switch (m.type) {
@@ -164,10 +180,16 @@ export function broadcastSnapshots(game: ServedGame, peers: Map<WebSocket, Peer>
   }
 }
 
+/** Everybody the log tells of: the bodies in the game, and the screens that only watch. */
+export function* everyone(game: ServedGame, peers: Iterable<PlatformerPeer>): Iterable<Person> {
+  for (const p of game.players.values()) yield { id: p.id, name: p.name, bot: p.bot, connected: !game.isGone(p.id), watcher: false };
+  for (const { watching } of peers) if (watching) yield { ...watching, bot: false, connected: true, watcher: true };
+}
+
 /** Starts listening and runs the game. Returns `toAll`, for what the game has to tell every socket. */
 export function servePlatformer<X extends { type: string } = never>(opts: ServeOptions<X>): { toAll: (msg: object) => void } {
   const { game, capacity } = opts;
-  const peers = new Map<WebSocket, Peer>();
+  const peers = new Map<WebSocket, PlatformerPeer>();
 
   const { wss, listen } = createGameServer({
     title: opts.title,
@@ -184,13 +206,26 @@ export function servePlatformer<X extends { type: string } = never>(opts: ServeO
     for (const ws of peers.keys()) if (ws.readyState === WebSocket.OPEN) ws.send(text);
   };
 
-  pump<CoreClientMessage | X, Peer>(wss, {
+  game.log.sink = toStdout;
+  const people = new PeopleLog(() => everyone(game, peers.values()), () => game.phase);
+  people.watch();
+  const onMessage = platformerMessage<X>({ game, peers, capacity, toAll, welcomed: opts.welcomed, other: opts.other });
+  const onClosed = platformerClosed({ game });
+
+  pump<CoreClientMessage | X, PlatformerPeer>(wss, {
     peers,
     budgetPerSec: MSG_BUDGET_PER_SEC,
     isMessage: opts.isMessage,
     open: () => ({}),
-    message: platformerMessage<X>({ game, peers, capacity, toAll, welcomed: opts.welcomed, other: opts.other }),
-    closed: platformerClosed({ game }),
+    message: (ws, peer, msg) => {
+      onMessage(ws, peer, msg);
+      // not after the frequent ones, which move nobody
+      if (msg.type === 'join' || msg.type === 'leave' || msg.type === 'rename') people.check();
+    },
+    closed: (peer) => {
+      onClosed(peer);
+      people.check();
+    },
   });
 
   listen();

@@ -9,6 +9,7 @@ import { botName, freeColor, uniqueName, HOUSE_HOST } from '../../shared/names.j
 import { MAX_CATCH_UP_MS, TICK_MS } from '../../shared/loop.js';
 import type { Rng } from '../../shared/rng.js';
 import { sanitizeName } from '../../shared/text.js';
+import { GameLog } from '../../server/stats.js';
 import { enqueue, newLine, told, due, type Line } from '../../server/stamped.js';
 import type { Stamp } from '../../shared/stamp.js';
 import { NO_INPUT, applyInput, type MoveState } from '../sim.js';
@@ -50,6 +51,9 @@ export abstract class Table<P extends TablePlayer, A> {
   protected readonly tokens = new Map<string, string>();
   /** Humans whose socket dropped mid-round, and the sim ms their seat is given up at. */
   protected readonly gone = new Map<string, number>();
+
+  /** Told when a round starts and ends: the server prints it. */
+  readonly log = new GameLog(() => this.w.players.values());
 
   abstract readonly w: TableWorld<P>;
   tick = 0;
@@ -144,6 +148,11 @@ export abstract class Table<P extends TablePlayer, A> {
     applyInput(p, NO_INPUT);
     const line = this.lines.get(id);
     if (line) line.queue.length = 0;
+  }
+
+  /** Is this player's connection down, their body kept for them? */
+  isGone(id: string): boolean {
+    return this.gone.has(id);
   }
 
   /** Give up the seats whose players did not come back in time (or at all, once the round is over). */

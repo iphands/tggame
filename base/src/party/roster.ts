@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { botName, freeColor, uniqueName, HOUSE_HOST } from '../shared/names.js';
 import type { Rng } from '../shared/rng.js';
 import { sanitizeName } from '../shared/text.js';
+import { GameLog } from '../server/stats.js';
 import type { SeatView } from './types.js';
 
 export type { Rng };
@@ -32,6 +33,8 @@ export abstract class Roster<P extends Seated> {
   /** Everyone at the table, in arrival order. */
   readonly players = new Map<string, P>();
   protected nextId = 1;
+  /** Told when a game starts, a round ends and a game ends: the server prints it. */
+  readonly log = new GameLog(() => this.players.values());
 
   protected constructor(
     protected readonly rng: Rng,
@@ -150,6 +153,7 @@ export abstract class Roster<P extends Seated> {
 
   /** The last thing `toLobby` does: whoever has gone is forgotten, and the rest sit down in arrival order. */
   protected settleLobby(): void {
+    this.log.abort(); // nothing, if the game was played out
     for (const p of [...this.players.values()]) if (!p.connected) this.players.delete(p.id);
     this.reseat();
   }

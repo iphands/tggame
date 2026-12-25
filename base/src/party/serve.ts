@@ -4,6 +4,7 @@ import { createGameServer } from '../server/http.js';
 import { fixedLoop } from '../server/loop.js';
 import { SNAP_EVERY_TICKS } from '../shared/loop.js';
 import { pump, type Peer as BasePeer } from '../server/peers.js';
+import { PeopleLog, toStdout, type GameLog, type Person } from '../server/stats.js';
 import type { LobbyMessage } from './protocol.js';
 import { handleJoin, handleLobby, partyHealth, type LobbyMsg, type PartyGame, type PartyPeer } from './server.js';
 
@@ -13,8 +14,9 @@ import { handleJoin, handleLobby, partyHealth, type LobbyMsg, type PartyGame, ty
  */
 export type ServedGame = PartyGame & {
   phase: string;
-  players: { size: number };
+  players: { size: number; values(): Iterable<Person> };
   botCount(): number;
+  log: GameLog;
 };
 
 /** The lobby's nine types, so the dispatch can tell them from the game's own at runtime. */
@@ -103,14 +105,26 @@ export function serveParty<Msg extends { type: string }, P extends PartyPeer>(de
     health: partyHealth(game, capacity),
   });
 
+  game.log.sink = toStdout;
+  const people = new PeopleLog(() => game.players.values(), () => game.phase);
+  people.watch();
+  const onMessage = partyMessage(deps);
+  const onClosed = partyClosed(deps);
+
   pump<Msg, P>(wss, {
     peers,
     budgetPerSec,
     burst,
     isMessage,
     open,
-    message: partyMessage(deps),
-    closed: partyClosed(deps),
+    message: (ws, peer, msg) => {
+      onMessage(ws, peer, msg);
+      if (isLobby(msg)) people.check(); // the game's own messages, the frequent ones, move nobody
+    },
+    closed: (peer) => {
+      onClosed(peer);
+      people.check();
+    },
   });
 
   listen();
