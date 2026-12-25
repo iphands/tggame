@@ -40,6 +40,16 @@ toolbar again: the whole screen shakes. `.tall` turns on below 0.8 and off only 
 than four times in two seconds, the page says so once through its error reporter (`tall flipped`,
 `height flipped`), which reaches the server's log with `?debug=1`.
 
+## The log of who played (`server/stats.ts`)
+
+Every server prints `STAT` lines to stdout, and the launcher in `main/` puts the game's name in
+front. Who joins, watches, is renamed, drops off, comes back and leaves is told by `serveParty` and
+`servePlatformer` (`PeopleLog`), as is a game stopped early (`abort`). A game tells the rest through
+`this.log` (`GameLog`), which `Roster` and `Table` have: `start(playing)` when a game starts,
+`round({ … })` when a round is over, `end({ … }, rows)` with a row per player when it is played out.
+Names go in through `log.name`, `log.names` or `quoted`, never bare: they are typed by players.
+Nothing is printed in tests, where `log.sink` is null. No addresses, tokens or chat go in it.
+
 ## What belongs here, and the performance rule
 
 Move code here when two games have the same code, not when they have similar code. A game keeps

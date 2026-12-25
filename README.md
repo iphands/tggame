@@ -75,6 +75,10 @@ the games' own ports stay inside.
   must pass WebSocket upgrades through, or the landing page loads but no game can be joined. The
   shipped site is for `play.ahands.org` and proxies to the `./create` container's default port
   8082; change its server name, certificates and `proxy_pass` for another machine.
+- Every game logs what its players do, one `STAT` line each, and all of it lands in the container's
+  own log: `podman logs -t tggame | grep STAT` (`-t` adds the times). Who joined, was renamed,
+  dropped off and left; each game's start, rounds and end; and a line per player with what they did.
+  `./create` replaces the container, and its log goes with it.
 - The scripts use `docker` when it is installed and `podman` otherwise (`ENGINE=podman` to choose).
   `IMAGE=…` gives the built image another name for `build`, `run`, `create` and `publish`.
 

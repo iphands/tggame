@@ -78,6 +78,8 @@ change that touches input, movement, timing or messages is judged at that distan
   ever jumping. For games that replay to a moment instead of drawing between two snapshots.
 - **A pretend line for tests** (`base/src/testing/line.ts`): lag, jitter and stalls between a real `Game`
   and a real client, a frame at a time.
+- **The log of who played** (`base/src/server/stats.ts`): `STAT` lines on stdout. Joining and leaving
+  are told by base; a game calls `this.log.start`, `round` and `end` itself, so a new game must too.
 - **A hidden tab** is told to the current screen (`Screen.visible` in `party/shell.ts`).
 
 ### Rules
