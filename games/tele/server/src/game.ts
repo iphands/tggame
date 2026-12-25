@@ -6,7 +6,7 @@ import { CARD_SIZE, DEFAULT_ORDER, HECKLE_COOLDOWN_MS, HECKLES_PER_LEVEL, MAX_PL
 import { HECKLE_MAX_LEVEL, pickHeckle } from '../../shared/src/heckles.js';
 import { hasInk, sanitizeDrawing, sanitizeGuess } from '../../shared/src/drawing.js';
 import { bookHeldBy, passingSteps, turnCount, turnKind } from '../../shared/src/rotation.js';
-import { heartKey } from '../../shared/src/awards.js';
+import { heartKey, survived } from '../../shared/src/awards.js';
 import { WORDS } from '../../shared/src/words.js';
 import type { Heckle, Order, Page, PageRef, Phase, PlayerView, Settings, StateView, Task } from '../../shared/src/types.js';
 import { Roster, seatView, shuffle, type Joined, type Seated } from '@tggame/base/party/roster';
@@ -106,6 +106,7 @@ export class Game extends Roster<Player> {
     this.turn = 0;
     this.turns = turnCount(this.seats.length);
     this.phase = 'pick';
+    this.log.start(seated);
   }
 
   pick(id: string, index: number): void {
@@ -195,6 +196,7 @@ export class Game extends Roster<Player> {
       this.reveal = { book: this.reveal.book + 1, shown: 1 };
     } else {
       this.phase = 'finale';
+      this.log.stop();
     }
   }
 
@@ -211,6 +213,7 @@ export class Game extends Roster<Player> {
 
   /** Nobody is left: clear the table (bots included) so the next visitor finds an open lobby. */
   reset(): void {
+    this.logEnd();
     this.players.clear();
     this.toLobby();
   }
@@ -354,7 +357,17 @@ export class Game extends Roster<Player> {
     }
   }
 
+  /** Told on the way out of the finale and not on the way in: pages are still being hearted there. */
+  private logEnd(): void {
+    if (this.phase !== 'finale') return;
+    const hearts = new Map(this.seats.map((id) => [id, 0]));
+    this.books.forEach((pages, book) => pages.forEach(({ by }, page) => hearts.set(by, (hearts.get(by) ?? 0) + (this.hearts.get(heartKey(book, page))?.size ?? 0))));
+    const ranked = [...hearts].sort((a, b) => b[1] - a[1]);
+    this.log.end({ survived: `${this.books.filter(survived).length}/${this.books.length}` }, ranked.map(([id, n]) => ({ id, stats: { hearts: n } })));
+  }
+
   protected toLobby(): void {
+    this.logEnd();
     this.phase = 'lobby';
     this.turn = 0;
     this.turns = 0;

@@ -4,6 +4,7 @@
  */
 import { Roster, seatView, type Joined, type Seated } from '@tggame/base/party/roster';
 import { due, enqueue, newLine, told, type Line } from '@tggame/base/server/stamped';
+import { places, took } from '@tggame/base/server/stats';
 import type { Stamp } from '@tggame/base/shared/stamp';
 import { AWAY_MS, COUNTDOWN_MS, FINALE_MS, LAST_CALL_MS, LOOKS, MAX_CATCH_UP_MS, MAX_PLAYERS, MIN_PLAYERS, OVER_MS, PLAYER_COLORS, PLEASED_MS, ROUND_MS, TICK_MS } from '../../shared/src/constants.js';
 import type { SnapMessage } from '../../shared/src/protocol.js';
@@ -153,6 +154,7 @@ export class Game extends Roster<Player> {
     this.world = new World(build(this.tower), this.participants().map((p) => p.id), this.rng, this.boxes);
     this.clockMs = ROUND_MS;
     this.enter('countdown', COUNTDOWN_MS);
+    this.log.start(this.participants());
   }
 
   private enter(phase: Phase, ms: number): void {
@@ -177,6 +179,9 @@ export class Game extends Roster<Player> {
     if (won) won.wins = (won.wins ?? 0) + 1;
     this.out = 0;
     this.enter('over', OVER_MS);
+    const { standings } = this.result;
+    const place = places(standings, (s) => s.ms === null ? `${s.h}/${s.best}` : s.id);
+    this.log.end({ winner: this.log.name(winner) }, standings.map(({ id, h, ms, tally }, i) => ({ id, place: place[i], stats: { height: h, top: ms === null ? 'no' : took(ms), falls: tally.falls, boops: tally.boops } })));
   }
 
   /** Is there any person left to wait for? Bots are not waited for, nor for long somebody who has dropped off or wandered off. */

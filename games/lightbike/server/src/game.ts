@@ -23,6 +23,7 @@ import type { ClearedView, Exit, Phase, PlayerStats, PlayerView, ResultView, Set
 import { Roster, seatView, type Joined, type Seated } from '@tggame/base/party/roster';
 import { pilot, type Rng } from './bots.js';
 import { World } from './world.js';
+import { places } from '@tggame/base/server/stats';
 import { MAX_CATCH_UP_MS } from '@tggame/base/shared/loop';
 
 /** Players plus spectators a server will hold on to. */
@@ -135,6 +136,7 @@ export class Game extends Roster<Player> {
     this.result = null;
     this.stats.clear();
     this.layRound();
+    this.log.start(this.participants());
   }
 
   turn(id: string, d: number, at?: number, seq?: number, t?: number): void {
@@ -250,6 +252,7 @@ export class Game extends Roster<Player> {
     const winner = world.winner();
     if (winner) this.stats.get(winner)!.wins++;
     this.cleared = { no: this.round, winner, exits, last: this.leader() !== '' };
+    this.log.round({ winner: this.log.name(winner), points: this.log.tally(exits.map((e) => [e.id, e.gained])) });
     this.phase = 'cleared';
     this.phaseLeftMs = CLEARED_MS;
   }
@@ -268,6 +271,9 @@ export class Game extends Roster<Player> {
     const top = stats.filter((s) => s.score === best);
     this.phase = 'finale';
     this.result = { winner: top.length === 1 ? top[0].id : '', rounds: this.round, stats };
+    const ranked = [...stats].sort((a, b) => b.score - a.score || b.wins - a.wins);
+    const place = places(ranked, (s) => s.score);
+    this.log.end({ winner: this.log.name(this.result.winner) }, ranked.map(({ id, score, wins, cuts, own, walls }, i) => ({ id, place: place[i], stats: { score, wins, cuts, own, walls } })));
   }
 
   private remove(id: string): void {

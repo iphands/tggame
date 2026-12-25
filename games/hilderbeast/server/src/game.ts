@@ -33,6 +33,7 @@ import { World, type Body, type Rng } from './world.js';
 import { pick } from '@tggame/base/shared/rng';
 import { MAX_CATCH_UP_MS } from '@tggame/base/shared/loop';
 import { due, enqueue, newLine, told, type Line } from '@tggame/base/server/stamped';
+import type { Fields } from '@tggame/base/server/stats';
 import type { Stamp } from '@tggame/base/shared/stamp';
 
 /** Players plus spectators a server will hold on to. */
@@ -202,6 +203,7 @@ export class Game extends Roster<Player> {
     this.lines.clear();
     this.shown = 0;
     this.botThinkMs = 0;
+    this.log.start(this.participants());
   }
 
   /**
@@ -342,6 +344,19 @@ export class Game extends Roster<Player> {
       firstBeast: world.firstBeast,
       catches: [...world.catches],
       tookMs: Math.round(world.timeMs),
+    };
+    this.log.end({ winner, why }, world.bodies.map((b) => ({ id: b.id, stats: this.fateOf(world, b) })));
+  }
+
+  /** What became of somebody this round, for the log: a Cousin who got out, was caught or is still free, or the first Beast. */
+  private fateOf(world: World, b: Body): Fields {
+    const caught = world.catches.find((c) => c.who === b.id);
+    return {
+      role: b.id === world.firstBeast ? 'beast' : 'cousin',
+      // nobody caught a Cousin who had to stand in for a Beast that left
+      fate: b.id === world.firstBeast ? undefined : b.out ? 'escaped' : caught ? (caught.by ? 'caught' : 'turned') : 'free',
+      by: caught?.by ? this.log.name(caught.by) : undefined,
+      catches: world.catches.filter((c) => c.by === b.id).length,
     };
   }
 

@@ -30,6 +30,7 @@ import { pickFumble, pickHeckle } from '../../shared/src/heckles.js';
 import type { Phase, PlayerView, ResultView, Settings, Shout, StateView, Task } from '../../shared/src/types.js';
 import { Roster, seatView, shuffle, type Joined, type Seated } from '@tggame/base/party/roster';
 import { BOT_NAMES, botPass, type Rng } from './bots.js';
+import { places, took } from '@tggame/base/server/stats';
 import { randRange } from '@tggame/base/shared/rng';
 
 /** Players plus spectators a server will hold on to. */
@@ -160,6 +161,7 @@ export class Game extends Roster<Player> {
     this.round = 1;
     this.dealerTurn = 0;
     this.deal(now);
+    this.log.start(this.participants());
   }
 
   /** Host: stop showing the result and get on with it. */
@@ -512,6 +514,7 @@ export class Game extends Roster<Player> {
       slowpokeMs,
       nextAt: now + REVEAL_MS,
     };
+    this.log.round({ winner: this.log.name(this.winnerId), nospoon: this.log.names(loserIds), falsegrabs: this.log.names(this.fumblerIds) });
     this.revealUntil = now + REVEAL_MS;
     this.shout = null;
     this.phase = 'reveal';
@@ -519,6 +522,10 @@ export class Game extends Roster<Player> {
 
   private finish(): void {
     this.phase = 'finale';
+    const ranked = this.participants().sort((a, b) => a.losses - b.losses);
+    const place = places(ranked, (p) => p.losses);
+    const best = ranked.filter((_, i) => place[i] === 1).map((p) => p.id);
+    this.log.end({ winner: this.log.names(best) }, ranked.map(({ id, losses, fumbles, slowMs }, i) => ({ id, place: place[i], stats: { losses, fumbles, slow: took(slowMs) } })));
     this.seats.clear();
     this.result = null;
     this.shout = null;

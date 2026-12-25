@@ -27,6 +27,7 @@ import { Roster, seatView, type Joined, type Seated } from '@tggame/base/party/r
 import { BOT_NAMES, botAim, type Rng } from './bots.js';
 import { makeCourse } from './course.js';
 import { World } from './world.js';
+import { took } from '@tggame/base/server/stats';
 import { MAX_CATCH_UP_MS } from '@tggame/base/shared/loop';
 
 /** Players plus spectators a server will hold on to. */
@@ -130,6 +131,7 @@ export class Game extends Roster<Player> {
     this.tallies = [];
     // the host may skip straight to the last, biggest table
     this.layCourse(this.settings.finale ? COURSES : 1);
+    this.log.start(this.participants());
   }
 
   /** Where this player's hole should head. */
@@ -220,6 +222,7 @@ export class Game extends Roster<Player> {
       closer.lasts++;
     }
     this.cleared = { no: this.course, stars, leftMs, spills: world.spills, carryMs: this.carryMs, bites: this.tally(true, world.lastEater), lastBy: world.lastEater };
+    this.log.round({ course: this.course, cleared: true, stars, left: took(leftMs) });
     if (this.course >= COURSES) return this.finish(true);
     this.phase = 'cleared';
     this.phaseLeftMs = CLEARED_MS;
@@ -236,7 +239,10 @@ export class Game extends Roster<Player> {
 
   private finish(won: boolean): void {
     // a run that ends on the clock leaves one course unfinished: it still counts for who ate what
-    if (!won) this.tally(false);
+    if (!won) {
+      this.tally(false);
+      this.log.round({ course: this.course, cleared: false, stars: 0, left: took(0) });
+    }
     this.phase = 'finale';
     this.result = {
       won,
@@ -246,6 +252,8 @@ export class Game extends Roster<Player> {
       stats: [...this.stats.values()].filter((s) => this.players.has(s.id)).map((s) => ({ ...s })),
       courses: this.tallies,
     };
+    const ranked = [...this.result.stats].sort((a, b) => b.eaten - a.eaten);
+    this.log.end({ won, cleared: this.stars.length }, ranked.map(({ id, eaten, spills, herds, lasts }) => ({ id, stats: { eaten, spills, herds, lasts } })));
   }
 
   private remove(id: string): void {

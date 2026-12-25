@@ -27,6 +27,7 @@ import type { InkEvent } from '../../shared/src/protocol.js';
 import type { ChatLine, Drawing, Phase, PlayerView, ResultView, Settings, StateView, Task } from '../../shared/src/types.js';
 import { Roster, seatView, shuffle, type Joined, type Seated } from '@tggame/base/party/roster';
 import { BOT_NAMES, botGuess, type Rng } from './bots.js';
+import { places, quoted } from '@tggame/base/server/stats';
 import { randRange } from '@tggame/base/shared/rng';
 
 /** Players plus spectators a server will hold on to. */
@@ -152,6 +153,7 @@ export class Game extends Roster<Player> {
     this.round = 1;
     this.info(`Game on: ${this.settings.rounds} rounds.`);
     this.beginTurn(first, now);
+    this.log.start(this.participants());
   }
 
   /** The drawer swaps their word for a fresh one, handing the pen on. The round number stays. */
@@ -517,6 +519,7 @@ export class Game extends Roster<Player> {
 
   private endRound(winnerId: string | null, award: number, now: number): void {
     this.result = { word: this.word, drawerId: this.drawerId!, winnerId, award };
+    this.log.round({ word: quoted(this.word), drawer: this.log.name(this.drawerId), guessed: this.log.name(winnerId), points: award });
     this.claim = null;
     this.phase = 'between';
     this.betweenUntil = now + BETWEEN_MS;
@@ -527,6 +530,10 @@ export class Game extends Roster<Player> {
     // cut short mid-round: there is no result to show, and the word stays secret
     if (this.phase === 'draw') this.result = null;
     this.phase = 'finale';
+    const ranked = this.participants().sort((a, b) => b.score - a.score);
+    const place = places(ranked, (p) => p.score);
+    const best = ranked.filter((p, i) => place[i] === 1 && p.score > 0).map((p) => p.id);
+    this.log.end({ winner: this.log.names(best) }, ranked.map(({ id, score }, i) => ({ id, place: place[i], stats: { score } })));
     this.plans.clear();
     this.info('Game over!');
   }

@@ -25,6 +25,7 @@ import type { Cmd } from '../../shared/src/sim.js';
 import type { SnapMessage } from '../../shared/src/protocol.js';
 import type { FleaSnap, Fx, HoseSnap, Pair, PetSnap, Phase, PlayerView, ResultView, RoundResult, SelfSnap, Settings, Standing, StateView } from '../../shared/src/types.js';
 import { Roster, seatView, type Joined, type Seated } from '@tggame/base/party/roster';
+import { places, took } from '@tggame/base/server/stats';
 import { MAX_CATCH_UP_MS } from '@tggame/base/shared/loop';
 import { due, enqueue, newLine, told, type Line } from '@tggame/base/server/stamped';
 import type { Stamp } from '@tggame/base/shared/stamp';
@@ -167,6 +168,7 @@ export class Game extends Roster<Seated> {
     this.roundResult = null;
     this.roundNo = 0;
     this.nextRound();
+    this.log.start(this.participants());
   }
 
   /** The people who are here to play (not bots, not dropped). */
@@ -248,6 +250,8 @@ export class Game extends Roster<Seated> {
       picked: [w.picked[0], w.picked[1]],
     };
     this.rounds.push(this.roundResult);
+    const { pair, itch, lastedMs } = this.roundResult;
+    this.log.round({ cat: this.log.name(pair[CAT]), dog: this.log.name(pair[DOG]), bath, itch, lasted: took(lastedMs) });
     this.phase = 'roundover';
     this.phaseLeftMs = ROUND_END_MS;
   }
@@ -260,6 +264,8 @@ export class Game extends Roster<Seated> {
     const human = (r: RoundResult): boolean => r.pair.some((id) => this.players.get(id)?.bot === false);
     const best = this.rounds.filter(human).sort((a, b) => Number(b.bath) - Number(a.bath) || (a.bath ? a.itch - b.itch : b.lastedMs - a.lastedMs))[0];
     this.result = { bestPair: best ?? null, bestFlea: standings[0]?.sips > 0 ? standings[0].id : '', rounds: this.rounds, standings };
+    const place = places(standings, (s) => `${s.sips}/${s.knocked}`);
+    this.log.end({ winner: this.log.name(this.result.bestFlea) }, standings.map(({ id, sips, knocked, jumps, picked }, i) => ({ id, place: place[i], stats: { sips, knocked, jumps, picked } })));
   }
 
   protected toLobby(): void {

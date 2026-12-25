@@ -165,6 +165,7 @@ export class Game extends Roster<Seated> {
     this.nightResult = null;
     this.tries = 0;
     this.begin(1);
+    this.log.start(this.participants());
   }
 
   private begin(night: number): void {
@@ -200,6 +201,8 @@ export class Game extends Roster<Seated> {
       go: this.go,
     };
     this.nights[this.night - 1] = this.nightResult;
+    const { stars, cheese, of, go } = this.nightResult;
+    this.log.round({ night: this.night, go, ended: how, stars: stars.filter(Boolean).length, cheese: `${cheese}/${of}` });
     this.phase = 'roundover';
     this.phaseLeftMs = ROUND_END_MS;
   }
@@ -215,6 +218,7 @@ export class Game extends Roster<Seated> {
     this.phaseLeftMs = FINALE_MS;
     const standings = [...this.stats.values()].filter((s) => this.players.has(s.id)).sort((a, b) => b.jobs - a.jobs || b.cheese - a.cheese || a.spotted - b.spotted);
     this.result = { nights: this.nights, standings };
+    this.log.end({ nights: this.nights.length }, standings.map(({ id, jobs, cheese, spotted, squeaks, bonks, rescues }) => ({ id, stats: { jobs, cheese, spotted, squeaks, bonks, rescues } })));
   }
 
   protected toLobby(): void {

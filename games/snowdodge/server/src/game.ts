@@ -17,6 +17,7 @@ import {
   FINALE_MS,
   ROUND_END_MS,
   ROUND_GOALS,
+  TEAMS,
   TICK_MS,
 } from '../../shared/src/constants.js';
 import { moverFlags, type Cmd } from '../../shared/src/sim.js';
@@ -40,6 +41,9 @@ export type JoinResult = Joined | 'full';
 
 /** One broadcast's worth of the round, worked out once and then given to each player with their own part. */
 export type Frame = { fx: Fx[]; bodies: BodySnap[] };
+
+/** A team in the log; -1 is nobody. */
+const teamName = (t: -1 | Team): string => (t === -1 ? 'none' : TEAMS[t].name);
 
 export class Game extends Roster<Player> {
   phase: Phase = 'lobby';
@@ -172,6 +176,7 @@ export class Game extends Roster<Player> {
     const all = this.participants();
     for (const p of [...all.filter((q) => !q.bot), ...all.filter((q) => q.bot)]) this.teams.set(p.id, this.smaller());
     this.nextRound();
+    this.log.start(this.participants());
   }
 
   /** The team with fewer players (team 0 on a tie). */
@@ -336,6 +341,7 @@ export class Game extends Roster<Player> {
       if (this.wins[winner] >= this.settings.rounds) this.champion = winner;
     }
     this.roundResult = { no: this.roundNo, winner, why, wins: [this.wins[0], this.wins[1]] };
+    this.log.round({ winner: teamName(winner), why, score: this.wins.join('-') });
     this.phase = 'roundover';
     this.phaseLeftMs = ROUND_END_MS;
   }
@@ -347,6 +353,10 @@ export class Game extends Roster<Player> {
       .filter((s) => this.players.has(s.id))
       .sort((a, b) => b.hits + b.catches - (a.hits + a.catches) || a.outs - b.outs);
     this.result = { winner: this.champion === 1 ? 1 : 0, rounds: this.roundNo, wins: [this.wins[0], this.wins[1]], standings };
+    this.log.end(
+      { winner: teamName(this.result.winner), score: this.wins.join('-') },
+      standings.map(({ id, team, throws, hits, catches, outs, frees }) => ({ id, stats: { team: teamName(team), throws, hits, catches, outs, frees } })),
+    );
   }
 
   private remove(id: string): void {

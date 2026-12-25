@@ -237,9 +237,11 @@ export class Game extends Table<Player, Act> {
     // a jump tapped during the countdown must not fire as an air jump at GO
     for (const p of w.players.values()) p.jumpBufferMs = 0;
     scheduleFirstCrate(w);
+    this.log.start([...w.players.values()].filter((p) => p.life === 'alive'));
   }
 
   protected resetToLobby(): void {
+    this.log.abort(); // nothing, if the round was played out
     const w = this.w;
     w.phase = 'lobby';
     this.countdownMs = null;
@@ -454,6 +456,15 @@ export class Game extends Table<Player, Act> {
       this.records[w.level.id] = { name: best.name, color: best.color, bot: best.bot, timeMs: best.timeMs, at: this.now() };
       this.onRecord(this.records);
     }
+
+    this.log.end(
+      { winner: this.log.name(this.winnerId) },
+      this.results.map(({ id, place, timeMs, progress, deaths, smash }) => ({
+        id,
+        place,
+        stats: { time: timeMs === null ? undefined : `${(timeMs / 1000).toFixed(1)}s`, progress: `${progress}%`, deaths, smash },
+      })),
+    );
 
     w.phase = 'ended';
     w.projectiles = [];

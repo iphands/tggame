@@ -208,9 +208,11 @@ export class Game extends Table<Player, Act> {
     // a jump tapped during the countdown must not fire as an air jump at FIGHT
     for (const p of w.players.values()) p.jumpBufferMs = 0;
     scheduleFirstCrate(w);
+    this.log.start([...w.players.values()].filter((p) => p.life === 'alive'));
   }
 
   protected resetToLobby(): void {
+    this.log.abort(); // nothing, if the round was played out
     const w = this.w;
     w.phase = 'lobby';
     this.countdownMs = null;
@@ -381,6 +383,11 @@ export class Game extends Table<Player, Act> {
         falls: p.falls,
         dmgDealt: Math.round(p.dmgDealt),
       }));
+
+    this.log.end(
+      { winner: this.log.name(this.winnerId) },
+      this.results.map(({ id, place, kos, falls, dmgDealt }) => ({ id, place, stats: { kos, falls, damage: dmgDealt } })),
+    );
 
     w.phase = 'ended';
     w.projectiles = [];

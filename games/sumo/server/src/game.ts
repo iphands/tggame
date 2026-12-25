@@ -22,6 +22,7 @@ import {
 import type { Phase, PlayerStats, PlayerView, ResultView, RoundResult, Settings, StateView } from '../../shared/src/types.js';
 import type { SnapMessage } from '../../shared/src/protocol.js';
 import { Roster, seatView, type Joined, type Seated } from '@tggame/base/party/roster';
+import { places } from '@tggame/base/server/stats';
 import { MAX_CATCH_UP_MS } from '@tggame/base/shared/loop';
 import { botThink } from './bots.js';
 import { BOT_NAMES } from './names.js';
@@ -161,6 +162,7 @@ export class Game extends Roster<Player> {
     this.roundNo = 0;
     this.champion = '';
     this.nextRound();
+    this.log.start(this.participants());
   }
 
   /** Where this player's body should head. */
@@ -253,6 +255,7 @@ export class Game extends Roster<Player> {
       if ((this.wins.get(winner) ?? 0) >= ROUNDS_TO_WIN) this.champion = winner;
     }
     this.roundResult = { no: this.roundNo, winner, wins: this.participants().map((p) => ({ id: p.id, wins: this.wins.get(p.id) ?? 0 })) };
+    this.log.round({ winner: this.log.name(winner) });
     this.phase = 'roundover';
     this.phaseLeftMs = ROUND_END_MS;
   }
@@ -264,6 +267,8 @@ export class Game extends Roster<Player> {
       .map((s) => ({ ...s, wins: this.wins.get(s.id) ?? 0 }))
       .sort((a, b) => b.wins - a.wins || b.kos - a.kos || a.falls - b.falls);
     this.result = { champion: this.champion, rounds: this.roundNo, standings };
+    const place = places(standings, (s) => `${s.wins}/${s.kos}/${s.falls}`);
+    this.log.end({ winner: this.log.name(this.champion) }, standings.map(({ id, wins, kos, falls, powers }, i) => ({ id, place: place[i], stats: { wins, kos, falls, powers } })));
   }
 
   private remove(id: string): void {
