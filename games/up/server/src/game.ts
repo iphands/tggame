@@ -41,8 +41,6 @@ export class Game extends Roster<Player> {
   private clockMs = 0;
   /** Ticks since the round was over, or -1. */
   private out = -1;
-  /** Has a person got to the top, and the clock been cut short for the rest? */
-  private called = false;
   /** The last tick that somebody was here and still climbing. */
   private climbedAt = 0;
   private readonly lines = new Map<string, Line<Cmd>>();
@@ -147,7 +145,6 @@ export class Game extends Roster<Player> {
     this.result = null;
     this.lines.clear();
     this.out = -1;
-    this.called = false;
     this.climbedAt = this.tick;
     // a tower unlike the last one, floor for floor
     this.tower = this.tower.map((was, z) => (this.gameNo === 1 ? Math.floor(this.rng() * ZONES[z].layouts.length) : (was + 1 + Math.floor(this.rng() * (ZONES[z].layouts.length - 1))) % ZONES[z].layouts.length));
@@ -193,15 +190,16 @@ export class Game extends Roster<Player> {
   }
   /** Somebody is at the top: is the round over, or do the rest get their chance? With only bots up there, nobody is kept waiting and the clock is left alone. */
   private lastCall(): boolean {
-    const { tops } = this.world!;
+    const world = this.world!;
+    const { tops } = world;
     const waits = this.climbing();
     if (!tops.length) return false;
-    if (!this.called && tops.some((id) => !this.players.get(id)?.bot)) {
-      this.called = true;
+    if (!world.called && tops.some((id) => !this.players.get(id)?.bot)) {
+      world.called = true;
       this.leftTicks = Math.min(this.leftTicks, Math.round(LAST_CALL_MS / TICK_MS));
     }
     // (whoever is first with nobody left to wait for is told so by the ending itself)
-    return !waits && (tops.length < 2 || tops.every((id) => this.players.get(id)?.bot || this.world!.topMs(id) >= PLEASED_MS));
+    return !waits && (tops.length < 2 || tops.every((id) => this.players.get(id)?.bot || world.topMs(id) >= PLEASED_MS));
   }
 
   /** A player's command. With a `stamp` it waits for the tick it names, where their own page has already done it. */

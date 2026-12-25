@@ -281,6 +281,34 @@ describe('paws', () => {
     expect(share(1, 2)).toBeGreaterThan(share(0, 2) * 3);
     expect(share(0, 4)).toBeGreaterThan(share(1, 4) * 2);
   });
+  it('has nothing but a way up for the lowest, once it is the last call', () => {
+    const share = (lift: number, item: number): number => Array.from({ length: 200 }, (_, i) => unwrap(1, (i + 0.5) / 200, lift)).filter((x) => x === item).length / 200;
+    expect([1, 2, 3, 4, 5].map((item) => share(1, item))).toEqual([0.05, 0.5, 0.2, 0, 0.25]);
+    expect(share(0.5, 2)).toBeGreaterThan(share(0, 2));
+    expect(share(0.5, 2)).toBeLessThan(share(1, 2));
+  });
+  it('lifts the lowest from when a person is at the top, and the others by how far they have to go', () => {
+    const { g, ids } = started(4, 1);
+    const w = g.world!;
+    const { goal, ledges } = w.deck.tower;
+    const at = (id: string) => w.climbers.get(id)!;
+    const lift = (id: string): number => w['liftOf'](at(id));
+    const bot = [...g.players.values()].find((p) => p.bot)!.id;
+    stand(g, bot, goal);
+    run(g, 50);
+    expect(lift(ids[1])).toBe(0); // a bot up there changes nothing
+    stand(g, ids[0], goal);
+    run(g, 50);
+    expect(w.called).toBe(true);
+    at(ids[1]).stood = 0;
+    at(ids[2]).stood = ledges[goal].h / 4;
+    at(ids[3]).stood = ledges[goal].h / 2;
+    expect([0, 1, 2, 3].map((i) => lift(ids[i]))).toEqual([0, 1, 0.75, 0.5]);
+    // somebody who has wandered off is not who it is measured by
+    at(ids[1]).idle = AWAY_MS / TICK_MS + 1;
+    expect(lift(ids[2])).toBe(1);
+    expect(lift(ids[3])).toBeCloseTo(2 / 3);
+  });
   it('does something with every single thing', () => {
     const d = newDeck(build([0, 0, 0]));
     d.k = 100;

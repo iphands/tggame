@@ -1,7 +1,7 @@
 /** One round's climb: the tower, and everybody's cat. Pure: no clock but the tick, no chance but what it is given. */
 import type { Rng } from '@tggame/base/shared/rng';
 import { climb, newPlan, type Plan } from '../../shared/src/climb.js';
-import { BISCUIT, BOT_DAWDLE_MS, BOT_THINK_TICKS, CATNIP, CLIMB, HIT, LASTS, GLASS_IN, LOAF, PARCEL_BACK, PAW, PHYS, SEEN_CAP, TICK_HZ, TICK_MS, TOAST, TUNA, YARN } from '../../shared/src/constants.js';
+import { AWAY_MS, BISCUIT, BOT_DAWDLE_MS, BOT_THINK_TICKS, CATNIP, CLIMB, HIT, LASTS, GLASS_IN, LOAF, PARCEL_BACK, PAW, PHYS, SEEN_CAP, TICK_HZ, TICK_MS, TOAST, TUNA, YARN } from '../../shared/src/constants.js';
 import { DID_BACK, DID_BISCUIT, DID_BOUNCE, DID_CUCUMBER, DID_DUCK, DID_JEAN, DID_PAW, DID_PIGEON, DID_STOMP, DID_USE, DID_WATER, applyCmd, bitsOf, heightOf, launch, middleOf, newCat, stepCat, type Cat, type Cmd } from '../../shared/src/sim.js';
 import { newDeck, setDeck, startX, type Deck, type Tower } from '../../shared/src/tower.js';
 import { C_AWAY, C_BOX, C_LEFT, C_LOAF, C_NAP, C_PAW, C_RUN, C_SOAKED, C_STUN, C_TOAST, C_TUNA, C_YARN, C_ZOOM, FX_BOOP, FX_GOT, FX_LOAF, FX_TOP, FX_USED, type CatSnap, type Fx, type Standing, type Tally } from '../../shared/src/types.js';
@@ -33,11 +33,18 @@ type Mind = {
 /** What the rest of the tower hears about. (Jumps and landings are for the one who made them.) */
 const NEWS = DID_DUCK | DID_CUCUMBER | DID_WATER | DID_PIGEON | DID_STOMP | DID_JEAN | DID_BACK | DID_BOUNCE;
 
-/** What is in a parcel, by how far behind its finder is: 0 for the leader, 1 for the last. The further down, the more it helps. */
-export function unwrap(behind: number, roll: number): number {
+/** What is in a parcel for the lowest cat, once the first person is at the top: shares of one, and nothing that does not go up. */
+const LIFT: Record<number, number> = { [TUNA]: 0.5, [YARN]: 0.25, [TOAST]: 0.2, [CATNIP]: 0.05 };
+
+/**
+ * What is in a parcel, by how far behind its finder is: 0 for the leader, 1 for the last. The further down, the more it helps.
+ * `lift` (0 to 1) is how far the odds have gone over to `LIFT`.
+ */
+export function unwrap(behind: number, roll: number, lift = 0): number {
   const odds: [number, number][] = [[LOAF, 3.2 - behind * 2.4], [CATNIP, 3], [YARN, 1.4 + behind * 1.6], [TOAST, 1.6 + behind * 0.8], [TUNA, 0.5 + behind * 3.6]];
-  let at = roll * odds.reduce((sum, [, w]) => sum + w, 0);
-  for (const [item, w] of odds) if ((at -= w) < 0) return item;
+  const all = odds.reduce((sum, [, w]) => sum + w, 0);
+  let at = roll;
+  for (const [item, w] of odds) if ((at -= (w / all) * (1 - lift) + (LIFT[item] ?? 0) * lift) < 0) return item;
   return CATNIP;
 }
 
@@ -46,6 +53,8 @@ export class World {
   readonly climbers = new Map<string, Climber>();
   /** Who is at the top, in the order they got there. */
   tops: string[] = [];
+  /** A person (not a bot) has got to the top, and it is the last call for the rest: parcels help the lowest more than ever. */
+  called = false;
   /** Once the round is over nobody boops, and nobody gets there any more. */
   private closed = false;
   private ticks = 0;
@@ -227,6 +236,19 @@ export class World {
     cat.hits++;
   }
 
+  /**
+   * How much of a lift a cat is due: none until the last call, then all of it for the lowest, and for the rest by how far they
+   * have still to go beside that one. The lowest is a person who is really climbing, not a bot, nor somebody who has wandered off.
+   */
+  private liftOf(c: Climber): number {
+    if (!this.called || c.top !== null) return 0;
+    let low = c.stood;
+    for (const o of this.climbers.values()) if (o.top === null && !this.minds.has(o.id) && this.idleMs(o.id) < AWAY_MS) low = Math.min(low, o.stood);
+    const { tower } = this.deck;
+    const top = tower.ledges[tower.goal].h;
+    return (top - c.stood) / (top - low);
+  }
+
   private parcel(c: Climber): void {
     const { cat } = c;
     if (cat.item) return;
@@ -238,7 +260,7 @@ export class World {
       this.taken.set(i, this.deck.k + PARCEL_BACK);
       const all = [...this.climbers.values()];
       const above = all.filter((o) => o.stood > c.stood).length;
-      cat.item = unwrap(all.length > 1 ? above / (all.length - 1) : 0.45, this.rng());
+      cat.item = unwrap(all.length > 1 ? above / (all.length - 1) : 0.45, this.rng(), this.liftOf(c));
       c.tally.parcels++;
       this.fx.push([FX_GOT, c.id, cat.item]);
       return;

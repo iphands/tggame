@@ -21,6 +21,8 @@ Read the root `AGENTS.md` first. `games/snack` is the game this one's plumbing w
   The round is over when no person is left climbing (whoever is away or idle for `AWAY_MS` does not count), `LAST_CALL_MS` after the first person got there, or when
   the clock runs out. A cat at the top is stunned without end, so the prediction needs to know nothing about
   it; its page looks at somebody still climbing (`toFollow`, and `mineOn()` for "is this screen about our cat").
+- **Parcels** help whoever is behind (`unwrap` in `server/src/world.ts`), by rank. From the last call on (`World.called`)
+  they go over to `LIFT`, by height (`liftOf`): all of the way for the lowest person still climbing, less for those above.
 - **Who wins** is the first cat the server sees standing on the top ledge. A cat is ahead of the
   server by its lead whatever its line, and its commands are done on the ticks it named, so a slow
   line costs nothing here.

@@ -23,7 +23,8 @@ is asleep. Obie runs the lift.
 
 **In the parcels:** catnip (zoomies), a tuna rocket, buttered toast (it always lands butter down, so
 you hover), loaf mode (bread cannot be booped) and yarn (a rope down for those below). The further
-behind a cat is, the better its parcels.
+behind a cat is, the better its parcels; and once the first person is at the top, the lowest cat finds
+only what goes up, tuna rockets above all.
 
 **Boxes:** sit in a cardboard box and it is yours: a long fall puts you back in it. The host can
 choose **No boxes**, and then you fall as far as you fall.
