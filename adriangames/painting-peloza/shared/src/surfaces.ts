@@ -1,9 +1,9 @@
 /**
  * The two hand plates you paint on: a left hand and a right hand, flat lay on cream
- * cloth, generated pictures (see AGENTS.md for the binary-asset exception). Pure
- * geometry — each nail is a polygon traced over the plate in its own pixel
- * coordinates (864×1536). The client clips paint to these polygons, so a stroke
- * never lands on skin or cloth.
+ * cloth, generated pictures (see AGENTS.md for the binary-asset exception). Each plate
+ * has a pixel mask — one per hand — that marks the exact drawn nail beds. Hit tests
+ * and paint clipping both read the mask, so paint can never leave a nail drawing.
+ * Pure data: no DOM, no clock, no chance.
  */
 
 export type Vec = [number, number];
@@ -11,10 +11,10 @@ export type Vec = [number, number];
 export interface Nail {
   /** Save-safe id, unique within its hand: thumb, index, middle, ring, pinky. */
   id: string;
-  /** Friendly name, for the region hint. */
+  /** Friendly name, for the region hint and the zoom focus. */
   name: string;
-  /** Ellipse outline over the plate image. */
-  points: Vec[];
+  /** Centre of the nail in plate pixels, for focusing the close-up. */
+  centre: Vec;
 }
 
 export interface Plate {
@@ -22,65 +22,42 @@ export interface Plate {
   title: string;
   /** Plate image, relative to the page. */
   image: string;
+  /** Pixel mask of the drawn nails: white nails on transparency. */
+  mask: string;
   /** Plate pixel size. */
   w: number;
   h: number;
   nails: Nail[];
 }
 
-/** An ellipse as a polygon. */
-export function ellipsePoints(cx: number, cy: number, rx: number, ry: number, seg = 16): Vec[] {
-  const pts: Vec[] = [];
-  for (let i = 0; i < seg; i++) {
-    const a = (i / seg) * Math.PI * 2;
-    pts.push([cx + rx * Math.cos(a), cy + ry * Math.sin(a)]);
-  }
-  return pts;
-}
-
-/** Is `(x, y)` inside the polygon? */
-export function pointInPolygon(points: Vec[], x: number, y: number): boolean {
-  let inside = false;
-  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
-    const [xi, yi] = points[i];
-    const [xj, yj] = points[j];
-    if (yi === yj) continue;
-    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
-  }
-  return inside;
-}
-
-/** The nail under the point, or null when the point is off every nail. */
-export function nailAt(plate: Plate, x: number, y: number): Nail | null {
-  for (const nail of plate.nails) {
-    if (pointInPolygon(nail.points, x, y)) return nail;
-  }
-  return null;
-}
-
-// Nail ellipses traced over plate-left_1673772294.png (864×1536), centred on the
-// nail highlights, shrunk a touch inside the visible nail beds. The right plate
-// is the same picture mirrored, so its nails are the same ellipses with x flipped.
+// Nail centres traced over plate-left_1673772294.png (864×1536). The right plate and
+// its mask are the same pictures mirrored, so its centres are the same with x flipped.
 const LEFT_NAILS: Nail[] = [
-  { id: 'thumb', name: 'Thumb', points: ellipsePoints(258, 500, 30, 52) },
-  { id: 'index', name: 'Index', points: ellipsePoints(376, 518, 38, 56) },
-  { id: 'middle', name: 'Middle', points: ellipsePoints(438, 638, 38, 60) },
-  { id: 'ring', name: 'Ring', points: ellipsePoints(518, 708, 33, 54) },
-  { id: 'pinky', name: 'Pinky', points: ellipsePoints(588, 742, 30, 46) },
+  { id: 'thumb', name: 'Thumb', centre: [263, 500] },
+  { id: 'index', name: 'Index', centre: [368, 518] },
+  { id: 'middle', name: 'Middle', centre: [437, 638] },
+  { id: 'ring', name: 'Ring', centre: [511, 708] },
+  { id: 'pinky', name: 'Pinky', centre: [581, 742] },
 ];
 
 export const PLATES: Plate[] = [
-  { id: 'nails-left', title: 'Left Hand', image: './plates/left.png', w: 864, h: 1536, nails: LEFT_NAILS },
+  {
+    id: 'nails-left',
+    title: 'Left Hand',
+    image: './plates/left.png',
+    mask: './plates/mask-left.png',
+    w: 864,
+    h: 1536,
+    nails: LEFT_NAILS,
+  },
   {
     id: 'nails-right',
     title: 'Right Hand',
     image: './plates/right.png',
+    mask: './plates/mask-right.png',
     w: 864,
     h: 1536,
-    nails: LEFT_NAILS.map((n) => ({
-      ...n,
-      points: n.points.map(([x, y]) => [864 - x, y] as Vec),
-    })),
+    nails: LEFT_NAILS.map((n) => ({ ...n, centre: [864 - n.centre[0], n.centre[1]] as Vec })),
   },
 ];
 

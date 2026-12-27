@@ -39,12 +39,12 @@ Environment: `PORT` (8105), `STATIC_DIR` (`client/dist`).
 
 | Path | What |
 |---|---|
-| `shared/src/surfaces.ts` | the two hand plates and the nail ellipses traced over them |
+| `shared/src/surfaces.ts` | the two hand plates and their nail centres |
 | `shared/src/ops.ts` | a painting as strokes, and saved text cleaned on the way back in |
-| `client/src/paint.ts` | plate picture + paint layer clipped to nails; gestures and replay |
+| `client/src/paint.ts` | plate picture + paint layer masked to the drawn nails; gestures and replay |
 | `client/src/screens/` | `home`, `paintScreen` (one hand, Left / Right switch) |
 | `client/src/store.ts` | what is kept in `localStorage`, under `pz-…` keys |
-| `client/public/plates/` | the two generated hand pictures (see the exception in `AGENTS.md`) |
+| `client/public/plates/` | the two generated hand pictures and their pixel masks (see the exception in `AGENTS.md`) |
 | `server/src/index.ts` | hands out the page and answers `/health`; no game state |
 
 What the browser keeps: `pz-nails-left`, `pz-nails-right` (stroke lists), `pz-muted`.

@@ -1,13 +1,14 @@
 /**
  * One hand plate with a paint layer over it. The plate is a generated picture; the
- * painting is a list of brush strokes replayed onto a transparent canvas clipped
- * to the nail ellipses, so a stroke can never land on skin or cloth.
+ * painting is a list of brush strokes replayed onto a transparent canvas. Every
+ * stroke is masked by the plate's pixel mask (the exact drawn nail beds), so paint
+ * can never land on skin or cloth, and a tap only counts on an actual nail.
  */
 import { downloadBlob } from '@tggame/base/client/download';
 import { h } from '@tggame/base/client/dom';
 import { toast } from '@tggame/base/client/fx';
 import { PALETTE, type Op, type Pt, type StrokeTool } from '../../shared/src/ops';
-import { nailAt, type Nail, type Plate } from '../../shared/src/surfaces';
+import type { Nail, Plate } from '../../shared/src/surfaces';
 import { sfx } from './audio';
 import { loadOps, saveOps } from './store';
 
@@ -22,14 +23,6 @@ export const defaultState = (): PaintState => ({ tool: 'brush', colour: PALETTE[
 /** The backing store is twice the plate size: sharp on phones, fixed once, never resized. */
 const SCALE = 2;
 
-function pathOf(nail: Nail): Path2D {
-  const path = new Path2D();
-  path.moveTo(nail.points[0][0], nail.points[0][1]);
-  for (const [x, y] of nail.points.slice(1)) path.lineTo(x, y);
-  path.closePath();
-  return path;
-}
-
 export class PlateCanvas {
   readonly el: HTMLElement;
   readonly plate: Plate;
@@ -40,6 +33,9 @@ export class PlateCanvas {
   private readonly paint: HTMLCanvasElement;
   private readonly bctx: CanvasRenderingContext2D;
   private readonly pctx: CanvasRenderingContext2D;
+  private readonly maskCanvas: HTMLCanvasElement;
+  private readonly mctx: CanvasRenderingContext2D;
+  private maskReady = false;
   private readonly onEdit: () => void;
   private drawing: Op | null = null;
   private pointerId = -1;
@@ -55,13 +51,17 @@ export class PlateCanvas {
     this.onEdit = opts.onEdit;
     this.base = document.createElement('canvas');
     this.paint = document.createElement('canvas');
+    this.maskCanvas = document.createElement('canvas');
     for (const c of [this.base, this.paint]) {
       c.width = plate.w * SCALE;
       c.height = plate.h * SCALE;
       c.className = 'paint-layer';
     }
+    this.maskCanvas.width = plate.w;
+    this.maskCanvas.height = plate.h;
     this.bctx = this.base.getContext('2d')!;
     this.pctx = this.paint.getContext('2d')!;
+    this.mctx = this.maskCanvas.getContext('2d')!;
     for (const ctx of [this.bctx, this.pctx]) ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
     this.el = h('div', { class: 'paint-stage', style: `aspect-ratio: ${plate.w} / ${plate.h}` },
       this.base, this.paint);
@@ -71,9 +71,32 @@ export class PlateCanvas {
     this.paint.addEventListener('pointercancel', this.onUp);
     this.ops.push(...loadOps(plate.id));
     this.drawPlate();
+    this.drawMask();
     this.replay();
     this.focus = plate.nails.find((n) => n.id === 'middle') ?? plate.nails[0];
     this.applyZoom();
+  }
+
+  get canUndo(): boolean { return this.ops.length > 0; }
+  get canRedo(): boolean { return this.redoStack.length > 0; }
+
+  private drawPlate(): void {
+    const img = new Image();
+    img.onload = () => {
+      this.bctx.drawImage(img, 0, 0, this.plate.w, this.plate.h);
+    };
+    img.src = this.plate.image;
+  }
+
+  private drawMask(): void {
+    const img = new Image();
+    img.onload = () => {
+      this.mctx.drawImage(img, 0, 0, this.plate.w, this.plate.h);
+      this.maskReady = true;
+      // strokes drawn before the mask arrived are put right
+      this.replay();
+    };
+    img.src = this.plate.mask;
   }
 
   /** Zoomed onto the focused nail, or the whole hand. */
@@ -89,21 +112,17 @@ export class PlateCanvas {
       stage.style.transformOrigin = '';
       return;
     }
-    const cx = this.focus.points.reduce((a, p) => a + p[0], 0) / this.focus.points.length;
-    const cy = this.focus.points.reduce((a, p) => a + p[1], 0) / this.focus.points.length;
+    const [cx, cy] = this.focus.centre;
     stage.style.transformOrigin = `${(cx / this.plate.w) * 100}% ${(cy / this.plate.h) * 100}%`;
     stage.style.transform = `scale(${PlateCanvas.CLOSE_SCALE})`;
   }
 
-  get canUndo(): boolean { return this.ops.length > 0; }
-  get canRedo(): boolean { return this.redoStack.length > 0; }
-
-  private drawPlate(): void {
-    const img = new Image();
-    img.onload = () => {
-      this.bctx.drawImage(img, 0, 0, this.plate.w, this.plate.h);
-    };
-    img.src = this.plate.image;
+  /** True when the point is inside a drawn nail, per the pixel mask. */
+  private onNail(p: Pt): boolean {
+    if (!this.maskReady) return false;
+    const x = Math.max(0, Math.min(this.plate.w - 1, Math.round(p.x)));
+    const y = Math.max(0, Math.min(this.plate.h - 1, Math.round(p.y)));
+    return this.mctx.getImageData(x, y, 1, 1).data[3] > 40;
   }
 
   // ---- gestures: one finger means one thing
@@ -119,12 +138,14 @@ export class PlateCanvas {
   private onDown = (e: PointerEvent): void => {
     e.preventDefault();
     const p = this.toLogical(e);
-    const nail = nailAt(this.plate, p.x, p.y);
-    if (!nail) { sfx.nope(); return; }
+    if (!this.onNail(p)) { sfx.nope(); return; }
+    const nail = this.plate.nails.find((n) => Math.hypot(n.centre[0] - p.x, n.centre[1] - p.y) < 90);
     // Painting a nail zooms to it: the nail is the whole point of the game.
-    this.focus = nail;
-    this.zoomMode = 'close';
-    this.applyZoom();
+    if (nail) {
+      this.focus = nail;
+      this.zoomMode = 'close';
+      this.applyZoom();
+    }
     this.pointerId = e.pointerId;
     try { this.paint.setPointerCapture(e.pointerId); } catch { /* a pointer that cannot be captured still paints */ }
     this.drawing = { kind: 'stroke', tool: this.state.tool, colour: this.state.colour, size: this.state.size, points: [p] };
@@ -211,23 +232,29 @@ export class PlateCanvas {
   }
 
   private applyOp(op: Op): void {
-    this.clipNails(() => drawStroke(this.pctx, op));
+    drawStroke(this.pctx, op);
+    this.applyMask();
   }
 
   private drawSegment(from: Pt, to: Pt): void {
     if (!this.drawing) return;
     const { tool, colour, size } = this.drawing;
-    this.clipNails(() => drawStroke(this.pctx, { kind: 'stroke', tool, colour, size, points: [from, to] }));
+    drawStroke(this.pctx, { kind: 'stroke', tool, colour, size, points: [from, to] });
+    this.applyMask();
   }
 
-  /** Paint only inside the nails: the union of every nail ellipse. */
-  private clipNails(draw: () => void): void {
-    const union = new Path2D();
-    for (const nail of this.plate.nails) union.addPath(pathOf(nail), new DOMMatrix());
-    this.pctx.save();
-    this.pctx.clip(union, 'evenodd');
-    draw();
-    this.pctx.restore();
+  /**
+   * Keep the paint only where the mask is white: `destination-in` multiplies the
+   * paint's alpha by the mask's, erasing anything off the drawn nails.
+   */
+  private applyMask(): void {
+    if (!this.maskReady) return;
+    const ctx = this.pctx;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.drawImage(this.maskCanvas, 0, 0, this.paint.width, this.paint.height);
+    ctx.restore();
   }
 }
 
