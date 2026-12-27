@@ -45,6 +45,8 @@ function selectScene(id: SceneId): void {
   surface.setScene(id);
   const def = findScene(id);
   hintEl.textContent = `${def.hint} ${def.touch}`;
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', `${def.name} surface — ${def.hint} ${def.touch}`);
   for (const chip of [...chipsEl.children] as HTMLButtonElement[]) {
     chip.setAttribute('aria-pressed', String(chip.dataset.scene === id));
   }
@@ -89,6 +91,13 @@ if (shelf) {
   $('top').prepend(shelf.el);
 }
 
+/** Canvas-local coordinates: the stage sits below the header, so clientX/Y are not canvas pixels. */
+function localPoint(e: PointerEvent): { x: number; y: number; frac: number } {
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  return { x, y: e.clientY - rect.top, frac: rect.width ? x / rect.width : 0 };
+}
+
 function speedOf(x: number, y: number, t: number): number {
   const dt = Math.max(1, t - lastT);
   const dist = Math.hypot(x - lastX, y - lastY);
@@ -103,18 +112,18 @@ function onDown(e: PointerEvent): void {
   if (activePointer !== null) return;
   activePointer = e.pointerId;
   canvas.setPointerCapture(e.pointerId);
-  lastX = e.clientX;
-  lastY = e.clientY;
+  const { x, y, frac } = localPoint(e);
+  lastX = x;
+  lastY = y;
   lastT = performance.now();
   if (scene === 'keys') {
-    const index = keyAt(e.clientX / window.innerWidth);
+    const index = keyAt(frac);
     surface.pressKey(index);
     keyNote(keyFrequency(index));
     return;
   }
   // A tap alone must sound: on an iPad a light tap fires no move events at all.
-  const frac = e.clientX / window.innerWidth;
-  const popped = surface.touch(e.clientX, e.clientY, true);
+  const popped = surface.touch(x, y, true);
   if (scene === 'rain') {
     startRain(); // from inside the gesture, so the bed actually starts on WebKit
     droplet(frac, 0.5);
@@ -134,10 +143,10 @@ function onDown(e: PointerEvent): void {
 function onMove(e: PointerEvent): void {
   if (e.pointerId !== activePointer) return;
   const now = performance.now();
-  const speed = speedOf(e.clientX, e.clientY, now);
+  const { x, y, frac } = localPoint(e);
+  const speed = speedOf(x, y, now);
   const level = speedToLevel(speed);
-  const frac = e.clientX / window.innerWidth;
-  surface.touch(e.clientX, e.clientY);
+  surface.touch(x, y);
   if (scene === 'rain') {
     if (shouldSound(lastSound, now, 45)) {
       lastSound = now;
@@ -177,16 +186,18 @@ canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 document.addEventListener('pointerdown', unlockAudio, { capture: true });
 document.addEventListener('keydown', (e) => {
   unlockAudio();
-  const idx = ['1', '2', '3', '4', '5', '6'].indexOf(e.key);
-  if (idx >= 0 && SCENES[idx]) selectScene(SCENES[idx].id);
   if (scene === 'keys') {
+    // In the Keys scene digits strike keys; they must not switch scenes first.
     const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='];
     const k = keys.indexOf(e.key);
     if (k >= 0) {
       surface.pressKey(k);
       keyNote(keyFrequency(k));
     }
+    return;
   }
+  const idx = ['1', '2', '3', '4', '5', '6'].indexOf(e.key);
+  if (idx >= 0 && SCENES[idx]) selectScene(SCENES[idx].id);
 });
 
 document.addEventListener('visibilitychange', () => {
@@ -209,8 +220,12 @@ window.addEventListener('resize', () => surface.resize());
 blockTouchZoom();
 
 function frame(now: number): void {
-  surface.frame(now);
-  requestAnimationFrame(frame);
+  try {
+    surface.frame(now);
+  } finally {
+    // A bad frame must never end the loop: re-schedule first, whatever happened above.
+    requestAnimationFrame(frame);
+  }
 }
 
 selectScene(savedScene());
