@@ -1042,11 +1042,12 @@ export class Surface {
     ctx.ellipse(cx, cy + ry * 0.92, rx * 0.85, ry * 0.18, 0, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.fill();
-    // The slime itself: one glossy blob, rainbow through the hue.
+    // The slime itself: one glossy blob, pastel rainbow through the hue — every
+    // stop stays light (68–88%), so pink is a pastel pink and the others match.
     const body = ctx.createRadialGradient(cx - rx * 0.35, cy - ry * 0.4, 6, cx, cy, Math.max(rx, ry));
-    body.addColorStop(0, `hsla(${hue}, 95%, 82%, 0.98)`);
-    body.addColorStop(0.4, `hsla(${hue}, 88%, 62%, 0.96)`);
-    body.addColorStop(1, `hsla(${hue}, 78%, 40%, 0.98)`);
+    body.addColorStop(0, `hsla(${hue}, 72%, 88%, 0.98)`);
+    body.addColorStop(0.4, `hsla(${hue}, 65%, 78%, 0.96)`);
+    body.addColorStop(1, `hsla(${hue}, 58%, 68%, 0.98)`);
     ctx.beginPath();
     for (let i = 0; i <= 28; i++) {
       const a = (i / 28) * Math.PI * 2;
@@ -1059,7 +1060,7 @@ export class Surface {
     ctx.closePath();
     ctx.fillStyle = body;
     ctx.fill();
-    ctx.strokeStyle = `hsla(${hue}, 90%, 80%, 0.6)`;
+    ctx.strokeStyle = `hsla(${hue}, 70%, 84%, 0.6)`;
     ctx.lineWidth = 2.5;
     ctx.stroke();
     ctx.beginPath();
@@ -1190,7 +1191,7 @@ export class Surface {
       const y = b.y - age * 46;
       ctx.beginPath();
       ctx.arc(b.x, y, b.r * (1 + age * 0.3), 0, Math.PI * 2);
-      ctx.strokeStyle = `hsla(${hue}, 90%, 82%, ${0.8 * (1 - age)})`;
+      ctx.strokeStyle = `hsla(${hue}, 75%, 84%, ${0.8 * (1 - age)})`;
       ctx.lineWidth = 1.5;
       ctx.stroke();
       ctx.beginPath();
@@ -1208,13 +1209,13 @@ export class Surface {
       ctx.beginPath();
       ctx.moveTo(s.x1, s.y1);
       ctx.quadraticCurveTo(midX, midY, s.x2, s.y2);
-      ctx.strokeStyle = `hsla(${hue}, 88%, 60%, ${0.55 * (1 - age)})`;
+      ctx.strokeStyle = `hsla(${hue}, 72%, 74%, ${0.55 * (1 - age)})`;
       ctx.lineWidth = 12 * (1 - age) + 4;
       ctx.stroke();
       ctx.beginPath();
       ctx.moveTo(s.x1 - 1, s.y1 - 2);
       ctx.quadraticCurveTo(midX, midY - 2, s.x2 - 1, s.y2 - 2);
-      ctx.strokeStyle = `hsla(${hue}, 95%, 82%, ${0.7 * (1 - age)})`;
+      ctx.strokeStyle = `hsla(${hue}, 80%, 86%, ${0.7 * (1 - age)})`;
       ctx.lineWidth = 4;
       ctx.stroke();
     }

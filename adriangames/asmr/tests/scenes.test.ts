@@ -103,7 +103,7 @@ describe('slime', () => {
   });
 
   it('rainbowCss names the hue', () => {
-    expect(rainbowCss(RAINBOW_HUES.length - 1)).toBe('hsl(322, 82%, 60%)');
+    expect(rainbowCss(RAINBOW_HUES.length - 1)).toBe('hsl(322, 70%, 78%)');
   });
 });
 
@@ -147,7 +147,7 @@ describe('drawing maths', () => {
   });
 
   it('continuousHueCss names the gliding hue', () => {
-    expect(continuousHueCss(7)).toBe('hsl(322, 82%, 60%)');
+    expect(continuousHueCss(7)).toBe('hsl(322, 70%, 78%)');
   });
 
   it('wobbleRadius joins at 0 and 2π and stays near its base', () => {

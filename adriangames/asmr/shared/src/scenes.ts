@@ -92,8 +92,8 @@ export function hueAt(step: number): number {
   return RAINBOW_HUES[i < 0 ? i + n : i];
 }
 
-/** A CSS colour for a slime step, e.g. `hsl(322, 82%, 60%)` for pink. */
-export function rainbowCss(step: number, saturation = 82, lightness = 60): string {
+/** A pastel CSS colour for a slime step, e.g. `hsl(322, 70%, 78%)` for pastel pink. */
+export function rainbowCss(step: number, saturation = 70, lightness = 78): string {
   return `hsl(${hueAt(step)}, ${saturation}%, ${lightness}%)`;
 }
 
@@ -134,8 +134,8 @@ export function continuousHue(step: number): number {
   return (((from + delta * frac) % 360) + 360) % 360;
 }
 
-/** A CSS colour gliding along the rainbow, e.g. for a drag flowing through pink. */
-export function continuousHueCss(step: number, saturation = 82, lightness = 60): string {
+/** A pastel CSS colour gliding along the rainbow, e.g. for a drag flowing through pink. */
+export function continuousHueCss(step: number, saturation = 70, lightness = 78): string {
   return `hsl(${continuousHue(step)}, ${saturation}%, ${lightness}%)`;
 }
 
