@@ -630,17 +630,42 @@ export class Surface {
         break;
       }
       case 'slime': {
+        // Warm chocolate brown, so the pink bow and rainbow slime read against it.
         const grad = g.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, Math.max(w, h) * 0.7);
-        grad.addColorStop(0, '#22391d');
-        grad.addColorStop(0.55, '#162a13');
-        grad.addColorStop(1, '#0d1c0b');
+        grad.addColorStop(0, '#5a3418');
+        grad.addColorStop(0.55, '#3d2210');
+        grad.addColorStop(1, '#221006');
         g.fillStyle = grad;
         g.fillRect(0, 0, w, h);
-        for (let i = 0; i < 90; i++) {
-          g.fillStyle = 'rgba(200, 255, 210, 0.10)';
-          g.beginPath();
-          g.arc(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 0, Math.PI * 2);
-          g.fill();
+        // Pink polka dots in staggered rows. Index-hashed jitter, not Math.random(),
+        // so a re-bake on resize keeps the same pattern instead of reshuffling it.
+        const hash = (n: number): number => {
+          const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+          return s - Math.floor(s);
+        };
+        const spacing = Math.max(48, Math.min(w, h) * 0.12);
+        const pinks = ['#f48fb1', '#f8a5c2', '#ffc2d4'];
+        let row = 0;
+        for (let y = spacing / 2; y <= h + spacing / 2; y += spacing, row++) {
+          const offset = row % 2 === 0 ? 0 : spacing / 2;
+          let col = 0;
+          for (let x = offset - spacing / 2; x <= w + spacing / 2; x += spacing, col++) {
+            const r = spacing * (0.16 + hash(row * 31 + col) * 0.07);
+            const cx = x + (hash(row * 17 + col * 3) - 0.5) * spacing * 0.12;
+            const cy = y + (hash(row * 23 + col * 5) - 0.5) * spacing * 0.12;
+            g.beginPath();
+            g.arc(cx, cy, r, 0, Math.PI * 2);
+            g.fillStyle = pinks[(row + col) % pinks.length];
+            g.fill();
+            g.strokeStyle = 'rgba(120, 40, 70, 0.25)';
+            g.lineWidth = 1;
+            g.stroke();
+            // A small catch-light, so the dots look printed on cloth, not flat.
+            g.beginPath();
+            g.ellipse(cx - r * 0.3, cy - r * 0.35, r * 0.32, r * 0.2, -0.6, 0, Math.PI * 2);
+            g.fillStyle = 'rgba(255, 255, 255, 0.35)';
+            g.fill();
+          }
         }
         break;
       }
