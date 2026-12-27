@@ -8,7 +8,7 @@
     "games/*"
   ],
   "scripts": {
-    "build": "npm run build -w @tggame/base && npm run build --workspaces --if-present",
+    "build": "npm run build -w @tggame/base && npm run build --workspaces --if-present && ./scripts/build-adriangames.sh",
     "test": "npm run build -w @tggame/base && npm run test --workspaces --if-present",
     "typecheck": "npm run build -w @tggame/base && npm run typecheck --workspaces --if-present"
   },

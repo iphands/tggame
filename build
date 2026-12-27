@@ -5,6 +5,10 @@
 #   JOBS=6 ./build     how many build stages podman runs at once (default 3, 0 = all of them)
 #   ./build --print    show the Dockerfile this script generates, without building
 #
+# Adrian's games (adriangames/) go into the same image, each in a stage of its own. They are not in
+# the npm workspace, so nothing in there can upset the install; and each is tried on its own first,
+# so one that does not build is left out, with a warning, instead of failing the image.
+#
 # The Dockerfile is generated. Dependencies are installed once for the whole workspace, base/ is
 # built once, and each game under games/ plus the landing page in main/ get their own build
 # stage. So changing one game rebuilds only that game, changing base/ rebuilds the games but
@@ -19,6 +23,18 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 NODE=docker.io/library/node:22-alpine
+
+# Adrian's games that go in: everything in adriangames/ with a package.json, until one fails to build.
+hers=()
+for dir in adriangames/*/; do
+  [ -f "$dir/package.json" ] || continue
+  name=$(basename "$dir")
+  if [[ ! $name =~ ^[a-z0-9_-]+$ ]]; then
+    echo "Skipping adriangames/$name: its name must be lowercase letters, digits, _ or -." >&2
+    continue
+  fi
+  hers+=("$name")
+done
 
 dockerfile() {
   local dir name projects=()
@@ -64,6 +80,20 @@ RUN cd $dir && npm run --if-present icons && npm run build --ignore-scripts
 
 STAGE
   done
+  # a library of the game's own (it has a package-lock.json then) is installed beside it
+  for name in "${hers[@]}"; do
+    dir=adriangames/$name
+    cat <<STAGE
+FROM deps AS build-adrian-$name
+COPY --from=build-base /app/base/ base/
+COPY $dir/ $dir/
+RUN cd $dir && node -e 'if (!require("./game.json").title) throw new Error("game.json has no title")'
+RUN cd $dir && if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; fi
+RUN cd $dir && npm run --if-present icons && npm run build --ignore-scripts && test -f dist/server/src/index.js
+RUN cd $dir && if [ -f package-lock.json ]; then npm prune --omit=dev --no-audit --no-fund; fi
+
+STAGE
+  done
 
   cat <<STAGES
 # what the servers need at run time, without the build tools
@@ -81,6 +111,9 @@ STAGES
   for dir in "${projects[@]}"; do
     name=${dir##*/}
     echo "COPY --from=build-$name --chown=node:node /app/$dir /app/$dir"
+  done
+  for name in "${hers[@]}"; do
+    echo "COPY --from=build-adrian-$name --chown=node:node /app/adriangames/$name /app/adriangames/$name"
   done
   cat <<'FINAL'
 WORKDIR /app/main
@@ -103,12 +136,36 @@ ENGINE=${ENGINE:-$(command -v docker || command -v podman || true)}
 # more than 1, which would hand it an empty one.
 generated=$(mktemp)
 trap 'rm -f "$generated"' EXIT
-dockerfile >"$generated"
 
-args=(build -t "${IMAGE:-tggame}")
+args=(build)
+trial=()
 # Only podman needs the hint; docker's BuildKit overlaps independent stages by itself, and its
 # build command has no --jobs to pass.
 case "$(basename "$ENGINE")" in
   podman | buildah) args+=(--jobs "${JOBS:-3}") ;;
+  *) trial+=(--output type=cacheonly) ;; # keep the layers, leave no nameless image behind
 esac
-"$ENGINE" "${args[@]}" "$@" -f "$generated" .
+
+# Try each of Adrian's games by itself. What builds is in the cache when the image wants it; what
+# does not is left out. (A failed step is never cached, so the next ./build tries it again.)
+dockerfile >"$generated"
+good=() left_out=()
+for name in "${hers[@]}"; do
+  echo "Trying adriangames/$name"
+  if "$ENGINE" "${args[@]}" "$@" "${trial[@]}" --target "build-adrian-$name" -f "$generated" .; then
+    good+=("$name")
+  else
+    left_out+=("$name")
+  fi
+done
+hers=("${good[@]}")
+dockerfile >"$generated"
+
+"$ENGINE" "${args[@]}" -t "${IMAGE:-tggame}" "$@" -f "$generated" .
+
+if [ ${#left_out[@]} -gt 0 ]; then
+  echo >&2
+  for name in "${left_out[@]}"; do
+    echo "WARNING: adriangames/$name did not build and is NOT in the image. Its errors are above, after \"Trying adriangames/$name\"." >&2
+  done
+fi

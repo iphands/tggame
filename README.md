@@ -40,9 +40,14 @@ Midnight Snack
 | `games/snack` | Midnight Snack | 1–16, co-op | 8102 |
 | `games/up` | Purrpendicular | 1–16 | 8103 |
 
+`adriangames/` holds Adrian's own games, made in her own OpenCode sessions (`adriangames/AGENTS.md`). They are on the landing
+page with the others, marked "by Adrian", and the switch **All | Adrian's Games** (or `/?show=adrian`) shows only hers.
+Ports are shared out over both directories.
+
 `games/` holds the games; `base/` holds the code they share: server and client plumbing, netcode
 helpers, drawing, the platformer core, styles and test kits; see `base/README.md`. The repo is one
-npm workspace: `base`, `main` and everything under `games/` (`games/*` in the root `package.json`);
+npm workspace: `base`, `main` and everything under `games/` (`games/*` in the root `package.json`), but not
+`adriangames/`, so nothing in there can upset the install;
 run `npm install` once, here or in any project.
 
 ## One container, one port
@@ -60,6 +65,10 @@ the games' own ports stay inside.
   change to one game only that game is rebuilt (a change to `base/` rebuilds the games). The
   Dockerfile is generated from the projects it finds (`main/` plus everything under `games/`
   with a `package.json` and a lowercase `[a-z0-9_-]` directory name); `./build --print` shows it.
+- Adrian's games go into the same image and run as processes of their own, but cannot take the site down. One that does
+  not build is left out, with a warning at the end of `./build`. One that crashes is started again, up to five times in a
+  row, and then sleeps on the page until the container restarts; its heap is capped at 256 MB. One that wants
+  another game's name or port is left out. (A game in `games/` that stops still stops the container.)
 - `PORT=9000 ./run` publishes another port.
 - `./run -d` runs in the background; stop it with `docker stop tggame` or `podman stop tggame`.
 - `./create` makes a lasting container named `tggame` on port 8082 without starting it
@@ -91,8 +100,8 @@ npm install                       # at the root, once for the whole workspace
 cd games/tele && npm run dev      # one game, with hot reload
 
 # back at the root:
-npm run build                     # build everything
-npm test                          # every project's tests
+npm run build                     # build everything, Adrian's games too
+npm test                          # every project's tests, but not those in Adrian's games
 npm run typecheck                 # every project's type checks
 cd main && npm run all            # after a build: every game plus the landing page
 ```
