@@ -7,7 +7,7 @@ import { createGameServer } from '@tggame/base/server/http';
 
 const PORT = Number(process.env.PORT ?? 8104);
 
-const { listen } = createGameServer({
+const { wss, listen } = createGameServer({
   title: 'Soft Sounds',
   port: PORT,
   devPort: 5199,
@@ -16,5 +16,8 @@ const { listen } = createGameServer({
   maxPayload: 1024,
   health: () => ({ phase: 'play' }),
 });
+
+// This game never opens a socket, so nobody gets to.
+wss.close();
 
 listen();
