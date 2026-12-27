@@ -30,6 +30,7 @@ const chipsEl = $('chips');
 const hintEl = $('hint');
 const muteBtn = $<HTMLButtonElement>('mute');
 const doneBtn = $<HTMLButtonElement>('done');
+const gate = $<HTMLButtonElement>('gate');
 const surface = new Surface(canvas);
 
 // v2: bumped when Slime became the default, so an existing iPad lands on Slime
@@ -218,7 +219,10 @@ canvas.addEventListener('pointercancel', onUp);
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
 document.addEventListener('pointerdown', unlockAudio, { capture: true });
+// A finger landing is not a gesture that may start sound; a finger lifting is.
+document.addEventListener('pointerup', unlockAudio, { capture: true });
 document.addEventListener('keydown', (e) => {
+  if (!gate.hidden && !gate.classList.contains('gone')) return; // the way in is still up: Enter or Space presses it, nothing else plays
   unlockAudio();
   if (scene === 'keys') {
     // In the Keys scene digits strike keys; they must not switch scenes first.
@@ -260,6 +264,30 @@ function frame(now: number): void {
     // A bad frame must never end the loop: re-schedule first, whatever happened above.
     requestAnimationFrame(frame);
   }
+}
+
+// ---- the way in
+// Browsers let a touch page make sound only once a finger has lifted, so without this the
+// first touch on the surface was always silent. One tap here spends that silent touch.
+// A mouse press may start sound at once, so a laptop goes straight in.
+if (window.matchMedia('(pointer: coarse)').matches) {
+  const game = $('game');
+  gate.hidden = false;
+  game.inert = true;
+  gate.addEventListener(
+    'click',
+    () => {
+      unlockAudio(); // its first resume answers with one soft droplet
+      game.inert = false;
+      if (scene === 'rain') {
+        startRain();
+        setRain(0.22);
+      }
+      gate.classList.add('gone');
+      window.setTimeout(() => (gate.hidden = true), 700);
+    },
+    { once: true },
+  );
 }
 
 selectScene(savedScene());

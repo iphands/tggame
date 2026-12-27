@@ -156,7 +156,80 @@ a.in-header {
   opacity: 0.8;
 }
 
+/* ---- the way in: one tap before the first sound, on touch screens */
+#gate {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  padding: 24px;
+  border: 0;
+  background: radial-gradient(circle at 50% 48%, #4b3a6e, #2b2340 62%);
+  color: #efe9ff;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: opacity 0.7s ease;
+}
+
+#gate[hidden] {
+  display: none;
+}
+
+/* Fading out: touches already reach the surface underneath. */
+#gate.gone {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.gate-hush {
+  font-size: 40px;
+  font-weight: 300;
+  letter-spacing: 0.08em;
+}
+
+.gate-orb {
+  width: min(44vmin, 240px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, #f2b8d8 32%, #b79aef 78%);
+  box-shadow: 0 0 70px rgba(242, 184, 216, 0.45);
+  animation: breathe 8s ease-in-out infinite;
+}
+
+.gate-line {
+  font-size: 21px;
+}
+
+.gate-small {
+  font-size: 14px;
+  opacity: 0.7;
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    transform: scale(0.8);
+    opacity: 0.75;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .gate-orb {
+    animation: none;
+  }
+  #gate {
+    transition: none;
+  }
   .chip:active,
   .icon-btn:active {
     transform: none;

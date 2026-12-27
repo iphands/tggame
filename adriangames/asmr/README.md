@@ -18,6 +18,12 @@ npm run build && npm start   # production: one process on PORT (default 8104)
 
 Environment: `PORT` (8104), `STATIC_DIR` (`client/dist`).
 
+## The way in
+
+On a touch screen the game opens on a breathing orb: "Breathe in… and tap to let it out".
+Phones and tablets allow sound only after a finger has lifted once, so that tap is what makes
+the first touch on the slime sound. With a mouse there is no such screen.
+
 ## The surfaces
 
 | Surface | Touch | Sound |

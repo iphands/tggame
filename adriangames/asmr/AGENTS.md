@@ -32,6 +32,9 @@ private server on a `PORT=18xxx` instead, stopping it by the pid that owns the p
   a drag must never turn into a buzz. `prefers-reduced-motion` is respected.
 - **One finger means one thing.** Press/drag on the surface only. No long-press or
   double-tap gestures.
+- **The way in stays, on touch screens.** `#gate` takes one tap before play. For touch, only a
+  finger *lifting* lets a page start sound (`pointerup`, `touchend`, `click`), never
+  `pointerdown`; without the gate the first touch on an iPad is silent.
 - **`shared/` is pure and dependency-free**: no DOM, no `Date.now()`, no `Math.random()`.
   Server/shared files import with a `.js` suffix, client files without.
 - **Storage keys are `ss-…`** (`ss-muted`, `ss-scene`), so they never collide with

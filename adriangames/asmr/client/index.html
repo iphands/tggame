@@ -27,6 +27,13 @@
       <button id="done" class="done-btn" type="button" hidden>Done — wrap it fresh</button>
       <footer id="foot">🎧 Touch the surface — sound starts right away · every sound is made live · nothing leaves this device</footer>
     </div>
+    <!-- Shown on touch screens only (main.ts): this tap is what lets the page make sound. -->
+    <button id="gate" type="button" hidden>
+      <span class="gate-hush">Shhh…</span>
+      <span class="gate-orb" aria-hidden="true"></span>
+      <span class="gate-line">Breathe in… and tap to let it out</span>
+      <span class="gate-small">🎧 lovely with headphones</span>
+    </button>
     <script type="module" src="./src/main.ts"></script>
   </body>
 </html>
