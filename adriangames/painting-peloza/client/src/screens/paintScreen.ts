@@ -1,6 +1,6 @@
 /** The nail paint screen: one hand at a time, with a Left / Right switch. */
 import { h } from '@tggame/base/client/dom';
-import { PALETTE, type StrokeTool } from '../../../shared/src/ops';
+import { PALETTE, STENCILS, type StrokeTool } from '../../../shared/src/ops';
 import { findPlate, PLATES, type Plate } from '../../../shared/src/surfaces';
 import { sfx } from '../audio';
 import { defaultState, PlateCanvas, type PaintState } from '../paint';
@@ -11,14 +11,20 @@ export function createPaintScreen(initial: string): { el: HTMLElement; destroy: 
   let canvas: PlateCanvas | null = null;
   let clearArmed = false;
   let clearTimer = 0;
+  let stencilMenuOpen = false;
 
   const refresh = (): void => {
     for (const b of toolBtns) b.classList.toggle('on', b.dataset.tool === state.tool);
+    stencilsBtn.classList.toggle('on', state.tool === 'stencil');
+    stencilHint.textContent = state.tool === 'stencil'
+      ? `Stencil: ${STENCILS.find((s) => s.id === state.stencil)?.name ?? ''} — tap a nail`
+      : '';
     for (const b of swatches) b.classList.toggle('on', b.dataset.colour === state.colour);
     for (const b of handBtns) b.classList.toggle('on', b.dataset.hand === plate.id);
     undoBtn.disabled = !canvas?.canUndo;
     redoBtn.disabled = !canvas?.canRedo;
     sizeVal.textContent = String(state.size);
+    stencilMenu.hidden = !stencilMenuOpen;
   };
 
   const show = (next: Plate): void => {
@@ -41,6 +47,31 @@ export function createPaintScreen(initial: string): { el: HTMLElement; destroy: 
       class: 'tool-btn', type: 'button', 'data-tool': t, title: t, 'aria-label': t,
       onclick: () => { state.tool = t; sfx.pop(); refresh(); },
     }, t === 'brush' ? '🖌️' : '🧽'),
+  );
+
+  const stencilsBtn = h('button', {
+    class: 'tool-btn', type: 'button', title: 'Stencils', 'aria-label': 'Stencils',
+    onclick: () => { stencilMenuOpen = !stencilMenuOpen; sfx.pop(); refresh(); },
+  }, '✂️');
+  const stencilHint = h('div', { class: 'stencil-hint' });
+  const stencilMenu = h('div', { class: 'stencil-menu', hidden: true },
+    h('div', { class: 'stencil-menu-title' }, 'Stencils — pick one, then tap a nail'),
+    h('div', { class: 'stencil-grid' },
+      ...STENCILS.map((s) => h('button', {
+        class: 'btn view-btn', type: 'button',
+        onclick: () => {
+          state.stencil = s.id;
+          state.tool = 'stencil';
+          stencilMenuOpen = false;
+          sfx.pop();
+          refresh();
+        },
+      }, s.name)),
+    ),
+    h('button', {
+      class: 'btn view-btn', type: 'button',
+      onclick: () => { stencilMenuOpen = false; sfx.pop(); refresh(); },
+    }, 'Close'),
   );
 
   const swatches = PALETTE.map((colour) => h('button', {
@@ -108,7 +139,9 @@ export function createPaintScreen(initial: string): { el: HTMLElement; destroy: 
   const el = h('div', { class: 'screen paint' },
     stage,
     h('div', { class: 'toolbar' },
-      h('div', { class: 'tool-row' }, [...toolBtns, ...handBtns]),
+      h('div', { class: 'tool-row' }, [...toolBtns, stencilsBtn, ...handBtns]),
+      stencilHint,
+      stencilMenu,
       h('div', { class: 'view-grid' }, prevNailBtn, nextNailBtn, zoomCloseBtn, zoomWholeBtn),
       h('div', { class: 'tool-row palette' }, [...swatches, picker]),
       h('div', { class: 'tool-row actions' },

@@ -1,24 +1,28 @@
 /**
  * One hand plate with a paint layer over it. The plate is a generated picture; the
- * painting is a list of brush strokes replayed onto a transparent canvas. Every
- * stroke is masked by the plate's pixel mask (the exact drawn nail beds), so paint
- * can never land on skin or cloth, and a tap only counts on an actual nail.
+ * painting is a list of brush strokes and stencils replayed onto a transparent canvas.
+ * Every stroke is masked by the plate's pixel mask (the exact drawn nail beds), and
+ * every stencil by the mask of the single nail it belongs to, so paint can never land
+ * on skin or cloth.
  */
 import { downloadBlob } from '@tggame/base/client/download';
 import { h } from '@tggame/base/client/dom';
 import { toast } from '@tggame/base/client/fx';
-import { PALETTE, type Op, type Pt, type StrokeTool } from '../../shared/src/ops';
+import { PALETTE, STENCILS, type Op, type Pt, type StencilId, type StrokeTool } from '../../shared/src/ops';
 import type { Nail, Plate } from '../../shared/src/surfaces';
 import { sfx } from './audio';
 import { loadOps, saveOps } from './store';
 
 export interface PaintState {
-  tool: StrokeTool;
+  tool: StrokeTool | 'stencil';
   colour: string;
   size: number;
+  stencil: StencilId;
 }
 
-export const defaultState = (): PaintState => ({ tool: 'brush', colour: PALETTE[0], size: 16 });
+export const defaultState = (): PaintState => ({
+  tool: 'brush', colour: PALETTE[0], size: 16, stencil: STENCILS[0].id,
+});
 
 /** The backing store is twice the plate size: sharp on phones, fixed once, never resized. */
 const SCALE = 2;
@@ -35,7 +39,9 @@ export class PlateCanvas {
   private readonly pctx: CanvasRenderingContext2D;
   private readonly maskCanvas: HTMLCanvasElement;
   private readonly mctx: CanvasRenderingContext2D;
+  private readonly nailMasks = new Map<string, HTMLCanvasElement>();
   private maskReady = false;
+  private nailsReady = false;
   private readonly onEdit: () => void;
   private drawing: Op | null = null;
   private pointerId = -1;
@@ -74,6 +80,7 @@ export class PlateCanvas {
     this.ops.push(...loadOps(plate.id));
     this.drawPlate();
     this.drawMask();
+    this.drawNailMasks();
     this.replay();
     this.focus = plate.nails.find((n) => n.id === 'middle') ?? plate.nails[0];
     this.applyZoom();
@@ -89,7 +96,6 @@ export class PlateCanvas {
   private onResize = (): void => this.applyZoom();
 
   get zoom(): 'close' | 'whole' { return this.zoomMode; }
-
   get canUndo(): boolean { return this.ops.length > 0; }
   get canRedo(): boolean { return this.redoStack.length > 0; }
 
@@ -110,6 +116,27 @@ export class PlateCanvas {
       this.replay();
     };
     img.src = this.plate.mask;
+  }
+
+  private drawNailMasks(): void {
+    let left = this.plate.nails.length;
+    for (const nail of this.plate.nails) {
+      const c = document.createElement('canvas');
+      c.width = this.plate.w;
+      c.height = this.plate.h;
+      const ctx = c.getContext('2d')!;
+      const img = new Image();
+      img.onload = () => {
+        ctx.drawImage(img, 0, 0);
+        this.nailMasks.set(nail.id, c);
+        left -= 1;
+        if (left === 0) {
+          this.nailsReady = true;
+          this.replay();
+        }
+      };
+      img.src = this.plate.maskTemplate.replace('{nail}', nail.id);
+    }
   }
 
   /** Zoomed onto the focused nail, or the whole hand. */
@@ -150,12 +177,16 @@ export class PlateCanvas {
     stage.style.transform = `translate(${dx}px, ${dy}px) scale(${scale})`;
   }
 
-  /** True when the point is inside a drawn nail, per the pixel mask. */
-  private onNail(p: Pt): boolean {
-    if (!this.maskReady) return false;
+  /** The nail under the point, per the per-nail pixel masks. */
+  private nailAtPoint(p: Pt): Nail | null {
+    if (!this.nailsReady) return null;
     const x = Math.max(0, Math.min(this.plate.w - 1, Math.round(p.x)));
     const y = Math.max(0, Math.min(this.plate.h - 1, Math.round(p.y)));
-    return this.mctx.getImageData(x, y, 1, 1).data[3] > 40;
+    for (const nail of this.plate.nails) {
+      const mask = this.nailMasks.get(nail.id);
+      if (mask && mask.getContext('2d')!.getImageData(x, y, 1, 1).data[3] > 40) return nail;
+    }
+    return null;
   }
 
   // ---- gestures: one finger means one thing
@@ -171,13 +202,21 @@ export class PlateCanvas {
   private onDown = (e: PointerEvent): void => {
     e.preventDefault();
     const p = this.toLogical(e);
-    if (!this.onNail(p)) { sfx.nope(); return; }
-    const nail = this.plate.nails.find((n) => Math.hypot(n.centre[0] - p.x, n.centre[1] - p.y) < 90);
+    const nail = this.nailAtPoint(p);
+    if (!nail) { sfx.nope(); return; }
     // Painting a nail zooms to it: the nail is the whole point of the game.
-    if (nail) {
-      this.focus = nail;
-      this.zoomMode = 'close';
-      this.applyZoom();
+    this.focus = nail;
+    this.zoomMode = 'close';
+    this.applyZoom();
+    if (this.state.tool === 'stencil') {
+      const op: Op = { kind: 'stencil', stencil: this.state.stencil, nail: nail.id, colour: this.state.colour };
+      this.ops.push(op);
+      this.redoStack.length = 0;
+      this.applyOp(op);
+      this.persist();
+      this.onEdit();
+      sfx.place();
+      return;
     }
     this.pointerId = e.pointerId;
     try { this.paint.setPointerCapture(e.pointerId); } catch { /* a pointer that cannot be captured still paints */ }
@@ -186,7 +225,7 @@ export class PlateCanvas {
   };
 
   private onMove = (e: PointerEvent): void => {
-    if (!this.drawing || e.pointerId !== this.pointerId) return;
+    if (!this.drawing || this.drawing.kind !== 'stroke' || e.pointerId !== this.pointerId) return;
     e.preventDefault();
     const p = this.toLogical(e);
     const prev = this.drawing.points[this.drawing.points.length - 1];
@@ -265,12 +304,16 @@ export class PlateCanvas {
   }
 
   private applyOp(op: Op): void {
-    drawStroke(this.pctx, op);
-    this.applyMask();
+    if (op.kind === 'stroke') {
+      drawStroke(this.pctx, op);
+      this.applyMask();
+    } else {
+      this.applyStencil(op);
+    }
   }
 
   private drawSegment(from: Pt, to: Pt): void {
-    if (!this.drawing) return;
+    if (!this.drawing || this.drawing.kind !== 'stroke') return;
     const { tool, colour, size } = this.drawing;
     drawStroke(this.pctx, { kind: 'stroke', tool, colour, size, points: [from, to] });
     this.applyMask();
@@ -289,9 +332,30 @@ export class PlateCanvas {
     ctx.drawImage(this.maskCanvas, 0, 0, this.paint.width, this.paint.height);
     ctx.restore();
   }
+
+  /** Draw a stencil pattern, clip it to its one nail's mask, and lay it on the paint. */
+  private applyStencil(op: Extract<Op, { kind: 'stencil' }>): void {
+    const nail = this.plate.nails.find((n) => n.id === op.nail);
+    const mask = this.nailMasks.get(op.nail);
+    if (!nail || !mask) return;
+    const tmp = document.createElement('canvas');
+    tmp.width = this.plate.w * SCALE;
+    tmp.height = this.plate.h * SCALE;
+    const ctx = tmp.getContext('2d')!;
+    ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+    drawStencilPattern(ctx, op, nail.bbox);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.drawImage(mask, 0, 0, tmp.width, tmp.height);
+    const pctx = this.pctx;
+    pctx.save();
+    pctx.setTransform(1, 0, 0, 1, 0, 0);
+    pctx.drawImage(tmp, 0, 0);
+    pctx.restore();
+  }
 }
 
-function drawStroke(ctx: CanvasRenderingContext2D, op: Op): void {
+function drawStroke(ctx: CanvasRenderingContext2D, op: Extract<Op, { kind: 'stroke' }>): void {
   const { tool, colour, size, points } = op;
   ctx.save();
   if (tool === 'eraser') ctx.globalCompositeOperation = 'destination-out';
@@ -309,6 +373,97 @@ function drawStroke(ctx: CanvasRenderingContext2D, op: Op): void {
     ctx.moveTo(points[0].x, points[0].y);
     for (const p of points.slice(1)) ctx.lineTo(p.x, p.y);
     ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// ---- stencil patterns, drawn in plate coordinates inside the nail's bounding box
+
+function drawStencilPattern(
+  ctx: CanvasRenderingContext2D,
+  op: Extract<Op, { kind: 'stencil' }>,
+  bbox: [number, number, number, number],
+): void {
+  const [x0, y0, x1, y1] = bbox;
+  const w = x1 - x0, h = y1 - y0;
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const s = Math.min(w, h);
+  ctx.save();
+  ctx.fillStyle = op.colour;
+  ctx.strokeStyle = op.colour;
+  switch (op.stencil) {
+    case 'french': {
+      // A band along the free edge; the nail's mask shapes it to the nail.
+      ctx.fillRect(x0 - 2, y1 - h * 0.32, w + 4, h * 0.32 + 4);
+      break;
+    }
+    case 'dots': {
+      const gap = Math.max(10, s / 3);
+      const r = gap * 0.24;
+      for (let y = y0 + gap / 2; y < y1 + gap; y += gap) {
+        for (let x = x0 + gap / 2; x < x1 + gap; x += gap) {
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      break;
+    }
+    case 'stripes': {
+      ctx.lineWidth = Math.max(4, s * 0.14);
+      const gap = Math.max(10, s / 3);
+      for (let d = -h; d < w + h; d += gap) {
+        ctx.beginPath();
+        ctx.moveTo(x0 + d, y0 - 2);
+        ctx.lineTo(x0 + d - h, y1 + 2);
+        ctx.stroke();
+      }
+      break;
+    }
+    case 'butterfly': {
+      const k = s / 48;
+      ctx.translate(cx, cy);
+      ctx.scale(k, k);
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.ellipse(side * 13, -8, 12, 9, side * -0.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(side * 12, 9, 10, 8, side * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 4, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+    case 'heart': {
+      const k = s / 48;
+      ctx.translate(cx, cy);
+      ctx.scale(k, k);
+      ctx.beginPath();
+      ctx.moveTo(0, 20);
+      ctx.bezierCurveTo(-26, -2, -16, -22, 0, -10);
+      ctx.bezierCurveTo(16, -22, 26, -2, 0, 20);
+      ctx.closePath();
+      ctx.fill();
+      break;
+    }
+    case 'star': {
+      const k = s / 48;
+      ctx.translate(cx, cy);
+      ctx.scale(k, k);
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const r = i % 2 === 0 ? 24 : 10.5;
+        const a = -Math.PI / 2 + (i * Math.PI) / 5;
+        const x = r * Math.cos(a), y = r * Math.sin(a);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fill();
+      break;
+    }
   }
   ctx.restore();
 }

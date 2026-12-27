@@ -248,6 +248,39 @@ body {
   min-height: 44px;
 }
 
+.stencil-hint:empty {
+  display: none;
+}
+
+.stencil-hint {
+  font-weight: 700;
+  color: #6b4a72;
+}
+
+.stencil-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: #ffffff;
+  border: 3px solid #3a2340;
+  border-radius: 14px;
+}
+
+.stencil-menu[hidden] {
+  display: none;
+}
+
+.stencil-menu-title {
+  font-weight: 800;
+}
+
+.stencil-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
 .tool-btn {
   min-width: 44px;
   height: 44px;

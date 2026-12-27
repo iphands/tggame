@@ -12,7 +12,27 @@ export interface StrokeOp {
   points: Pt[];
 }
 
-export type Op = StrokeOp;
+/** Stencils are patterns clipped to one nail by its pixel mask. */
+export type StencilId = 'french' | 'butterfly' | 'dots' | 'stripes' | 'heart' | 'star';
+
+export const STENCILS: { id: StencilId; name: string }[] = [
+  { id: 'french', name: 'French tip' },
+  { id: 'butterfly', name: 'Butterfly' },
+  { id: 'dots', name: 'Dots' },
+  { id: 'stripes', name: 'Stripes' },
+  { id: 'heart', name: 'Heart' },
+  { id: 'star', name: 'Star' },
+];
+
+export interface StencilOp {
+  kind: 'stencil';
+  stencil: StencilId;
+  /** The nail this stencil is clipped to. */
+  nail: string;
+  colour: string;
+}
+
+export type Op = StrokeOp | StencilOp;
 
 /** The colours on the home palette. The picker can add any other. */
 export const PALETTE: string[] = [
@@ -29,16 +49,27 @@ export const isColour = (v: unknown): v is string => typeof v === 'string' && /^
 
 const isPt = (v: unknown): v is Pt => isRecord(v) && isFiniteNum(v.x) && isFiniteNum(v.y) && Math.abs(v.x) <= 4000 && Math.abs(v.y) <= 4000;
 
-/** A saved stroke that is safe to replay. Anything odd is refused whole. */
+const STENCIL_IDS: readonly string[] = STENCILS.map((s) => s.id);
+
+/** A saved stroke or stencil that is safe to replay. Anything odd is refused whole. */
 export function isOp(v: unknown): v is Op {
   if (!isRecord(v)) return false;
-  return (
-    v.kind === 'stroke' &&
-    (v.tool === 'brush' || v.tool === 'eraser') &&
-    isColour(v.colour) &&
-    isFiniteNum(v.size) && v.size >= 1 && v.size <= 240 &&
-    Array.isArray(v.points) && v.points.length >= 1 && v.points.length <= 20000 && v.points.every(isPt)
-  );
+  if (v.kind === 'stroke') {
+    return (
+      (v.tool === 'brush' || v.tool === 'eraser') &&
+      isColour(v.colour) &&
+      isFiniteNum(v.size) && v.size >= 1 && v.size <= 240 &&
+      Array.isArray(v.points) && v.points.length >= 1 && v.points.length <= 20000 && v.points.every(isPt)
+    );
+  }
+  if (v.kind === 'stencil') {
+    return (
+      typeof v.stencil === 'string' && STENCIL_IDS.includes(v.stencil) &&
+      typeof v.nail === 'string' && v.nail.length > 0 && v.nail.length <= 20 &&
+      isColour(v.colour)
+    );
+  }
+  return false;
 }
 
 export const encodeOps = (ops: Op[]): string => JSON.stringify(ops);

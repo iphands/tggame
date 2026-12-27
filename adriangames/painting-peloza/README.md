@@ -31,6 +31,9 @@ Environment: `PORT` (8105), `STATIC_DIR` (`client/dist`).
 - **Zoom.** By default you see one nail close up. Tap another nail to zoom to it, use
   **Prev nail** / **Next nail** to step through them, or tap **Whole hand** to see
   everything at once, and **Nail** to zoom back in.
+- **Stencils.** The ✂️ button opens a menu: French tip, butterfly, dots, stripes,
+  heart and star. Pick a stencil and a colour, then tap a nail — the pattern is
+  clipped to that nail's exact shape.
 - **Undo / Redo / Clear.** Clear asks twice. **Save picture** downloads the hand
   with your painting as a PNG.
 - **Saving.** Each hand's painting is kept in the browser as a list of strokes,
