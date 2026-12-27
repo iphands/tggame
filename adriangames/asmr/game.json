@@ -1,0 +1,11 @@
+{
+  "title": "Soft Sounds",
+  "tagline": "Touch, listen, breathe. Rain, bubbles, paper, keys and sand \u2014 made live, no files.",
+  "port": 8104,
+  "players": "1 player",
+  "accent": "#b8a9e8",
+  "order": 15,
+  "phases": {
+    "play": "Open"
+  }
+}

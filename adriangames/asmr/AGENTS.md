@@ -1,0 +1,41 @@
+# AGENTS.md: Soft Sounds (`asmr/`)
+
+A calm, single-player ASMR game. The server only serves the page and `/health`;
+everything else lives in the browser. Read `README.md` for the surfaces.
+
+## Commands
+
+```sh
+npm run dev         # server :8104 (tsx watch) + Vite :5199
+npm test            # vitest, no server needed
+npm run typecheck   # tsc for client+shared, then server+shared
+npm run build       # tsc server → dist/, vite client → client/dist/
+```
+
+Before calling a change done: `npm test && npm run typecheck`.
+
+**Do not test on 8104/5199.** Build the client to a scratch directory and start a
+private server on a `PORT=18xxx` instead, stopping it by the pid that owns the port
+(never `pkill` by name).
+
+## Rules that must hold
+
+- **No binary assets.** Sounds are WebAudio (noise, filters, oscillators), the cover is
+  an SVG, icons are generated. Never add an audio or image file.
+- **Nothing leaves the device.** No socket, no upload, no analytics. `server/src/index.ts`
+  should stay a dozen lines.
+- **Calm.** No timers, no scores, no penalties, no countdowns. Sounds are throttled;
+  a drag must never turn into a buzz. `prefers-reduced-motion` is respected.
+- **One finger means one thing.** Press/drag on the surface only. No long-press or
+  double-tap gestures.
+- **`shared/` is pure and dependency-free**: no DOM, no `Date.now()`, no `Math.random()`.
+  Server/shared files import with a `.js` suffix, client files without.
+- **Storage keys are `ss-…`** (`ss-muted`, `ss-scene`), so they never collide with
+  another game on the shared main page.
+
+## Conventions
+
+TypeScript strict, 2-space indent, single quotes, semicolons, JSDoc on non-obvious
+members, `// ---- section` dividers. British spelling ("colour") in code and words.
+Conventional commits scoped `feat(asmr): …`, `fix(asmr): …`, small logical units,
+tree green at every commit.

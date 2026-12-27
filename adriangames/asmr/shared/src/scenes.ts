@@ -1,0 +1,80 @@
+/**
+ * The touch surfaces of Soft Sounds. Pure data and pure maths only: no DOM, no `Date.now()`,
+ * no `Math.random()` — the client passes in positions, speeds and times, and tests can call
+ * these directly.
+ */
+
+export type SceneId = 'rain' | 'bubbles' | 'paper' | 'keys' | 'sand';
+
+export type Scene = {
+  id: SceneId;
+  /** What the picker chip says. */
+  name: string;
+  /** One calm line under the surface, in the player's own words. */
+  hint: string;
+  /** What a touch does, for the hint line. */
+  touch: string;
+};
+
+export const SCENES: readonly Scene[] = [
+  { id: 'rain', name: 'Rain', hint: 'Drag slowly across the glass.', touch: 'Droplets and ripples, under a soft rain bed.' },
+  { id: 'bubbles', name: 'Bubbles', hint: 'Tap a bubble to pop it.', touch: 'A crisp pop, higher toward the right.' },
+  { id: 'paper', name: 'Paper', hint: 'Drag across the page.', touch: 'A crinkle that follows how fast you move.' },
+  { id: 'keys', name: 'Keys', hint: 'Tap the wooden keys.', touch: 'A soft wooden note for each key, low to high.' },
+  { id: 'sand', name: 'Sand', hint: 'Sweep through the grains.', touch: 'Fine, quiet ticks as grains roll aside.' },
+];
+
+/** Find a scene by id, or the first one — an unknown id never crashes the picker. */
+export function findScene(id: string | null | undefined): Scene {
+  return SCENES.find((s) => s.id === id) ?? SCENES[0];
+}
+
+// ---- scales and pitches -------------------------------------------------------
+
+/** Twelve wooden keys, two octaves of a C pentatonic: always sounds pleasant, never sour. */
+export const SCALE: readonly number[] = [
+  261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66,
+];
+
+/** The frequency of the key at index `i`; out-of-range clamps to the ends of the scale. */
+export function keyFrequency(i: number): number {
+  return SCALE[Math.min(SCALE.length - 1, Math.max(0, Math.trunc(i)))];
+}
+
+/**
+ * Map a fraction across the screen (0 left, 1 right) to a pitch between `min` and `max`,
+ * on a musical (exponential) scale, so pops and droplets sweep evenly by ear.
+ */
+export function pitchForX(frac: number, min: number, max: number): number {
+  const f = clamp01(frac);
+  return min * Math.pow(max / min, f);
+}
+
+// ---- how loud, how often ------------------------------------------------------
+
+/** 0..1, clamped. Negative and over-1 speeds and positions are common; keep them sane. */
+export function clamp01(v: number): number {
+  return Math.min(1, Math.max(0, v));
+}
+
+/**
+ * Touch speed (pixels per second) to a sound level (0..1). Slow touches stay whisper-quiet,
+ * a brisk sweep is full, and anything above `fullSpeed` stays at full instead of shouting.
+ */
+export function speedToLevel(speedPxPerSec: number, fullSpeed = 900): number {
+  return clamp01(speedPxPerSec / fullSpeed);
+}
+
+/**
+ * Whether a sound may play now: at most one every `minGapMs` milliseconds. Stops a fast
+ * drag or a held finger turning into a buzz. `lastMs` is -1 before the first sound.
+ */
+export function shouldSound(lastMs: number, nowMs: number, minGapMs: number): boolean {
+  if (lastMs < 0) return true; // no sound yet: the first one is always allowed
+  return nowMs - lastMs >= minGapMs;
+}
+
+/** Which key a tap at fraction `frac` across the key row lands on. */
+export function keyAt(frac: number): number {
+  return Math.min(SCALE.length - 1, Math.max(0, Math.floor(clamp01(frac) * SCALE.length)));
+}

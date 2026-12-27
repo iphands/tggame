@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+    <meta name="theme-color" content="#2b2340" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Soft Sounds" />
+    <title>Soft Sounds</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="game">
+      <header id="top">
+        <span class="logo">Soft Sounds</span>
+        <span class="spacer"></span>
+        <button id="mute" class="icon-btn" type="button" aria-label="Sound" aria-pressed="false">🔊</button>
+      </header>
+      <nav id="chips" aria-label="Sounds"></nav>
+      <p id="hint"></p>
+      <canvas id="stage"></canvas>
+      <footer id="foot">🎧 Headphones recommended · every sound is made live · nothing leaves this device</footer>
+    </div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
