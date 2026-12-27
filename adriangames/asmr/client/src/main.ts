@@ -32,8 +32,10 @@ const muteBtn = $<HTMLButtonElement>('mute');
 const doneBtn = $<HTMLButtonElement>('done');
 const surface = new Surface(canvas);
 
-const SCENE_KEY = 'ss-scene';
-let scene: SceneId = 'rain';
+// v2: bumped when Slime became the default, so an existing iPad lands on Slime
+// once instead of on whatever surface it last left; afterwards the choice sticks.
+const SCENE_KEY = 'ss-scene-v2';
+let scene: SceneId = 'slime';
 let lastSound = -1;
 let activePointer: number | null = null;
 let lastX = 0;

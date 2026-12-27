@@ -16,13 +16,14 @@ export type Scene = {
   touch: string;
 };
 
+/** Slime comes first: it is the main surface and what a fresh visit opens on. */
 export const SCENES: readonly Scene[] = [
+  { id: 'slime', name: 'Slime', hint: 'Drag to peel the bow, then poke the shell.', touch: 'A rustle, a crack, then soft slime underneath.' },
   { id: 'rain', name: 'Rain', hint: 'Drag slowly across the glass.', touch: 'Droplets and ripples, under a soft rain bed.' },
   { id: 'bubbles', name: 'Bubbles', hint: 'Tap a bubble to pop it.', touch: 'A crisp pop, higher toward the right.' },
   { id: 'paper', name: 'Paper', hint: 'Drag across the page.', touch: 'A crinkle that follows how fast you move.' },
   { id: 'keys', name: 'Keys', hint: 'Tap the wooden keys.', touch: 'A soft wooden note for each key, low to high.' },
   { id: 'sand', name: 'Sand', hint: 'Sweep through the grains.', touch: 'Fine, quiet ticks as grains roll aside.' },
-  { id: 'slime', name: 'Slime', hint: 'Drag to peel the bow, then poke the shell.', touch: 'A rustle, a crack, then soft slime underneath.' },
 ];
 
 /** Find a scene by id, or the first one — an unknown id never crashes the picker. */

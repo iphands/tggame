@@ -41,9 +41,10 @@ describe('scenes', () => {
     }
   });
 
-  it('findScene falls back to the first scene for an unknown id', () => {
-    expect(findScene('nonsense').id).toBe('rain');
-    expect(findScene(null).id).toBe('rain');
+  it('slime is first, and findScene falls back to it for an unknown id', () => {
+    expect(SCENES[0].id).toBe('slime');
+    expect(findScene('nonsense').id).toBe('slime');
+    expect(findScene(null).id).toBe('slime');
     expect(findScene('sand').id).toBe('sand');
   });
 });
