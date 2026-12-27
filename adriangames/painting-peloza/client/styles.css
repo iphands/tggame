@@ -144,14 +144,21 @@ body {
 }
 
 .paint-col {
-  /* A 9:16 plate: as wide as the screen, but no taller than the room above the toolbar.
-     Overflow hidden crops the close-up zoom, which scales the stage around a nail. */
-  width: min(100%, calc((100dvh - 290px) * 0.5625));
+  /* A 9:16 plate: as wide as the screen, but no taller than the room above the toolbar. */
+  width: min(100%, calc((100dvh - 240px) * 0.5625));
   margin-inline: auto;
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+/* The plate lives in a viewport: wide screens crop it vertically, tall screens fit it. */
+.paint-viewport {
+  flex: 1;
+  min-height: 0;
   overflow: hidden;
+  display: grid;
+  place-items: center;
 }
 
 .paint-stage {
@@ -259,4 +266,38 @@ body {
 
 .btn.danger {
   color: #b3261e;
+}
+
+/* Wide screens (iPad in landscape): hand on the left, full height; tools on the right. */
+@media (min-aspect-ratio: 4 / 3) and (min-width: 700px) {
+  .screen.paint {
+    flex-direction: row;
+    gap: 16px;
+    padding: 12px 16px;
+  }
+
+  .paint-wrap {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .paint-col {
+    width: auto;
+    flex: 1;
+    min-width: 0;
+    height: calc(100dvh - 110px);
+  }
+
+  .paint-stage {
+    width: 100%;
+    height: auto;
+  }
+
+  .toolbar {
+    width: 300px;
+    max-width: 300px;
+    flex: none;
+    margin: 0;
+    overflow-y: auto;
+  }
 }

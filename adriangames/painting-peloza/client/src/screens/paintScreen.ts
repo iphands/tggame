@@ -26,7 +26,7 @@ export function createPaintScreen(initial: string): { el: HTMLElement } {
     canvas = new PlateCanvas(plate, state, { onEdit: refresh });
     stage.replaceChildren(h('div', { class: 'paint-col' },
       h('div', { class: 'paint-label' }, plate.title),
-      canvas.el,
+      h('div', { class: 'paint-viewport' }, canvas.el),
     ));
     refresh();
   };
