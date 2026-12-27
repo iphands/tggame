@@ -622,12 +622,24 @@ html:not([data-look='classic']) #charm-panel {
   right: auto;
   width: min(370px, calc(100% - 24px));
   max-height: calc(100% - 24px);
+  overflow-x: hidden;
+}
+
+html:not([data-look='classic']) #charm-grid {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+html:not([data-look='classic']) .charm-toggle {
+  overflow: hidden;
 }
 
 @media (max-width: 720px) {
   html:not([data-look='classic']) #charm-panel {
-    top: auto;
-    bottom: 12px;
-    max-height: 58%;
+    /* over the controls, not over the slime: the charms are seen landing in it */
+    position: fixed;
+    z-index: 6;
+    inset: auto 8px calc(8px + env(safe-area-inset-bottom));
+    width: auto;
+    max-height: 44dvh;
   }
 }

@@ -66,6 +66,7 @@ uniform float uBow[8];    // 0 on, up to 1 peeling, 2 gone
 uniform float uBowOn;
 uniform vec3 uLight, uMid, uDark;
 uniform float uCharms;
+uniform vec3 uCharmBox;   // the square the charm picture covers: corner and side
 const float PI = 3.14159265;
 
 // How far out in the blob a point is: 0 the middle, 1 the edge. Pulled points are read where they came from.
@@ -177,9 +178,9 @@ void main() {
       col += (smoothstep(rad + 0.8, rad - 0.4, d) * smoothstep(rad * 0.45, rad, d)) * 0.17 * thick;
     }
     if (uCharms > 0.5) {
-      vec4 sh = texture(uPic, (in_ - vec2(5.0, 8.0)) / uRes, 2.5);
+      vec4 sh = texture(uPic, (in_ - vec2(5.0, 8.0) - uCharmBox.xy) / uCharmBox.z, 2.5);
       col *= 1.0 - 0.30 * sh.a;
-      vec4 c = texture(uPic, in_ / uRes);
+      vec4 c = texture(uPic, (in_ - uCharmBox.xy) / uCharmBox.z);
       col = col * (1.0 - c.a) + mix(c.rgb, col * c.a, 0.14);
     }
     // light that went in at the window side glows out of the far side

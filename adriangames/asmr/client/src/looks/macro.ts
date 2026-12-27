@@ -141,6 +141,8 @@ type Runner = { x: number; y: number; r: number; v: number; rest: number };
 
 const DEFLATED = 8200; // ms a popped bubble stays flat before it fills again
 const REFILL = 900;
+/** How far from its middle, in radii, the goo may carry a charm. */
+const CHARM_REACH = 1.5;
 
 export class MacroSurface extends Surface {
   private relief = new Relief(8, 8);
@@ -335,6 +337,7 @@ export class MacroSurface extends Surface {
       uMid: hsl(hue, 0.78, 0.7),
       uDark: hsl(hue + 14, 0.66, 0.5),
       uCharms: this.charms.length ? 1 : 0,
+      uCharmBox: [cx - r * CHARM_REACH, cy - r * CHARM_REACH, r * CHARM_REACH * 2],
     });
     if (!lit) {
       super.drawSlime(now, dt);
@@ -369,10 +372,13 @@ export class MacroSurface extends Surface {
 
   /** The charms go on a picture of their own, which the goo then bends and tints. */
   private drawCharmLayer(cx: number, cy: number, r: number, dt: number): void {
-    const k = Math.min(1.25, 1024 / Math.max(this.w, this.h));
-    const cw = Math.round(this.w * k);
-    const ch = Math.round(this.h * k);
-    if (!this.charmLayer || this.charmLayer.width !== cw || this.charmLayer.height !== ch) this.charmLayer = makeCanvas(cw, ch);
+    // Only the square the goo can reach, not the stage: this goes to the GPU every frame.
+    const cw = 640;
+    const ch = 640;
+    const k = cw / (r * CHARM_REACH * 2);
+    const x0 = cx - r * CHARM_REACH;
+    const y0 = cy - r * CHARM_REACH;
+    this.charmLayer ??= makeCanvas(cw, ch);
     const g = this.charmLayer.getContext('2d')!;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, cw, ch);
@@ -390,7 +396,7 @@ export class MacroSurface extends Surface {
       const size = r * c.sizeFrac * 2.2 * density;
       const cos = Math.cos(c.spinAngle) * k;
       const sin = Math.sin(c.spinAngle) * k;
-      g.setTransform(cos, sin, -sin, cos, at.x * k, at.y * k);
+      g.setTransform(cos, sin, -sin, cos, (at.x - x0) * k, (at.y - y0) * k);
       g.drawImage(sprite, -size / 2, -size / 2, size, size);
     }
     this.lamp.setPicture(this.charmLayer);

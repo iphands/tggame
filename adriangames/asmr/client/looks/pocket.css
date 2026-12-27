@@ -1,0 +1,323 @@
+/* Pocket: the whole window is one plastic toy, with a small screen let into it. */
+[data-look='pocket'] {
+  --panel: #fff0b0;
+  --panel-ink: #1a1633;
+  --panel-round: 6px;
+  --round: 6px;
+  --tile-round: 4px;
+  --line: 3px solid #1a1633;
+  --key: #fff;
+  --field: #fff;
+  --on: #d94f74;
+  --on-ink: #fff;
+  --accent: #4c4a9c;
+  --lift: 0 6px 0 rgba(26, 22, 51, 0.5);
+}
+
+[data-look='pocket'] body {
+  background: #ffc933;
+  color: #4a2410;
+  font-family: 'Soft Pixel', ui-monospace, monospace;
+  font-size: 16px;
+  font-synthesis: none;
+}
+
+/* Eight units to a letter, so sixteen pixels draws each dot as two. */
+[data-look='pocket'] :is(b, small, label, output, input, button, .logo, .look-title) {
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.25;
+  letter-spacing: 0;
+}
+
+[data-look='pocket'] #game {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto auto auto / minmax(0, 1fr);
+  grid-template-areas: 'top' 'stage' 'hint' 'chips' 'acts';
+  padding: env(safe-area-inset-top) 14px calc(16px + env(safe-area-inset-bottom));
+  background:
+    linear-gradient(#ffe07a, transparent 26px),
+    linear-gradient(transparent calc(100% - 20px), #d9901c),
+    #ffc933;
+}
+
+[data-look='pocket'] #top {
+  grid-area: top;
+  padding: 12px 4px 10px;
+}
+
+[data-look='pocket'] .logo {
+  color: #a8480f;
+  font-size: 24px;
+  text-shadow: 0 2px 0 #ffe9a0; /* pressed into the plastic */
+}
+
+[data-look='pocket'] #stage-wrap {
+  grid-area: stage;
+  overflow: hidden;
+  border: 14px solid #33285c;
+  border-bottom-width: 22px;
+  border-radius: 20px;
+  background: #1a1633;
+  box-shadow: 0 3px 0 #ffe9a0, inset 0 0 0 3px #1a1633;
+}
+
+[data-look='pocket'] #stage {
+  image-rendering: pixelated;
+}
+
+[data-look='pocket'] #hint {
+  grid-area: hint;
+  padding: 12px 6px 2px;
+  color: #4a2410;
+  font-size: 16px;
+  text-align: center;
+}
+
+[data-look='pocket'] #foot {
+  display: none;
+}
+
+[data-look='pocket'] .ico canvas {
+  image-rendering: pixelated;
+}
+
+/* Rubber buttons, that go down when pressed. */
+[data-look='pocket'] :is(.icon-btn, .look-btn, .chip .ico, .done-btn .ico) {
+  border: 0;
+  background: var(--rubber, #fff6dc);
+  box-shadow: 0 5px 0 var(--under, #c9832a), 0 7px 0 2px rgba(120, 62, 10, 0.35), inset 0 3px 0 rgba(255, 255, 255, 0.6);
+}
+
+[data-look='pocket'] .icon-btn {
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: #1a1633;
+}
+
+[data-look='pocket'] .icon-btn .ico {
+  width: 24px;
+  height: 24px;
+}
+
+[data-look='pocket'] .look-btn {
+  border-radius: 12px;
+  color: #1a1633;
+}
+
+[data-look='pocket'] .look-btn .ico {
+  width: 24px;
+  height: 24px;
+}
+
+[data-look='pocket'] #chips {
+  grid-area: chips;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  padding: 10px 0 0;
+  overflow: visible;
+}
+
+[data-look='pocket'] .chip {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: #4a2410;
+}
+
+[data-look='pocket'] .chip .ico {
+  width: 52px;
+  height: 46px;
+  padding: 5px 8px;
+  border-radius: 12px;
+}
+
+[data-look='pocket'] .chip .ico canvas {
+  width: 36px;
+  height: 36px;
+}
+
+[data-look='pocket'] .chip[aria-pressed='true'] .ico {
+  --rubber: #7ff0d0;
+  --under: #1f8a74;
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 var(--under), 0 4px 0 2px rgba(120, 62, 10, 0.35), inset 0 3px 0 rgba(255, 255, 255, 0.6);
+}
+
+[data-look='pocket'] #slime-actions {
+  grid-area: acts;
+  gap: 6px;
+  padding: 14px 0 6px;
+}
+
+/* On the other surfaces the buttons stay where they are, as a toy's would, and do nothing. */
+[data-look='pocket'] #slime-actions[hidden] {
+  display: flex;
+  opacity: 0.4;
+}
+
+[data-look='pocket'] .done-btn {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 11px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: #4a2410;
+}
+
+[data-look='pocket'] .done-btn .ico {
+  width: 56px;
+  height: 56px;
+  padding: 10px;
+  border-radius: 50%;
+}
+
+[data-look='pocket'] .unwrap-btn {
+  --rubber: #ffb3c6;
+  --under: #b03058;
+}
+
+[data-look='pocket'] #done {
+  --rubber: #a8e4ff;
+  --under: #2f6cb0;
+}
+
+[data-look='pocket'] .lock-btn {
+  --rubber: #c4f0b0;
+  --under: #2f8a5a;
+}
+
+[data-look='pocket'] .charms-btn {
+  --rubber: #dcbcff;
+  --under: #6f3fa8;
+}
+
+[data-look='pocket'] .done-btn:active,
+[data-look='pocket'] .chip:active {
+  transform: none;
+}
+
+[data-look='pocket'] :is(.icon-btn:active, .done-btn:active .ico, .lock-btn[aria-pressed='true'] .ico, .charms-btn[aria-expanded='true'] .ico) {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 var(--under, #c9832a), 0 3px 0 2px rgba(120, 62, 10, 0.35), inset 0 3px 0 rgba(255, 255, 255, 0.6);
+}
+
+[data-look='pocket'] .charm-toggle small {
+  font-size: 8px;
+}
+
+[data-look='pocket'] .charm-toggle {
+  font-size: 24px;
+}
+
+/* Held sideways: the screen in the middle, a hand at each end. */
+@media (min-width: 860px) {
+  [data-look='pocket'] #game {
+    grid-template: auto minmax(0, 1fr) / 190px minmax(0, 1fr) 190px;
+    grid-template-areas: 'top top top' 'chips stage acts';
+    column-gap: 18px;
+    padding-bottom: calc(34px + env(safe-area-inset-bottom));
+  }
+
+  [data-look='pocket'] #hint {
+    grid-area: top;
+    place-self: center;
+    max-width: 58%;
+    padding: 6px 0 0;
+  }
+
+  [data-look='pocket'] #chips {
+    grid-template-columns: 1fr 1fr;
+    align-content: center;
+    gap: 24px 10px;
+  }
+
+  [data-look='pocket'] .chip .ico {
+    width: 74px;
+    height: 58px;
+    padding: 5px 13px;
+  }
+
+  [data-look='pocket'] .chip .ico canvas {
+    width: 48px;
+    height: 48px;
+  }
+
+  [data-look='pocket'] #slime-actions,
+  [data-look='pocket'] #slime-actions[hidden] {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-content: center;
+    gap: 26px 8px;
+    padding: 0;
+  }
+
+  [data-look='pocket'] .done-btn .ico {
+    width: 74px;
+    height: 74px;
+    padding: 13px;
+  }
+
+  [data-look='pocket'] .done-btn:nth-child(even) {
+    margin-top: 34px;
+  }
+}
+
+/* On a phone each picture has its word beside it: six words of this lettering do not fit in a row. */
+@media (max-width: 560px) {
+  [data-look='pocket'] #chips {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px 4px;
+  }
+
+  [data-look='pocket'] .chip {
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    justify-items: start;
+    gap: 7px;
+  }
+
+  [data-look='pocket'] .chip .ico {
+    width: 44px;
+    height: 40px;
+    padding: 2px 4px;
+  }
+}
+
+[data-look='pocket'] #gate {
+  background: #ffc933;
+  color: #4a2410;
+}
+
+[data-look='pocket'] .gate-hush {
+  font-size: 48px;
+}
+
+[data-look='pocket'] .gate-line {
+  font-size: 24px;
+}
+
+[data-look='pocket'] .gate-small {
+  font-size: 16px;
+  opacity: 1;
+}
+
+[data-look='pocket'] .gate-orb {
+  border: 10px solid #1a1633;
+  background: radial-gradient(circle at 34% 30%, #fff 0 9%, transparent 10%), #ff8fb0;
+  box-shadow: inset -18px -18px 0 #d94f74;
+}

@@ -190,15 +190,17 @@
   color: #3a0a34;
 }
 
-html[data-look='deep'] #charm-panel {
-  top: calc(100px + env(safe-area-inset-top));
-  bottom: auto;
-  left: 20px;
-  max-height: calc(100% - 240px);
+@media (min-width: 721px) {
+  html[data-look='deep'] #charm-panel {
+    top: calc(100px + env(safe-area-inset-top));
+    bottom: auto;
+    left: 20px;
+    max-height: calc(100% - 240px);
+  }
 }
 
-@media (max-width: 720px) {
-  /* Under the jellyfish instead of beside it: there is no beside on a phone. */
+@media (max-width: 899px) {
+  /* Under the jellyfish instead of beside it: there is no beside on a narrow screen. */
   [data-look='deep'] #slime-actions {
     inset: auto 0 calc(128px + env(safe-area-inset-bottom));
     flex-direction: row;
@@ -206,20 +208,26 @@ html[data-look='deep'] #charm-panel {
     gap: 4px;
     transform: none;
   }
+}
 
-  [data-look='deep'] .chip {
-    font-size: 12px;
-  }
+[data-look='deep'] #gate {
+  background: radial-gradient(circle at 50% 48%, #06364a, #02070f 60%);
+  color: #d8f6ff;
+}
 
-  html[data-look='deep'] #charm-panel {
-    top: auto;
-    bottom: 12px;
-    left: 12px;
-    z-index: 5;
-    max-height: 56%;
-  }
+[data-look='deep'] .gate-orb {
+  background: radial-gradient(circle, #f2fffd 0 8%, #7ff5e2 26%, rgba(24, 191, 168, 0.35) 60%, transparent 72%);
+  box-shadow: 0 0 110px 20px rgba(60, 240, 214, 0.35);
+}
 
+@media (max-width: 899px) {
   [data-look='deep'] #stage-wrap:has(#charm-panel:not([hidden])) {
     z-index: 3;
+  }
+}
+
+@media (max-width: 560px) {
+  [data-look='deep'] .chip {
+    font-size: 12px;
   }
 }

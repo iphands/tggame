@@ -18,6 +18,22 @@ npm run build && npm start   # production: one process on PORT (default 8104)
 
 Environment: `PORT` (8104), `STATIC_DIR` (`client/dist`).
 
+## The looks
+
+The button at the top right changes the whole look while playing (or `[` and `]` on a keyboard;
+`?look=deep` in the address opens on one). **This is a choice still to be made:** Adrian picks the best,
+and the others go. The surface, the wrap, the colour and the charms stay as they are across a change.
+
+| Look | What it is | What plays differently |
+|---|---|---|
+| Original | The game as it was | Nothing |
+| Macro | Lit like a close-up photograph (WebGL) | Slime stretches, dents and swings back; a fogged window to wipe; bubble wrap; foil that crumples; sand that is raked and stays raked |
+| Stitched | Felt on denim | The slime is a sleepy plushie you sew thread across; beads swing on strings; sequins flip with the stroke; sprinkles are pushed about |
+| Deep | A dark sea, with real fluid carrying the light | The slime is a jellyfish in a lotus and ice, and swims after the finger; the harp can be strummed; cracks heal; the controls fade while a finger is down |
+| Pocket | Pixel art in a plastic toy | The slime is a pet in an egg in a present, and turns up in every game; a scratch card; falling sand that piles up |
+
+Each also colours the sound a little: close, muffled, under water, or from a tiny speaker.
+
 ## The way in
 
 On a touch screen the game opens on a breathing orb: "Breathe in… and tap to let it out".
@@ -46,7 +62,9 @@ under `ss-…` keys.
 |---|---|
 | `shared/src/scenes.ts` | Scene list, the key scale, pitch/speed maths, sound throttling — pure, no DOM, no clock, no randomness |
 | `client/src/audio.ts` | The WebAudio engine: noise bursts, notes, the looping rain bed |
-| `client/src/render.ts` | Canvas pictures for the six surfaces |
+| `client/src/render.ts` | `Surface`: the Original's pictures, and the touch rules, wrap and charms every look shares |
+| `client/src/looks/*.ts`, `client/looks/*.css` | One pair to a look: its pictures (a `Surface` of its own) and its controls |
+| `shared/src/looks/` | The looks' names and hints (`catalogue.ts`) and their pure maths: springs, the pressed surface, water, falling sand, the pixel palette and font |
 | `client/src/main.ts` | Picker, pointer handling, scene switching, rain-bed lifecycle |
 | `server/src/index.ts` | Hands out the page and answers `/health`; no game state |
 

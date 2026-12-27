@@ -207,6 +207,21 @@
 }
 
 @media (max-width: 560px) {
+  [data-look='stitched'] .chip {
+    min-width: 0;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  [data-look='stitched'] .chip .lbl {
+    padding: 1px 4px;
+  }
+
+  [data-look='stitched'] .chip .ico {
+    width: 48px;
+    height: 48px;
+  }
+
   [data-look='stitched'] .done-btn {
     flex-direction: column;
     gap: 2px;
@@ -246,4 +261,16 @@
     width: min(66px, 9vh);
     height: min(66px, 9vh);
   }
+}
+
+[data-look='stitched'] #gate {
+  background: #2c4a73;
+  color: #fffaf0;
+}
+
+[data-look='stitched'] .gate-orb {
+  outline: 3px dashed #fffaf0;
+  outline-offset: -18px;
+  background: #e2563a;
+  box-shadow: 0 10px 0 rgba(16, 26, 50, 0.4);
 }

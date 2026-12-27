@@ -46,6 +46,24 @@ private server on a `PORT=18xxx` instead, stopping it by the pid that owns the p
 - **Storage keys are `ss-…`** (`ss-muted`, `ss-scene`), so they never collide with
   another game on the shared main page.
 
+## The looks
+
+Five, changed at run time; the plan is to keep one and delete the rest (`shared/src/looks/catalogue.ts` says
+how). Until then:
+
+- **The Original does not change.** Its rules in `styles.css` and its drawing in `render.ts` are the ones to
+  compare against. A new look's CSS starts every rule with `[data-look='…']`, in its own sheet.
+- **A look extends `Surface`** and overrides `paintBackground`, the `draw…` methods and `touched`. What may be
+  touched comes from `blob()`, `zoneAt()` and `bubbles`: a look that moves things moves those, never only the picture.
+- **The base constructor calls nothing** a look may override: its fields do not exist yet. `main.ts` calls
+  `resize` and `setScene` once it is built.
+- **Pocket's screen is read back every frame**, so its canvas and every canvas drawn onto it are
+  `willReadFrequently` (`plain()`). One ordinary canvas in there costs tens of milliseconds a frame.
+- **Macro has one WebGL context for good**, drawn off screen and copied to the stage; without WebGL 2 it
+  falls back on the Original's drawing.
+- Pocket's font is built in memory (`pixelFont.ts`): there is still no font, image or sound file.
+  A new letter in its words needs a new glyph; a test spells them all.
+
 ## Conventions
 
 TypeScript strict, 2-space indent, single quotes, semicolons, JSDoc on non-obvious
