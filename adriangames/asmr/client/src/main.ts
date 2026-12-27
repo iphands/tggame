@@ -1,7 +1,17 @@
 import { gameNightLink } from '@tggame/base/client/gameNight';
 import { blockTouchZoom } from '@tggame/base/client/noZoom';
 import { getItem, setItem } from '@tggame/base/client/storage';
-import { findScene, keyAt, keyFrequency, SCENES, shouldSound, speedToLevel, type SceneId } from '../../shared/src/scenes';
+import {
+  CHARMS,
+  clampCharmCount,
+  findScene,
+  keyAt,
+  keyFrequency,
+  SCENES,
+  shouldSound,
+  speedToLevel,
+  type SceneId,
+} from '../../shared/src/scenes';
 import {
   crackAndCrunch,
   crinkle,
@@ -33,6 +43,12 @@ const actionsEl = $('slime-actions');
 const doneBtn = $<HTMLButtonElement>('done');
 const unwrapBtn = $<HTMLButtonElement>('unwrap');
 const lockBtn = $<HTMLButtonElement>('lock');
+const charmsBtn = $<HTMLButtonElement>('charms-btn');
+const charmPanel = $('charm-panel');
+const charmGrid = $('charm-grid');
+const charmClose = $<HTMLButtonElement>('charm-close');
+const charmCountInput = $<HTMLInputElement>('charm-count');
+const charmCountVal = $<HTMLOutputElement>('charm-count-val');
 const gate = $<HTMLButtonElement>('gate');
 const surface = new Surface(canvas);
 
@@ -40,8 +56,12 @@ const surface = new Surface(canvas);
 // once instead of on whatever surface it last left; afterwards the choice sticks.
 const SCENE_KEY = 'ss-scene-v2';
 const LOCK_KEY = 'ss-slime-lock';
+const CHARMS_KEY = 'ss-charms';
+const CHARM_COUNT_KEY = 'ss-charm-count';
 let scene: SceneId = 'slime';
 let slimeLocked = getItem(LOCK_KEY) === '1';
+let selectedCharms = new Set<string>();
+let charmCount = clampCharmCount(Number.parseInt(getItem(CHARM_COUNT_KEY) ?? '', 10));
 let lastSound = -1;
 let activePointer: number | null = null;
 let lastX = 0;
@@ -64,6 +84,7 @@ function selectScene(id: SceneId): void {
   }
   setItem(SCENE_KEY, id);
   actionsEl.hidden = id !== 'slime';
+  setCharmPanelOpen(false); // charms belong to Slime alone
   stopRain();
   stopSlimeVoice();
   if (id === 'rain') {
@@ -187,6 +208,59 @@ lockBtn.addEventListener('click', () => {
   slimeLocked = !slimeLocked;
   syncLock();
   tick(0.6);
+});
+
+// ---- charms ---------------------------------------------------------------------
+
+function setCharmPanelOpen(open: boolean): void {
+  charmPanel.hidden = !open;
+  charmsBtn.setAttribute('aria-expanded', String(open));
+}
+
+/** Push the picks and the count to the surface, the panel, and storage. Silent by design. */
+function syncCharms(): void {
+  surface.setCharms([...selectedCharms]);
+  surface.setCharmCount(charmCount);
+  charmCountInput.value = String(charmCount);
+  charmCountVal.textContent = String(charmCount);
+  for (const btn of [...charmGrid.children] as HTMLButtonElement[]) {
+    btn.setAttribute('aria-pressed', String(selectedCharms.has(btn.dataset.charm ?? '')));
+  }
+  setItem(CHARMS_KEY, [...selectedCharms].join(','));
+  setItem(CHARM_COUNT_KEY, String(charmCount));
+}
+
+for (const charm of CHARMS) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'charm-toggle';
+  btn.dataset.charm = charm.id;
+  btn.setAttribute('aria-pressed', 'false');
+  btn.setAttribute('aria-label', charm.name);
+  btn.innerHTML = `${charm.emoji}<small>${charm.name}</small>`;
+  btn.addEventListener('click', () => {
+    unlockAudio();
+    if (selectedCharms.has(charm.id)) selectedCharms.delete(charm.id);
+    else selectedCharms.add(charm.id);
+    syncCharms(); // live: charms appear in the slime as you pick
+  });
+  charmGrid.append(btn);
+}
+
+charmsBtn.addEventListener('click', () => {
+  unlockAudio();
+  setCharmPanelOpen(charmPanel.hidden);
+});
+charmClose.addEventListener('click', () => setCharmPanelOpen(false));
+
+// The bar at the bottom of the panel: drag from 1 to 100, live as it moves.
+charmCountInput.addEventListener('input', () => {
+  charmCount = clampCharmCount(Number(charmCountInput.value));
+  syncCharms();
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') setCharmPanelOpen(false);
 });
 
 function onMove(e: PointerEvent): void {
@@ -320,6 +394,13 @@ if (window.matchMedia('(pointer: coarse)').matches) {
   );
 }
 
+// Restore the charm picks (unknown ids from older builds are dropped).
+for (const id of (getItem(CHARMS_KEY) ?? '').split(',')) {
+  if (CHARMS.some((c) => c.id === id)) selectedCharms.add(id);
+}
+surface.setCharms([...selectedCharms]);
+surface.setCharmCount(charmCount);
 selectScene(savedScene());
 syncLock(); // restore a locked colour from the last visit
+syncCharms(); // refresh the panel's pressed states and count readout
 requestAnimationFrame(frame);

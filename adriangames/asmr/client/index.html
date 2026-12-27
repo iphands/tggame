@@ -23,11 +23,28 @@
       </header>
       <nav id="chips" aria-label="Sounds"></nav>
       <p id="hint"></p>
-      <canvas id="stage"></canvas>
+      <div id="stage-wrap">
+        <canvas id="stage"></canvas>
+        <section id="charm-panel" hidden aria-label="Charms">
+          <div class="charm-panel-head">
+            <span>🎀 Charms</span>
+            <button id="charm-close" class="icon-btn" type="button" aria-label="Close charms">✕</button>
+          </div>
+          <div id="charm-grid"></div>
+          <div class="charm-count">
+            <div class="charm-count-head">
+              <label for="charm-count">Number of charms</label>
+              <output id="charm-count-val" for="charm-count">50</output>
+            </div>
+            <input id="charm-count" type="range" min="1" max="100" step="1" value="50" />
+          </div>
+        </section>
+      </div>
       <div id="slime-actions" hidden>
         <button id="unwrap" class="done-btn unwrap-btn" type="button">Unwrap all — straight to the slime</button>
         <button id="done" class="done-btn" type="button">Done — wrap it fresh</button>
         <button id="lock" class="done-btn lock-btn" type="button" aria-pressed="false">🔓 Lock colour</button>
+        <button id="charms-btn" class="done-btn charms-btn" type="button" aria-expanded="false" aria-controls="charm-panel">🎀 Charms</button>
       </div>
       <footer id="foot">🎧 Touch the surface — sound starts right away · every sound is made live · nothing leaves this device</footer>
     </div>
