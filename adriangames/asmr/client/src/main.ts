@@ -1,3 +1,4 @@
+import { h } from '@tggame/base/client/dom';
 import { gameNightLink } from '@tggame/base/client/gameNight';
 import { blockTouchZoom } from '@tggame/base/client/noZoom';
 import { getItem, setItem } from '@tggame/base/client/storage';
@@ -252,7 +253,7 @@ function buildCharmGrid(): void {
     btn.dataset.charm = charm.id;
     btn.setAttribute('aria-pressed', String(selectedCharms.has(charm.id)));
     btn.setAttribute('aria-label', charm.name);
-    btn.innerHTML = `${charm.emoji}<small>${charm.name}</small>`;
+    btn.append(charm.emoji, h('small', {}, charm.name));
     btn.addEventListener('click', () => {
       unlockAudio();
       if (selectedCharms.has(charm.id)) selectedCharms.delete(charm.id);
@@ -383,7 +384,7 @@ document.addEventListener('keydown', (e) => {
     // In the Keys scene digits strike keys; they must not switch scenes first.
     const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='];
     const k = keys.indexOf(e.key);
-    if (k >= 0) {
+    if (k >= 0 && !e.repeat) { // a held key is one press, not a note per keyboard repeat
       surface.pressKey(k);
       keyNote(keyFrequency(k));
     }
