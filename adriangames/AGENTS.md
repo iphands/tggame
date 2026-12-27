@@ -17,26 +17,21 @@ other games") and to build on `base` (see "Use `base` first").
 |---|---|
 | `adriangames/` | anything |
 | `base/` | read, and **import from it** wherever you can. Never edit |
-| `games/`, `main/` | read, learn and copy from. Never edit, with the exceptions below |
+| `games/`, `main/` | read, learn and copy from. Never edit |
 | root files (`package.json`, `package-lock.json`, `build`, `opencode.json`, …) | read only |
 | outside the repo | nothing. No global installs, no `sudo`, no system settings |
 
-There are two exceptions:
-
-1. **Publishing a game**, when Adrian asks for it. The steps are below, and they list every file
-   outside this folder that it touches.
-2. **A game of hers that is already published** (see the list at the end). `games/<that game>/`
-   is hers to change.
-
-If something seems to need any other change outside the fence:
+There are no exceptions: her games are on the main page from right here, in `adriangames/`. If something seems
+to need a change outside the fence:
 
 - Something in `base/` is nearly right: use it for the part that fits and build the rest round it in the
   game. Copy a piece of it only when that cannot work (see "Use `base` first").
 - Something in `base/` is broken: work around it in the game, and tell Adrian what to pass on to Ian.
 - Anything else: stop, say what you would change and why, and let her ask Ian.
 
-Never run `npm install` at the top of the repo (except when publishing), `./build`, `./run`,
-`./create` or `./publish`. Those are about the real site.
+Never run `npm install` at the top of the repo, `./build`, `./run`,
+`./create` or `./publish`. Those are about the real site, and so is
+every `docker` or `podman` command: leave the containers on this machine alone.
 
 ## Working with Adrian
 
@@ -179,7 +174,8 @@ Only after "First, grill her", and once you have studied the nearest games. Pick
 
 ```sh
 # from the top of the repo
-rsync -a --exclude node_modules --exclude dist --exclude tmp games/slurp/ adriangames/<name>/
+mkdir adriangames/<name>
+tar -C games/slurp --exclude=node_modules --exclude=dist --exclude=tmp -cf - . | tar -C adriangames/<name> -xf -
 ```
 
 Then, in the copy:
@@ -189,12 +185,17 @@ Then, in the copy:
 - Search for the old game's name, in any case (`grep -rniI slurp .`), and change what is left. The
   keys it keeps in the browser's storage matter most: on the main page all games share one
   storage, so a leftover key makes two games overwrite each other.
-- `game.json`: her title, tagline and colour. `cover.svg`: a new picture.
+- `game.json`: her title, tagline and colour, and `"hidden": true` until the game is ready for the main
+  page. `cover.svg`: a new picture.
+- Give it a port of its own at once: one more than the highest `port` in `games/*/game.json` and
+  `adriangames/*/game.json` together. Change it everywhere the old one stands (`grep -rnI <old port> .`): `game.json`
+  and `process.env.PORT ?? <port>` in `server/src/index.ts` must agree. The Vite port needs the same, in
+  `vite.config.ts` (`gameVite(<port>)`), `devPort` in the server, and `client/src/net.ts` if there is one.
 - Replace the copied `README.md` and `AGENTS.md` with short ones about this game: the rules of
   play, and what the next agent needs to know.
 - Keep `.gitignore`. It keeps built files out of git.
 
-Keep the shape every game has, so that it can be published later without rework: `client/`,
+Keep the shape every game has, so that it works on the main page: `client/`,
 `server/src/index.ts`, `shared/`, `game.json`, a cover, and a server that answers `/health`. The
 page must load its files and open its socket relative to its own address (`base: './'`, `wsUrl`).
 
@@ -203,7 +204,7 @@ run `npm install <library>` inside `adriangames/<name>/`, never higher up. Look 
 at whether `base` has it already (`base/README.md`), or another game does without it.
 
 **Netcode.** The rules in the top `AGENTS.md` are for games where people play together live. They apply to
-those, in full, before such a game is published. For a one-player game or a first sketch, skip them.
+those, in full, before such a game goes on the main page. For a one-player game or a first sketch, skip them.
 
 ## "Can I play it?" — the dev version
 
@@ -221,11 +222,14 @@ PORT=8888
 (
   repo=$(git rev-parse --show-toplevel)
   cd "$repo/$GAME" && mkdir -p tmp && npm run build || exit 1
-  for pid in $(ss -ltnpH "sport = :$PORT" | grep -o 'pid=[0-9]*' | cut -d= -f2 | sort -u); do
-    case "$(readlink "/proc/$pid/cwd")" in "$repo"/*) kill "$pid" ;; esac
+  for p in /proc/[0-9]*; do
+    case "$(readlink "$p/cwd" 2>/dev/null)" in "$repo"/adriangames/*) ;; *) continue ;; esac
+    tr '\0' '\n' < "$p/cmdline" 2>/dev/null | grep -qx 'server/src/index.ts' || continue
+    tr '\0' '\n' < "$p/environ" 2>/dev/null | grep -qx "PORT=$PORT" && kill "${p#/proc/}" 2>/dev/null
   done
   sleep 1
-  if [ -n "$(ss -ltnH "sport = :$PORT")" ]; then echo "port $PORT is taken by something else"; exit 1; fi
+  curl -s -o /dev/null --max-time 2 "http://localhost:$PORT/"
+  if [ $? != 7 ]; then echo "port $PORT is taken by something else"; exit 1; fi  # 7: nobody answered
   PORT=$PORT setsid nohup npx tsx server/src/index.ts > tmp/dev.log 2>&1 < /dev/null &
   sleep 3
   curl -sf "http://localhost:$PORT/health" && echo && echo "http://cosmo.lan:$PORT/"
@@ -234,10 +238,9 @@ PORT=8888
 
 - Send the link only once `/health` has answered. If it did not, read `tmp/dev.log` and fix it.
 - After every change, run it again and tell her to reload the page. Nothing reloads by itself.
-- If the port is taken by something else, leave that alone, use 8889 (then 8890, and so on), and
-  send the link with that number in it.
-- If `cosmo.lan` does not open on her device, give her the address with the machine's number:
-  `ip -4 route get 1.1.1.1` shows it after `src`.
+- If the port is taken by something else, leave that alone and use another from 8880 to 8889, with
+  that number in the link. Only those ten can be reached from outside the container OpenCode runs in.
+- If `cosmo.lan` does not open on her device, ask Ian: it is the network, not the game.
 - One dev version at a time is the normal case. To stop it, run only the `for` loop. Never use `pkill` or
   `killall`: other people's games and programs run on this machine.
 - For your own tests use a private port, `PORT=18xxx`, so that the version she is playing stays up.
@@ -247,31 +250,31 @@ in it is something `base` already has.
 
 ## Putting a game on the main page
 
-Only when Adrian asks for it. The main page shows whatever is in `games/`, so publishing means moving the
-game there. The folders are equally deep, so no path inside the game changes.
+Every game in `adriangames/` with a `game.json` is on the main page next to all the others, with "by Adrian" on
+its card, and under **Adrian's Games** in the switch at the top. It stays in this folder; nothing is moved or
+listed anywhere. What keeps an unfinished one off the page is `"hidden": true` in its `game.json`. (It can
+still be played at `/play/<name>/`, which suits a game she only wants to show to friends.)
 
-First check that the game is ready: tests and type checks pass, it has its own title, tagline and
-cover, and no storage key is shared with another game. A game played live has been tried on a
-slow line (top `AGENTS.md`).
+So when Adrian says a game is ready:
 
-1. Commit the game as it is, then `git mv adriangames/<name> games/<name>`. Delete the ignored files left behind
-   in the old directory (`node_modules`, `dist`, `tmp`), and the game's own `package-lock.json` if it has one.
-2. Give it the next free port: one more than the highest `port` in `games/*/game.json`. Change it
-   everywhere the old one stands in the game. `game.json` and `process.env.PORT ?? <port>` in `server/src/index.ts`
-   must agree. Do the same for the Vite port in `vite.config.ts` (`gameVite(<port>)`), and
-   for `devPort` in the server and in `client/src/net.ts`.
-3. Put `"@tggame/base": "*"` back in the `dependencies` in its `package.json`.
-4. Run `npm install` at the top of the repo. In `package-lock.json` only this game should be new.
-5. Add its row to the tables in `README.md` and `main/README.md`, and to the list at the end of this file.
-6. Check it: `npm run build`, `npm test` and `npm run typecheck` in `games/<name>`, and `npm test` in `main`.
-7. Commit all of that together, naming each path: both game directories, `package-lock.json`, the two
-   READMEs and this file. If one of those shared files already had changes that are not yours, stop and ask.
+1. Check it: `npm run build`, `npm test` and `npm run typecheck` in its directory. It has its own title, tagline
+   and cover, and shares no storage key with another game. If it is played live, it has been tried on a slow
+   line (top `AGENTS.md`).
+2. Take `"hidden": true` out of `game.json`.
+3. Run `npm test` in `main/`. It fails if a name or a port is already in use. That matters: the site leaves out a game
+   of hers that wants another game's name or port.
+4. Commit it.
 
-`"hidden": true` in `game.json` keeps a game off the main page while it can still be played at
-`/play/<name>/`. That suits a game she only wants to show to friends.
+Then tell her the truth about where it stands: the game is **ready**, but the real site shows it only after
+Ian has reviewed it and rebuilt the site. That step is his.
 
-Then tell her the truth about where it stands: the game is **ready**, but the real site shows it
-only after Ian has reviewed it and rebuilt the site. That step is his.
+On the real site each game runs as a process of its own, in the same container as all the others:
+
+- The server is started with its port in `PORT`. Always listen on that one.
+- If it crashes, the site starts it again up to five times in a row and then leaves it asleep on the page. The other games never notice.
+  Everybody playing hers is thrown out, though, so a crash is still a bug to fix.
+- It may use about 256 MB of memory; past that it crashes. Do not keep what is no longer needed.
+- If it does not build, it is left out of the site, with a warning in Ian's build. So never commit a game that does not build.
 
 ## Git
 
@@ -282,7 +285,3 @@ only after Ian has reviewed it and rebuilt the site. That step is his.
 - Never push. Ian does that after a review.
 - Never `git stash`, `git reset --hard`, `git clean` or `git checkout` files outside this folder:
   that can destroy work that is not hers.
-
-## Adrian's published games
-
-None yet. When one is published, list it here as `games/<name>`: its title.
