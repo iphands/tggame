@@ -1,10 +1,9 @@
 {
   "title": "Painting Peloza",
-  "tagline": "Paint a phone case, ten nails, and the rooms of your house.",
+  "tagline": "Ten nails, two hands, every colour. Paint them freehand or with stencils.",
   "port": 8105,
   "players": "1 player",
   "accent": "#ff6fa5",
   "order": 16,
-  "hidden": true,
   "phases": { "play": "Open" }
 }
