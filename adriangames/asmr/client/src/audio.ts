@@ -9,6 +9,8 @@ import {
   crunchCount,
   pitchForX,
   slapFrequency,
+  slapGrainDuration,
+  slapGrainRate,
   stretchCrunchCount,
   stretchFrequency,
 } from '../../shared/src/scenes';
@@ -230,26 +232,33 @@ export function slap(xFrac: number, level: number): void {
 }
 
 /**
- * The slime's poke sound, as Adrian supplied it: the recording, once decoded, played
- * from memory with a slight pitch shift by where across the screen it was poked.
- * Until it has loaded — or if it never does — the synthesised `slap` above plays.
+ * The slime's sound, as Adrian supplied it — but never the whole clip played back.
+ * Short grains are cut from the recording at random places and played while the
+ * finger moves, so the sound follows the hand instead of repeating. How fast and
+ * where you move sets the grain's pitch and length, and how hard you press sets its
+ * volume. Until the clip has decoded — or if it never does — the synthesised
+ * `slap` / `stretch` play instead.
  */
-export function playSlap(xFrac: number, level: number): void {
-  if (!ready() || !slapBuf) {
-    slap(xFrac, level);
+export function slimeSound(xFrac: number, speedPxPerSec: number, level: number): void {
+  if (!ready()) return;
+  if (!slapBuf) {
+    if (speedPxPerSec > 0) stretch(speedPxPerSec);
+    else slap(xFrac, level);
     return;
   }
+  const dur = slapGrainDuration(speedPxPerSec);
+  const maxStart = Math.max(0, slapBuf.duration - dur - 0.02);
   const t = ctx!.currentTime;
   const src = ctx!.createBufferSource();
   src.buffer = slapBuf;
-  src.playbackRate.value = 0.92 + clamp01(xFrac) * 0.16; // lower on the left
+  src.playbackRate.value = slapGrainRate(xFrac, speedPxPerSec);
   const g = ctx!.createGain();
   g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(0.55 + 0.35 * clamp01(level), t + 0.01);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + slapBuf.duration + 0.05);
+  g.gain.exponentialRampToValueAtTime(0.35 + 0.45 * clamp01(level), t + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   src.connect(g).connect(master!);
-  src.start(t);
-  if (!muted) navigator.vibrate?.(8);
+  src.start(t, Math.random() * maxStart, dur + 0.02);
+  if (!muted) navigator.vibrate?.(4);
 }
 
 /**

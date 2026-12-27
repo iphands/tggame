@@ -14,6 +14,8 @@ import {
   RAINBOW_HUES,
   rainbowCss,
   slapFrequency,
+  slapGrainDuration,
+  slapGrainRate,
   stretchCrunchCount,
   stretchFrequency,
 } from '../shared/src/scenes';
@@ -125,6 +127,21 @@ describe('slime rainbow', () => {
 
   it('rainbowCss names the hue', () => {
     expect(rainbowCss(RAINBOW_HUES.length - 1)).toBe('hsl(322, 82%, 60%)');
+  });
+});
+
+describe('slime grains', () => {
+  it('grain pitch rises across the screen and with speed', () => {
+    expect(slapGrainRate(0, 0)).toBe(0.85);
+    expect(slapGrainRate(1, 0)).toBeCloseTo(1.15);
+    expect(slapGrainRate(0, 1200)).toBeCloseTo(1.0);
+    expect(slapGrainRate(0, 9999)).toBeCloseTo(1.0);
+  });
+
+  it('grain length grows with speed and stays short', () => {
+    expect(slapGrainDuration(0)).toBeCloseTo(0.05);
+    expect(slapGrainDuration(1200)).toBeCloseTo(0.15);
+    expect(slapGrainDuration(9999)).toBeCloseTo(0.15);
   });
 });
 

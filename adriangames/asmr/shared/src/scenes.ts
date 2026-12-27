@@ -117,6 +117,18 @@ export function rainbowCss(step: number, saturation = 82, lightness = 60): strin
   return `hsl(${hueAt(step)}, ${saturation}%, ${lightness}%)`;
 }
 
+// ---- slime grains from the recording -------------------------------------------
+
+/** Pitch of a slime grain: lower on the left, higher on the right, faster when moving fast. */
+export function slapGrainRate(xFrac: number, speedPxPerSec: number): number {
+  return 0.85 + 0.3 * clamp01(xFrac) + 0.15 * speedToLevel(speedPxPerSec, 1200);
+}
+
+/** Length of a slime grain in seconds: a slow drift is a whisper, a fast sweep a longer smear. */
+export function slapGrainDuration(speedPxPerSec: number): number {
+  return 0.05 + 0.1 * speedToLevel(speedPxPerSec, 1200);
+}
+
 /** Crunch grains in one stretch burst: slow drags are sparse, fast ones are packed. */
 export function stretchCrunchCount(speedPxPerSec: number): number {
   return 5 + Math.round(7 * speedToLevel(speedPxPerSec, 1200));

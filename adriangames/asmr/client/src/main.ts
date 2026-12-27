@@ -11,9 +11,8 @@ import {
   setMuted,
   setRain,
   startRain,
-  playSlap,
+  slimeSound,
   stopRain,
-  stretch,
   tick,
   unlockAudio,
 } from './audio';
@@ -125,7 +124,7 @@ function onDown(e: PointerEvent): void {
   } else if (scene === 'sand') {
     tick(0.6);
   } else if (scene === 'slime') {
-    playSlap(frac, 0.5);
+    slimeSound(frac, 0, 0.5);
   }
 }
 
@@ -153,11 +152,11 @@ function onMove(e: PointerEvent): void {
       tick(level);
     }
   } else if (scene === 'slime') {
-    // Slower than the other surfaces: each stretch is a ~150 ms cluster, and
-    // stacking them back-to-back is what made it sound like ticking.
-    if (shouldSound(lastSound, now, 85)) {
+    // Grains of the recording, shaped by the movement itself: speed sets pitch and
+    // length, position sets pitch, and a still finger is silent.
+    if (shouldSound(lastSound, now, 45)) {
       lastSound = now;
-      stretch(speed);
+      slimeSound(frac, speed, level);
     }
   }
 }
