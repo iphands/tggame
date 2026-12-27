@@ -153,10 +153,20 @@ void main() {
   float near = map(p + SUN.xy * 13.0).x - m.x, far = map(p + SUN.xy * 30.0).x - m.x;
   float shade = 1.0 - 0.3 * smoothstep(5.0, 18.0, near) - 0.2 * smoothstep(16.0, 40.0, far);
   vec3 col;
-  // the table: a seamless sheet, with the blob's shadow and the light that came through it
+  // the table: brown cloth printed with pink polka dots, as in the Original,
+  // with the blob's shadow and the light that came through it still doing their work
   vec2 q;
   float under = reach(p - uBlob.z * vec2(0.07, 0.10), q);
-  vec3 sheet = mix(vec3(0.93, 0.945, 0.97), uLight, 0.28) * (1.02 - 0.16 * p.y / uRes.y) + (fbm(p / 3.0) - 0.5) * 0.02;
+  vec3 cloth = mix(vec3(0.235, 0.125, 0.058), vec3(0.135, 0.068, 0.030), p.y / uRes.y);
+  cloth *= 0.97 + (fbm(p / 3.0) - 0.5) * 0.08;                    // the weave of the cloth
+  vec2 pg = p / 58.0; pg.x += 0.5 * mod(floor(pg.y), 2.0);        // staggered polka dots
+  vec2 pid = floor(pg), pf = fract(pg) - 0.5;
+  float prad = 0.20 + 0.05 * hash(pid + 3.0);
+  float pdot = smoothstep(prad + 0.03, prad - 0.03, length(pf));
+  vec3 pink = mix(vec3(0.93, 0.55, 0.68), vec3(0.98, 0.78, 0.85), hash(pid + 7.0));
+  vec3 printed = pink * (0.94 + 0.12 * (0.5 - pf.y)) + smoothstep(0.10, 0.0, length(pf - vec2(-0.06, -0.07))) * 0.22;
+  cloth = mix(cloth, printed, pdot * 0.96);
+  vec3 sheet = cloth * (1.02 - 0.16 * p.y / uRes.y);
   float dark = 1.0 - smoothstep(0.80, 1.36, under);
   float bare = 1.0 - uBowOn * 0.7;
   vec3 table = sheet * (1.0 - 0.52 * dark) + uMid * dark * 0.34 * bare;
