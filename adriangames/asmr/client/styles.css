@@ -198,6 +198,30 @@ body {
   transform: scale(0.95);
 }
 
+.charm-spin {
+  width: 100%;
+  min-height: 44px; /* thumb-sized: this is a touch-first game */
+  margin-top: 12px;
+  padding: 11px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.charm-spin[aria-pressed='true'] {
+  background: linear-gradient(135deg, #f8a5c2, #dd93b2);
+  border-color: transparent;
+  color: #2b2340;
+}
+
+.charm-spin:active {
+  transform: scale(0.97);
+}
+
 /* The count bar, pinned to the bottom of the panel: drag from 1 to 100. */
 .charm-count {
   margin-top: 12px;

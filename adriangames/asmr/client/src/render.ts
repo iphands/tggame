@@ -61,6 +61,10 @@ type CharmInstance = {
   dy: number;
   vx: number;
   vy: number;
+  orbitSpeed: number; // rad/s around the blob centre, slightly different per charm
+  orbitAngle: number; // accumulated orbit offset, advanced by dt while spinning
+  spin: number; // rad/s on its own axis, slightly different per charm
+  spinAngle: number; // accumulated own-axis rotation, advanced by dt while spinning
 };
 
 /** Twice base's usual budget: an iPad keeps its full sharpness, and only a 4K screen is held back. */
@@ -191,6 +195,7 @@ export class Surface {
   private slimeLocked = false; // when locked, touches keep the colour where it is
   private charmIds: string[] = []; // picked emoji types; all off until the player picks
   private charmCount = DEFAULT_CHARM_COUNT; // total charms, dragged 1..100 in the panel
+  private charmSpinning = true; // on by default: charms orbit and spin, slowly and soothingly
   private charms: CharmInstance[] = [];
   private charmSprites = new Map<string, HTMLCanvasElement>();
 
@@ -210,6 +215,11 @@ export class Surface {
   setCharmCount(n: number): void {
     this.charmCount = clampCharmCount(n);
     this.rebuildCharms();
+  }
+
+  /** Turn the slow orbit-and-spin on or off. Off freezes each charm where it is. */
+  setCharmSpinning(on: boolean): void {
+    this.charmSpinning = on;
   }
 
   /** Resize the charm list to the wanted total, appending new orbits or popping the last. */
@@ -232,6 +242,10 @@ export class Surface {
         dy: 0,
         vx: 0,
         vy: 0,
+        orbitSpeed: 0.05 + Math.random() * 0.07, // slow: a full circuit takes ~1.5 minutes
+        orbitAngle: 0,
+        spin: 0.3 + Math.random() * 0.5, // a gentle turn, never a whirl
+        spinAngle: 0,
       });
     }
     // A changed pick re-deals the types round-robin without moving anyone.
@@ -469,7 +483,7 @@ export class Surface {
             // A poke swirls nearby charms away from the finger; the spring settles them back.
             const { cx, cy, r } = slimeBlobGeometry(this.w, this.h);
             for (const c of this.charms) {
-              const home = charmHome(cx, cy, r * 1.05, r * 0.92, c.angle, c.radiusFrac);
+              const home = charmHome(cx, cy, r * 1.05, r * 0.92, c.angle + c.orbitAngle, c.radiusFrac);
               const px = home.x + c.dx;
               const py = home.y + c.dy;
               const d = Math.hypot(px - x, py - y);
@@ -1203,7 +1217,6 @@ export class Surface {
       }
       ctx.closePath();
       ctx.clip();
-      const seconds = now / 1000;
       const density = Math.max(0.6, Math.sqrt(24 / this.charms.length));
       for (const c of this.charms) {
         // Spring back to the orbit home; ambient() slows the whole drift.
@@ -1212,13 +1225,19 @@ export class Surface {
         c.vy += (-c.dy * 8 - c.vy * 4) * dt * k;
         c.dx += c.vx * dt * k;
         c.dy += c.vy * dt * k;
-        const home = charmHome(cx, cy, rx, ry, c.angle + seconds * 0.08 * k, c.radiusFrac);
+        // Slow orbit and own-axis spin, each charm at its own pace, advanced by
+        // dt so a hidden tab never jumps. Off freezes both where they are.
+        if (this.charmSpinning) {
+          c.orbitAngle += c.orbitSpeed * dt * k;
+          c.spinAngle += c.spin * dt * k;
+        }
+        const home = charmHome(cx, cy, rx, ry, c.angle + c.orbitAngle, c.radiusFrac);
         const sprite = this.charmSprite(c.charmId);
         if (!sprite) continue;
         const size = rx * c.sizeFrac * 2 * density;
         ctx.save();
         ctx.translate(home.x + c.dx, home.y + c.dy);
-        ctx.rotate(Math.sin(seconds * 0.6 * k + c.phase) * 0.25);
+        ctx.rotate(c.spinAngle);
         ctx.drawImage(sprite, -size / 2, -size / 2, size, size);
         ctx.restore();
       }

@@ -49,6 +49,7 @@ const charmGrid = $('charm-grid');
 const charmClose = $<HTMLButtonElement>('charm-close');
 const charmCountInput = $<HTMLInputElement>('charm-count');
 const charmCountVal = $<HTMLOutputElement>('charm-count-val');
+const charmSpinBtn = $<HTMLButtonElement>('charm-spin');
 const gate = $<HTMLButtonElement>('gate');
 const surface = new Surface(canvas);
 
@@ -58,10 +59,13 @@ const SCENE_KEY = 'ss-scene-v2';
 const LOCK_KEY = 'ss-slime-lock';
 const CHARMS_KEY = 'ss-charms';
 const CHARM_COUNT_KEY = 'ss-charm-count';
+const CHARM_SPIN_KEY = 'ss-charm-spin';
 let scene: SceneId = 'slime';
 let slimeLocked = getItem(LOCK_KEY) === '1';
 let selectedCharms = new Set<string>();
 let charmCount = clampCharmCount(Number.parseInt(getItem(CHARM_COUNT_KEY) ?? '', 10));
+// Spinning is on unless the player has turned it off: absence of a key means on.
+let charmSpinning = getItem(CHARM_SPIN_KEY) !== '0';
 let lastSound = -1;
 let activePointer: number | null = null;
 let lastX = 0;
@@ -263,6 +267,19 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') setCharmPanelOpen(false);
 });
 
+/** Show the spin option's state on the button and the surface, and remember it. */
+function syncCharmSpin(): void {
+  surface.setCharmSpinning(charmSpinning);
+  charmSpinBtn.setAttribute('aria-pressed', String(charmSpinning));
+  setItem(CHARM_SPIN_KEY, charmSpinning ? '1' : '0');
+}
+
+charmSpinBtn.addEventListener('click', () => {
+  unlockAudio();
+  charmSpinning = !charmSpinning;
+  syncCharmSpin();
+});
+
 function onMove(e: PointerEvent): void {
   if (e.pointerId !== activePointer) return;
   const now = performance.now();
@@ -402,5 +419,6 @@ surface.setCharms([...selectedCharms]);
 surface.setCharmCount(charmCount);
 selectScene(savedScene());
 syncLock(); // restore a locked colour from the last visit
+syncCharmSpin(); // restore the spinning option (on by default)
 syncCharms(); // refresh the panel's pressed states and count readout
 requestAnimationFrame(frame);
