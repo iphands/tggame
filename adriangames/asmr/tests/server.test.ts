@@ -62,4 +62,14 @@ describe('the server', () => {
     expect(child.exitCode).toBeNull();
     expect((await health()).ok).toBe(true);
   });
+
+  it('sends the safety headers with the page and its files', async () => {
+    for (const file of ['', 'styles.css']) {
+      const res = await fetch(`http://127.0.0.1:${port}/${file}`);
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-security-policy')).toContain("default-src 'self'");
+      expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+      expect(res.headers.get('referrer-policy')).toBe('no-referrer');
+    }
+  });
 });
