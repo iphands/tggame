@@ -25,7 +25,15 @@ import {
   slimeVoiceGain,
   slimeVoiceRate,
   BOW_PATCH_COUNT,
+  CHARMS,
+  CHARM_COUNT_MAX,
+  CHARM_COUNT_MIN,
+  DEFAULT_CHARM_COUNT,
   SHELL_PATCH_COUNT,
+  charmHome,
+  charmPlacement,
+  clampCharmCount,
+  distributeCharms,
   bowPeelProgress,
   layerCoverage,
   patchIndexAt,
@@ -230,6 +238,44 @@ describe('wrapped slime', () => {
     expect(bowPeelProgress(0.6, 90)).toBe(1);
     expect(bowPeelProgress(0.5, -20)).toBeCloseTo(0.5 - 20 / 90);
     expect(bowPeelProgress(0.1, -90)).toBe(0);
+  });
+
+  it('charms: twelve unique emoji with names, counts clamped to 1..100', () => {
+    expect(CHARMS).toHaveLength(12);
+    expect(new Set(CHARMS.map((c) => c.id)).size).toBe(12);
+    for (const c of CHARMS) {
+      expect(c.emoji.length).toBeGreaterThan(0);
+      expect(c.name.length).toBeGreaterThan(0);
+    }
+    expect(clampCharmCount(0)).toBe(CHARM_COUNT_MIN);
+    expect(clampCharmCount(101)).toBe(CHARM_COUNT_MAX);
+    expect(clampCharmCount(42)).toBe(42);
+    expect(clampCharmCount(NaN)).toBe(DEFAULT_CHARM_COUNT);
+  });
+
+  it('distributeCharms spreads round-robin, shares differ by at most one', () => {
+    const spread = distributeCharms(100, 12);
+    expect(spread).toHaveLength(100);
+    expect(spread[0]).toBe(0);
+    expect(spread[12]).toBe(0);
+    const counts = spread.reduce<Record<number, number>>((m, k) => ((m[k] = (m[k] ?? 0) + 1), m), {});
+    expect(Math.max(...Object.values(counts)) - Math.min(...Object.values(counts))).toBeLessThanOrEqual(1);
+    expect(distributeCharms(5, 0)).toEqual([]);
+    expect(distributeCharms(0, 3)).toEqual([]);
+  });
+
+  it('charmPlacement stays in the blob and spreads outward; charmHome hits the ellipse', () => {
+    let prev = -1;
+    for (let i = 0; i < 100; i++) {
+      const p = charmPlacement(i, 100);
+      expect(p.angle).toBeGreaterThanOrEqual(0);
+      expect(p.angle).toBeLessThan(Math.PI * 2);
+      expect(p.radiusFrac).toBeGreaterThan(prev);
+      expect(p.radiusFrac).toBeLessThanOrEqual(0.92);
+      prev = p.radiusFrac;
+    }
+    expect(charmHome(100, 100, 50, 40, 0, 1)).toEqual({ x: 150, y: 100 });
+    expect(charmHome(100, 100, 50, 40, Math.PI / 2, 0.5)).toEqual({ x: 100, y: 120 });
   });
 
   it('layerCoverage runs 0 to 1 and tolerates an empty layer', () => {

@@ -231,3 +231,65 @@ export function bowPeelProgress(current: number, dragPx: number): number {
 export function layerCoverage(gone: number, total: number): number {
   return total > 0 ? clamp01(gone / total) : 1;
 }
+
+// ---- charms inside the slime ---------------------------------------------------
+
+export type Charm = { id: string; emoji: string; name: string };
+
+/** The emoji charms a player can pick. All off by default; the count is separate. */
+export const CHARMS: readonly Charm[] = [
+  { id: 'heart', emoji: '❤️', name: 'Heart' },
+  { id: 'star', emoji: '⭐', name: 'Star' },
+  { id: 'moon', emoji: '🌙', name: 'Moon' },
+  { id: 'flower', emoji: '🌸', name: 'Flower' },
+  { id: 'sparkle', emoji: '✨', name: 'Sparkle' },
+  { id: 'paw', emoji: '🐾', name: 'Paw' },
+  { id: 'gem', emoji: '💎', name: 'Gem' },
+  { id: 'butterfly', emoji: '🦋', name: 'Butterfly' },
+  { id: 'mushroom', emoji: '🍄', name: 'Mushroom' },
+  { id: 'rainbow', emoji: '🌈', name: 'Rainbow' },
+  { id: 'frog', emoji: '🐸', name: 'Frog' },
+  { id: 'bubble', emoji: '🫧', name: 'Bubble' },
+];
+
+/** Charm counts run 1 to 100, by dragging the bar at the bottom of the panel. */
+export const CHARM_COUNT_MIN = 1;
+export const CHARM_COUNT_MAX = 100;
+/** The count a fresh slime starts on, once any emoji is picked. */
+export const DEFAULT_CHARM_COUNT = 50;
+
+/** Clamp a stored or dragged charm count into 1..100; anything odd falls back to the default. */
+export function clampCharmCount(n: number): number {
+  if (!Number.isFinite(n)) return DEFAULT_CHARM_COUNT;
+  return Math.min(CHARM_COUNT_MAX, Math.max(CHARM_COUNT_MIN, Math.round(n)));
+}
+
+/**
+ * Spread `total` charms over `kinds` emoji types, round-robin, so every picked
+ * type gets a fair share and the shares differ by at most one. Empty with no types.
+ */
+export function distributeCharms(total: number, kinds: number): number[] {
+  if (kinds <= 0 || total <= 0) return [];
+  return Array.from({ length: total }, (_, i) => i % kinds);
+}
+
+/** The `index`-th charm's orbit: golden-angle spread, radius growing with the square root. */
+export function charmPlacement(index: number, total: number): { angle: number; radiusFrac: number } {
+  const n = Math.max(1, total);
+  return {
+    angle: (index * 2.399963229728653) % (Math.PI * 2),
+    radiusFrac: Math.min(0.92, Math.sqrt((index + 0.5) / n) * 0.92),
+  };
+}
+
+/** A point on an ellipse at `angle`, `radiusFrac` (0 centre, 1 edge) of its radii. */
+export function charmHome(
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  angle: number,
+  radiusFrac: number,
+): { x: number; y: number } {
+  return { x: cx + Math.cos(angle) * rx * radiusFrac, y: cy + Math.sin(angle) * ry * radiusFrac };
+}
