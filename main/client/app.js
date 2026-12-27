@@ -5,7 +5,7 @@ import { loadName, saveName } from './name.js';
 /**
  * @typedef {{
  *   id: string, title: string, tagline: string, port: number, players: string, accent: string,
- *   phases: Record<string, string>, cover: string, url: string,
+ *   phases: Record<string, string>, cover: string, url: string, by: '' | 'adrian',
  *   up: boolean, phase: string, humans: number, bots: number, capacity: number,
  * }} Game
  */
@@ -21,6 +21,8 @@ const toast = /** @type {HTMLElement} */ (document.getElementById('toast'));
 
 /** @type {Map<string, { el: HTMLAnchorElement, game: Game }>} */
 const cards = new Map();
+/** Every game there is, as last heard; the shelf shows these or only Adrian's. @type {Game[]} */
+let known = [];
 /** The ids on the shelf, in order; a different list means the shelf is rebuilt. */
 let shelfKey = '';
 
@@ -99,6 +101,7 @@ function buildCard(g, index) {
   zzz.setAttribute('aria-hidden', 'true');
   zzz.append(el('i', '', 'z'), el('i', '', 'z'), el('i', '', 'z'));
   cover.append(badge, zzz);
+  if (g.by === 'adrian') cover.append(el('span', 'byline', 'by Adrian'));
 
   const body = el('div', 'body');
   const head = el('div', 'head');
@@ -174,7 +177,7 @@ function paintCard(a, g, before) {
     }
   }
 
-  let spoken = `${g.title}. ${who}.`;
+  let spoken = `${g.title}${g.by === 'adrian' ? ', by Adrian' : ''}. ${who}.`;
   if (label) spoken += ` ${label}.`;
   a.setAttribute('aria-label', spoken);
 }
@@ -207,12 +210,58 @@ function render(games) {
   const people = up.reduce((n, g) => n + g.humans, 0);
   let line = '';
   if (games.length) {
-    line = up.length === games.length ? `All ${plural(games.length, 'game', 'games')} online` : `${up.length} of ${plural(games.length, 'game', 'games')} online`;
+    const count = plural(games.length, 'game', 'games');
+    line = up.length < games.length ? `${up.length} of ${count} online` : games.length > 1 ? `All ${count} online` : `${count} online`;
     if (up.length) line += people ? ` · ${plural(people, 'person', 'people')} playing` : ' · nobody playing yet';
   }
   setText(tally, line);
   tally.classList.toggle('lit', people > 0);
   tally.classList.remove('lost');
+}
+
+// ---- which games are shown: all of them, or only Adrian's
+
+const SHOW_KEY = 'shelf-show';
+const shelves = /** @type {HTMLElement} */ (document.getElementById('shelves'));
+const shelfButtons = /** @type {NodeListOf<HTMLButtonElement>} */ (shelves.querySelectorAll('button'));
+
+/** `?show=adrian` in the address wins over what was picked here last, and is not remembered. */
+function firstShow() {
+  const asked = new URLSearchParams(location.search).get('show');
+  if (asked) return asked === 'adrian' ? 'adrian' : 'all';
+  try {
+    return localStorage.getItem(SHOW_KEY) === 'adrian' ? 'adrian' : 'all';
+  } catch {
+    return 'all'; // private mode
+  }
+}
+let show = firstShow();
+
+function paintShelf() {
+  const hers = known.filter((g) => g.by === 'adrian');
+  // nothing of hers to show: no switch, and never an empty page because of an old choice
+  shelves.hidden = !hers.length;
+  const only = show === 'adrian' && hers.length > 0;
+  for (const b of shelfButtons) b.setAttribute('aria-pressed', String((b.dataset.show === 'adrian') === only));
+  render(only ? hers : known);
+}
+
+for (const b of shelfButtons) {
+  b.addEventListener('click', () => {
+    show = b.dataset.show ?? 'all';
+    try {
+      localStorage.setItem(SHOW_KEY, show);
+    } catch {
+      /* private mode: it lasts as long as the page */
+    }
+    // an address that asks for something else would win again at the next reload
+    const url = new URL(location.href);
+    if (url.searchParams.has('show')) {
+      url.searchParams.set('show', show);
+      history.replaceState(null, '', url);
+    }
+    paintShelf();
+  });
 }
 
 let toastTimer = 0;
@@ -274,7 +323,8 @@ async function refresh() {
   try {
     const res = await fetch('api/games', { cache: 'no-store' });
     if (!res.ok) throw new Error(String(res.status));
-    render((await res.json()).games);
+    known = (await res.json()).games;
+    paintShelf();
   } catch {
     setText(tally, 'Lost touch with the game shelf. Trying again…');
     tally.classList.add('lost');

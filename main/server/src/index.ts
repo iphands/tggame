@@ -8,10 +8,10 @@ import type { Duplex } from 'node:stream';
 import path from 'node:path';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
-import { discover, probe, type Manifest, type Status } from './games.js';
+import { discoverAll, probe, type Manifest, type Status } from './games.js';
 
 const PORT = Number(process.env.PORT ?? 8081);
-/** The directory whose sub-directories are the games. */
+/** The directory whose sub-directories are the games. Adrian's are in the `adriangames/` beside it. */
 const GAMES_DIR = path.resolve(process.cwd(), process.env.GAMES_DIR ?? '../games');
 const STATIC_DIR = path.resolve(process.cwd(), process.env.STATIC_DIR ?? 'client');
 /** Wherever npm put the font packages (next to this project, or hoisted to the workspace root). */
@@ -39,7 +39,7 @@ const MIME: Record<string, string> = {
   '.woff2': 'font/woff2',
 };
 
-type Listing = { games: (Omit<Manifest, 'cover' | 'hidden'> & Status & { cover: string; url: string })[] };
+type Listing = { games: (Omit<Manifest, 'cover' | 'hidden' | 'dir'> & Status & { cover: string; url: string })[] };
 
 let cached: { at: number; body: Promise<string> } | null = null;
 let found: { at: number; games: Manifest[] } | null = null;
@@ -47,7 +47,7 @@ let found: { at: number; games: Manifest[] } | null = null;
 /** The games on disk. Re-read at most once per `STATUS_TTL_MS`, so a new game shows up by itself. */
 function manifests(): Manifest[] {
   const now = Date.now();
-  if (!found || now - found.at >= STATUS_TTL_MS) found = { at: now, games: discover(GAMES_DIR) };
+  if (!found || now - found.at >= STATUS_TTL_MS) found = { at: now, games: discoverAll(GAMES_DIR, [PORT]).games };
   return found.games;
 }
 
@@ -73,6 +73,10 @@ function proxyHttp(req: http.IncomingMessage, res: http.ServerResponse, game: Ma
     (reply) => {
       res.writeHead(reply.statusCode ?? 502, reply.headers);
       reply.pipe(res);
+      // the game died half way: end it here too, or the visitor's page waits for the rest for ever
+      reply.on('close', () => {
+        if (!reply.complete) res.destroy();
+      });
     },
   );
   up.on('error', () => {
@@ -120,7 +124,7 @@ function listing(): Promise<string> {
   const games = manifests().filter((g) => !g.hidden);
   const body = Promise.all(games.map((g) => probe(g.port, PROBE_HOST))).then((statuses) => {
     const out: Listing = {
-      games: games.map(({ hidden: _, ...g }, i) => ({ ...g, ...statuses[i], cover: g.cover ? `covers/${g.id}` : '', url: `play/${g.id}/` })),
+      games: games.map(({ hidden: _hidden, dir: _dir, ...g }, i) => ({ ...g, ...statuses[i], cover: g.cover ? `covers/${g.id}` : '', url: `play/${g.id}/` })),
     };
     return JSON.stringify(out);
   });
@@ -232,7 +236,7 @@ function serveHttp(req: http.IncomingMessage, res: http.ServerResponse): void {
       res.writeHead(404).end('not found');
       return;
     }
-    sendFile(req, res, path.join(GAMES_DIR, game.id, game.cover), 'no-cache, must-revalidate');
+    sendFile(req, res, path.join(game.dir, game.cover), 'no-cache, must-revalidate');
     return;
   }
 
@@ -278,7 +282,9 @@ const server = http.createServer((req, res) => {
 server.on('upgrade', proxyUpgrade);
 
 server.listen(PORT, () => {
-  const found = discover(GAMES_DIR).map((g) => `${g.title} :${g.port}`);
+  const { games, refused } = discoverAll(GAMES_DIR, [PORT]);
+  const found = games.map((g) => `${g.title} :${g.port}`);
   console.log(`Game Night: listening on http://0.0.0.0:${PORT}`);
   console.log(`Games in ${GAMES_DIR}: ${found.join(', ') || 'none'}`);
+  for (const why of refused) console.error(`WARNING: left out ${why}`);
 });

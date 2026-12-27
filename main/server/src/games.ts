@@ -1,4 +1,4 @@
-/** Finds the games that live next to this project and asks each one how it is doing. */
+/** Finds the games in `games/` and in `adriangames/`, and asks each one how it is doing. */
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -6,6 +6,10 @@ import path from 'node:path';
 export type Manifest = {
   /** The game's directory name. */
   id: string;
+  /** Where the game is on disk. */
+  dir: string;
+  /** Whose shelf it is from: '' for `games/`, 'adrian' for `adriangames/`. */
+  by: '' | 'adrian';
   title: string;
   tagline: string;
   port: number;
@@ -53,6 +57,8 @@ export function parseManifest(id: string, raw: unknown, cover = ''): Manifest | 
   }
   return {
     id,
+    dir: '',
+    by: '',
     title,
     tagline: text(r.tagline, 200),
     port,
@@ -66,7 +72,7 @@ export function parseManifest(id: string, raw: unknown, cover = ''): Manifest | 
 }
 
 /** Every directory under `root` that has a usable `game.json`, in display order. */
-export function discover(root: string): Manifest[] {
+export function discover(root: string, by: Manifest['by'] = ''): Manifest[] {
   let dirs: fs.Dirent[];
   try {
     dirs = fs.readdirSync(root, { withFileTypes: true });
@@ -85,9 +91,35 @@ export function discover(root: string): Manifest[] {
     }
     const cover = COVER_NAMES.find((name) => fs.existsSync(path.join(dir, name))) ?? '';
     const game = parseManifest(d.name, raw, cover);
-    if (game) games.push(game);
+    if (game) games.push({ ...game, dir, by });
   }
-  return games.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
+  return games.sort(inOrder);
+}
+
+const inOrder = (a: Manifest, b: Manifest): number => a.order - b.order || a.title.localeCompare(b.title);
+
+/**
+ * Everything there is to play: the games in `gamesDir`, and Adrian's in the `adriangames/` beside it.
+ * Hers can never push another game out: one that wants a name or a port that is already in use
+ * (`taken` holds the landing page's own) is left out, and `refused` says why.
+ */
+export function discoverAll(gamesDir: string, taken: number[] = []): { games: Manifest[]; refused: string[] } {
+  const games = discover(gamesDir);
+  const ids = new Set(games.map((g) => g.id));
+  const ports = new Map<number, string>(taken.map((p) => [p, 'the landing page']));
+  for (const g of games) ports.set(g.port, g.id);
+  const refused: string[] = [];
+  for (const g of discover(path.join(gamesDir, '..', 'adriangames'), 'adrian')) {
+    const holder = ports.get(g.port);
+    if (ids.has(g.id)) refused.push(`adriangames/${g.id}: there is already a game called ${g.id}`);
+    else if (holder !== undefined) refused.push(`adriangames/${g.id}: port ${g.port} already belongs to ${holder}`);
+    else {
+      ids.add(g.id);
+      ports.set(g.port, g.id);
+      games.push(g);
+    }
+  }
+  return { games: games.sort(inOrder), refused };
 }
 
 /** Reads a game's `/health` reply. Anything that is not a healthy reply counts as down. */

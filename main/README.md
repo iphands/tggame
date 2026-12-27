@@ -53,6 +53,7 @@ a game is the name here and in every other game too. A stand-in for somebody who
 | 8101 | `games/fleas`: Fleas! |
 | 8102 | `games/snack`: Midnight Snack |
 | 8103 | `games/up`: Purrpendicular |
+| 8104 and up | shared with `adriangames/`: look in both for the next free one |
 
 A card links to `/play/<game>/` on the landing page's own port, and the landing page passes
 that address (pages and WebSockets alike) on to the game's server. So visitors only ever need
@@ -68,7 +69,8 @@ npm run build && npm run all
 
 `npm run all` starts every game it finds (each from its own build, on the port in its
 `game.json`) and then the landing page, with each line of output labelled by game. Ctrl-C stops
-them all, and if one stops the rest follow. Build each game first with
+them all, and if one stops the rest follow, except one of Adrian's: that one is started again up to five times
+in a row and then left asleep, and the others carry on. Build each game first with
 `npm install && npm run build` in its directory.
 
 The container image does the same with only port 8081 published: see `../README.md`.
@@ -108,14 +110,22 @@ The game must answer `GET /health` with JSON:
 
 `players` includes the bots. Everything but `ok` is optional.
 
+## Adrian's games
+
+The games in `adriangames/`, beside `GAMES_DIR`, are on the page as well, with "by Adrian" on the card. As soon as there is
+one, a switch shows **All** or only **Adrian's Games**. The choice is remembered in the browser (`shelf-show`);
+`/?show=adrian` in the address wins over it and is not remembered. One of hers that has the name or the port of a
+game in `games/`, or this page's port, is left out, and the log says why at the start.
+
 ## How it works
 
-- `server/src/games.ts` scans `GAMES_DIR` for `game.json` files and asks each game's `/health`.
+- `server/src/games.ts` scans `GAMES_DIR` and the `adriangames/` beside it for `game.json` files and asks each game's `/health`.
 - `server/src/index.ts` serves the page, `/api/games` (manifests plus status, reused for 1.5 s so
   many open phones cost each game one request), `/covers/<game>` and the two fonts, and proxies
   `/play/<game>/` to the game. A game's client must load its files and open its WebSocket
   relative to its page's directory for that to work (Vite `base: './'`, and see `defaultWsUrl`
   in any game's `client/src/net.ts`).
-- `server/src/all.ts` is the `npm run all` launcher.
+- `server/src/all.ts` is the `npm run all` launcher. Adrian's games start last, once everything else answers, so that none
+  of them can take a port the site needs.
 - `client/` is plain HTML, CSS and JavaScript with no build step. It polls `/api/games` every
   3 seconds while the page is visible.

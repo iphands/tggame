@@ -56,6 +56,11 @@ describe('the landing page server', () => {
         req.on('end', () => res.end(`echo:${body}`));
         return;
       }
+      if (req.url === '/dies') {
+        res.writeHead(200, { 'content-length': 1000 });
+        res.write('half', () => res.destroy());
+        return;
+      }
       res.end(`stub:${req.url}`);
     });
     await new Promise<void>((done) => stub.listen(0, '127.0.0.1', done));
@@ -181,6 +186,18 @@ describe('the landing page server', () => {
     const { status, body } = await req('GET', '/play/gamma/');
     expect(status).toBe(502);
     expect(body).toContain('is offline');
+  });
+
+  it('lets go of the visitor when a game dies half way through a page', async () => {
+    const ended = new Promise<string>((resolve) => {
+      http.get({ host: '127.0.0.1', port: landingPort, path: '/play/beta/dies' }, (res) => {
+        res.resume();
+        res.on('error', () => {});
+        res.on('close', () => resolve(res.complete ? 'whole' : 'cut off'));
+      });
+    });
+    expect(await ended).toBe('cut off');
+    expect((await req('GET', '/health')).status).toBe(200);
   });
 
   it('plays a socket through to the game', async () => {

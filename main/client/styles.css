@@ -314,6 +314,40 @@ body {
   text-underline-offset: 4px;
 }
 
+/* ------------------------------------------------------------ all the games, or only Adrian's */
+
+.shelves {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 26px;
+  padding: 4px;
+  gap: 4px;
+  background: rgba(8, 10, 34, 0.45);
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+}
+.shelves button {
+  min-height: 44px;
+  padding: 3px 20px 5px;
+  font-family: var(--display);
+  font-size: 21px;
+  letter-spacing: 0.02em;
+  color: #dfe3ff;
+  background: none;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.shelves button[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--sun);
+}
+.shelves button:focus-visible {
+  outline: 4px solid var(--sky);
+  outline-offset: 2px;
+}
+
 /* ------------------------------------------------------------ shelf */
 
 .shelf {
@@ -424,6 +458,19 @@ body {
   font-size: 17px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+.byline {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 2px 12px 3px;
+  background: var(--accent);
+  border: 2.5px solid var(--ink);
+  border-radius: 999px;
+  box-shadow: 2px 3px 0 rgba(5, 7, 26, 0.45);
+  font-family: var(--display);
+  font-size: 17px;
+  letter-spacing: 0.02em;
 }
 .dot {
   width: 11px;

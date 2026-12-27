@@ -4,7 +4,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import type { AddressInfo } from 'node:net';
-import { DOWN, discover, parseManifest, probe, readHealth } from '../server/src/games.js';
+import { DOWN, discover, discoverAll, parseManifest, probe, readHealth } from '../server/src/games.js';
 
 describe('parseManifest', () => {
   it('reads a full manifest', () => {
@@ -83,6 +83,41 @@ describe('discover', () => {
   });
 });
 
+describe('discoverAll', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hub-both-'));
+  const games = path.join(root, 'games');
+  const game = (dir: string, manifest: object) => {
+    fs.mkdirSync(path.join(root, dir), { recursive: true });
+    fs.writeFileSync(path.join(root, dir, 'game.json'), JSON.stringify(manifest));
+  };
+  beforeAll(() => {
+    game('games/slurp', { title: 'Slurp', port: 9001, order: 1 });
+    game('games/tele', { title: 'Tele', port: 9002, order: 3 });
+    game('adriangames/soft', { title: 'Soft', port: 9003, order: 2 });
+    game('adriangames/slurp', { title: 'Not Slurp', port: 9004 });
+    game('adriangames/copy', { title: 'Copy', port: 9002 });
+    game('adriangames/greedy', { title: 'Greedy', port: 8081 });
+  });
+  afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  it("puts Adrian's games among the others and says which are hers", () => {
+    expect(discoverAll(games, [8081]).games.map((g) => [g.id, g.by])).toEqual([['slurp', ''], ['soft', 'adrian'], ['tele', '']]);
+  });
+
+  it('knows where each one is', () => {
+    expect(discoverAll(games).games.find((g) => g.id === 'soft')?.dir).toBe(path.join(root, 'adriangames', 'soft'));
+  });
+
+  it("never lets one of hers take another game's name or port, or the landing page's", () => {
+    const { games: all, refused } = discoverAll(games, [8081]);
+    expect(all.find((g) => g.id === 'slurp')?.title).toBe('Slurp');
+    expect(refused).toHaveLength(3);
+    expect(refused.join()).toMatch(/copy: port 9002 already belongs to tele/);
+    expect(refused.join()).toMatch(/greedy: port 8081 already belongs to the landing page/);
+    expect(refused.join()).toMatch(/slurp: there is already a game called slurp/);
+  });
+});
+
 describe('probe', () => {
   let server: http.Server;
   let port = 0;
@@ -126,6 +161,25 @@ describe('the games in this repo', () => {
     for (const g of games) {
       const src = fs.readFileSync(path.resolve(__dirname, '..', '..', 'games', g.id, 'server', 'src', 'index.ts'), 'utf8');
       expect(src, g.id).toContain(`process.env.PORT ?? ${g.port})`);
+    }
+  });
+});
+
+describe("Adrian's games", () => {
+  const { games, refused } = discoverAll(path.resolve(__dirname, '..', '..', 'games'), [8081]);
+  const hers = games.filter((g) => g.by === 'adrian');
+
+  it('each have a name and a port of their own', () => {
+    expect(refused).toEqual([]);
+  });
+
+  it('on the shelf have a cover', () => {
+    for (const g of hers) if (!g.hidden) expect(g.cover, g.id).not.toBe('');
+  });
+
+  it('listen on the port their manifest states', () => {
+    for (const g of hers) {
+      expect(fs.readFileSync(path.join(g.dir, 'server', 'src', 'index.ts'), 'utf8'), g.id).toContain(`process.env.PORT ?? ${g.port})`);
     }
   });
 });
