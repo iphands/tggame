@@ -6,6 +6,22 @@
 
 export type MuteStore = { muted: () => boolean; setMuted: (m: boolean) => void };
 
+/**
+ * Start a context that is not running, from any state it can be woken from. An iPhone or iPad leaves
+ * it 'interrupted', not 'suspended', after a call, Siri or a spell in the background. Asking while the
+ * call is still going on is refused: that is no error, the next touch asks again.
+ */
+export function wake(ctx: AudioContext): void {
+  if (ctx.state === 'running' || ctx.state === 'closed') return;
+  ctx.resume().catch(() => {});
+}
+
+/**
+ * True while a call or Siri has the sound. The context's clock stands still then, so whatever is asked
+ * for would pile up on one moment and go off all at once when the sound is back: drop it instead.
+ */
+export const interrupted = (ctx: AudioContext): boolean => ctx.state === 'interrupted';
+
 export function createAudio(saved: MuteStore) {
   let ctx: AudioContext | null = null;
   let master: GainNode | null = null;
@@ -29,11 +45,11 @@ export function createAudio(saved: MuteStore) {
       master.gain.value = muted ? 0 : 0.4;
       master.connect(ctx.destination);
     }
-    if (ctx.state === 'suspended') void ctx.resume();
+    wake(ctx);
   }
 
   function tone(wave: OscillatorType, f0: number, f1: number, dur: number, vol: number, delay = 0): void {
-    if (!ctx || !master) return;
+    if (!ctx || !master || interrupted(ctx)) return;
     const t = ctx.currentTime + delay;
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
@@ -49,7 +65,7 @@ export function createAudio(saved: MuteStore) {
   }
 
   function noise(dur: number, vol: number, f0: number, f1: number): void {
-    if (!ctx || !master) return;
+    if (!ctx || !master || interrupted(ctx)) return;
     const t = ctx.currentTime;
     const buf = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * dur), ctx.sampleRate);
     const data = buf.getChannelData(0);

@@ -4,6 +4,7 @@
  * user gesture (browsers block audio before that).
  */
 
+import { interrupted, wake } from '../client/audio.js';
 import { prefKey } from './prefs.js';
 
 let ctx: AudioContext | null = null;
@@ -51,7 +52,7 @@ export function unlockAudio(): void {
     const data = noiseBuf.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
   }
-  if (ctx.state === 'suspended') void ctx.resume();
+  wake(ctx);
 }
 
 type Wave = OscillatorType;
@@ -124,7 +125,7 @@ export type Sfx =
 
 /** Play a sound. `vol` scales loudness (e.g. by distance or power). */
 export function play(name: Sfx, vol = 1): void {
-  if (!ctx || isMuted()) return;
+  if (!ctx || isMuted() || interrupted(ctx)) return;
   // de-dupe bursts of the same sound in one frame
   const now = performance.now();
   if (now - (lastPlayed.get(name) ?? 0) < 30) return;
