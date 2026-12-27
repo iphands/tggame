@@ -35,6 +35,25 @@ export function setMuted(m: boolean): void {
   if (master && ctx) master.gain.setTargetAtTime(m ? 0 : 0.6, ctx.currentTime, 0.02);
 }
 
+/**
+ * Sends `from` to the speakers through a limiter, so many sounds at once never pile up loud.
+ * A compressor raises everything to make up for what it holds down: the trim after it takes
+ * that back, so sounds below the threshold come out as loud as they went in.
+ */
+export function limitedOutput(ac: BaseAudioContext, from: AudioNode): void {
+  const limiter = ac.createDynamicsCompressor();
+  limiter.threshold.value = -6;
+  limiter.knee.value = 0;
+  limiter.ratio.value = 20;
+  limiter.attack.value = 0.003;
+  limiter.release.value = 0.15;
+  const trim = ac.createGain();
+  // The Web Audio spec's make-up gain is (1 / the gain at full scale) ^ 0.6.
+  const fullScaleDb = -6 * (1 - 1 / 20);
+  trim.gain.value = 10 ** ((fullScaleDb * 0.6) / 20);
+  from.connect(limiter).connect(trim).connect(ac.destination);
+}
+
 /** Call from a user gesture — browsers block audio before one. Safe to call repeatedly. */
 export function unlockAudio(): void {
   if (!ctx) {
@@ -45,7 +64,7 @@ export function unlockAudio(): void {
     ctx = new AC();
     master = ctx.createGain();
     master.gain.value = muted ? 0 : 0.6;
-    master.connect(ctx.destination);
+    limitedOutput(ctx, master);
     // One reusable two-second white-noise buffer: every burst and the rain bed play from it.
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const data = noiseBuf.getChannelData(0);
