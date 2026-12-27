@@ -237,7 +237,7 @@ export class Surface {
         angle: p.angle,
         radiusFrac: p.radiusFrac,
         phase: Math.random() * Math.PI * 2,
-        sizeFrac: 0.09 + Math.random() * 0.04,
+        sizeFrac: 0.085 + Math.random() * 0.055, // tight range: some a little smaller, some a little larger
         dx: 0,
         dy: 0,
         vx: 0,
