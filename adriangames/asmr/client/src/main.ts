@@ -119,7 +119,7 @@ function onDown(e: PointerEvent): void {
   }
   // A tap alone must sound: on an iPad a light tap fires no move events at all.
   const frac = e.clientX / window.innerWidth;
-  const popped = surface.touch(e.clientX, e.clientY);
+  const popped = surface.touch(e.clientX, e.clientY, true);
   if (scene === 'rain') {
     startRain(); // from inside the gesture, so the bed actually starts on WebKit
     droplet(frac, 0.5);

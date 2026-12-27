@@ -10,6 +10,9 @@ import {
   shouldSound,
   speedToLevel,
   crunchCount,
+  hueAt,
+  RAINBOW_HUES,
+  rainbowCss,
   squelchFrequency,
   stretchCrunchCount,
   stretchFrequency,
@@ -103,6 +106,25 @@ describe('slime', () => {
     expect(crunchCount(1)).toBe(12);
     expect(crunchCount(5)).toBe(12);
     expect(crunchCount(-1)).toBe(4);
+  });
+});
+
+describe('slime rainbow', () => {
+  it('lists the rainbow with pink as its own step', () => {
+    expect(RAINBOW_HUES).toContain(322); // pink, past violet
+    expect(RAINBOW_HUES[RAINBOW_HUES.length - 1]).toBe(322);
+    expect(new Set(RAINBOW_HUES).size).toBe(RAINBOW_HUES.length);
+  });
+
+  it('hueAt wraps in both directions', () => {
+    expect(hueAt(0)).toBe(0);
+    expect(hueAt(RAINBOW_HUES.length)).toBe(0);
+    expect(hueAt(-1)).toBe(322);
+    expect(hueAt(1.4)).toBe(32); // fractional steps round to the nearest colour
+  });
+
+  it('rainbowCss names the hue', () => {
+    expect(rainbowCss(RAINBOW_HUES.length - 1)).toBe('hsl(322, 82%, 60%)');
   });
 });
 

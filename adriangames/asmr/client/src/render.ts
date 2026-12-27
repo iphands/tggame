@@ -4,7 +4,7 @@
  * No DOM state leaks in here — `main.ts` decides what a touch sounds like, this decides
  * what it looks like.
  */
-import { SCALE, type SceneId } from '../../shared/src/scenes';
+import { hueAt, SCALE, type SceneId } from '../../shared/src/scenes';
 
 type Ripple = { x: number; y: number; born: number; r0: number };
 type Grain = { x: number; y: number; vx: number; vy: number; born: number; life: number };
@@ -29,6 +29,7 @@ export class Surface {
   private fibres: Fibre[] = [];
   private slimeBlobs: SlimeBlob[] = [];
   private slimeBubbles: SlimeBubble[] = [];
+  private slimeStep = 0; // position along the rainbow; a poke steps it, a drag flows it
   private strand: Strand | null = null;
   private scrollX = 0;
   private scrollY = 0;
@@ -73,8 +74,10 @@ export class Surface {
     this.makeSlime();
   }
 
-  /** A finger landed or moved to (x, y) in CSS pixels. Returns true when a bubble popped. */
-  touch(x: number, y: number): boolean {
+  /** A finger landed or moved to (x, y) in CSS pixels. Returns true when a bubble popped.
+   *  `poke` is true on the landing itself, so the slime can step its colour on a poke
+   *  and only flow it while dragging. */
+  touch(x: number, y: number, poke = false): boolean {
     const dx = x - this.lastX;
     const dy = y - this.lastY;
     this.lastX = x;
@@ -100,6 +103,7 @@ export class Surface {
         this.crinkle = { x, y, born: performance.now() };
         break;
       case 'slime':
+        this.slimeStep += poke ? 1 : 0.06; // poke: next rainbow colour; drag: flow onward
         // Push nearby blobs away from the finger, and let a strand follow a drag.
         for (const b of this.slimeBlobs) {
           const d = Math.hypot(b.x - x, b.y - y);
@@ -212,6 +216,7 @@ export class Surface {
 
   private drawSlime(now: number): void {
     const { ctx, w, h } = this;
+    const hue = hueAt(this.slimeStep);
     ctx.fillStyle = '#1e2e1c';
     ctx.fillRect(0, 0, w, h);
     // The pool: a big wobbling blob of translucent green.
@@ -230,9 +235,9 @@ export class Surface {
       else ctx.lineTo(px, py);
     }
     ctx.closePath();
-    ctx.fillStyle = 'rgba(120, 210, 90, 0.28)';
+    ctx.fillStyle = `hsla(${hue}, 80%, 55%, 0.28)`;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(190, 255, 150, 0.55)';
+    ctx.strokeStyle = `hsla(${hue}, 90%, 75%, 0.55)`;
     ctx.lineWidth = 3;
     ctx.stroke();
     // Blobs spring back to their homes, jiggled by pokes.
@@ -245,9 +250,9 @@ export class Surface {
       b.y += b.vy * 14;
       ctx.beginPath();
       ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(150, 230, 110, 0.32)';
+      ctx.fillStyle = `hsla(${hue}, 80%, 60%, 0.32)`;
       ctx.fill();
-      ctx.strokeStyle = 'rgba(220, 255, 190, 0.5)';
+      ctx.strokeStyle = `hsla(${hue}, 90%, 80%, 0.5)`;
       ctx.lineWidth = 2;
       ctx.stroke();
     }
@@ -257,7 +262,7 @@ export class Surface {
       const age = (now - b.born) / 1600;
       ctx.beginPath();
       ctx.arc(b.x, b.y - age * 46, b.r, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(230, 255, 210, ${0.8 * (1 - age)})`;
+      ctx.strokeStyle = `hsla(${hue}, 90%, 80%, ${0.8 * (1 - age)})`;
       ctx.lineWidth = 1.5;
       ctx.stroke();
     }
@@ -268,7 +273,7 @@ export class Surface {
       ctx.beginPath();
       ctx.moveTo(s.x1, s.y1);
       ctx.quadraticCurveTo((s.x1 + s.x2) / 2, (s.y1 + s.y2) / 2 + 14, s.x2, s.y2);
-      ctx.strokeStyle = `rgba(170, 240, 130, ${0.65 * (1 - age)})`;
+      ctx.strokeStyle = `hsla(${hue}, 90%, 65%, ${0.65 * (1 - age)})`;
       ctx.lineWidth = 10 * (1 - age) + 3;
       ctx.lineCap = 'round';
       ctx.stroke();

@@ -96,6 +96,27 @@ export function crunchCount(level: number): number {
   return 4 + Math.round(8 * clamp01(level));
 }
 
+// ---- the slime's rainbow -------------------------------------------------------
+
+/**
+ * The slime's colours, in order: red, orange, yellow, green, cyan, blue, violet, pink.
+ * Pink (322°) is not on the spectral rainbow, so it is listed as its own step rather
+ * than left to fall out of a 0–360 wheel.
+ */
+export const RAINBOW_HUES: readonly number[] = [0, 32, 55, 130, 185, 230, 272, 322];
+
+/** The hue for a slime step; any step, however large or negative, wraps round. */
+export function hueAt(step: number): number {
+  const n = RAINBOW_HUES.length;
+  const i = Math.round(step) % n;
+  return RAINBOW_HUES[i < 0 ? i + n : i];
+}
+
+/** A CSS colour for a slime step, e.g. `hsl(322, 82%, 60%)` for pink. */
+export function rainbowCss(step: number, saturation = 82, lightness = 60): string {
+  return `hsl(${hueAt(step)}, ${saturation}%, ${lightness}%)`;
+}
+
 /** Crunch grains in one stretch burst: slow drags are sparse, fast ones are packed. */
 export function stretchCrunchCount(speedPxPerSec: number): number {
   return 5 + Math.round(7 * speedToLevel(speedPxPerSec, 1200));
