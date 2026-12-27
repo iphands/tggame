@@ -75,27 +75,6 @@ export function shouldSound(lastMs: number, nowMs: number, minGapMs: number): bo
   return nowMs - lastMs >= minGapMs;
 }
 
-/** A slime slap's pitch from where across the screen it was poked: lower on the left. */
-export function slapFrequency(xFrac: number): number {
-  return pitchForX(xFrac, 140, 320);
-}
-
-/**
- * A stretch's squeak pitch from drag speed: slow stretches squeak low, fast ones climb.
- * Clamped, so a flick never whistles.
- */
-export function stretchFrequency(speedPxPerSec: number): number {
-  return 280 + 420 * speedToLevel(speedPxPerSec, 1200);
-}
-
-/**
- * How many crunch grains a squish makes at this level (0..1): a soft poke is a few,
- * a hard one is a shower. Capped, so grains never sum into a buzz.
- */
-export function crunchCount(level: number): number {
-  return 4 + Math.round(8 * clamp01(level));
-}
-
 // ---- the slime's rainbow -------------------------------------------------------
 
 /**
@@ -117,21 +96,21 @@ export function rainbowCss(step: number, saturation = 82, lightness = 60): strin
   return `hsl(${hueAt(step)}, ${saturation}%, ${lightness}%)`;
 }
 
-// ---- slime grains from the recording -------------------------------------------
+// ---- the slime's continuous voice -------------------------------------------------
 
-/** Pitch of a slime grain: lower on the left, higher on the right, faster when moving fast. */
-export function slapGrainRate(xFrac: number, speedPxPerSec: number): number {
-  return 0.85 + 0.3 * clamp01(xFrac) + 0.15 * speedToLevel(speedPxPerSec, 1200);
+/** Playback rate of the slime voice: lower on the left, higher on the right, faster when moving fast. */
+export function slimeVoiceRate(xFrac: number, speedPxPerSec: number): number {
+  return 0.8 + 0.35 * clamp01(xFrac) + 0.2 * speedToLevel(speedPxPerSec, 1200);
 }
 
-/** Length of a slime grain in seconds: a slow drift is a whisper, a fast sweep a longer smear. */
-export function slapGrainDuration(speedPxPerSec: number): number {
-  return 0.05 + 0.1 * speedToLevel(speedPxPerSec, 1200);
+/** Filter cutoff of the slime voice in hertz: slow pokes stay low and wet, fast sweeps open up. */
+export function slimeFilterFrequency(xFrac: number, speedPxPerSec: number): number {
+  return 500 + 700 * clamp01(xFrac) + 1800 * speedToLevel(speedPxPerSec, 1200);
 }
 
-/** Crunch grains in one stretch burst: slow drags are sparse, fast ones are packed. */
-export function stretchCrunchCount(speedPxPerSec: number): number {
-  return 5 + Math.round(7 * speedToLevel(speedPxPerSec, 1200));
+/** Volume of the slime voice from movement level (0..1): a still finger is barely audible. */
+export function slimeVoiceGain(level: number): number {
+  return 0.12 + 0.5 * clamp01(level);
 }
 
 /** Which key a tap at fraction `frac` across the key row lands on. */

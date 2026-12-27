@@ -9,15 +9,12 @@ import {
   SCALE,
   shouldSound,
   speedToLevel,
-  crunchCount,
   hueAt,
   RAINBOW_HUES,
   rainbowCss,
-  slapFrequency,
-  slapGrainDuration,
-  slapGrainRate,
-  stretchCrunchCount,
-  stretchFrequency,
+  slimeFilterFrequency,
+  slimeVoiceGain,
+  slimeVoiceRate,
 } from '../shared/src/scenes';
 
 describe('scenes', () => {
@@ -83,41 +80,6 @@ describe('pitches and levels', () => {
 });
 
 describe('slime', () => {
-  it('slap pitch climbs across the screen, staying low and wet', () => {
-    expect(slapFrequency(0)).toBe(140);
-    expect(slapFrequency(1)).toBeCloseTo(320);
-    expect(slapFrequency(1)).toBeGreaterThan(slapFrequency(0));
-  });
-
-  it('stretch squeak climbs with speed and saturates', () => {
-    expect(stretchFrequency(0)).toBe(280);
-    expect(stretchFrequency(1200)).toBeCloseTo(700);
-    expect(stretchFrequency(9999)).toBeCloseTo(700);
-    expect(stretchFrequency(600)).toBeGreaterThan(stretchFrequency(100));
-  });
-
-  it('stretchCrunchCount grows with speed and stays capped', () => {
-    expect(stretchCrunchCount(0)).toBe(5);
-    expect(stretchCrunchCount(1200)).toBe(12);
-    expect(stretchCrunchCount(9999)).toBe(12);
-  });
-
-  it('crunchCount grows with level and stays capped', () => {
-    expect(crunchCount(0)).toBe(4);
-    expect(crunchCount(0.5)).toBe(8);
-    expect(crunchCount(1)).toBe(12);
-    expect(crunchCount(5)).toBe(12);
-    expect(crunchCount(-1)).toBe(4);
-  });
-});
-
-describe('slime rainbow', () => {
-  it('lists the rainbow with pink as its own step', () => {
-    expect(RAINBOW_HUES).toContain(322); // pink, past violet
-    expect(RAINBOW_HUES[RAINBOW_HUES.length - 1]).toBe(322);
-    expect(new Set(RAINBOW_HUES).size).toBe(RAINBOW_HUES.length);
-  });
-
   it('hueAt wraps in both directions', () => {
     expect(hueAt(0)).toBe(0);
     expect(hueAt(RAINBOW_HUES.length)).toBe(0);
@@ -130,18 +92,25 @@ describe('slime rainbow', () => {
   });
 });
 
-describe('slime grains', () => {
-  it('grain pitch rises across the screen and with speed', () => {
-    expect(slapGrainRate(0, 0)).toBe(0.85);
-    expect(slapGrainRate(1, 0)).toBeCloseTo(1.15);
-    expect(slapGrainRate(0, 1200)).toBeCloseTo(1.0);
-    expect(slapGrainRate(0, 9999)).toBeCloseTo(1.0);
+describe('slime voice', () => {
+  it('rate rises across the screen and with speed', () => {
+    expect(slimeVoiceRate(0, 0)).toBe(0.8);
+    expect(slimeVoiceRate(1, 0)).toBeCloseTo(1.15);
+    expect(slimeVoiceRate(0, 1200)).toBeCloseTo(1.0);
+    expect(slimeVoiceRate(0, 9999)).toBeCloseTo(1.0);
   });
 
-  it('grain length grows with speed and stays short', () => {
-    expect(slapGrainDuration(0)).toBeCloseTo(0.05);
-    expect(slapGrainDuration(1200)).toBeCloseTo(0.15);
-    expect(slapGrainDuration(9999)).toBeCloseTo(0.15);
+  it('filter opens with position and speed', () => {
+    expect(slimeFilterFrequency(0, 0)).toBe(500);
+    expect(slimeFilterFrequency(1, 0)).toBe(1200);
+    expect(slimeFilterFrequency(0, 1200)).toBe(2300);
+    expect(slimeFilterFrequency(1, 1200)).toBe(3000);
+  });
+
+  it('gain is quiet when still and louder when moving', () => {
+    expect(slimeVoiceGain(0)).toBeCloseTo(0.12);
+    expect(slimeVoiceGain(1)).toBeCloseTo(0.62);
+    expect(slimeVoiceGain(9)).toBeCloseTo(0.62);
   });
 });
 

@@ -11,7 +11,9 @@ import {
   setMuted,
   setRain,
   startRain,
-  slimeSound,
+  modulateSlime,
+  startSlimeVoice,
+  stopSlimeVoice,
   stopRain,
   tick,
   unlockAudio,
@@ -48,6 +50,7 @@ function selectScene(id: SceneId): void {
   }
   setItem(SCENE_KEY, id);
   stopRain();
+  stopSlimeVoice();
   if (id === 'rain') {
     startRain();
     setRain(0.22);
@@ -124,7 +127,7 @@ function onDown(e: PointerEvent): void {
   } else if (scene === 'sand') {
     tick(0.6);
   } else if (scene === 'slime') {
-    slimeSound(frac, 0, 0.5);
+    startSlimeVoice();
   }
 }
 
@@ -152,12 +155,9 @@ function onMove(e: PointerEvent): void {
       tick(level);
     }
   } else if (scene === 'slime') {
-    // Grains of the recording, shaped by the movement itself: speed sets pitch and
-    // length, position sets pitch, and a still finger is silent.
-    if (shouldSound(lastSound, now, 45)) {
-      lastSound = now;
-      slimeSound(frac, speed, level);
-    }
+    // The voice follows the hand directly — every move, no throttle: speed and
+    // position are the modulation, and a still finger just holds a low, quiet tone.
+    modulateSlime(frac, speed, level);
   }
 }
 
@@ -165,6 +165,7 @@ function onUp(e: PointerEvent): void {
   if (e.pointerId !== activePointer) return;
   activePointer = null;
   if (scene === 'rain') setRain(0.22);
+  if (scene === 'slime') stopSlimeVoice();
 }
 
 canvas.addEventListener('pointerdown', onDown);
@@ -189,7 +190,10 @@ document.addEventListener('keydown', (e) => {
 });
 
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') stopRain();
+  if (document.visibilityState === 'hidden') {
+    stopRain();
+    stopSlimeVoice();
+  }
   else {
     // Coming back from the background, an iPad may have left audio 'interrupted'.
     unlockAudio();

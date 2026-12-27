@@ -6,13 +6,10 @@
 import { savedBits } from '@tggame/base/client/storage';
 import {
   clamp01,
-  crunchCount,
   pitchForX,
-  slapFrequency,
-  slapGrainDuration,
-  slapGrainRate,
-  stretchCrunchCount,
-  stretchFrequency,
+  slimeFilterFrequency,
+  slimeVoiceGain,
+  slimeVoiceRate,
 } from '../../shared/src/scenes';
 
 /** The mute switch, kept under `ss-muted`. */
@@ -137,55 +134,6 @@ function note(wave: OscillatorType, f0: number, f1: number, dur: number, vol: nu
   osc.stop(t + dur + 0.05);
 }
 
-/**
- * A cluster of crunch grains: short bandpass noise bursts, irregularly spaced and
- * pitched, overlapping over a window of ~150–200 ms, all scheduled against
- * `ctx.currentTime` (no timers). Short, isolated grains read as ticking; a dense,
- * overlapping cluster with grains of 6–20 ms reads as crunch. Grain count is capped,
- * and a lower `Q` keeps each grain broadband instead of whistly.
- */
-function crunchGrains(count: number, vol: number, fMin: number, fMax: number, windowMs = 180): void {
-  if (!ready()) return;
-  const t0 = ctx!.currentTime;
-  for (let i = 0; i < count; i++) {
-    // Irregular density: exponential-ish spacing, so grains clump and thin out
-    // like real fractures instead of arriving like a metronome.
-    const t = t0 + (Math.random() * Math.random() * windowMs) / 1000;
-    const dur = 0.006 + Math.random() * 0.014;
-    const f = fMin + Math.random() * (fMax - fMin);
-    const src = ctx!.createBufferSource();
-    src.buffer = noiseBuf;
-    const filter = ctx!.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.Q.value = 1.1;
-    filter.frequency.value = f;
-    const g = ctx!.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(vol * (0.6 + Math.random() * 0.6), t + 0.003);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    src.connect(filter).connect(g).connect(master!);
-    src.start(t);
-    src.stop(t + dur + 0.01);
-  }
-}
-
-/** A tiny bubble pop: a fast sine pitch-drop, much quieter than a bubble-wrap pop. */
-function bubblePop(delay: number, vol: number): void {
-  if (!ready()) return;
-  const t = ctx!.currentTime + delay;
-  const osc = ctx!.createOscillator();
-  osc.type = 'sine';
-  osc.frequency.setValueAtTime(900 + Math.random() * 500, t);
-  osc.frequency.exponentialRampToValueAtTime(320, t + 0.05);
-  const g = ctx!.createGain();
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(vol, t + 0.006);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
-  osc.connect(g).connect(master!);
-  osc.start(t);
-  osc.stop(t + 0.1);
-}
-
 // ---- the surfaces ---------------------------------------------------------------
 
 /** A bubble pops: a bright crack plus a quick blip, higher toward the right. */
@@ -214,62 +162,71 @@ export function tick(level: number): void {
 }
 
 /**
- * A slap in the slime: the slime's poke sound. Built like a wet slap, front to back —
- * a sharp broadband transient (the slap itself), a low thump underneath, a squelchy
- * low-passed tail as the goo settles, a few crunch grains for texture, and a bubble
- * pop. Harder pokes (higher `level`) hit harder and get more crunch.
+ * The slime's continuous voice. One looping source — Adrian's recording once it has
+ * decoded, looping noise before that — through a bandpass filter and a gain. While
+ * the finger is held down, `modulateSlime` turns the knobs: playback rate and filter
+ * cutoff follow where the finger is and how fast it moves, gain follows the speed.
+ * No grains, no repeated one-shots: a held finger is a held sound, and a released
+ * finger fades out. An LFO wobbles the filter slowly so a held still finger still
+ * breathes instead of sitting flat.
  */
-export function slap(xFrac: number, level: number): void {
-  const l = clamp01(level);
-  const f = slapFrequency(xFrac);
-  burst(0.045, 0.55 + 0.25 * l, 1100, 320, 'bandpass', 1.2); // the slap: sharp, closing fast
-  note('sine', 190, 55, 0.18, 0.45 + 0.25 * l); // the thump
-  note('sine', f, f * 0.55, 0.22, 0.3 + 0.2 * l); // wet blorp, lower on the left
-  burst(0.28, 0.2 + 0.2 * l, 1500, 160, 'lowpass', 0.6); // squelchy tail
-  crunchGrains(Math.max(3, Math.round(crunchCount(l) * 0.6)), 0.08 + 0.05 * l, 1400, 4600, 140);
-  bubblePop(0.1 + Math.random() * 0.06, 0.12 + 0.08 * l);
-  if (!muted) navigator.vibrate?.(8);
-}
+type SlimeVoice = {
+  src: AudioBufferSourceNode;
+  filter: BiquadFilterNode;
+  gain: GainNode;
+  lfo: OscillatorNode;
+  lfoGain: GainNode;
+};
+let slimeVoice: SlimeVoice | null = null;
 
-/**
- * The slime's sound, as Adrian supplied it — but never the whole clip played back.
- * Short grains are cut from the recording at random places and played while the
- * finger moves, so the sound follows the hand instead of repeating. How fast and
- * where you move sets the grain's pitch and length, and how hard you press sets its
- * volume. Until the clip has decoded — or if it never does — the synthesised
- * `slap` / `stretch` play instead.
- */
-export function slimeSound(xFrac: number, speedPxPerSec: number, level: number): void {
-  if (!ready()) return;
-  if (!slapBuf) {
-    if (speedPxPerSec > 0) stretch(speedPxPerSec);
-    else slap(xFrac, level);
-    return;
-  }
-  const dur = slapGrainDuration(speedPxPerSec);
-  const maxStart = Math.max(0, slapBuf.duration - dur - 0.02);
-  const t = ctx!.currentTime;
+/** Start the slime voice on a finger landing. Safe to call when already running. */
+export function startSlimeVoice(): void {
+  if (!ready() || slimeVoice) return;
   const src = ctx!.createBufferSource();
-  src.buffer = slapBuf;
-  src.playbackRate.value = slapGrainRate(xFrac, speedPxPerSec);
-  const g = ctx!.createGain();
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(0.35 + 0.45 * clamp01(level), t + 0.008);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  src.connect(g).connect(master!);
-  src.start(t, Math.random() * maxStart, dur + 0.02);
-  if (!muted) navigator.vibrate?.(4);
+  src.buffer = slapBuf ?? noiseBuf;
+  src.loop = true;
+  const filter = ctx!.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.Q.value = 1.1;
+  filter.frequency.value = 700;
+  const gain = ctx!.createGain();
+  gain.gain.value = 0.0001;
+  src.connect(filter).connect(gain).connect(master!);
+  const lfo = ctx!.createOscillator();
+  lfo.frequency.value = 0.35;
+  const lfoGain = ctx!.createGain();
+  lfoGain.gain.value = 160;
+  lfo.connect(lfoGain).connect(filter.frequency);
+  src.start();
+  lfo.start();
+  slimeVoice = { src, filter, gain, lfo, lfoGain };
+  // Fade in gently, so the landing itself never clicks.
+  gain.gain.setTargetAtTime(slimeVoiceGain(0.25), ctx!.currentTime, 0.05);
 }
 
-/**
- * Stretching the slime: a squeak that climbs with the speed of the drag, under a
- * thinner squish and a few crunch grains — the goo tearing and reforming.
- */
-export function stretch(speedPxPerSec: number): void {
-  const f = stretchFrequency(speedPxPerSec);
-  note('sine', f * 0.8, f, 0.12, 0.12);
-  burst(0.16, 0.12, 1300, 420, 'lowpass', 0.6); // goo tearing, not a tick
-  crunchGrains(stretchCrunchCount(speedPxPerSec), 0.07, 1100, 4800, 150);
+/** Turn the slime voice's knobs from a move. Smooth ramps, so it never clicks. */
+export function modulateSlime(xFrac: number, speedPxPerSec: number, level: number): void {
+  if (!ready() || !slimeVoice) return;
+  const t = ctx!.currentTime;
+  slimeVoice.gain.gain.setTargetAtTime(slimeVoiceGain(level), t, 0.04);
+  slimeVoice.filter.frequency.setTargetAtTime(slimeFilterFrequency(xFrac, speedPxPerSec), t, 0.04);
+  slimeVoice.src.playbackRate.setTargetAtTime(slimeVoiceRate(xFrac, speedPxPerSec), t, 0.05);
+}
+
+/** Fade the slime voice out and stop it, when the finger lifts or the scene changes. */
+export function stopSlimeVoice(): void {
+  if (!ctx || !slimeVoice) return;
+  const voice = slimeVoice;
+  slimeVoice = null;
+  voice.gain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.06);
+  window.setTimeout(() => {
+    try {
+      voice.src.stop();
+      voice.lfo.stop();
+    } catch {
+      /* already stopped */
+    }
+  }, 300);
 }
 
 /** A wooden key: a warm triangle with a quiet octave above, both decaying softly. */
