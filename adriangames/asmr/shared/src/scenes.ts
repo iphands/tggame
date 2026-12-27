@@ -234,49 +234,56 @@ export function layerCoverage(gone: number, total: number): number {
 
 // ---- charms inside the slime ---------------------------------------------------
 
-export type Charm = { id: string; emoji: string; name: string };
+export type Charm = { id: string; emoji: string; name: string; keywords: string };
 
 /** The emoji charms a player can pick. All off by default; the count is separate. */
 export const CHARMS: readonly Charm[] = [
-  { id: 'heart', emoji: '❤️', name: 'Heart' },
-  { id: 'star', emoji: '⭐', name: 'Star' },
-  { id: 'moon', emoji: '🌙', name: 'Moon' },
-  { id: 'flower', emoji: '🌸', name: 'Flower' },
-  { id: 'sparkle', emoji: '✨', name: 'Sparkle' },
-  { id: 'paw', emoji: '🐾', name: 'Paw' },
-  { id: 'gem', emoji: '💎', name: 'Gem' },
-  { id: 'butterfly', emoji: '🦋', name: 'Butterfly' },
-  { id: 'mushroom', emoji: '🍄', name: 'Mushroom' },
-  { id: 'rainbow', emoji: '🌈', name: 'Rainbow' },
-  { id: 'frog', emoji: '🐸', name: 'Frog' },
-  { id: 'bubble', emoji: '🫧', name: 'Bubble' },
+  { id: 'heart', emoji: '❤️', name: 'Heart', keywords: 'heart love pink red valentine' },
+  { id: 'star', emoji: '⭐', name: 'Star', keywords: 'star shine sparkle' },
+  { id: 'moon', emoji: '🌙', name: 'Moon', keywords: 'moon night crescent sleep' },
+  { id: 'flower', emoji: '🌸', name: 'Flower', keywords: 'flower blossom pink cherry' },
+  { id: 'sparkle', emoji: '✨', name: 'Sparkle', keywords: 'sparkle shine twinkle magic' },
+  { id: 'paw', emoji: '🐾', name: 'Paw', keywords: 'paw print cat dog animal' },
+  { id: 'gem', emoji: '💎', name: 'Gem', keywords: 'gem jewel diamond crystal shiny' },
+  { id: 'butterfly', emoji: '🦋', name: 'Butterfly', keywords: 'butterfly insect animal' },
+  { id: 'mushroom', emoji: '🍄', name: 'Mushroom', keywords: 'mushroom fungi toadstool' },
+  { id: 'rainbow', emoji: '🌈', name: 'Rainbow', keywords: 'rainbow colours sky' },
+  { id: 'frog', emoji: '🐸', name: 'Frog', keywords: 'frog animal green' },
+  { id: 'bubble', emoji: '🫧', name: 'Bubble', keywords: 'bubble soap water' },
   // The second batch Adrian picked: hearts, stars, animals, sweets and sea.
-  { id: 'smiling-face', emoji: '🥰', name: 'Smiling face' },
-  { id: 'sparkling-heart', emoji: '💖', name: 'Sparkling heart' },
-  { id: 'growing-heart', emoji: '💗', name: 'Growing heart' },
-  { id: 'blue-heart', emoji: '💙', name: 'Blue heart' },
-  { id: 'orange-heart', emoji: '🧡', name: 'Orange heart' },
-  { id: 'glowing-star', emoji: '🌟', name: 'Glowing star' },
-  { id: 'dizzy-star', emoji: '💫', name: 'Dizzy star' },
-  { id: 'shooting-star', emoji: '🌠', name: 'Shooting star' },
-  { id: 'smiling-sun', emoji: '🌞', name: 'Smiling sun' },
-  { id: 'sun', emoji: '☀️', name: 'Sun' },
-  { id: 'rabbit', emoji: '🐰', name: 'Rabbit' },
-  { id: 'octopus', emoji: '🐙', name: 'Octopus' },
-  { id: 'unicorn', emoji: '🦄', name: 'Unicorn' },
-  { id: 'bee', emoji: '🐝', name: 'Bee' },
-  { id: 'turtle', emoji: '🐢', name: 'Turtle' },
-  { id: 'sunflower', emoji: '🌻', name: 'Sunflower' },
-  { id: 'strawberry', emoji: '🍓', name: 'Strawberry' },
-  { id: 'candy', emoji: '🍬', name: 'Candy' },
-  { id: 'cupcake', emoji: '🧁', name: 'Cupcake' },
-  { id: 'clover', emoji: '🍀', name: 'Clover' },
-  { id: 'shell', emoji: '🐚', name: 'Shell' },
-  { id: 'dolphin', emoji: '🐬', name: 'Dolphin' },
-  { id: 'droplet', emoji: '💧', name: 'Droplet' },
-  { id: 'wave', emoji: '🌊', name: 'Wave' },
-  { id: 'bow', emoji: '🎀', name: 'Bow' },
+  { id: 'smiling-face', emoji: '🥰', name: 'Smiling face', keywords: 'face smile love hearts happy' },
+  { id: 'sparkling-heart', emoji: '💖', name: 'Sparkling heart', keywords: 'heart love sparkle shine' },
+  { id: 'growing-heart', emoji: '💗', name: 'Growing heart', keywords: 'heart love pink' },
+  { id: 'blue-heart', emoji: '💙', name: 'Blue heart', keywords: 'heart love blue' },
+  { id: 'orange-heart', emoji: '🧡', name: 'Orange heart', keywords: 'heart love orange' },
+  { id: 'glowing-star', emoji: '🌟', name: 'Glowing star', keywords: 'star glow shine' },
+  { id: 'dizzy-star', emoji: '💫', name: 'Dizzy star', keywords: 'star dizzy sparkle' },
+  { id: 'shooting-star', emoji: '🌠', name: 'Shooting star', keywords: 'star shooting wish sky' },
+  { id: 'smiling-sun', emoji: '🌞', name: 'Smiling sun', keywords: 'sun smile happy' },
+  { id: 'sun', emoji: '☀️', name: 'Sun', keywords: 'sun sunny sky' },
+  { id: 'rabbit', emoji: '🐰', name: 'Rabbit', keywords: 'rabbit bunny animal' },
+  { id: 'octopus', emoji: '🐙', name: 'Octopus', keywords: 'octopus sea animal' },
+  { id: 'unicorn', emoji: '🦄', name: 'Unicorn', keywords: 'unicorn magic horse animal' },
+  { id: 'bee', emoji: '🐝', name: 'Bee', keywords: 'bee insect animal' },
+  { id: 'turtle', emoji: '🐢', name: 'Turtle', keywords: 'turtle animal' },
+  { id: 'sunflower', emoji: '🌻', name: 'Sunflower', keywords: 'sunflower flower yellow' },
+  { id: 'strawberry', emoji: '🍓', name: 'Strawberry', keywords: 'strawberry fruit sweet red' },
+  { id: 'candy', emoji: '🍬', name: 'Candy', keywords: 'candy sweet sugar' },
+  { id: 'cupcake', emoji: '🧁', name: 'Cupcake', keywords: 'cupcake cake sweet' },
+  { id: 'clover', emoji: '🍀', name: 'Clover', keywords: 'clover lucky green leaf' },
+  { id: 'shell', emoji: '🐚', name: 'Shell', keywords: 'shell sea beach' },
+  { id: 'dolphin', emoji: '🐬', name: 'Dolphin', keywords: 'dolphin sea animal ocean' },
+  { id: 'droplet', emoji: '💧', name: 'Droplet', keywords: 'droplet water drop blue' },
+  { id: 'wave', emoji: '🌊', name: 'Wave', keywords: 'wave water sea ocean' },
+  { id: 'bow', emoji: '🎀', name: 'Bow', keywords: 'bow ribbon gift' },
 ];
+
+/** Charms matching a search, by name, keywords or the emoji itself. Empty query: all of them. */
+export function filterCharms(query: string): Charm[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [...CHARMS];
+  return CHARMS.filter((c) => `${c.emoji} ${c.name} ${c.keywords}`.toLowerCase().includes(q));
+}
 
 /** Charm counts run 1 to 100, by dragging the bar at the bottom of the panel. */
 export const CHARM_COUNT_MIN = 1;

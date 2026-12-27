@@ -34,6 +34,7 @@ import {
   charmPlacement,
   clampCharmCount,
   distributeCharms,
+  filterCharms,
   bowPeelProgress,
   layerCoverage,
   patchIndexAt,
@@ -242,7 +243,7 @@ describe('wrapped slime', () => {
 
   it('charms: thirty-seven unique emoji with names, counts clamped to 1..100', () => {
     expect(CHARMS).toHaveLength(37);
-    expect(new Set(CHARMS.map((c) => c.id)).size).toBe(12);
+    expect(new Set(CHARMS.map((c) => c.id)).size).toBe(CHARMS.length);
     for (const c of CHARMS) {
       expect(c.emoji.length).toBeGreaterThan(0);
       expect(c.name.length).toBeGreaterThan(0);
@@ -251,6 +252,23 @@ describe('wrapped slime', () => {
     expect(clampCharmCount(101)).toBe(CHARM_COUNT_MAX);
     expect(clampCharmCount(42)).toBe(42);
     expect(clampCharmCount(NaN)).toBe(DEFAULT_CHARM_COUNT);
+  });
+
+  it('filterCharms matches names, keywords and the emoji, case-insensitively', () => {
+    expect(filterCharms('')).toHaveLength(CHARMS.length);
+    expect(filterCharms('  ')).toHaveLength(CHARMS.length);
+    expect(filterCharms('heart').map((c) => c.id)).toEqual([
+      'heart',
+      'smiling-face',
+      'sparkling-heart',
+      'growing-heart',
+      'blue-heart',
+      'orange-heart',
+    ]);
+    expect(filterCharms('PINK').map((c) => c.id)).toEqual(['heart', 'flower', 'growing-heart']);
+    expect(filterCharms('sea').map((c) => c.id)).toEqual(['octopus', 'shell', 'dolphin', 'wave']);
+    expect(filterCharms('⭐').map((c) => c.id)).toEqual(['star']);
+    expect(filterCharms('no-such-charm')).toEqual([]);
   });
 
   it('distributeCharms spreads round-robin, shares differ by at most one', () => {
