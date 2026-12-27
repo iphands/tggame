@@ -27,7 +27,13 @@ private server on a `PORT=18xxx` instead, stopping it by the pid that owns the p
   memory, and the synthesised `slap` in `audio.ts` is the fallback if it fails to load.
   No other recording may be added without her saying so.
 - **Nothing leaves the device.** No socket, no upload, no analytics. `server/src/index.ts`
-  should stay a dozen lines.
+  should stay small.
+- **The server takes no sockets.** `wss.close()` stays: an open socket nobody handles once let a single
+  oversized message crash it. `tests/server.test.ts` checks this.
+- **Only our own files.** The server's content policy blocks inline scripts and styles in the HTML, and anything
+  from another site. Keep it that way rather than loosening it; never put text into `innerHTML`.
+- **All sound goes through `master`**, and so through the limiter (`limitedOutput` in `audio.ts`).
+- **Recordings carry no metadata** (date, device, memo id): strip it before committing one.
 - **Calm.** No timers, no scores, no penalties, no countdowns. Sounds are throttled;
   a drag must never turn into a buzz. `prefers-reduced-motion` is respected.
 - **One finger means one thing.** Press/drag on the surface only. No long-press or
