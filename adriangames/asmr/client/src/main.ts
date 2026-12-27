@@ -1,5 +1,6 @@
 import { gameNightLink } from '@tggame/base/client/gameNight';
 import { blockTouchZoom } from '@tggame/base/client/noZoom';
+import { getItem, setItem } from '@tggame/base/client/storage';
 import { findScene, keyAt, keyFrequency, SCENES, shouldSound, speedToLevel, type SceneId } from '../../shared/src/scenes';
 import {
   crinkle,
@@ -35,11 +36,7 @@ let lastY = 0;
 let lastT = 0;
 
 function savedScene(): SceneId {
-  try {
-    return findScene(localStorage.getItem(SCENE_KEY)).id;
-  } catch {
-    return 'rain';
-  }
+  return findScene(getItem(SCENE_KEY)).id;
 }
 
 function selectScene(id: SceneId): void {
@@ -50,11 +47,7 @@ function selectScene(id: SceneId): void {
   for (const chip of [...chipsEl.children] as HTMLButtonElement[]) {
     chip.setAttribute('aria-pressed', String(chip.dataset.scene === id));
   }
-  try {
-    localStorage.setItem(SCENE_KEY, id);
-  } catch {
-    /* private mode: the scene lasts for this visit only */
-  }
+  setItem(SCENE_KEY, id);
   stopRain();
   if (id === 'rain') {
     startRain();

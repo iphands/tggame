@@ -3,6 +3,7 @@
  * droplets, crinkles, ticks and key-notes are filtered noise and oscillators, and the
  * rain bed is a looping noise buffer through a low-pass filter. Nothing leaves the device.
  */
+import { savedBits } from '@tggame/base/client/storage';
 import {
   clamp01,
   crunchCount,
@@ -12,7 +13,8 @@ import {
   stretchFrequency,
 } from '../../shared/src/scenes';
 
-const MUTE_KEY = 'ss-muted';
+/** The mute switch, kept under `ss-muted`. */
+const saved = savedBits('ss');
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
@@ -20,12 +22,7 @@ let noiseBuf: AudioBuffer | null = null;
 let rainGain: GainNode | null = null;
 let rainSrc: AudioBufferSourceNode | null = null;
 let welcomed = false; // the first unlock plays one soft droplet, so a first touch is never silent
-let muted = false;
-try {
-  muted = localStorage.getItem(MUTE_KEY) === '1';
-} catch {
-  /* private mode: stay unmuted for the session */
-}
+let muted = saved.muted();
 
 export function isMuted(): boolean {
   return muted;
@@ -33,11 +30,7 @@ export function isMuted(): boolean {
 
 export function setMuted(m: boolean): void {
   muted = m;
-  try {
-    localStorage.setItem(MUTE_KEY, m ? '1' : '0');
-  } catch {
-    /* private mode: the mute lasts for this visit only */
-  }
+  saved.setMuted(m);
   if (master && ctx) master.gain.setTargetAtTime(m ? 0 : 0.6, ctx.currentTime, 0.02);
 }
 
