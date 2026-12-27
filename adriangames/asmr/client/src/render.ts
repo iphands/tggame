@@ -12,6 +12,7 @@ import { fitDpr, PIXEL_BUDGET } from '@tggame/base/client/canvas';
 import { reducedMotion } from '@tggame/base/client/dom';
 import {
   BOW_PATCH_COUNT,
+  DEFAULT_SLIME_STEP,
   SHELL_PATCH_COUNT,
   bowPeelProgress,
   continuousHue,
@@ -156,7 +157,7 @@ export class Surface {
   private slimeBubbles: SlimeBubble[] = [];
   /** What the finger is on in slime mode, set by the latest `touch` — `main.ts` routes sound from it. */
   slimeAction: 'bow' | 'shell' | 'slime' | 'none' = 'none';
-  private slimeStep = 0; // position along the rainbow; a poke steps it, a drag flows it
+  private slimeStep = DEFAULT_SLIME_STEP; // pink by default; a poke steps it, a drag flows it
   private strand: Strand | null = null;
   private scrollX = 0;
   private scrollY = 0;
@@ -235,6 +236,7 @@ export class Surface {
     this.shards = [];
     this.ribbonFlutter = 0;
     this.slimeAction = 'none';
+    this.slimeStep = DEFAULT_SLIME_STEP; // a fresh wrap starts on pink again
   }
 
   /**

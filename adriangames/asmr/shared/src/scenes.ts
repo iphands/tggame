@@ -85,6 +85,9 @@ export function shouldSound(lastMs: number, nowMs: number, minGapMs: number): bo
  */
 export const RAINBOW_HUES: readonly number[] = [0, 32, 55, 130, 185, 230, 272, 322];
 
+/** The step a fresh slime starts on: pink (322°), the colour she asked for by default. */
+export const DEFAULT_SLIME_STEP = 7;
+
 /** The hue for a slime step; any step, however large or negative, wraps round. */
 export function hueAt(step: number): number {
   const n = RAINBOW_HUES.length;
