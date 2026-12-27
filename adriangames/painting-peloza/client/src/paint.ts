@@ -105,6 +105,15 @@ export class PlateCanvas {
     this.applyZoom();
   }
 
+  /** Move to the previous or next nail, zooming to it (wraps around). */
+  stepNail(dir: 1 | -1): void {
+    const nails = this.plate.nails;
+    const i = this.focus ? nails.indexOf(this.focus) : 0;
+    this.focus = nails[(i + dir + nails.length) % nails.length];
+    this.zoomMode = 'close';
+    this.applyZoom();
+  }
+
   private applyZoom(): void {
     const stage = this.el as HTMLElement;
     if (this.zoomMode === 'whole' || !this.focus) {

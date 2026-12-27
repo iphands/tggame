@@ -28,8 +28,9 @@ Environment: `PORT` (8105), `STATIC_DIR` (`client/dist`).
 - **Freehand.** Drag to paint inside a nail, with a colour palette, any colour from
   the picker, and a brush size. Paint never lands on skin or cloth — strokes are
   clipped to the nail. The **eraser** wipes paint only.
-- **Zoom.** By default you see one nail close up. Tap another nail to zoom to it, or
-  tap **Whole hand** to see everything at once, and **Nail** to zoom back in.
+- **Zoom.** By default you see one nail close up. Tap another nail to zoom to it, use
+  **Prev nail** / **Next nail** to step through them, or tap **Whole hand** to see
+  everything at once, and **Nail** to zoom back in.
 - **Undo / Redo / Clear.** Clear asks twice. **Save picture** downloads the hand
   with your painting as a PNG.
 - **Saving.** Each hand's painting is kept in the browser as a list of strokes,
