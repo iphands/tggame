@@ -42,8 +42,10 @@ export class PlateCanvas {
   private lastScribble = 0;
   private zoomMode: 'close' | 'whole' = 'close';
   private focus: Nail | null = null;
-  /** How much a close-up magnifies the plate: the nail takes up real estate. */
-  private static readonly CLOSE_SCALE = 3.2;
+  /** Close-up magnification: big enough for painting, small enough to back out a little. */
+  private static readonly CLOSE_SCALE = 2.6;
+  /** Whole-hand view sits slightly back, so the whole hand shows with a margin. */
+  private static readonly WHOLE_SCALE = 0.82;
 
   constructor(plate: Plate, state: PaintState, opts: { onEdit: () => void }) {
     this.plate = plate;
@@ -75,7 +77,18 @@ export class PlateCanvas {
     this.replay();
     this.focus = plate.nails.find((n) => n.id === 'middle') ?? plate.nails[0];
     this.applyZoom();
+    // the canvas is mounted right after construction: once a frame has layout, centre properly
+    requestAnimationFrame(this.onResize);
+    window.addEventListener('resize', this.onResize);
   }
+
+  destroy(): void {
+    window.removeEventListener('resize', this.onResize);
+  }
+
+  private onResize = (): void => this.applyZoom();
+
+  get zoom(): 'close' | 'whole' { return this.zoomMode; }
 
   get canUndo(): boolean { return this.ops.length > 0; }
   get canRedo(): boolean { return this.redoStack.length > 0; }
@@ -114,16 +127,27 @@ export class PlateCanvas {
     this.applyZoom();
   }
 
+  /**
+   * Scale about the point of interest (the focused nail, or the plate centre for the
+   * whole hand) and translate it to the viewport's centre, so the nail is centred
+   * rather than staying where it happened to sit on the plate.
+   */
   private applyZoom(): void {
     const stage = this.el as HTMLElement;
-    if (this.zoomMode === 'whole' || !this.focus) {
-      stage.style.transform = '';
-      stage.style.transformOrigin = '';
-      return;
-    }
-    const [cx, cy] = this.focus.centre;
+    const viewport = stage.parentElement as HTMLElement | null;
+    if (!viewport) return;
+    const whole = this.zoomMode === 'whole';
+    const target = whole || !this.focus
+      ? ([this.plate.w / 2, this.plate.h / 2] as const)
+      : this.focus.centre;
+    const scale = whole ? PlateCanvas.WHOLE_SCALE : PlateCanvas.CLOSE_SCALE;
+    const [cx, cy] = target;
     stage.style.transformOrigin = `${(cx / this.plate.w) * 100}% ${(cy / this.plate.h) * 100}%`;
-    stage.style.transform = `scale(${PlateCanvas.CLOSE_SCALE})`;
+    const nx = (cx / this.plate.w) * stage.offsetWidth;
+    const ny = (cy / this.plate.h) * stage.offsetHeight;
+    const dx = viewport.clientWidth / 2 - (stage.offsetLeft + nx);
+    const dy = viewport.clientHeight / 2 - (stage.offsetTop + ny);
+    stage.style.transform = `translate(${dx}px, ${dy}px) scale(${scale})`;
   }
 
   /** True when the point is inside a drawn nail, per the pixel mask. */

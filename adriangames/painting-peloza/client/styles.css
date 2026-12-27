@@ -154,6 +154,7 @@ body {
 
 /* The plate lives in a viewport: wide screens crop it vertically, tall screens fit it. */
 .paint-viewport {
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow: hidden;

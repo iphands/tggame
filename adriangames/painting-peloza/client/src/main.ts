@@ -19,11 +19,12 @@ if (shelf) {
   $('top').prepend(shelf.el);
 }
 
-interface Screen { el: HTMLElement }
+interface Screen { el: HTMLElement; destroy?: () => void }
 let screen: Screen | null = null;
 
 /** The address says which screen is up (`#nails`, `#nails-left`, … or nothing for home). */
 function route(): void {
+  screen?.destroy?.();
   const hash = location.hash.slice(1);
   const plate = findPlate(hash);
   if (hash === 'nails' || plate) {

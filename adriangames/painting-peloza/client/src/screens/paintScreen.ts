@@ -5,7 +5,7 @@ import { findPlate, PLATES, type Plate } from '../../../shared/src/surfaces';
 import { sfx } from '../audio';
 import { defaultState, PlateCanvas, type PaintState } from '../paint';
 
-export function createPaintScreen(initial: string): { el: HTMLElement } {
+export function createPaintScreen(initial: string): { el: HTMLElement; destroy: () => void } {
   const state: PaintState = defaultState();
   let plate: Plate = findPlate(initial) ?? PLATES[0];
   let canvas: PlateCanvas | null = null;
@@ -22,12 +22,15 @@ export function createPaintScreen(initial: string): { el: HTMLElement } {
   };
 
   const show = (next: Plate): void => {
+    canvas?.destroy();
     plate = next;
     canvas = new PlateCanvas(plate, state, { onEdit: refresh });
     stage.replaceChildren(h('div', { class: 'paint-col' },
       h('div', { class: 'paint-label' }, plate.title),
       h('div', { class: 'paint-viewport' }, canvas.el),
     ));
+    // the first zoom needs the layout: re-apply now that the canvas is mounted
+    canvas.setZoom(canvas.zoom);
     refresh();
   };
 
@@ -115,5 +118,5 @@ export function createPaintScreen(initial: string): { el: HTMLElement } {
     ),
   );
   show(plate);
-  return { el };
+  return { el, destroy: () => canvas?.destroy() };
 }
