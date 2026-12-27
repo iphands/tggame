@@ -244,8 +244,10 @@ export class Surface {
         vy: 0,
         orbitSpeed: 0.05 + Math.random() * 0.07, // slow: a full circuit takes ~1.5 minutes
         orbitAngle: 0,
-        spin: 0.3 + Math.random() * 0.5, // a gentle turn, never a whirl
-        spinAngle: 0,
+        // Half clockwise, half counter-clockwise, each in a tight speed band
+        // like the sizes — gentle and soothing, never a whirl.
+        spin: (Math.random() < 0.5 ? -1 : 1) * (0.35 + Math.random() * 0.3),
+        spinAngle: Math.random() * Math.PI * 2, // start at a different angle, not all upright
       });
     }
     // A changed pick re-deals the types round-robin without moving anyone.
