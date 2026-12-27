@@ -241,27 +241,27 @@ export class Surface {
     return this.bowPatches.filter((p) => !p.gone).length;
   }
 
-  private shellRemaining(): number {
-    return this.shellPatches.filter((p) => !p.gone).length;
-  }
-
   /**
-   * Which layer is under a point, topmost first: the bow while any fabric patch
-   * remains over the blob or the ribbon, then the shell, then the slime itself.
+   * Which layer is under a point, topmost first. The specific bow/shell patch
+   * under the finger decides — not whether any patch remains — so a tap on a
+   * peeled wedge reaches the shell or slime beneath instead of rustling fabric
+   * that is no longer there. The ribbon itself still counts as bow while any
+   * fabric remains.
    */
   private zoneAt(x: number, y: number): 'bow' | 'shell' | 'slime' | 'none' {
     const { cx, cy, r } = slimeBlobGeometry(this.w, this.h);
     const inBlob = Math.hypot((x - cx) / (r * 1.05), (y - cy) / (r * 0.92)) < 1.15;
     const inRibbon = Math.abs(x - cx) < r * 0.85 && y > cy - r * 1.3 && y < cy - r * 0.4;
     if (!inBlob && !inRibbon) return 'none';
-    if (this.bowRemaining() > 0) return 'bow';
-    if (this.shellRemaining() > 0) {
-      return patchIndexAt(x, y, cx, cy, SHELL_PATCH_COUNT) < this.shellPatches.length &&
-        !this.shellPatches[patchIndexAt(x, y, cx, cy, SHELL_PATCH_COUNT)].gone
-        ? 'shell'
-        : 'slime';
+    if (inBlob) {
+      const bow = this.bowPatches[patchIndexAt(x, y, cx, cy, BOW_PATCH_COUNT)];
+      if (bow && !bow.gone) return 'bow';
+      if (inRibbon && this.bowRemaining() > 0) return 'bow';
+      const shell = this.shellPatches[patchIndexAt(x, y, cx, cy, SHELL_PATCH_COUNT)];
+      if (shell && !shell.gone) return 'shell';
+      return 'slime';
     }
-    return 'slime';
+    return this.bowRemaining() > 0 ? 'bow' : 'none';
   }
 
   private spawnShards(x: number, y: number, kind: 'fabric' | 'shell', count: number): void {

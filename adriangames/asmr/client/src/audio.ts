@@ -161,22 +161,32 @@ export function tick(level: number): void {
   burst(0.025, 0.05 + 0.22 * clamp01(level), 3600, 2600, 'highpass', 0.5);
 }
 
-/** A cluster of tiny noise grains — the crunch underneath a crack. */
-function crunchGrains(count: number, vol: number, fMin: number, fMax: number, windowMs = 110): void {
+/** A cluster of tiny noise grains — the crunch underneath a crack, or the crinkle of paper. */
+function crunchGrains(
+  count: number,
+  vol: number,
+  fMin: number,
+  fMax: number,
+  windowMs = 110,
+  attackMs = 3,
+  q = 1.1,
+  durMs = 14,
+): void {
   if (!ready()) return;
   const t0 = ctx!.currentTime;
   for (let i = 0; i < count; i++) {
     const t = t0 + (Math.random() * Math.random() * windowMs) / 1000;
-    const dur = 0.006 + Math.random() * 0.014;
+    const dur = 0.006 + (Math.random() * durMs) / 1000;
     const src = ctx!.createBufferSource();
     src.buffer = noiseBuf;
     const filter = ctx!.createBiquadFilter();
     filter.type = 'bandpass';
-    filter.Q.value = 1.1;
+    filter.Q.value = q;
     filter.frequency.value = fMin + Math.random() * (fMax - fMin);
     const g = ctx!.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(vol * (0.6 + Math.random() * 0.6), t + 0.003);
+    // A slower attack than a shell grain: fabric crinkles, it does not click.
+    g.gain.exponentialRampToValueAtTime(vol * (0.6 + Math.random() * 0.6), t + attackMs / 1000);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     src.connect(filter).connect(g).connect(master!);
     src.start(t);
@@ -185,13 +195,15 @@ function crunchGrains(count: number, vol: number, fMin: number, fMax: number, wi
 }
 
 /**
- * The bow's fabric rustles as a patch is dragged away: soft, high, and sweeping
- * up as the hand moves faster. A poke on fabric is just a tug, so keep it quiet.
+ * The bow's fabric crinkles under a tap or drag: dull, staggered paper grains
+ * with a slow attack and a low papery body underneath, so it feels crunchy
+ * without the harsh click of a fast, high burst. Kept well below the shell's
+ * crack and its bright 1400–4600 Hz grains, so the layers stay distinct.
  */
 export function fabricRustle(level: number): void {
   const l = clamp01(level);
-  burst(0.07 + 0.07 * l, 0.1 + 0.16 * l, 1400, 3200, 'bandpass', 0.7);
-  burst(0.05, 0.05 + 0.08 * l, 800, 1600, 'lowpass', 0.5);
+  crunchGrains(4 + Math.round(5 * l), 0.06 + 0.08 * l, 600, 2000, 90, 10, 0.55, 22);
+  crunchGrains(2 + Math.round(2 * l), 0.05 + 0.05 * l, 280, 650, 60, 12, 0.45, 30);
 }
 
 /** A crunchy shell patch breaks: a sharp crack, a low thump, then a grain crunch. */
