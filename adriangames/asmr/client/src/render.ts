@@ -12,8 +12,13 @@ import { fitDpr, PIXEL_BUDGET } from '@tggame/base/client/canvas';
 import { reducedMotion } from '@tggame/base/client/dom';
 import {
   BOW_PATCH_COUNT,
+  CHARMS,
+  DEFAULT_CHARM_COUNT,
   DEFAULT_SLIME_STEP,
   advanceSlimeStep,
+  charmHome,
+  charmPlacement,
+  clampCharmCount,
   SHELL_PATCH_COUNT,
   bowPeelProgress,
   continuousHue,
@@ -45,11 +50,24 @@ type WrapPatch = {
 type Shard = { x: number; y: number; vx: number; vy: number; a: number; va: number; born: number; life: number; kind: 'fabric' | 'shell' };
 type SlimeBubble = { x: number; y: number; r: number; born: number; seed: number };
 type Strand = { x1: number; y1: number; x2: number; y2: number; born: number };
+/** A charm suspended in the goo: an orbit home, plus a springy displacement from it. */
+type CharmInstance = {
+  charmId: string;
+  angle: number;
+  radiusFrac: number;
+  phase: number;
+  sizeFrac: number; // radius as a fraction of the blob's x-radius
+  dx: number;
+  dy: number;
+  vx: number;
+  vy: number;
+};
 
 /** Twice base's usual budget: an iPad keeps its full sharpness, and only a 4K screen is held back. */
 const PIXELS = PIXEL_BUDGET * 2;
 const POP_LIFETIME = 1200; // ms before a popped bubble drifts back in
 const BUBBLE_SPRITE = 128;
+const CHARM_SPRITE = 96; // one baked emoji per charm type, drawn scaled per instance
 
 /** Rounded-rect path, with a fallback for iPadOS before 16.4, where `roundRect` does not exist. */
 function roundRectPath(
@@ -130,6 +148,17 @@ function makeBubbleSprite(hue: number): HTMLCanvasElement {
   return c;
 }
 
+/** One emoji, baked once at a fixed size and drawn scaled — 100 fillText calls a frame is too much. */
+function makeCharmSprite(emoji: string): HTMLCanvasElement {
+  const c = makeCanvas(CHARM_SPRITE, CHARM_SPRITE);
+  const g = c.getContext('2d')!;
+  g.font = `72px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(emoji, CHARM_SPRITE / 2, CHARM_SPRITE / 2 + 3);
+  return c;
+}
+
 export class Surface {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
@@ -160,10 +189,63 @@ export class Surface {
   slimeAction: 'bow' | 'shell' | 'slime' | 'none' = 'none';
   private slimeStep = DEFAULT_SLIME_STEP; // pink by default; a poke steps it, a drag flows it
   private slimeLocked = false; // when locked, touches keep the colour where it is
+  private charmIds: string[] = []; // picked emoji types; all off until the player picks
+  private charmCount = DEFAULT_CHARM_COUNT; // total charms, dragged 1..100 in the panel
+  private charms: CharmInstance[] = [];
+  private charmSprites = new Map<string, HTMLCanvasElement>();
 
   /** Lock or unlock the slime's colour. Unlocking resumes from the current hue. */
   setSlimeLocked(locked: boolean): void {
     this.slimeLocked = locked;
+  }
+
+  /** Pick which emoji types float in the slime. Unknown ids are dropped. */
+  setCharms(ids: string[]): void {
+    const known = new Set(CHARMS.map((c) => c.id));
+    this.charmIds = [...new Set(ids.filter((id) => known.has(id)))];
+    this.rebuildCharms();
+  }
+
+  /** Drag the count bar: charms appear or vanish live, existing ones keep their orbits. */
+  setCharmCount(n: number): void {
+    this.charmCount = clampCharmCount(n);
+    this.rebuildCharms();
+  }
+
+  /** Resize the charm list to the wanted total, appending new orbits or popping the last. */
+  private rebuildCharms(): void {
+    if (this.charmIds.length === 0) {
+      this.charms = [];
+      return;
+    }
+    const want = clampCharmCount(this.charmCount);
+    while (this.charms.length > want) this.charms.pop();
+    for (let i = this.charms.length; i < want; i++) {
+      const p = charmPlacement(i, want);
+      this.charms.push({
+        charmId: this.charmIds[i % this.charmIds.length],
+        angle: p.angle,
+        radiusFrac: p.radiusFrac,
+        phase: Math.random() * Math.PI * 2,
+        sizeFrac: 0.09 + Math.random() * 0.04,
+        dx: 0,
+        dy: 0,
+        vx: 0,
+        vy: 0,
+      });
+    }
+    // A changed pick re-deals the types round-robin without moving anyone.
+    this.charms.forEach((c, i) => (c.charmId = this.charmIds[i % this.charmIds.length]));
+  }
+
+  private charmSprite(id: string): HTMLCanvasElement | null {
+    const sprite = this.charmSprites.get(id);
+    if (sprite) return sprite;
+    const charm = CHARMS.find((c) => c.id === id);
+    if (!charm) return null;
+    const baked = makeCharmSprite(charm.emoji);
+    this.charmSprites.set(id, baked);
+    return baked;
   }
   private strand: Strand | null = null;
   private scrollX = 0;
@@ -244,6 +326,7 @@ export class Surface {
     this.ribbonFlutter = 0;
     this.slimeAction = 'none';
     this.slimeStep = DEFAULT_SLIME_STEP; // a fresh wrap starts on pink again
+    this.rebuildCharms(); // a fresh wrap re-seeds the charms too, under the new bow
   }
 
   /**
@@ -382,6 +465,21 @@ export class Surface {
         } else if (zone === 'slime') {
           // Poke: next rainbow colour; drag: flow onward. Locked: the hue stays put.
           this.slimeStep = advanceSlimeStep(this.slimeStep, poke ? 1 : 0.06, this.slimeLocked);
+          if (poke && this.charms.length > 0) {
+            // A poke swirls nearby charms away from the finger; the spring settles them back.
+            const { cx, cy, r } = slimeBlobGeometry(this.w, this.h);
+            for (const c of this.charms) {
+              const home = charmHome(cx, cy, r * 1.05, r * 0.92, c.angle, c.radiusFrac);
+              const px = home.x + c.dx;
+              const py = home.y + c.dy;
+              const d = Math.hypot(px - x, py - y);
+              if (d < 90 && d > 0.01) {
+                const push = 160 * (1 - d / 90);
+                c.vx += ((px - x) / d) * push;
+                c.vy += ((py - y) / d) * push;
+              }
+            }
+          }
           if (Math.hypot(dx, dy) > 4) {
             this.strand = { x1: x - dx, y1: y - dy, x2: x, y2: y, born: performance.now() };
           }
@@ -1090,6 +1188,42 @@ export class Surface {
     ctx.strokeStyle = `hsla(${hue}, 70%, 84%, 0.6)`;
     ctx.lineWidth = 2.5;
     ctx.stroke();
+    // Charms inside the goo, clipped to the wobbling blob and under the patches
+    // that follow, so a wrapped slime hides them and peeling reveals them.
+    if (this.charms.length > 0) {
+      ctx.save();
+      ctx.beginPath();
+      for (let i = 0; i <= 28; i++) {
+        const a = (i / 28) * Math.PI * 2;
+        const wob = wobbleRadius(1, a, t, 0.045);
+        const px = cx + Math.cos(a) * rx * wob;
+        const py = cy + Math.sin(a) * ry * wob;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.clip();
+      const seconds = now / 1000;
+      const density = Math.max(0.6, Math.sqrt(24 / this.charms.length));
+      for (const c of this.charms) {
+        // Spring back to the orbit home; ambient() slows the whole drift.
+        const k = this.ambient();
+        c.vx += (-c.dx * 8 - c.vx * 4) * dt * k;
+        c.vy += (-c.dy * 8 - c.vy * 4) * dt * k;
+        c.dx += c.vx * dt * k;
+        c.dy += c.vy * dt * k;
+        const home = charmHome(cx, cy, rx, ry, c.angle + seconds * 0.08 * k, c.radiusFrac);
+        const sprite = this.charmSprite(c.charmId);
+        if (!sprite) continue;
+        const size = rx * c.sizeFrac * 2 * density;
+        ctx.save();
+        ctx.translate(home.x + c.dx, home.y + c.dy);
+        ctx.rotate(Math.sin(seconds * 0.6 * k + c.phase) * 0.25);
+        ctx.drawImage(sprite, -size / 2, -size / 2, size, size);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
     ctx.beginPath();
     ctx.ellipse(cx - rx * 0.38, cy - ry * 0.42, rx * 0.22, ry * 0.13, -0.6, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(255,255,255,0.85)';
