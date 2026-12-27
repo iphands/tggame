@@ -1,6 +1,16 @@
 /* Painting Peloza: a bright sketchbook on a cream desk. */
 @import '@tggame/base/css/party.css';
 
+/* party.css reads its theme variables from a sheet we do not import; define our own. */
+:root {
+  --paper: #ffffff;
+  --ink: #3a2340;
+  --muted: #6b4a72;
+  --sun: #ffd23f;
+  --coral: #ff6fa5;
+  --line: 3px solid var(--ink);
+}
+
 * {
   box-sizing: border-box;
 }
@@ -65,6 +75,15 @@ body {
 
 .icon-btn.on {
   background: #ffd23f;
+}
+
+/* party.css styles icon buttons for dark desks; ours sit on cream. */
+#top .icon-btn {
+  color: var(--ink);
+  background: #ffffff;
+  border: 2px solid var(--ink);
+  width: 44px;
+  height: 44px;
 }
 
 /* ---- home */
@@ -208,6 +227,25 @@ body {
   flex-wrap: wrap;
   gap: 6px;
   align-items: center;
+}
+
+/* View controls are big touch targets: two per row, half the toolbar wide each. */
+.view-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.view-grid .view-btn {
+  min-height: 52px;
+  padding: 0 10px;
+  font-size: 1rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.toolbar .btn {
+  min-height: 44px;
 }
 
 .tool-btn {

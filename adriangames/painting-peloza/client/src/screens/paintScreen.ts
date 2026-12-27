@@ -66,16 +66,16 @@ export function createPaintScreen(initial: string): { el: HTMLElement; destroy: 
   }, p.title));
 
   const zoomCloseBtn = h('button', {
-    class: 'btn small', type: 'button', onclick: () => { canvas?.setZoom('close'); sfx.pop(); },
-  }, '🔍 Nail');
+    class: 'btn view-btn', type: 'button', onclick: () => { canvas?.setZoom('close'); sfx.pop(); },
+  }, '🔍 Zoom in');
   const zoomWholeBtn = h('button', {
-    class: 'btn small', type: 'button', onclick: () => { canvas?.setZoom('whole'); sfx.pop(); },
+    class: 'btn view-btn', type: 'button', onclick: () => { canvas?.setZoom('whole'); sfx.pop(); },
   }, '✋ Whole hand');
   const prevNailBtn = h('button', {
-    class: 'btn small', type: 'button', onclick: () => { canvas?.stepNail(-1); sfx.pop(); },
+    class: 'btn view-btn', type: 'button', onclick: () => { canvas?.stepNail(-1); sfx.pop(); },
   }, '← Prev nail');
   const nextNailBtn = h('button', {
-    class: 'btn small', type: 'button', onclick: () => { canvas?.stepNail(1); sfx.pop(); },
+    class: 'btn view-btn', type: 'button', onclick: () => { canvas?.stepNail(1); sfx.pop(); },
   }, 'Next nail →');
 
   const undoBtn = h('button', {
@@ -109,7 +109,7 @@ export function createPaintScreen(initial: string): { el: HTMLElement; destroy: 
     stage,
     h('div', { class: 'toolbar' },
       h('div', { class: 'tool-row' }, [...toolBtns, ...handBtns]),
-      h('div', { class: 'tool-row' }, prevNailBtn, zoomCloseBtn, zoomWholeBtn, nextNailBtn),
+      h('div', { class: 'view-grid' }, prevNailBtn, nextNailBtn, zoomCloseBtn, zoomWholeBtn),
       h('div', { class: 'tool-row palette' }, [...swatches, picker]),
       h('div', { class: 'tool-row actions' },
         h('label', { class: 'size-label' }, 'Size', sizeInput, sizeVal),
