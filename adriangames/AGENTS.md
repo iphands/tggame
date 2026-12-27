@@ -9,13 +9,15 @@ too; where the two differ, this one wins.
 
 ## The fence
 
-**Write only inside `adriangames/`.** Read anything you like: the other games are the best
-examples there are.
+**Write only inside `adriangames/`.** Read everything: the fence is for writing, never for looking. The
+other games are the best examples there are, and you are expected to study them (see "Learn from the
+other games") and to build on `base` (see "Use `base` first").
 
 | Where | What you may do |
 |---|---|
 | `adriangames/` | anything |
-| `base/`, `games/`, `main/` | read, and copy from. Never edit, with the exceptions below |
+| `base/` | read, and **import from it** wherever you can. Never edit |
+| `games/`, `main/` | read, learn and copy from. Never edit, with the exceptions below |
 | root files (`package.json`, `package-lock.json`, `build`, `opencode.json`, …) | read only |
 | outside the repo | nothing. No global installs, no `sudo`, no system settings |
 
@@ -28,7 +30,8 @@ There are two exceptions:
 
 If something seems to need any other change outside the fence:
 
-- Something in `base/` is nearly right: copy it into the game and change the copy.
+- Something in `base/` is nearly right: use it for the part that fits and build the rest round it in the
+  game. Copy a piece of it only when that cannot work (see "Use `base` first").
 - Something in `base/` is broken: work around it in the game, and tell Adrian what to pass on to Ian.
 - Anything else: stop, say what you would change and why, and let her ask Ian.
 
@@ -90,9 +93,81 @@ them come in the first version and which later, and anything you decided yoursel
 building only when she says yes. Put what was agreed in the game's `README.md`, with the later
 features as a list, so that the next agent does not have to ask again.
 
+## Learn from the other games
+
+Fourteen finished games are in `games/`, and most problems a new one meets are solved in one of them. **Before
+you build a game, or a feature that is new to it, look at how the others did it.** Do this yourself, without being
+asked; Adrian need not know which file it came from.
+
+1. Pick the one or two games nearest to what she wants. The table in the root `README.md` lists them all.
+2. Read each one's `README.md` (how it plays) and `AGENTS.md`. "Rules that must hold" there is the
+   best part: most of those rules were learnt from something that went wrong.
+3. Read the code for the part you need, and its tests. To see everybody who uses a thing:
+   `grep -rn "client/steer" games/*/client/src`.
+4. Take the idea and why it is done so, not only the lines. Then make it fit *her* game: its look, words and
+   rules are hers, not a copy of the game you learnt from.
+
+| To learn | Look at |
+|---|---|
+| a calm game for one, saving progress, drawing only when something changed | `games/drawbynum` |
+| sounds made in code | `client/src/audio.ts` in any party game, such as `games/slurp` |
+| steering with a thumb, the mouse or keys | `games/slurp`, `games/sumo` |
+| jumping and climbing, levels as data, a test that every level can be done | `games/up` |
+| running, shooting, items, bots that fight | `games/runner`, `games/arena` |
+| characters drawn in code, light and dark | `games/snack`, `games/hilderbeast` |
+| drawing with a finger, sharing the drawing | `games/tele`, `games/drawlink` |
+| cards, turns, secrets other players must not see | `games/spoons` |
+| two teams, or a few against many | `games/snowdodge`, `games/fleas` |
+| smooth play on a slow line | the top `AGENTS.md`, then `client/src/predict.ts` in `games/up` |
+
+`adriangames/` counts too: look at what her earlier games already do.
+
+## Use `base` first
+
+`base/` is the code every game shares. It has been tried on phones, iPads, TVs and slow lines, and when
+Ian fixes something there, every game that imports it is fixed too. A copy is not. So **whatever `base` has,
+import it; write your own only for what makes this game this game**: its rules, art, words and sounds.
+
+Read `base/README.md` before the first line of a game, and look there again before writing any helper.
+`ls base/src/*` and the comments at the top of each file say the rest. The ones people forget most:
+
+| Do not write | Import from `@tggame/base/…` |
+|---|---|
+| `localStorage` in a `try` | `client/storage`: `getItem`, `setItem`, `savedBits('<prefix>')` (mute, name, token), `playerName` |
+| an `AudioContext`, a mute switch | `client/audio`: `createAudio`, with `tone`, `noise`, `cues`, `buzz` |
+| `Math.min(2, devicePixelRatio)` | `client/canvas`: `fitDpr`, `createDynRes` |
+| `document.createElement` and friends | `client/dom`: `h`, `reducedMotion` |
+| confetti, a message that pops up | `client/fx`: `confetti`, `toast` |
+| a stick or pointer steering | `client/steer`: `createSteer` |
+| `clamp`, seeded chance, picking at random | `shared/num`, `shared/rng` |
+| cleaning up a typed name, or making it unique | `shared/text`, `shared/names` |
+| a web server, a socket, a lobby, seats, bots' seats | `server/http`; `party/serve`, `party/roster`, `party/shell`, `party/lobby` |
+| buttons, cards and screens from nothing | `css/party.css` and the other sheets beside it |
+| a fake player or a fixed dice for a test | `testing/party`, `testing/seeded` |
+
+When `base` does not quite fit, go down this list and stop at the first that works:
+
+1. Use its options, or wrap it: a small file in the game that calls `base` and adds what is missing.
+2. Use the part that fits and write only the rest.
+3. Copy the smallest piece that does the job and change the copy, with a comment saying where it came from and
+   why the original would not do.
+
+For 3, and for anything in `base` that is broken or missing, add a line under **For Ian: `base`** in the game's own
+`AGENTS.md` and tell Adrian. Ian can then put it in `base`, and the copy can go.
+
+This is for old code as well: when you change a file that does by hand what `base` does, move it over as a small
+commit of its own, if the game still plays and sounds the same. Before saying a game is done, check that nothing
+was missed:
+
+```sh
+# from the top of the repo: every line this prints should have a reason
+grep -rnE "localStorage|AudioContext|devicePixelRatio|new WebSocket|createServer|function clamp" \
+  adriangames/<name>/{client,server,shared}/src
+```
+
 ## Starting a new game
 
-Only after "First, grill her". Pick a short directory name: lowercase letters, digits, `-` or `_`, and not one already in
+Only after "First, grill her", and once you have studied the nearest games. Pick a short directory name: lowercase letters, digits, `-` or `_`, and not one already in
 `games/`. Copy the game that is closest, then take out what is not needed:
 
 | She wants | Start from |
@@ -125,7 +200,7 @@ page must load its files and open its socket relative to its own address (`base:
 
 No `npm install` is needed: the tools are already at the top of the repo. If a game needs another library,
 run `npm install <library>` inside `adriangames/<name>/`, never higher up. Look first
-at whether `base` has it already (`base/README.md`).
+at whether `base` has it already (`base/README.md`), or another game does without it.
 
 **Netcode.** The rules in the top `AGENTS.md` are for games where people play together live. They apply to
 those, in full, before such a game is published. For a one-player game or a first sketch, skip them.
@@ -167,7 +242,8 @@ PORT=8888
   `killall`: other people's games and programs run on this machine.
 - For your own tests use a private port, `PORT=18xxx`, so that the version she is playing stays up.
 
-Before you say a change is done, `npm test` and `npm run typecheck` pass in the game's directory.
+Before you say a change is done, `npm test` and `npm run typecheck` pass in the game's directory, and nothing new
+in it is something `base` already has.
 
 ## Putting a game on the main page
 
