@@ -4,7 +4,7 @@
  * No DOM state leaks in here — `main.ts` decides what a touch sounds like, this decides
  * what it looks like.
  */
-import { fitDpr } from '@tggame/base/client/canvas';
+import { fitDpr, PIXEL_BUDGET } from '@tggame/base/client/canvas';
 import { hueAt, SCALE, type SceneId } from '../../shared/src/scenes';
 
 type Ripple = { x: number; y: number; born: number; r0: number };
@@ -15,6 +15,8 @@ type SlimeBlob = { hx: number; hy: number; x: number; y: number; vx: number; vy:
 type SlimeBubble = { x: number; y: number; r: number; born: number };
 type Strand = { x1: number; y1: number; x2: number; y2: number; born: number };
 
+/** Twice base's usual budget: an iPad keeps its full sharpness, and only a 4K screen is held back. */
+const PIXELS = PIXEL_BUDGET * 2;
 const POP_LIFETIME = 1200; // ms before a popped bubble drifts back in
 
 export class Surface {
@@ -50,7 +52,7 @@ export class Surface {
   resize(): void {
     this.w = this.canvas.clientWidth || window.innerWidth;
     this.h = this.canvas.clientHeight || window.innerHeight;
-    const dpr = fitDpr(this.w, this.h);
+    const dpr = fitDpr(this.w, this.h, 2, PIXELS);
     this.canvas.width = Math.round(this.w * dpr);
     this.canvas.height = Math.round(this.h * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
