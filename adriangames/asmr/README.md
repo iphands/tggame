@@ -1,8 +1,9 @@
 # Soft Sounds
 
-A calm ASMR game for one player. Pick a surface, touch it, listen. Every sound is
-synthesised live with WebAudio — there are no audio files, nothing is uploaded, and
-nothing leaves the device.
+A calm ASMR game for one player. Pick a surface, touch it, listen. Almost every sound
+is synthesised live with WebAudio — the one exception is the slime slap, a recording
+Adrian supplied (`client/public/sounds/slime-slap.m4a`), fetched and decoded locally
+on first touch. Nothing is uploaded, and nothing leaves the device.
 
 ## Quick start
 

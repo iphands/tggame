@@ -11,7 +11,7 @@ import {
   setMuted,
   setRain,
   startRain,
-  slap,
+  playSlap,
   stopRain,
   stretch,
   tick,
@@ -125,7 +125,7 @@ function onDown(e: PointerEvent): void {
   } else if (scene === 'sand') {
     tick(0.6);
   } else if (scene === 'slime') {
-    slap(frac, 0.5);
+    playSlap(frac, 0.5);
   }
 }
 

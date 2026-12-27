@@ -21,6 +21,8 @@ let master: GainNode | null = null;
 let noiseBuf: AudioBuffer | null = null;
 let rainGain: GainNode | null = null;
 let rainSrc: AudioBufferSourceNode | null = null;
+let slapBuf: AudioBuffer | null = null;
+let slapLoading = false;
 let welcomed = false; // the first unlock plays one soft droplet, so a first touch is never silent
 let muted = saved.muted();
 
@@ -63,6 +65,28 @@ export function unlockAudio(): void {
       }
     });
   }
+  loadSlap();
+}
+
+/** Fetch and decode the slime slap recording once, from inside a gesture. */
+function loadSlap(): void {
+  if (!ctx || slapBuf || slapLoading) return;
+  slapLoading = true;
+  fetch('./sounds/slime-slap.m4a')
+    .then((res) => {
+      if (!res.ok) throw new Error(`slime slap: ${res.status}`);
+      return res.arrayBuffer();
+    })
+    .then((data) => ctx!.decodeAudioData(data))
+    .then((buf) => {
+      slapBuf = buf;
+    })
+    .catch(() => {
+      /* keep the synthesised slap as the sound; never break the game for a file */
+    })
+    .finally(() => {
+      slapLoading = false;
+    });
 }
 
 /** 'locked' before the first touch, then the context's own state: running, suspended, … */
@@ -202,6 +226,29 @@ export function slap(xFrac: number, level: number): void {
   burst(0.28, 0.2 + 0.2 * l, 1500, 160, 'lowpass', 0.6); // squelchy tail
   crunchGrains(Math.max(3, Math.round(crunchCount(l) * 0.6)), 0.08 + 0.05 * l, 1400, 4600, 140);
   bubblePop(0.1 + Math.random() * 0.06, 0.12 + 0.08 * l);
+  if (!muted) navigator.vibrate?.(8);
+}
+
+/**
+ * The slime's poke sound, as Adrian supplied it: the recording, once decoded, played
+ * from memory with a slight pitch shift by where across the screen it was poked.
+ * Until it has loaded — or if it never does — the synthesised `slap` above plays.
+ */
+export function playSlap(xFrac: number, level: number): void {
+  if (!ready() || !slapBuf) {
+    slap(xFrac, level);
+    return;
+  }
+  const t = ctx!.currentTime;
+  const src = ctx!.createBufferSource();
+  src.buffer = slapBuf;
+  src.playbackRate.value = 0.92 + clamp01(xFrac) * 0.16; // lower on the left
+  const g = ctx!.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.55 + 0.35 * clamp01(level), t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + slapBuf.duration + 0.05);
+  src.connect(g).connect(master!);
+  src.start(t);
   if (!muted) navigator.vibrate?.(8);
 }
 

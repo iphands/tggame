@@ -20,8 +20,12 @@ private server on a `PORT=18xxx` instead, stopping it by the pid that owns the p
 
 ## Rules that must hold
 
-- **No binary assets.** Sounds are WebAudio (noise, filters, oscillators), the cover is
-  an SVG, icons are generated. Never add an audio or image file.
+- **No binary assets, one exception.** Sounds are WebAudio (noise, filters, oscillators),
+  the cover is an SVG, icons are generated. Never add an audio or image file — except the
+  slime slap recording, `client/public/sounds/slime-slap.m4a`, which Adrian supplied and
+  chose over synthesis. It is fetched and decoded locally on first touch, played from
+  memory, and the synthesised `slap` in `audio.ts` is the fallback if it fails to load.
+  No other recording may be added without her saying so.
 - **Nothing leaves the device.** No socket, no upload, no analytics. `server/src/index.ts`
   should stay a dozen lines.
 - **Calm.** No timers, no scores, no penalties, no countdowns. Sounds are throttled;
