@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="750" viewBox="0 0 1200 750">
+  <rect width="1200" height="750" fill="#fff6ec"/>
+  <circle cx="1050" cy="110" r="120" fill="#ffd23f" opacity="0.55"/>
+  <circle cx="120" cy="640" r="90" fill="#7bd3ff" opacity="0.5"/>
+  <!-- phone case -->
+  <g>
+    <rect x="90" y="90" width="290" height="570" rx="56" fill="#ff6fa5" stroke="#3a2340" stroke-width="10"/>
+    <rect x="130" y="130" width="130" height="130" rx="34" fill="#fff6ec" stroke="#3a2340" stroke-width="8"/>
+    <circle cx="168" cy="168" r="26" fill="#3a2340"/>
+    <circle cx="226" cy="168" r="26" fill="#3a2340"/>
+    <circle cx="178" cy="226" r="14" fill="#ffd23f" stroke="#3a2340" stroke-width="6"/>
+    <circle cx="235" cy="450" r="42" fill="#ffd23f" stroke="#3a2340" stroke-width="8"/>
+    <path d="M150 320 q40 -50 80 0 q40 50 80 0" fill="none" stroke="#3a2340" stroke-width="8" stroke-linecap="round"/>
+  </g>
+  <!-- nails -->
+  <g stroke="#3a2340" stroke-width="8">
+    <ellipse cx="520" cy="220" rx="52" ry="86" fill="#ff8fb8"/>
+    <ellipse cx="640" cy="190" rx="56" ry="96" fill="#b388ff"/>
+    <ellipse cx="760" cy="220" rx="52" ry="86" fill="#7bd3ff"/>
+    <ellipse cx="865" cy="260" rx="44" ry="74" fill="#ffd23f"/>
+    <ellipse cx="955" cy="330" rx="38" ry="62" fill="#8fe388"/>
+  </g>
+  <g stroke="#3a2340" stroke-width="6" fill="none">
+    <path d="M520 150 q52 30 0 70"/>
+    <path d="M640 120 q56 30 0 72"/>
+    <path d="M760 150 q52 30 0 70"/>
+  </g>
+  <!-- room -->
+  <g>
+    <rect x="560" y="420" width="560" height="270" fill="#ffe9a8" stroke="#3a2340" stroke-width="10"/>
+    <rect x="560" y="590" width="560" height="100" fill="#c98d5a" stroke="#3a2340" stroke-width="8"/>
+    <rect x="800" y="455" width="150" height="120" fill="#7bd3ff" stroke="#3a2340" stroke-width="8"/>
+    <line x1="875" y1="455" x2="875" y2="575" stroke="#3a2340" stroke-width="8"/>
+    <line x1="800" y1="515" x2="950" y2="515" stroke="#3a2340" stroke-width="8"/>
+    <path d="M610 590 h260 v70 h-260 z" fill="#ff6fa5" stroke="#3a2340" stroke-width="8"/>
+    <rect x="600" y="560" width="280" height="35" rx="16" fill="#ff8fb8" stroke="#3a2340" stroke-width="8"/>
+    <circle cx="1020" cy="620" r="34" fill="#ffd23f" stroke="#3a2340" stroke-width="8"/>
+  </g>
+  <text x="600" y="730" text-anchor="middle" font-family="sans-serif" font-size="44" font-weight="bold" fill="#3a2340">Painting Peloza</text>
+</svg>
