@@ -14,6 +14,7 @@ import {
   speedToLevel,
   type SceneId,
 } from '../../shared/src/scenes';
+import { findLook, LOOKS, stepLook, type Look, type LookId } from '../../shared/src/looks/catalogue';
 import {
   crackAndCrunch,
   crinkle,
@@ -22,6 +23,7 @@ import {
   isMuted,
   keyNote,
   pop,
+  setAudioLook,
   setMuted,
   setRain,
   shellCrunch,
@@ -33,7 +35,9 @@ import {
   tick,
   unlockAudio,
 } from './audio';
-import { Surface } from './render';
+import { KITS } from './looks';
+import type { ArtName } from './looks/art';
+import type { Surface } from './render';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
@@ -57,7 +61,9 @@ const charmEmpty = $('charm-empty');
 const charmSelectAll = $<HTMLButtonElement>('charm-select-all');
 const charmRemoveAll = $<HTMLButtonElement>('charm-remove-all');
 const gate = $<HTMLButtonElement>('gate');
-const surface = new Surface(canvas);
+const lookBtn = $<HTMLButtonElement>('look-btn');
+const lookNow = $('look-now');
+const lookPanel = $('look-panel');
 
 // v2: bumped when Slime became the default, so an existing iPad lands on Slime
 // once instead of on whatever surface it last left; afterwards the choice sticks.
@@ -66,6 +72,10 @@ const LOCK_KEY = 'ss-slime-lock';
 const CHARMS_KEY = 'ss-charms';
 const CHARM_COUNT_KEY = 'ss-charm-count';
 const CHARM_SPIN_KEY = 'ss-charm-spin';
+const LOOK_KEY = 'ss-look';
+// `?look=deep` in the address opens on that look, so one can be sent to somebody.
+let look: Look = findLook(new URLSearchParams(location.search).get('look') ?? getItem(LOOK_KEY));
+let surface: Surface = KITS[look.id].make(canvas);
 let scene: SceneId = 'slime';
 let slimeLocked = getItem(LOCK_KEY) === '1';
 let selectedCharms = new Set<string>();
@@ -87,14 +97,18 @@ function selectScene(id: SceneId): void {
   scene = id;
   surface.setScene(id);
   const def = findScene(id);
-  hintEl.textContent = `${def.hint} ${def.touch}`;
+  const own = look.scenes[id];
+  const hint = own ? own.hint : `${def.hint} ${def.touch}`;
+  hintEl.textContent = hint;
   canvas.setAttribute('role', 'img');
-  canvas.setAttribute('aria-label', `${def.name} surface — ${def.hint} ${def.touch}`);
+  canvas.setAttribute('aria-label', `${own?.name ?? def.name} surface — ${hint}`);
+  document.documentElement.dataset.scene = id;
   for (const chip of [...chipsEl.children] as HTMLButtonElement[]) {
     chip.setAttribute('aria-pressed', String(chip.dataset.scene === id));
   }
   setItem(SCENE_KEY, id);
   actionsEl.hidden = id !== 'slime';
+  actionsEl.inert = id !== 'slime'; // the Pocket look keeps its buttons on show, but dead
   setCharmPanelOpen(false); // charms belong to Slime alone
   stopRain();
   stopSlimeVoice();
@@ -109,7 +123,7 @@ for (const def of SCENES) {
   chip.type = 'button';
   chip.className = 'chip';
   chip.dataset.scene = def.id;
-  chip.textContent = def.name;
+  chip.append(h('span', { class: 'ico', 'aria-hidden': 'true' }), h('span', { class: 'lbl' }, def.name));
   chip.setAttribute('aria-pressed', 'false');
   chip.addEventListener('click', () => {
     unlockAudio();
@@ -118,8 +132,15 @@ for (const def of SCENES) {
   chipsEl.append(chip);
 }
 
+/** Put the look's own picture on a button. The Original has none: it says it in words and emoji. */
+function paintArt(btn: HTMLElement, name: ArtName): void {
+  const art = KITS[look.id].art?.(name) ?? null;
+  btn.querySelector('.ico')?.replaceChildren(...(art ? [art] : []));
+}
+
 function setMuteIcon(): void {
-  muteBtn.textContent = isMuted() ? '🔇' : '🔊';
+  muteBtn.querySelector('.long')!.textContent = isMuted() ? '🔇' : '🔊';
+  paintArt(muteBtn, isMuted() ? 'mute' : 'sound');
   muteBtn.setAttribute('aria-pressed', String(isMuted()));
 }
 muteBtn.addEventListener('click', () => {
@@ -127,7 +148,6 @@ muteBtn.addEventListener('click', () => {
   setMuted(!isMuted());
   setMuteIcon();
 });
-setMuteIcon();
 
 // The way back to the Game Night shelf, in the header.
 const shelf = gameNightLink();
@@ -152,19 +172,27 @@ function speedOf(x: number, y: number, t: number): number {
   return (dist * 1000) / dt;
 }
 
+let lastKey = -1;
+function playKey(index: number): void {
+  lastKey = index;
+  surface.pressKey(index);
+  keyNote(keyFrequency(index));
+}
+
 function onDown(e: PointerEvent): void {
   unlockAudio();
   if (activePointer !== null) return;
   activePointer = e.pointerId;
   canvas.setPointerCapture(e.pointerId);
+  document.documentElement.classList.add('touching'); // the Deep look clears its controls away
+  setLookPanelOpen(false);
   const { x, y, frac } = localPoint(e);
   lastX = x;
   lastY = y;
   lastT = performance.now();
   if (scene === 'keys') {
-    const index = keyAt(frac);
-    surface.pressKey(index);
-    keyNote(keyFrequency(index));
+    playKey(keyAt(frac));
+    surface.touch(x, y, true);
     return;
   }
   // A tap alone must sound: on an iPad a light tap fires no move events at all.
@@ -210,7 +238,9 @@ unwrapBtn.addEventListener('click', () => {
 function syncLock(): void {
   surface.setSlimeLocked(slimeLocked);
   lockBtn.setAttribute('aria-pressed', String(slimeLocked));
-  lockBtn.textContent = slimeLocked ? '🔒 Colour locked' : '🔓 Lock colour';
+  lockBtn.querySelector('.long')!.textContent = slimeLocked ? '🔒 Colour locked' : '🔓 Lock colour';
+  lockBtn.querySelector('.short')!.textContent = slimeLocked ? 'Locked' : 'Lock colour';
+  paintArt(lockBtn, slimeLocked ? 'lock' : 'unlock');
   setItem(LOCK_KEY, slimeLocked ? '1' : '0');
 }
 
@@ -299,7 +329,10 @@ charmCountInput.addEventListener('input', () => {
 });
 
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') setCharmPanelOpen(false);
+  if (e.key === 'Escape') {
+    setCharmPanelOpen(false);
+    setLookPanelOpen(false);
+  }
 });
 
 /** Show the spin option's state on the button and the surface, and remember it. */
@@ -321,8 +354,20 @@ function onMove(e: PointerEvent): void {
   const { x, y, frac } = localPoint(e);
   const speed = speedOf(x, y, now);
   const level = speedToLevel(speed);
-  surface.touch(x, y);
-  if (scene === 'rain') {
+  const popped = surface.touch(x, y);
+  if (scene === 'keys') {
+    const index = keyAt(frac);
+    if (surface.strums && index !== lastKey && shouldSound(lastSound, now, 45)) {
+      lastSound = now;
+      playKey(index);
+    }
+  } else if (scene === 'bubbles') {
+    // A bubble swept over pops as well, and what pops is heard.
+    if (popped && shouldSound(lastSound, now, 45)) {
+      lastSound = now;
+      pop(frac);
+    }
+  } else if (scene === 'rain') {
     if (shouldSound(lastSound, now, 45)) {
       lastSound = now;
       droplet(frac, level);
@@ -364,6 +409,8 @@ function onMove(e: PointerEvent): void {
 function onUp(e: PointerEvent): void {
   if (e.pointerId !== activePointer) return;
   activePointer = null;
+  surface.release();
+  document.documentElement.classList.remove('touching');
   if (scene === 'rain') setRain(0.22);
   if (scene === 'slime') stopSlimeVoice();
 }
@@ -380,6 +427,11 @@ document.addEventListener('pointerup', unlockAudio, { capture: true });
 document.addEventListener('keydown', (e) => {
   if (!gate.hidden && !gate.classList.contains('gone')) return; // the way in is still up: Enter or Space presses it, nothing else plays
   unlockAudio();
+  if (e.target instanceof HTMLInputElement) return; // typing in the charm search is not playing
+  if (e.key === '[' || e.key === ']') {
+    wearLook(stepLook(look.id, e.key === ']' ? 1 : -1).id);
+    return;
+  }
   if (scene === 'keys') {
     // In the Keys scene digits strike keys; they must not switch scenes first.
     const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='];
@@ -422,6 +474,70 @@ function frame(now: number): void {
   }
 }
 
+// ---- the looks --------------------------------------------------------------------
+
+function setLookPanelOpen(open: boolean): void {
+  lookPanel.hidden = !open;
+  lookBtn.setAttribute('aria-expanded', String(open));
+}
+
+/** Dress the page for the look that is on: names, pictures, and which one the chooser marks. */
+function dressPage(): void {
+  document.documentElement.dataset.look = look.id;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', look.themeColor);
+  lookNow.textContent = look.name;
+  for (const chip of [...chipsEl.children] as HTMLButtonElement[]) {
+    const id = chip.dataset.scene as SceneId;
+    chip.querySelector('.lbl')!.textContent = look.scenes[id]?.name ?? findScene(id).name;
+    paintArt(chip, id);
+  }
+  paintArt(unwrapBtn, 'unwrap');
+  paintArt(doneBtn, 'wrap');
+  paintArt(charmsBtn, 'charms');
+  paintArt(charmClose, 'close');
+  paintArt(lookBtn, 'look');
+  setMuteIcon();
+  for (const btn of lookPanel.querySelectorAll<HTMLButtonElement>('[data-look-id]')) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.lookId === look.id));
+  }
+  setAudioLook(look.id);
+}
+
+/** Change the look on the spot. The surface, the wrap, the colour and the charms all stay as they were. */
+function wearLook(id: LookId): void {
+  if (id === look.id) return;
+  const wrap = surface.wrapState();
+  surface.dispose();
+  look = findLook(id);
+  surface = KITS[look.id].make(canvas);
+  setItem(LOOK_KEY, look.id);
+  activePointer = null;
+  document.documentElement.classList.remove('touching');
+  dressPage();
+  surface.resize();
+  selectScene(scene);
+  surface.restoreWrap(wrap);
+  syncLock();
+  syncCharmSpin();
+  syncCharms();
+}
+
+lookPanel.append(
+  h('p', { class: 'look-title' }, 'Which look do you like best?'),
+  ...LOOKS.map((l) =>
+    h(
+      'button',
+      { type: 'button', class: 'look-pick', 'data-look-id': l.id, onclick: () => (unlockAudio(), wearLook(l.id)) },
+      h('span', { class: `look-swatch look-swatch-${l.id}`, 'aria-hidden': 'true' }),
+      h('span', { class: 'look-words' }, h('b', {}, l.name), h('small', {}, l.blurb)),
+    ),
+  ),
+);
+lookBtn.addEventListener('click', () => {
+  unlockAudio();
+  setLookPanelOpen(lookPanel.hidden === true);
+});
+
 // ---- the way in
 // Browsers let a touch page make sound only once a finger has lifted, so without this the
 // first touch on the surface was always silent. One tap here spends that silent touch.
@@ -450,8 +566,8 @@ if (window.matchMedia('(pointer: coarse)').matches) {
 for (const id of (getItem(CHARMS_KEY) ?? '').split(',')) {
   if (CHARMS.some((c) => c.id === id)) selectedCharms.add(id);
 }
-surface.setCharms([...selectedCharms]);
-surface.setCharmCount(charmCount);
+dressPage();
+surface.resize();
 selectScene(savedScene());
 syncLock(); // restore a locked colour from the last visit
 syncCharmSpin(); // restore the spinning option (on by default)

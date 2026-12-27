@@ -1,4 +1,7 @@
 /**
+ * The Original look, and what every look shares: the wrap, the charms, the particles and the
+ * touch rules. The other looks (`looks/`) extend `Surface` and redraw it.
+ *
  * The pictures under the finger. Canvas 2D only — no image files, no `shadowBlur`,
  * no `ctx.filter` (both are frame-killers on WebKit). Richness comes from cached
  * static layers, pre-rendered sprites, gradients and layered light, never from
@@ -30,28 +33,28 @@ import {
   type SceneId,
 } from '../../shared/src/scenes';
 
-type Ripple = { x: number; y: number; born: number; level: number };
-type Drop = { x: number; y: number; vx: number; vy: number; born: number; life: number };
+export type Ripple = { x: number; y: number; born: number; level: number };
+export type Drop = { x: number; y: number; vx: number; vy: number; born: number; life: number };
 type Bead = { x: number; y: number; r: number; seed: number };
 type Streak = { x: number; y: number; v: number; seed: number };
-type Bubble = { x: number; y: number; r: number; phase: number; poppedAt: number };
-type Floater = { x: number; y: number; r: number; phase: number; seed: number };
-type PopBurst = { x: number; y: number; born: number; r: number; seed: number };
+export type Bubble = { x: number; y: number; r: number; phase: number; poppedAt: number };
+export type Floater = { x: number; y: number; r: number; phase: number; seed: number };
+export type PopBurst = { x: number; y: number; born: number; r: number; seed: number };
 type Fibre = { x: number; y: number; a: number; len: number; shade: number };
 type Grain = { x: number; y: number; vx: number; vy: number; born: number; life: number; shade: number };
 type Dimple = { x: number; y: number; born: number };
 /** One wrapping patch: a wedge of the slime. Bow patches peel by drag; shell patches break by poke. */
-type WrapPatch = {
+export type WrapPatch = {
   gone: boolean;
   progress: number; // bow only: 0 intact, 1 peeled
   seed: number;
   dots: { ang: number; rad: number }[]; // texture speckles, fixed per patch
 };
-type Shard = { x: number; y: number; vx: number; vy: number; a: number; va: number; born: number; life: number; kind: 'fabric' | 'shell' };
+export type Shard = { x: number; y: number; vx: number; vy: number; a: number; va: number; born: number; life: number; kind: 'fabric' | 'shell' };
 type SlimeBubble = { x: number; y: number; r: number; born: number; seed: number };
 type Strand = { x1: number; y1: number; x2: number; y2: number; born: number };
 /** A charm suspended in the goo: an orbit home, plus a springy displacement from it. */
-type CharmInstance = {
+export type CharmInstance = {
   charmId: string;
   angle: number;
   radiusFrac: number;
@@ -74,7 +77,7 @@ const BUBBLE_SPRITE = 128;
 const CHARM_SPRITE = 96; // one baked emoji per charm type, drawn scaled per instance
 
 /** Rounded-rect path, with a fallback for iPadOS before 16.4, where `roundRect` does not exist. */
-function roundRectPath(
+export function roundRectPath(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -94,7 +97,7 @@ function roundRectPath(
   ctx.closePath();
 }
 
-function makeCanvas(w: number, h: number): HTMLCanvasElement {
+export function makeCanvas(w: number, h: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(w));
   c.height = Math.max(1, Math.round(h));
@@ -164,40 +167,40 @@ function makeCharmSprite(emoji: string): HTMLCanvasElement {
 }
 
 export class Surface {
-  private canvas: HTMLCanvasElement;
-  private ctx: CanvasRenderingContext2D;
+  protected canvas: HTMLCanvasElement;
+  protected ctx: CanvasRenderingContext2D;
   scene: SceneId = 'rain';
-  private w = 0;
-  private h = 0;
-  private dpr = 1;
-  private bg: HTMLCanvasElement | null = null;
-  private bgDirty = true;
-  private lastNow = 0;
-  private lastTouchAt = 0;
-  private ripples: Ripple[] = [];
-  private drops: Drop[] = [];
-  private streaks: Streak[] = [];
-  private beads: Bead[] = [];
-  private bubbles: Bubble[] = [];
-  private floaters: Floater[] = [];
-  private popBursts: PopBurst[] = [];
-  private fibres: Fibre[] = [];
-  private grains: Grain[] = [];
-  private dimples: Dimple[] = [];
-  private bowPatches: WrapPatch[] = [];
-  private shellPatches: WrapPatch[] = [];
-  private shards: Shard[] = [];
-  private ribbonFlutter = 0; // performance.now() when the last bow patch peeled
-  private slimeBubbles: SlimeBubble[] = [];
+  protected w = 0;
+  protected h = 0;
+  protected dpr = 1;
+  protected bg: HTMLCanvasElement | null = null;
+  protected bgDirty = true;
+  protected lastNow = 0;
+  protected lastTouchAt = 0;
+  protected ripples: Ripple[] = [];
+  protected drops: Drop[] = [];
+  protected streaks: Streak[] = [];
+  protected beads: Bead[] = [];
+  protected bubbles: Bubble[] = [];
+  protected floaters: Floater[] = [];
+  protected popBursts: PopBurst[] = [];
+  protected fibres: Fibre[] = [];
+  protected grains: Grain[] = [];
+  protected dimples: Dimple[] = [];
+  protected bowPatches: WrapPatch[] = [];
+  protected shellPatches: WrapPatch[] = [];
+  protected shards: Shard[] = [];
+  protected ribbonFlutter = 0; // performance.now() when the last bow patch peeled
+  protected slimeBubbles: SlimeBubble[] = [];
   /** What the finger is on in slime mode, set by the latest `touch` — `main.ts` routes sound from it. */
   slimeAction: 'bow' | 'shell' | 'slime' | 'none' = 'none';
-  private slimeStep = DEFAULT_SLIME_STEP; // pink by default; a poke steps it, a drag flows it
-  private slimeLocked = false; // when locked, touches keep the colour where it is
-  private charmIds: string[] = []; // picked emoji types; all off until the player picks
-  private charmCount = DEFAULT_CHARM_COUNT; // total charms, dragged 1..100 in the panel
-  private charmSpinning = true; // on by default: charms orbit and spin, slowly and soothingly
-  private charms: CharmInstance[] = [];
-  private charmSprites = new Map<string, HTMLCanvasElement>();
+  protected slimeStep = DEFAULT_SLIME_STEP; // pink by default; a poke steps it, a drag flows it
+  protected slimeLocked = false; // when locked, touches keep the colour where it is
+  protected charmIds: string[] = []; // picked emoji types; all off until the player picks
+  protected charmCount = DEFAULT_CHARM_COUNT; // total charms, dragged 1..100 in the panel
+  protected charmSpinning = true; // on by default: charms orbit and spin, slowly and soothingly
+  protected charms: CharmInstance[] = [];
+  protected charmSprites = new Map<string, HTMLCanvasElement>();
 
   /** Lock or unlock the slime's colour. Unlocking resumes from the current hue. */
   setSlimeLocked(locked: boolean): void {
@@ -223,7 +226,7 @@ export class Surface {
   }
 
   /** Resize the charm list to the wanted total, appending new orbits or popping the last. */
-  private rebuildCharms(): void {
+  protected rebuildCharms(): void {
     if (this.charmIds.length === 0) {
       this.charms = [];
       return;
@@ -254,7 +257,30 @@ export class Surface {
     this.charms.forEach((c, i) => (c.charmId = this.charmIds[i % this.charmIds.length]));
   }
 
-  private charmSprite(id: string): HTMLCanvasElement | null {
+  /** The more charms, the smaller each one is drawn. */
+  protected charmDensity(): number {
+    return Math.max(0.6, Math.sqrt(24 / Math.max(1, this.charms.length)));
+  }
+
+  /** Move one charm on by `dt` seconds and say where it is. */
+  protected stepCharm(c: CharmInstance, dt: number, cx: number, cy: number, rx: number, ry: number): { x: number; y: number } {
+    // Spring back to the orbit home; ambient() slows the whole drift.
+    const k = this.ambient();
+    c.vx += (-c.dx * 8 - c.vx * 4) * dt * k;
+    c.vy += (-c.dy * 8 - c.vy * 4) * dt * k;
+    c.dx += c.vx * dt * k;
+    c.dy += c.vy * dt * k;
+    // Slow orbit and own-axis spin, each charm at its own pace, advanced by
+    // dt so a hidden tab never jumps. Off freezes both where they are.
+    if (this.charmSpinning) {
+      c.orbitAngle += c.orbitSpeed * dt * k;
+      c.spinAngle += c.spin * dt * k;
+    }
+    const home = charmHome(cx, cy, rx, ry, c.angle + c.orbitAngle, c.radiusFrac);
+    return { x: home.x + c.dx, y: home.y + c.dy };
+  }
+
+  protected charmSprite(id: string): HTMLCanvasElement | null {
     const sprite = this.charmSprites.get(id);
     if (sprite) return sprite;
     const charm = CHARMS.find((c) => c.id === id);
@@ -263,27 +289,27 @@ export class Surface {
     this.charmSprites.set(id, baked);
     return baked;
   }
-  private strand: Strand | null = null;
-  private scrollX = 0;
-  private scrollY = 0;
-  private crease: { x: number; y: number; born: number } | null = null;
-  private pressedKey = -1;
-  private pressedAt = 0;
-  private keyGrains: number[][] = [];
-  private lastX = 0;
-  private lastY = 0;
-  private glow: HTMLCanvasElement | null = null;
-  private bubbleSprites: HTMLCanvasElement[] | null = null;
+  protected strand: Strand | null = null;
+  protected scrollX = 0;
+  protected scrollY = 0;
+  protected crease: { x: number; y: number; born: number } | null = null;
+  protected pressedKey = -1;
+  protected pressedAt = 0;
+  protected keyGrains: number[][] = [];
+  protected lastX = 0;
+  protected lastY = 0;
+  protected glow: HTMLCanvasElement | null = null;
+  protected bubbleSprites: HTMLCanvasElement[] | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d')!;
-    this.resize();
-    this.setScene('rain');
+    // Nothing more here: `resize` and `setScene` are overridden by the looks, whose own fields
+    // do not exist yet while this constructor runs. `main.ts` calls both.
   }
 
   /** Ambient motion slows to a crawl under reduced motion; touch feedback stays full speed. */
-  private ambient(): number {
+  protected ambient(): number {
     return reducedMotion() ? 0.15 : 1;
   }
 
@@ -354,7 +380,7 @@ export class Surface {
     if (this.bowPatches.every((p) => p.gone) && this.shellPatches.every((p) => p.gone)) return false;
     for (const p of this.bowPatches) p.gone = true;
     for (const p of this.shellPatches) p.gone = true;
-    const { cx, cy } = slimeBlobGeometry(this.w, this.h);
+    const { cx, cy } = this.blob();
     this.spawnShards(cx, cy, 'fabric', 4);
     this.spawnShards(cx, cy, 'shell', 6);
     this.ribbonFlutter = performance.now();
@@ -362,7 +388,12 @@ export class Surface {
     return true;
   }
 
-  private bowRemaining(): number {
+  /** Where the slime sits. A look that moves its slime overrides this, so touches follow it. */
+  protected blob(): { cx: number; cy: number; r: number } {
+    return slimeBlobGeometry(this.w, this.h);
+  }
+
+  protected bowRemaining(): number {
     return this.bowPatches.filter((p) => !p.gone).length;
   }
 
@@ -373,8 +404,8 @@ export class Surface {
    * that is no longer there. The ribbon itself still counts as bow while any
    * fabric remains.
    */
-  private zoneAt(x: number, y: number): 'bow' | 'shell' | 'slime' | 'none' {
-    const { cx, cy, r } = slimeBlobGeometry(this.w, this.h);
+  protected zoneAt(x: number, y: number): 'bow' | 'shell' | 'slime' | 'none' {
+    const { cx, cy, r } = this.blob();
     const inBlob = Math.hypot((x - cx) / (r * 1.05), (y - cy) / (r * 0.92)) < 1.15;
     const inRibbon = Math.abs(x - cx) < r * 0.85 && y > cy - r * 1.3 && y < cy - r * 0.4;
     if (!inBlob && !inRibbon) return 'none';
@@ -389,7 +420,7 @@ export class Surface {
     return this.bowRemaining() > 0 ? 'bow' : 'none';
   }
 
-  private spawnShards(x: number, y: number, kind: 'fabric' | 'shell', count: number): void {
+  protected spawnShards(x: number, y: number, kind: 'fabric' | 'shell', count: number): void {
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
       const sp = 50 + Math.random() * 130;
@@ -408,12 +439,69 @@ export class Surface {
     if (this.shards.length > 80) this.shards.splice(0, this.shards.length - 80);
   }
 
-  private crinkleReset(): void {
+  protected stepShards(now: number, dt: number): void {
+    this.shards = this.shards.filter((s) => now - s.born < s.life);
+    for (const s of this.shards) {
+      s.vy += 700 * dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.a += s.va * dt;
+    }
+  }
+
+  protected crinkleReset(): void {
     this.crease = null;
   }
 
+  /** Whether a finger is on the surface now. */
+  protected held = false;
+  /** Keys that sound when a finger slides onto them, like harp strings. Off: only a tap plays. */
+  readonly strums: boolean = false;
+
+  /** The finger lifted, or was taken away. */
+  release(): void {
+    this.held = false;
+  }
+
+  /** What a look adds to a touch of its own; called after the shared rules have run. */
+  protected touched(_x: number, _y: number, _dx: number, _dy: number, _poke: boolean): void {}
+
+  /** The wrap and colour as they stand, so changing the look does not wrap the slime up again. */
+  wrapState(): { bow: number[]; shell: boolean[]; step: number } {
+    return { bow: this.bowPatches.map((p) => (p.gone ? 2 : p.progress)), shell: this.shellPatches.map((p) => p.gone), step: this.slimeStep };
+  }
+
+  restoreWrap(s: { bow: number[]; shell: boolean[]; step: number }): void {
+    s.bow.forEach((v, i) => {
+      const p = this.bowPatches[i];
+      if (p) {
+        p.gone = v >= 2;
+        p.progress = Math.min(1, v);
+      }
+    });
+    s.shell.forEach((gone, i) => {
+      const p = this.shellPatches[i];
+      if (p) p.gone = gone;
+    });
+    this.slimeStep = s.step;
+  }
+
+  /** Let go of anything the browser will not collect by itself. */
+  dispose(): void {}
+
   /** A finger landed or moved to (x, y) in canvas-local CSS pixels. Returns true when a bubble popped. */
   touch(x: number, y: number, poke = false): boolean {
+    // A finger that lands comes from nowhere: a drag measured from the last lift would fling things.
+    const dx = poke ? 0 : x - this.lastX;
+    const dy = poke ? 0 : y - this.lastY;
+    this.held = true;
+    const popped = this.touchRules(x, y, poke);
+    this.touched(x, y, dx, dy, poke);
+    return popped;
+  }
+
+  /** The rules every look shares: what a touch peels, breaks, pops and throws up. */
+  protected touchRules(x: number, y: number, poke = false): boolean {
     const dx = x - this.lastX;
     const dy = y - this.lastY;
     this.lastX = x;
@@ -459,7 +547,7 @@ export class Surface {
         if (zone === 'bow') {
           // Dragging peels a fabric patch; a poke is only a tug.
           if (!poke && Math.hypot(dx, dy) > 0) {
-            const { cx, cy } = slimeBlobGeometry(this.w, this.h);
+            const { cx, cy } = this.blob();
             const patch = this.bowPatches[patchIndexAt(x, y, cx, cy, BOW_PATCH_COUNT)];
             if (patch && !patch.gone) {
               patch.progress = bowPeelProgress(patch.progress, Math.hypot(dx, dy));
@@ -472,7 +560,7 @@ export class Surface {
           }
         } else if (zone === 'shell' && poke) {
           // One poke breaks a shell patch away outright.
-          const { cx, cy } = slimeBlobGeometry(this.w, this.h);
+          const { cx, cy } = this.blob();
           const patch = this.shellPatches[patchIndexAt(x, y, cx, cy, SHELL_PATCH_COUNT)];
           if (patch && !patch.gone) {
             patch.gone = true;
@@ -483,7 +571,7 @@ export class Surface {
           this.slimeStep = advanceSlimeStep(this.slimeStep, poke ? 1 : 0.06, this.slimeLocked);
           if (poke && this.charms.length > 0) {
             // A poke swirls nearby charms away from the finger; the spring settles them back.
-            const { cx, cy, r } = slimeBlobGeometry(this.w, this.h);
+            const { cx, cy, r } = this.blob();
             for (const c of this.charms) {
               const home = charmHome(cx, cy, r * 1.05, r * 0.92, c.angle + c.orbitAngle, c.radiusFrac);
               const px = home.x + c.dx;
@@ -543,7 +631,7 @@ export class Surface {
 
   // ---- generated scenery -------------------------------------------------------
 
-  private makeStreaks(): void {
+  protected makeStreaks(): void {
     this.streaks = Array.from({ length: 44 }, () => ({
       x: Math.random() * Math.max(1, this.w),
       y: Math.random() * Math.max(1, this.h),
@@ -552,7 +640,7 @@ export class Surface {
     }));
   }
 
-  private makeBeads(): void {
+  protected makeBeads(): void {
     this.beads = Array.from({ length: 26 }, () => ({
       x: Math.random() * Math.max(1, this.w),
       y: Math.random() * Math.max(1, this.h),
@@ -561,7 +649,7 @@ export class Surface {
     }));
   }
 
-  private makeBubbles(): void {
+  protected makeBubbles(): void {
     const cols = Math.min(14, Math.max(4, Math.floor(this.w / 92)));
     const rows = Math.min(10, Math.max(4, Math.floor(this.h / 110)));
     this.bubbles = [];
@@ -578,7 +666,7 @@ export class Surface {
     }
   }
 
-  private makeFloaters(): void {
+  protected makeFloaters(): void {
     this.floaters = Array.from({ length: 10 }, () => ({
       x: Math.random() * Math.max(1, this.w),
       y: Math.random() * Math.max(1, this.h),
@@ -588,7 +676,7 @@ export class Surface {
     }));
   }
 
-  private makeFibres(): void {
+  protected makeFibres(): void {
     this.fibres = Array.from({ length: 170 }, () => ({
       x: Math.random() * Math.max(1, this.w),
       y: Math.random() * Math.max(1, this.h),
@@ -598,7 +686,7 @@ export class Surface {
     }));
   }
 
-  private makeKeyGrains(): void {
+  protected makeKeyGrains(): void {
     this.keyGrains = Array.from({ length: 12 }, () =>
       Array.from({ length: 4 }, () => 0.15 + Math.random() * 0.7),
     );
@@ -606,11 +694,18 @@ export class Surface {
 
   // ---- cached background -------------------------------------------------------
 
-  private ensureBackground(): void {
+  protected ensureBackground(): void {
     if (!this.bgDirty && this.bg && this.bg.width === this.canvas.width && this.bg.height === this.canvas.height) return;
     const bg = makeCanvas(this.canvas.width, this.canvas.height);
     const g = bg.getContext('2d')!;
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.paintBackground(g);
+    this.bg = bg;
+    this.bgDirty = false;
+  }
+
+  /** The still picture behind the scene, painted once per size. */
+  protected paintBackground(g: CanvasRenderingContext2D): void {
     const { w, h } = this;
     switch (this.scene) {
       case 'rain': {
@@ -817,15 +912,13 @@ export class Surface {
     vig.addColorStop(1, 'rgba(0,0,0,0.38)');
     g.fillStyle = vig;
     g.fillRect(0, 0, w, h);
-    this.bg = bg;
-    this.bgDirty = false;
   }
 
-  private glowSprite(): HTMLCanvasElement {
+  protected glowSprite(): HTMLCanvasElement {
     return (this.glow ??= makeGlowSprite());
   }
 
-  private bubbleSpriteSet(): HTMLCanvasElement[] {
+  protected bubbleSpriteSet(): HTMLCanvasElement[] {
     return (this.bubbleSprites ??= [0, 110, 200, 300].map((hue) => makeBubbleSprite(hue)));
   }
 
@@ -837,7 +930,7 @@ export class Surface {
    * every frame and resize if it moved; otherwise drawing uses a stale height and
    * every touch effect lands above the finger.
    */
-  private syncSize(): void {
+  protected syncSize(): void {
     const cw = this.canvas.clientWidth;
     const ch = this.canvas.clientHeight;
     if (cw > 0 && ch > 0 && (Math.abs(cw - this.w) > 1 || Math.abs(ch - this.h) > 1)) {
@@ -873,11 +966,11 @@ export class Surface {
     }
   }
 
-  private drawBackground(): void {
+  protected drawBackground(): void {
     if (this.bg) this.ctx.drawImage(this.bg, 0, 0, this.w, this.h);
   }
 
-  private drawRain(now: number, dt: number): void {
+  protected drawRain(now: number, dt: number): void {
     const { ctx, w, h } = this;
     this.drawBackground();
     const amb = this.ambient();
@@ -945,7 +1038,7 @@ export class Surface {
     }
   }
 
-  private drawBubbles(now: number, dt: number): void {
+  protected drawBubbles(now: number, dt: number): void {
     const { ctx } = this;
     this.drawBackground();
     const amb = this.ambient();
@@ -999,7 +1092,7 @@ export class Surface {
     }
   }
 
-  private drawPaper(now: number): void {
+  protected drawPaper(now: number): void {
     const { ctx, w, h } = this;
     this.drawBackground();
     // A soft sheen that follows the drag, so the page feels like paper, not a picture.
@@ -1039,7 +1132,7 @@ export class Surface {
     }
   }
 
-  private drawKeys(now: number): void {
+  protected drawKeys(now: number): void {
     const { ctx, w, h } = this;
     this.drawBackground();
     const top = h * 0.34;
@@ -1121,7 +1214,7 @@ export class Surface {
     }
   }
 
-  private drawSand(now: number, dt: number): void {
+  protected drawSand(now: number, dt: number): void {
     const { ctx } = this;
     this.drawBackground();
     const shades = ['#e8cfa0', '#dcbf8e', '#f2ddb4', '#cfae7c'];
@@ -1154,7 +1247,7 @@ export class Surface {
   }
 
   /** A wedge of the blob between two angles, wobbling with time and lifted outward by `lift`. */
-  private wedgePath(cx: number, cy: number, rx: number, ry: number, a0: number, a1: number, t: number, lift: number): void {
+  protected wedgePath(cx: number, cy: number, rx: number, ry: number, a0: number, a1: number, t: number, lift: number): void {
     const { ctx } = this;
     const mid = (a0 + a1) / 2;
     const ox = Math.cos(mid) * lift;
@@ -1170,12 +1263,12 @@ export class Surface {
     ctx.closePath();
   }
 
-  private drawSlime(now: number, dt: number): void {
+  protected drawSlime(now: number, dt: number): void {
     const { ctx } = this;
     this.drawBackground();
     const hue = continuousHue(this.slimeStep);
     const t = (now / 1000) * this.ambient();
-    const { cx, cy, r } = slimeBlobGeometry(this.w, this.h);
+    const { cx, cy, r } = this.blob();
     const rx = r * 1.05;
     const ry = r * 0.92;
     // Soft shadow under the blob.
@@ -1219,26 +1312,14 @@ export class Surface {
       }
       ctx.closePath();
       ctx.clip();
-      const density = Math.max(0.6, Math.sqrt(24 / this.charms.length));
+      const density = this.charmDensity();
       for (const c of this.charms) {
-        // Spring back to the orbit home; ambient() slows the whole drift.
-        const k = this.ambient();
-        c.vx += (-c.dx * 8 - c.vx * 4) * dt * k;
-        c.vy += (-c.dy * 8 - c.vy * 4) * dt * k;
-        c.dx += c.vx * dt * k;
-        c.dy += c.vy * dt * k;
-        // Slow orbit and own-axis spin, each charm at its own pace, advanced by
-        // dt so a hidden tab never jumps. Off freezes both where they are.
-        if (this.charmSpinning) {
-          c.orbitAngle += c.orbitSpeed * dt * k;
-          c.spinAngle += c.spin * dt * k;
-        }
-        const home = charmHome(cx, cy, rx, ry, c.angle + c.orbitAngle, c.radiusFrac);
+        const at = this.stepCharm(c, dt, cx, cy, rx, ry);
         const sprite = this.charmSprite(c.charmId);
         if (!sprite) continue;
         const size = rx * c.sizeFrac * 2 * density;
         ctx.save();
-        ctx.translate(home.x + c.dx, home.y + c.dy);
+        ctx.translate(at.x, at.y);
         ctx.rotate(c.spinAngle);
         ctx.drawImage(sprite, -size / 2, -size / 2, size, size);
         ctx.restore();
@@ -1345,13 +1426,9 @@ export class Surface {
       ctx.stroke();
     }
     // Shards from peeled fabric and broken shell.
-    this.shards = this.shards.filter((s) => now - s.born < s.life);
+    this.stepShards(now, dt);
     for (const s of this.shards) {
       const age = (now - s.born) / s.life;
-      s.vy += 700 * dt;
-      s.x += s.vx * dt;
-      s.y += s.vy * dt;
-      s.a += s.va * dt;
       ctx.save();
       ctx.translate(s.x, s.y);
       ctx.rotate(s.a);

@@ -13,13 +13,19 @@
     <link rel="icon" type="image/png" href="./icons/icon-192.png" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
     <link rel="stylesheet" href="./styles.css" />
+    <!-- One sheet to a look; every rule in it starts with [data-look='…'], so only one speaks at a time. -->
+    <link rel="stylesheet" href="./looks/macro.css" />
+    <link rel="stylesheet" href="./looks/stitched.css" />
+    <link rel="stylesheet" href="./looks/deep.css" />
+    <link rel="stylesheet" href="./looks/pocket.css" />
   </head>
   <body>
     <div id="game">
       <header id="top">
         <span class="logo">Soft Sounds</span>
         <span class="spacer"></span>
-        <button id="mute" class="icon-btn" type="button" aria-label="Sound" aria-pressed="false">🔊</button>
+        <button id="look-btn" class="look-btn" type="button" aria-expanded="false" aria-controls="look-panel"><span class="ico" aria-hidden="true"></span><span id="look-now">Look</span></button>
+        <button id="mute" class="icon-btn" type="button" aria-label="Mute" aria-pressed="false"><span class="ico" aria-hidden="true"></span><span class="long"></span></button>
       </header>
       <nav id="chips" aria-label="Sounds"></nav>
       <p id="hint"></p>
@@ -27,15 +33,15 @@
         <canvas id="stage"></canvas>
         <section id="charm-panel" hidden aria-label="Charms">
           <div class="charm-panel-head">
-            <span>🎀 Charms</span>
-            <button id="charm-close" class="icon-btn" type="button" aria-label="Close charms">✕</button>
+            <span><span class="long">🎀 </span>Charms</span>
+            <button id="charm-close" class="icon-btn" type="button" aria-label="Close charms"><span class="ico" aria-hidden="true"></span><span class="long">✕</span></button>
           </div>
-          <input id="charm-search" class="charm-search" type="search" placeholder="🔍 Search charms…" aria-label="Search charms" />
+          <input id="charm-search" class="charm-search" type="search" placeholder="Search charms…" aria-label="Search charms" />
           <div class="charm-bulk">
             <button id="charm-select-all" class="charm-bulk-btn" type="button">Select all shown</button>
             <button id="charm-remove-all" class="charm-bulk-btn" type="button">Remove all shown</button>
           </div>
-          <button id="charm-spin" class="charm-spin" type="button" aria-pressed="true">🌀 Spinning charms</button>
+          <button id="charm-spin" class="charm-spin" type="button" aria-pressed="true"><span class="long">🌀 </span>Spinning charms</button>
           <div class="charm-count">
             <div class="charm-count-head">
               <label for="charm-count">Number of charms</label>
@@ -48,13 +54,15 @@
         </section>
       </div>
       <div id="slime-actions" hidden>
-        <button id="unwrap" class="done-btn unwrap-btn" type="button">Unwrap all — straight to the slime</button>
-        <button id="done" class="done-btn" type="button">Done — wrap it fresh</button>
-        <button id="lock" class="done-btn lock-btn" type="button" aria-pressed="false">🔓 Lock colour</button>
-        <button id="charms-btn" class="done-btn charms-btn" type="button" aria-expanded="false" aria-controls="charm-panel">🎀 Charms</button>
+        <button id="unwrap" class="done-btn unwrap-btn" type="button"><span class="ico" aria-hidden="true"></span><span class="long">Unwrap all — straight to the slime</span><span class="short">Unwrap</span></button>
+        <button id="done" class="done-btn" type="button"><span class="ico" aria-hidden="true"></span><span class="long">Done — wrap it fresh</span><span class="short">Wrap fresh</span></button>
+        <button id="lock" class="done-btn lock-btn" type="button" aria-pressed="false"><span class="ico" aria-hidden="true"></span><span class="long">🔓 Lock colour</span><span class="short">Lock colour</span></button>
+        <button id="charms-btn" class="done-btn charms-btn" type="button" aria-expanded="false" aria-controls="charm-panel"><span class="ico" aria-hidden="true"></span><span class="long">🎀 Charms</span><span class="short">Charms</span></button>
       </div>
       <footer id="foot">🎧 Touch the surface — sound starts right away · every sound is made live · nothing leaves this device</footer>
     </div>
+    <!-- Choosing between the looks. It goes when Adrian has picked one. -->
+    <section id="look-panel" hidden aria-label="Choose a look"></section>
     <!-- Shown on touch screens only (main.ts): this tap is what lets the page make sound. -->
     <button id="gate" type="button" hidden>
       <span class="gate-hush">Shhh…</span>

@@ -11,12 +11,17 @@ import {
   slimeVoiceGain,
   slimeVoiceRate,
 } from '../../shared/src/scenes';
+import type { LookId } from '../../shared/src/looks/catalogue';
 
 /** The mute switch, kept under `ss-muted`. */
 const saved = savedBits('ss');
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
+/** Where every sound goes first: straight on to `master`, or through the look's own colouring. */
+let bus: GainNode | null = null;
+let look: LookId = 'classic';
+let colouring: AudioNode[] = [];
 let noiseBuf: AudioBuffer | null = null;
 let rainGain: GainNode | null = null;
 let rainSrc: AudioBufferSourceNode | null = null;
@@ -54,6 +59,51 @@ export function limitedOutput(ac: BaseAudioContext, from: AudioNode): void {
   from.connect(limiter).connect(trim).connect(ac.destination);
 }
 
+/** The look that is on: the same sounds, heard through felt, through water, or from a tiny toy. */
+export function setAudioLook(id: LookId): void {
+  look = id;
+  colourBus();
+}
+
+/** Lay the wires from `bus` to `master` for the look that is on. Every way ends in the limiter. */
+function colourBus(): void {
+  if (!ctx || !bus || !master) return;
+  bus.disconnect();
+  for (const n of colouring) n.disconnect();
+  colouring = [];
+  const filter = (type: BiquadFilterType, hz: number, db = 0): BiquadFilterNode => {
+    const f = ctx!.createBiquadFilter();
+    f.type = type;
+    f.frequency.value = hz;
+    f.gain.value = db;
+    colouring.push(f);
+    return f;
+  };
+  if (look === 'macro') {
+    // Close to the microphone: a little more air on top and body below.
+    bus.connect(filter('highshelf', 5200, 4)).connect(filter('lowshelf', 180, 3)).connect(master);
+  } else if (look === 'stitched') {
+    bus.connect(filter('lowpass', 3400)).connect(filter('lowshelf', 260, 3)).connect(master);
+  } else if (look === 'deep') {
+    // Under water: dull, with an echo that comes back duller each time.
+    const wet = filter('lowpass', 2600);
+    const echo = ctx.createDelay(1);
+    echo.delayTime.value = 0.31;
+    const again = ctx.createGain();
+    again.gain.value = 0.42;
+    colouring.push(echo, again);
+    bus.connect(wet).connect(master);
+    wet.connect(echo).connect(filter('lowpass', 1500)).connect(again);
+    again.connect(echo);
+    again.connect(master);
+  } else if (look === 'pocket') {
+    // A speaker the size of a coin.
+    bus.connect(filter('highpass', 260)).connect(filter('peaking', 1800, 4)).connect(master);
+  } else {
+    bus.connect(master);
+  }
+}
+
 /** Call from a user gesture — browsers block audio before one. Safe to call repeatedly. */
 export function unlockAudio(): void {
   if (!ctx) {
@@ -65,6 +115,8 @@ export function unlockAudio(): void {
     master = ctx.createGain();
     master.gain.value = muted ? 0 : 0.6;
     limitedOutput(ctx, master);
+    bus = ctx.createGain();
+    colourBus();
     // One reusable two-second white-noise buffer: every burst and the rain bed play from it.
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const data = noiseBuf.getChannelData(0);
@@ -113,7 +165,7 @@ export function audioState(): string {
 }
 
 function ready(): boolean {
-  return !!ctx && !!master && !!noiseBuf;
+  return !!ctx && !!master && !!bus && !!noiseBuf;
 }
 
 /** A short filtered noise burst. The workhorse behind pops, crinkles and ticks. */
@@ -131,7 +183,7 @@ function burst(dur: number, vol: number, f0: number, f1: number, type: BiquadFil
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + 0.006);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  src.connect(filter).connect(g).connect(master!);
+  src.connect(filter).connect(g).connect(bus!);
   src.start(t);
   src.stop(t + dur + 0.05);
 }
@@ -139,6 +191,11 @@ function burst(dur: number, vol: number, f0: number, f1: number, type: BiquadFil
 /** A soft oscillator note that glides from `f0` to `f1` and decays. */
 function note(wave: OscillatorType, f0: number, f1: number, dur: number, vol: number): void {
   if (!ready()) return;
+  if (look === 'pocket') {
+    // A toy has one kind of wave. A square one is far louder for its size, so it gets far less.
+    wave = 'square';
+    vol *= 0.22;
+  }
   const t = ctx!.currentTime;
   const osc = ctx!.createOscillator();
   osc.type = wave;
@@ -148,7 +205,7 @@ function note(wave: OscillatorType, f0: number, f1: number, dur: number, vol: nu
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + 0.008);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  osc.connect(g).connect(master!);
+  osc.connect(g).connect(bus!);
   osc.start(t);
   osc.stop(t + dur + 0.05);
 }
@@ -207,7 +264,7 @@ function crunchGrains(
     // A slower attack than a shell grain: fabric crinkles, it does not click.
     g.gain.exponentialRampToValueAtTime(vol * (0.6 + Math.random() * 0.6), t + attackMs / 1000);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    src.connect(filter).connect(g).connect(master!);
+    src.connect(filter).connect(g).connect(bus!);
     src.start(t);
     src.stop(t + dur + 0.01);
   }
@@ -269,7 +326,7 @@ export function startSlimeVoice(): void {
   filter.frequency.value = 700;
   const gain = ctx!.createGain();
   gain.gain.value = 0.0001;
-  src.connect(filter).connect(gain).connect(master!);
+  src.connect(filter).connect(gain).connect(bus!);
   const lfo = ctx!.createOscillator();
   lfo.frequency.value = 0.35;
   const lfoGain = ctx!.createGain();
@@ -327,7 +384,7 @@ export function startRain(): void {
   filter.frequency.value = 850;
   rainGain = ctx!.createGain();
   rainGain.gain.value = 0;
-  rainSrc.connect(filter).connect(rainGain).connect(master!);
+  rainSrc.connect(filter).connect(rainGain).connect(bus!);
   rainSrc.start();
 }
 
