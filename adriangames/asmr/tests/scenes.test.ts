@@ -13,7 +13,7 @@ import {
   hueAt,
   RAINBOW_HUES,
   rainbowCss,
-  squelchFrequency,
+  slapFrequency,
   stretchCrunchCount,
   stretchFrequency,
 } from '../shared/src/scenes';
@@ -81,10 +81,10 @@ describe('pitches and levels', () => {
 });
 
 describe('slime', () => {
-  it('squelch pitch climbs across the screen, staying low and wet', () => {
-    expect(squelchFrequency(0)).toBe(140);
-    expect(squelchFrequency(1)).toBeCloseTo(320);
-    expect(squelchFrequency(1)).toBeGreaterThan(squelchFrequency(0));
+  it('slap pitch climbs across the screen, staying low and wet', () => {
+    expect(slapFrequency(0)).toBe(140);
+    expect(slapFrequency(1)).toBeCloseTo(320);
+    expect(slapFrequency(1)).toBeGreaterThan(slapFrequency(0));
   });
 
   it('stretch squeak climbs with speed and saturates', () => {

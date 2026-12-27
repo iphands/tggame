@@ -8,7 +8,7 @@ import {
   clamp01,
   crunchCount,
   pitchForX,
-  squelchFrequency,
+  slapFrequency,
   stretchCrunchCount,
   stretchFrequency,
 } from '../../shared/src/scenes';
@@ -188,20 +188,20 @@ export function tick(level: number): void {
 }
 
 /**
- * A poke in the slime: crunchy and squishy at once. The squish is a low blorp plus a
- * wet low-passed splash; the crunch is a shower of tiny noise grains; a bubble or two
- * pops as the goo settles. Harder pokes (higher `level`) get more grains and more body.
+ * A slap in the slime: the slime's poke sound. Built like a wet slap, front to back —
+ * a sharp broadband transient (the slap itself), a low thump underneath, a squelchy
+ * low-passed tail as the goo settles, a few crunch grains for texture, and a bubble
+ * pop. Harder pokes (higher `level`) hit harder and get more crunch.
  */
-export function squelch(xFrac: number, level: number): void {
+export function slap(xFrac: number, level: number): void {
   const l = clamp01(level);
-  const f = squelchFrequency(xFrac);
-  note('sine', f, f * 0.5, 0.26, 0.4 + 0.25 * l); // the blorp
-  note('triangle', f * 1.5, f * 0.7, 0.14, 0.12 + 0.1 * l);
-  burst(0.28, 0.22 + 0.25 * l, 1600, 180, 'lowpass', 0.6); // wet body, closing down
-  burst(0.22, 0.1 + 0.1 * l, 2600, 900, 'bandpass', 0.7); // a broad crackle bed under the grains
-  crunchGrains(crunchCount(l), 0.09 + 0.06 * l, 1100, 4800, 200);
-  bubblePop(0.06 + Math.random() * 0.08, 0.12 + 0.1 * l);
-  if (l > 0.5) bubblePop(0.14 + Math.random() * 0.1, 0.1);
+  const f = slapFrequency(xFrac);
+  burst(0.045, 0.55 + 0.25 * l, 1100, 320, 'bandpass', 1.2); // the slap: sharp, closing fast
+  note('sine', 190, 55, 0.18, 0.45 + 0.25 * l); // the thump
+  note('sine', f, f * 0.55, 0.22, 0.3 + 0.2 * l); // wet blorp, lower on the left
+  burst(0.28, 0.2 + 0.2 * l, 1500, 160, 'lowpass', 0.6); // squelchy tail
+  crunchGrains(Math.max(3, Math.round(crunchCount(l) * 0.6)), 0.08 + 0.05 * l, 1400, 4600, 140);
+  bubblePop(0.1 + Math.random() * 0.06, 0.12 + 0.08 * l);
   if (!muted) navigator.vibrate?.(8);
 }
 

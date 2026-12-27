@@ -22,7 +22,7 @@ export const SCENES: readonly Scene[] = [
   { id: 'paper', name: 'Paper', hint: 'Drag across the page.', touch: 'A crinkle that follows how fast you move.' },
   { id: 'keys', name: 'Keys', hint: 'Tap the wooden keys.', touch: 'A soft wooden note for each key, low to high.' },
   { id: 'sand', name: 'Sand', hint: 'Sweep through the grains.', touch: 'Fine, quiet ticks as grains roll aside.' },
-  { id: 'slime', name: 'Slime', hint: 'Poke it, then drag to stretch it.', touch: 'A wet squelch on a poke, a squeak while it stretches.' },
+  { id: 'slime', name: 'Slime', hint: 'Poke it, then drag to stretch it.', touch: 'A wet slap on a poke, a crunch while it stretches.' },
 ];
 
 /** Find a scene by id, or the first one — an unknown id never crashes the picker. */
@@ -75,8 +75,8 @@ export function shouldSound(lastMs: number, nowMs: number, minGapMs: number): bo
   return nowMs - lastMs >= minGapMs;
 }
 
-/** A slime squelch's pitch from where across the screen it was poked: lower on the left. */
-export function squelchFrequency(xFrac: number): number {
+/** A slime slap's pitch from where across the screen it was poked: lower on the left. */
+export function slapFrequency(xFrac: number): number {
   return pitchForX(xFrac, 140, 320);
 }
 
