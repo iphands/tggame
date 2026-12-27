@@ -39,3 +39,10 @@ TypeScript strict, 2-space indent, single quotes, semicolons, JSDoc on non-obvio
 members, `// ---- section` dividers. British spelling ("colour") in code and words.
 Conventional commits scoped `feat(asmr): …`, `fix(asmr): …`, small logical units,
 tree green at every commit.
+
+## For Ian: `base`
+
+- `client/audio` (`createAudio`) keeps its context and its master volume to itself, so there is no way to
+  play a looping bed, a filter of our own or a cluster of grains through it. That is why
+  `client/src/audio.ts` here has its own engine; only the mute switch is base's. If `createAudio` handed
+  out the context and the master, this one could go.

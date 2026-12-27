@@ -4,6 +4,7 @@
  * No DOM state leaks in here — `main.ts` decides what a touch sounds like, this decides
  * what it looks like.
  */
+import { fitDpr } from '@tggame/base/client/canvas';
 import { hueAt, SCALE, type SceneId } from '../../shared/src/scenes';
 
 type Ripple = { x: number; y: number; born: number; r0: number };
@@ -47,9 +48,9 @@ export class Surface {
   }
 
   resize(): void {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
     this.w = this.canvas.clientWidth || window.innerWidth;
     this.h = this.canvas.clientHeight || window.innerHeight;
+    const dpr = fitDpr(this.w, this.h);
     this.canvas.width = Math.round(this.w * dpr);
     this.canvas.height = Math.round(this.h * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
