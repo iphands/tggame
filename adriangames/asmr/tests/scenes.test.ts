@@ -22,6 +22,13 @@ import {
   slimeFilterFrequency,
   slimeVoiceGain,
   slimeVoiceRate,
+  BOW_PATCH_COUNT,
+  SHELL_PATCH_COUNT,
+  bowPeelProgress,
+  layerCoverage,
+  patchIndexAt,
+  slimeBlobGeometry,
+  wrapPhase,
 } from '../shared/src/scenes';
 
 describe('scenes', () => {
@@ -178,6 +185,52 @@ describe('slime voice', () => {
     expect(slimeVoiceGain(0)).toBeCloseTo(0.12);
     expect(slimeVoiceGain(1)).toBeCloseTo(0.62);
     expect(slimeVoiceGain(9)).toBeCloseTo(0.62);
+  });
+});
+
+describe('wrapped slime', () => {
+  it('phase follows the layers: bow first, then shell, then free', () => {
+    expect(wrapPhase(BOW_PATCH_COUNT, SHELL_PATCH_COUNT)).toBe('wrapped');
+    expect(wrapPhase(1, 0)).toBe('wrapped');
+    expect(wrapPhase(0, SHELL_PATCH_COUNT)).toBe('shell');
+    expect(wrapPhase(0, 1)).toBe('shell');
+    expect(wrapPhase(0, 0)).toBe('free');
+  });
+
+  it('slime blob geometry centres on the stage and scales with the smaller side', () => {
+    const g = slimeBlobGeometry(400, 600);
+    expect(g.cx).toBe(200);
+    expect(g.cy).toBeCloseTo(312);
+    expect(g.r).toBeCloseTo(136);
+    expect(slimeBlobGeometry(80, 80).r).toBe(40); // never vanishes on a tiny stage
+  });
+
+  it('patchIndexAt splits the circle evenly and wraps', () => {
+    expect(patchIndexAt(200, 100, 200, 200, 8)).toBe(2); // straight up
+    expect(patchIndexAt(300, 200, 200, 200, 8)).toBe(4); // straight right
+    expect(patchIndexAt(100, 200, 200, 200, 8)).toBe(0); // straight left
+    for (let i = 0; i < 36; i++) {
+      const a = (i / 36) * Math.PI * 2;
+      const idx = patchIndexAt(200 + Math.cos(a) * 50, 200 + Math.sin(a) * 50, 200, 200, 10);
+      expect(idx).toBeGreaterThanOrEqual(0);
+      expect(idx).toBeLessThan(10);
+    }
+  });
+
+  it('bow peel progress needs a drag and saturates at peeled', () => {
+    expect(bowPeelProgress(0, 0)).toBe(0);
+    expect(bowPeelProgress(0, 45)).toBeCloseTo(0.5);
+    expect(bowPeelProgress(0.6, 90)).toBe(1);
+    expect(bowPeelProgress(0.5, -20)).toBeCloseTo(0.5 - 20 / 90);
+    expect(bowPeelProgress(0.1, -90)).toBe(0);
+  });
+
+  it('layerCoverage runs 0 to 1 and tolerates an empty layer', () => {
+    expect(layerCoverage(0, 8)).toBe(0);
+    expect(layerCoverage(4, 8)).toBe(0.5);
+    expect(layerCoverage(8, 8)).toBe(1);
+    expect(layerCoverage(9, 8)).toBe(1);
+    expect(layerCoverage(0, 0)).toBe(1);
   });
 });
 

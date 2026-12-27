@@ -22,7 +22,7 @@ export const SCENES: readonly Scene[] = [
   { id: 'paper', name: 'Paper', hint: 'Drag across the page.', touch: 'A crinkle that follows how fast you move.' },
   { id: 'keys', name: 'Keys', hint: 'Tap the wooden keys.', touch: 'A soft wooden note for each key, low to high.' },
   { id: 'sand', name: 'Sand', hint: 'Sweep through the grains.', touch: 'Fine, quiet ticks as grains roll aside.' },
-  { id: 'slime', name: 'Slime', hint: 'Poke it, then drag to stretch it.', touch: 'A wet slap on a poke, a crunch while it stretches.' },
+  { id: 'slime', name: 'Slime', hint: 'Drag to peel the bow, then poke the shell.', touch: 'A rustle, a crack, then soft slime underneath.' },
 ];
 
 /** Find a scene by id, or the first one — an unknown id never crashes the picker. */
@@ -178,4 +178,47 @@ export function slimeVoiceGain(level: number): number {
 /** Which key a tap at fraction `frac` across the key row lands on. */
 export function keyAt(frac: number): number {
   return Math.min(SCALE.length - 1, Math.max(0, Math.floor(clamp01(frac) * SCALE.length)));
+}
+
+// ---- the wrapped slime: fabric bow, crunchy shell, slime ------------------------
+
+/** Fabric patches around the bow; each is peeled by dragging across it. */
+export const BOW_PATCH_COUNT = 8;
+/** Crunchy shell patches; one poke breaks a patch away. */
+export const SHELL_PATCH_COUNT = 10;
+
+/** Where the unwrap stands: bow on, shell showing, or slime free. */
+export type WrapPhase = 'wrapped' | 'shell' | 'free';
+
+export function wrapPhase(bowRemaining: number, shellRemaining: number): WrapPhase {
+  if (bowRemaining > 0) return 'wrapped';
+  if (shellRemaining > 0) return 'shell';
+  return 'free';
+}
+
+/** The slime blob's centre and radius for a `w` × `h` stage, in CSS pixels. */
+export function slimeBlobGeometry(w: number, h: number): { cx: number; cy: number; r: number } {
+  return { cx: w / 2, cy: h * 0.52, r: Math.max(40, Math.min(w, h) * 0.34) };
+}
+
+/**
+ * Which angular patch of `count` wedges a point falls in, measured from the blob
+ * centre. Always returns 0..count-1, even for a point exactly on the centre.
+ */
+export function patchIndexAt(x: number, y: number, cx: number, cy: number, count: number): number {
+  const a = Math.atan2(y - cy, x - cx);
+  return Math.floor(((a + Math.PI) / (Math.PI * 2)) * count) % count;
+}
+
+/**
+ * Peel progress of a bow patch after dragging `dragPx` across it: about 90 px of
+ * drag peels a patch, and progress never goes past 1 (peeled) or below 0.
+ */
+export function bowPeelProgress(current: number, dragPx: number): number {
+  return clamp01(current + dragPx / 90);
+}
+
+/** Fraction of a layer that has gone, 0 (all on) to 1 (all off). */
+export function layerCoverage(gone: number, total: number): number {
+  return total > 0 ? clamp01(gone / total) : 1;
 }
