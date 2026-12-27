@@ -4,6 +4,7 @@ import { getItem, setItem } from '@tggame/base/client/storage';
 import {
   CHARMS,
   clampCharmCount,
+  filterCharms,
   findScene,
   keyAt,
   keyFrequency,
@@ -50,6 +51,10 @@ const charmClose = $<HTMLButtonElement>('charm-close');
 const charmCountInput = $<HTMLInputElement>('charm-count');
 const charmCountVal = $<HTMLOutputElement>('charm-count-val');
 const charmSpinBtn = $<HTMLButtonElement>('charm-spin');
+const charmSearchInput = $<HTMLInputElement>('charm-search');
+const charmEmpty = $('charm-empty');
+const charmSelectAll = $<HTMLButtonElement>('charm-select-all');
+const charmRemoveAll = $<HTMLButtonElement>('charm-remove-all');
 const gate = $<HTMLButtonElement>('gate');
 const surface = new Surface(canvas);
 
@@ -63,6 +68,7 @@ const CHARM_SPIN_KEY = 'ss-charm-spin';
 let scene: SceneId = 'slime';
 let slimeLocked = getItem(LOCK_KEY) === '1';
 let selectedCharms = new Set<string>();
+let charmQuery = '';
 let charmCount = clampCharmCount(Number.parseInt(getItem(CHARM_COUNT_KEY) ?? '', 10));
 // Spinning is on unless the player has turned it off: absence of a key means on.
 let charmSpinning = getItem(CHARM_SPIN_KEY) !== '0';
@@ -234,22 +240,50 @@ function syncCharms(): void {
   setItem(CHARM_COUNT_KEY, String(charmCount));
 }
 
-for (const charm of CHARMS) {
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'charm-toggle';
-  btn.dataset.charm = charm.id;
-  btn.setAttribute('aria-pressed', 'false');
-  btn.setAttribute('aria-label', charm.name);
-  btn.innerHTML = `${charm.emoji}<small>${charm.name}</small>`;
-  btn.addEventListener('click', () => {
-    unlockAudio();
-    if (selectedCharms.has(charm.id)) selectedCharms.delete(charm.id);
-    else selectedCharms.add(charm.id);
-    syncCharms(); // live: charms appear in the slime as you pick
-  });
-  charmGrid.append(btn);
+/** Rebuild the grid from the current search, showing picked state on each toggle. */
+function buildCharmGrid(): void {
+  charmGrid.replaceChildren();
+  const shown = filterCharms(charmQuery);
+  charmEmpty.hidden = shown.length > 0;
+  for (const charm of shown) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'charm-toggle';
+    btn.dataset.charm = charm.id;
+    btn.setAttribute('aria-pressed', String(selectedCharms.has(charm.id)));
+    btn.setAttribute('aria-label', charm.name);
+    btn.innerHTML = `${charm.emoji}<small>${charm.name}</small>`;
+    btn.addEventListener('click', () => {
+      unlockAudio();
+      if (selectedCharms.has(charm.id)) selectedCharms.delete(charm.id);
+      else selectedCharms.add(charm.id);
+      syncCharms(); // live: charms appear in the slime as you pick
+    });
+    charmGrid.append(btn);
+  }
 }
+
+buildCharmGrid();
+
+charmSearchInput.addEventListener('input', () => {
+  charmQuery = charmSearchInput.value;
+  buildCharmGrid();
+});
+
+// Bulk picks act on what the search currently shows — the whole catalogue
+// when the search is empty. The 1–100 count stays a separate knob.
+charmSelectAll.addEventListener('click', () => {
+  unlockAudio();
+  for (const charm of filterCharms(charmQuery)) selectedCharms.add(charm.id);
+  buildCharmGrid();
+  syncCharms();
+});
+charmRemoveAll.addEventListener('click', () => {
+  unlockAudio();
+  for (const charm of filterCharms(charmQuery)) selectedCharms.delete(charm.id);
+  buildCharmGrid();
+  syncCharms();
+});
 
 charmsBtn.addEventListener('click', () => {
   unlockAudio();

@@ -30,7 +30,13 @@
             <span>🎀 Charms</span>
             <button id="charm-close" class="icon-btn" type="button" aria-label="Close charms">✕</button>
           </div>
+          <input id="charm-search" class="charm-search" type="search" placeholder="🔍 Search charms…" aria-label="Search charms" />
           <div id="charm-grid"></div>
+          <p id="charm-empty" hidden>No charms match that search.</p>
+          <div class="charm-bulk">
+            <button id="charm-select-all" class="charm-bulk-btn" type="button">Select all shown</button>
+            <button id="charm-remove-all" class="charm-bulk-btn" type="button">Remove all shown</button>
+          </div>
           <button id="charm-spin" class="charm-spin" type="button" aria-pressed="true">🌀 Spinning charms</button>
           <div class="charm-count">
             <div class="charm-count-head">

@@ -162,10 +162,55 @@ body {
   font-size: 15px;
 }
 
+.charm-search {
+  width: 100%;
+  min-height: 44px; /* thumb-sized: this is a touch-first game */
+  margin-bottom: 10px;
+  padding: 11px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.3);
+  color: inherit;
+  font: inherit;
+}
+
+.charm-search::placeholder {
+  color: rgba(239, 233, 255, 0.55);
+}
+
 #charm-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 8px;
+}
+
+#charm-empty {
+  padding: 18px 0;
+  text-align: center;
+  color: rgba(239, 233, 255, 0.7);
+}
+
+.charm-bulk {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.charm-bulk-btn {
+  flex: 1;
+  min-height: 44px; /* thumb-sized: this is a touch-first game */
+  padding: 11px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.charm-bulk-btn:active {
+  transform: scale(0.97);
 }
 
 .charm-toggle {
