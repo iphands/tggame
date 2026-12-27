@@ -31,3 +31,6 @@ export function lineArt(name: ArtName): SVGSVGElement {
   svg.append(path);
   return svg;
 }
+
+/** The same lines for a canvas, on the 24 by 24 field. */
+export const artPath = (name: ArtName): Path2D => new Path2D(LINES[name]);

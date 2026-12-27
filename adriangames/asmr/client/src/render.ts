@@ -176,6 +176,8 @@ export class Surface {
   protected bg: HTMLCanvasElement | null = null;
   protected bgDirty = true;
   protected lastNow = 0;
+  /** Seconds since the last frame, for a picture that is handed only the time. */
+  protected dt = 0;
   protected lastTouchAt = 0;
   protected ripples: Ripple[] = [];
   protected drops: Drop[] = [];
@@ -943,7 +945,7 @@ export class Surface {
     this.ensureBackground();
     const dtMs = this.lastNow ? Math.min(50, Math.max(0, now - this.lastNow)) : 0;
     this.lastNow = now;
-    const dt = dtMs / 1000;
+    const dt = (this.dt = dtMs / 1000);
     switch (this.scene) {
       case 'rain':
         this.drawRain(now, dt);

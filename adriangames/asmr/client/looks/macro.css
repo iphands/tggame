@@ -1,0 +1,193 @@
+/* Macro: a photographer's table. Pale, plain and quiet, so the only colour is what is being touched. */
+[data-look='macro'] {
+  --panel: #f4f6f9;
+  --panel-ink: #20262f;
+  --panel-round: 22px;
+  --tile-round: 14px;
+  --line: 1px solid #c3cad5;
+  --key: #fff;
+  --field: #fff;
+  --on: #20262f;
+  --on-ink: #fff;
+  --accent: #d6336c;
+  --lift: 0 2px 4px rgba(40, 52, 72, 0.12), 0 18px 44px rgba(40, 52, 72, 0.28);
+}
+
+[data-look='macro'] body {
+  background: linear-gradient(#e6eaf0, #cbd2dd);
+  color: #20262f;
+  font-family: ui-rounded, 'SF Pro Rounded', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+}
+
+[data-look='macro'] #game {
+  display: grid;
+  grid-template: auto auto minmax(0, 1fr) auto auto / minmax(0, 1fr);
+  grid-template-areas: 'top' 'hint' 'stage' 'acts' 'chips';
+  padding: env(safe-area-inset-top) 14px calc(10px + env(safe-area-inset-bottom));
+}
+
+[data-look='macro'] #top {
+  grid-area: top;
+  padding: 12px 6px 4px;
+}
+
+[data-look='macro'] .logo {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+[data-look='macro'] #hint {
+  grid-area: hint;
+  padding: 0 6px 12px;
+  color: #4a5463;
+  font-size: 15px;
+}
+
+[data-look='macro'] #foot {
+  display: none;
+}
+
+[data-look='macro'] #stage-wrap {
+  grid-area: stage;
+  overflow: hidden;
+  border-radius: 26px;
+  box-shadow: 0 1px 2px rgba(40, 52, 72, 0.2), 0 14px 34px rgba(40, 52, 72, 0.22);
+}
+
+[data-look='macro'] .icon-btn,
+[data-look='macro'] .look-btn,
+[data-look='macro'] .done-btn {
+  border: 0;
+  background: #fff;
+  color: #20262f;
+  box-shadow: 0 1px 2px rgba(40, 52, 72, 0.22), 0 5px 12px rgba(40, 52, 72, 0.12);
+}
+
+[data-look='macro'] .icon-btn {
+  display: grid;
+  place-items: center;
+}
+
+[data-look='macro'] .icon-btn .ico {
+  width: 22px;
+  height: 22px;
+}
+
+[data-look='macro'] .icon-btn[aria-pressed='true'],
+[data-look='macro'] .lock-btn[aria-pressed='true'] {
+  background: #20262f;
+  color: #fff;
+}
+
+[data-look='macro'] #chips {
+  grid-area: chips;
+  justify-content: safe center;
+  gap: 4px;
+  padding: 12px 4px 0;
+}
+
+[data-look='macro'] .chip {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  flex: 1 1 0;
+  min-width: 58px;
+  max-width: 108px;
+  padding: 0 0 4px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: #4a5463;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+[data-look='macro'] .chip .ico {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  box-shadow: 0 8px 10px -4px rgba(40, 52, 72, 0.5);
+  transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+[data-look='macro'] .chip[aria-pressed='true'] {
+  color: #20262f;
+}
+
+[data-look='macro'] .chip[aria-pressed='true'] .ico {
+  transform: translateY(-5px) scale(1.16);
+}
+
+[data-look='macro'] .chip[aria-pressed='true'] .lbl {
+  padding: 1px 9px;
+  border-radius: 99px;
+  background: #20262f;
+  color: #fff;
+}
+
+[data-look='macro'] #slime-actions {
+  grid-area: acts;
+  gap: 8px;
+  padding: 12px 0 0;
+}
+
+[data-look='macro'] .done-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 8px;
+  font-size: 15px;
+}
+
+[data-look='macro'] .done-btn .ico {
+  width: 22px;
+  height: 22px;
+}
+
+@media (max-width: 560px) {
+  [data-look='macro'] .done-btn {
+    flex-direction: column;
+    gap: 3px;
+    border-radius: 18px;
+    font-size: 12px;
+  }
+}
+
+/* Room to spare: the tools stand beside the picture instead of under it. */
+@media (min-width: 900px) {
+  [data-look='macro'] #game {
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) auto;
+    grid-template-areas: 'top top' 'stage acts' 'chips chips';
+  }
+
+  [data-look='macro'] #hint {
+    grid-area: top;
+    place-self: center;
+    padding: 8px 0 0;
+  }
+
+  [data-look='macro'] #slime-actions {
+    flex-direction: column;
+    justify-content: center;
+    padding: 0 0 0 14px;
+  }
+
+  [data-look='macro'] .done-btn {
+    flex: none;
+    flex-direction: column;
+    gap: 6px;
+    width: 104px;
+    padding: 15px 6px;
+    border-radius: 22px;
+    font-size: 14px;
+  }
+
+  [data-look='macro'] .done-btn .ico {
+    width: 28px;
+    height: 28px;
+  }
+}

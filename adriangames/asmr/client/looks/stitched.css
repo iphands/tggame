@@ -1,0 +1,249 @@
+/* Stitched: a denim page, and every control a piece of felt sewn onto it. */
+[data-look='stitched'] {
+  --panel: #fdf6ea;
+  --panel-ink: #223a5c;
+  --panel-round: 20px;
+  --tile-round: 14px;
+  --round: 16px;
+  --line: 2px dashed #b99f86;
+  --key: #f3e6d2;
+  --field: #fff;
+  --on: #c23f26;
+  --on-ink: #fffaf0;
+  --accent: #f0b23c;
+  --lift: 0 6px 0 rgba(16, 26, 50, 0.35);
+}
+
+[data-look='stitched'] body {
+  background: #2c4a73;
+  color: #fffaf0;
+  font-family: 'Chalkboard SE', 'Comic Neue', ui-rounded, 'SF Pro Rounded', 'Trebuchet MS', system-ui, sans-serif;
+}
+
+[data-look='stitched'] #game {
+  display: grid;
+  grid-template: auto auto auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  grid-template-areas: 'top' 'chips' 'hint' 'stage' 'acts';
+  padding: env(safe-area-inset-top) 14px calc(14px + env(safe-area-inset-bottom));
+}
+
+[data-look='stitched'] #top {
+  grid-area: top;
+  padding: 12px 2px 8px;
+}
+
+/* The name is a woven label: sewn down at both ends. */
+[data-look='stitched'] .logo {
+  padding: 6px 18px;
+  border: 0 dashed #c23f26;
+  border-width: 0 3px;
+  background: #fdf6ea;
+  color: #c23f26;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  box-shadow: 0 3px 0 rgba(16, 26, 50, 0.35);
+}
+
+[data-look='stitched'] #hint {
+  grid-area: hint;
+  padding: 4px 4px 12px;
+  color: #fffaf0;
+  font-size: 15px;
+}
+
+[data-look='stitched'] #foot {
+  display: none;
+}
+
+[data-look='stitched'] #stage-wrap {
+  grid-area: stage;
+  overflow: hidden;
+  border-radius: 28px;
+  box-shadow: 0 0 0 5px #fdf6ea, 0 9px 0 5px rgba(16, 26, 50, 0.4);
+}
+
+[data-look='stitched'] .icon-btn,
+[data-look='stitched'] .look-btn,
+[data-look='stitched'] .done-btn {
+  position: relative;
+  border: 0;
+  background: var(--felt, #fdf6ea);
+  color: var(--felt-ink, #223a5c);
+  box-shadow: 0 4px 0 rgba(16, 26, 50, 0.4);
+}
+
+/* the stitches that hold each patch on */
+[data-look='stitched'] .icon-btn::after,
+[data-look='stitched'] .look-btn::after,
+[data-look='stitched'] .done-btn::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 2px dashed currentColor;
+  border-radius: 12px;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+[data-look='stitched'] .icon-btn {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 16px;
+}
+
+[data-look='stitched'] .icon-btn .ico {
+  width: 22px;
+  height: 22px;
+}
+
+[data-look='stitched'] .look-btn {
+  min-height: 46px;
+}
+
+[data-look='stitched'] #mute[aria-pressed='true'] {
+  --felt: #223a5c;
+  --felt-ink: #fdf6ea;
+}
+
+[data-look='stitched'] #chips {
+  grid-area: chips;
+  justify-content: safe center;
+  gap: 2px;
+  padding: 0 0 4px;
+}
+
+[data-look='stitched'] .chip {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  flex: 1 1 0;
+  min-width: 60px;
+  max-width: 118px;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: #fffaf0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+[data-look='stitched'] .chip .ico {
+  width: 54px;
+  height: 54px;
+  transition: transform 0.3s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+[data-look='stitched'] .chip[aria-pressed='true'] .ico {
+  transform: rotate(-9deg) scale(1.14);
+}
+
+[data-look='stitched'] .chip .lbl {
+  padding: 1px 8px;
+}
+
+[data-look='stitched'] .chip[aria-pressed='true'] .lbl {
+  border-radius: 8px;
+  background: #f0b23c;
+  color: #223a5c;
+}
+
+[data-look='stitched'] #slime-actions {
+  grid-area: acts;
+  gap: 10px;
+  padding: 18px 0 0;
+}
+
+[data-look='stitched'] .done-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 54px;
+  padding: 10px;
+  border-radius: 16px;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+[data-look='stitched'] .done-btn:active {
+  transform: translateY(3px);
+}
+
+[data-look='stitched'] .done-btn .ico {
+  width: 22px;
+  height: 22px;
+}
+
+[data-look='stitched'] .unwrap-btn {
+  --felt: #c23f26;
+  --felt-ink: #fffaf0;
+}
+
+[data-look='stitched'] #done {
+  --felt: #f0b23c;
+}
+
+[data-look='stitched'] .lock-btn {
+  --felt: #9fd0ee;
+}
+
+[data-look='stitched'] .lock-btn[aria-pressed='true'] {
+  --felt: #17263f;
+  --felt-ink: #fdf6ea;
+  box-shadow: 0 4px 0 rgba(16, 26, 50, 0.4);
+}
+
+[data-look='stitched'] .charms-btn {
+  --felt: #f7a8bb;
+}
+
+[data-look='stitched'] #charm-panel .icon-btn {
+  --felt: #f3e6d2;
+}
+
+@media (max-width: 560px) {
+  [data-look='stitched'] .done-btn {
+    flex-direction: column;
+    gap: 2px;
+    font-size: 12px;
+  }
+}
+
+/* On a wide screen the badges hang down the side. */
+@media (min-width: 900px) {
+  [data-look='stitched'] #game {
+    grid-template: auto minmax(0, 1fr) auto / 118px minmax(0, 1fr);
+    grid-template-areas: 'top top' 'chips stage' 'chips acts';
+    column-gap: 14px;
+    padding-right: 20px;
+  }
+
+  [data-look='stitched'] #hint {
+    grid-area: top;
+    place-self: center;
+    padding: 6px 0 0;
+  }
+
+  [data-look='stitched'] #chips {
+    flex-direction: column;
+    justify-content: safe center;
+    gap: 6px;
+    overflow: hidden auto;
+  }
+
+  [data-look='stitched'] .chip {
+    flex: 0 1 auto;
+    min-height: 0;
+    max-width: none;
+  }
+
+  [data-look='stitched'] .chip .ico {
+    width: min(66px, 9vh);
+    height: min(66px, 9vh);
+  }
+}

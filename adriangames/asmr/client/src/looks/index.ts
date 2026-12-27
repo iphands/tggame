@@ -11,6 +11,8 @@ export type LookKit = {
   make: (canvas: HTMLCanvasElement) => Surface;
   /** The picture for a button; none in the Original. */
   art?: (name: ArtName) => Element;
+  /** Paints the page behind everything, in CSS pixels; most looks leave that to their stylesheet. */
+  backdrop?: (g: CanvasRenderingContext2D, w: number, h: number) => void;
 };
 
 export const KITS: Record<LookId, LookKit> = {

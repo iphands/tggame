@@ -1,3 +1,4 @@
+import { fitDpr } from '@tggame/base/client/canvas';
 import { h } from '@tggame/base/client/dom';
 import { gameNightLink } from '@tggame/base/client/gameNight';
 import { blockTouchZoom } from '@tggame/base/client/noZoom';
@@ -462,7 +463,10 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('pageshow', () => unlockAudio());
 
-window.addEventListener('resize', () => surface.resize());
+window.addEventListener('resize', () => {
+  surface.resize();
+  paintBackdrop();
+});
 blockTouchZoom();
 
 function frame(now: number): void {
@@ -479,6 +483,23 @@ function frame(now: number): void {
 function setLookPanelOpen(open: boolean): void {
   lookPanel.hidden = !open;
   lookBtn.setAttribute('aria-expanded', String(open));
+}
+
+const backdrop = $<HTMLCanvasElement>('backdrop');
+/** Paint the page itself, for a look whose page is a picture. Once per size, never per frame. */
+function paintBackdrop(): void {
+  const paint = KITS[look.id].backdrop;
+  backdrop.hidden = !paint;
+  if (!paint) {
+    backdrop.width = backdrop.height = 1; // a hidden picture the size of the page is only memory
+    return;
+  }
+  const dpr = fitDpr(innerWidth, innerHeight, 2);
+  backdrop.width = Math.round(innerWidth * dpr);
+  backdrop.height = Math.round(innerHeight * dpr);
+  const g = backdrop.getContext('2d')!;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  paint(g, innerWidth, innerHeight);
 }
 
 /** Dress the page for the look that is on: names, pictures, and which one the chooser marks. */
@@ -500,6 +521,7 @@ function dressPage(): void {
   for (const btn of lookPanel.querySelectorAll<HTMLButtonElement>('[data-look-id]')) {
     btn.setAttribute('aria-pressed', String(btn.dataset.lookId === look.id));
   }
+  paintBackdrop();
   setAudioLook(look.id);
 }
 
