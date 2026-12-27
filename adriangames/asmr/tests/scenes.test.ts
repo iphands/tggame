@@ -240,8 +240,8 @@ describe('wrapped slime', () => {
     expect(bowPeelProgress(0.1, -90)).toBe(0);
   });
 
-  it('charms: twelve unique emoji with names, counts clamped to 1..100', () => {
-    expect(CHARMS).toHaveLength(12);
+  it('charms: thirty-seven unique emoji with names, counts clamped to 1..100', () => {
+    expect(CHARMS).toHaveLength(37);
     expect(new Set(CHARMS.map((c) => c.id)).size).toBe(12);
     for (const c of CHARMS) {
       expect(c.emoji.length).toBeGreaterThan(0);
