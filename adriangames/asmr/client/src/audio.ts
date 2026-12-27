@@ -12,6 +12,7 @@ let master: GainNode | null = null;
 let noiseBuf: AudioBuffer | null = null;
 let rainGain: GainNode | null = null;
 let rainSrc: AudioBufferSourceNode | null = null;
+let welcomed = false; // the first unlock plays one soft droplet, so a first touch is never silent
 let muted = false;
 try {
   muted = localStorage.getItem(MUTE_KEY) === '1';
@@ -51,21 +52,22 @@ export function unlockAudio(): void {
   }
   // iPad/WebKit can leave the context 'interrupted' (after a call, Siri, or backgrounding),
   // not just 'suspended' — resume from any state that is not running, on every gesture.
-  if (ctx.state !== 'running') void ctx.resume();
+  // Resume is asynchronous, so a sound scheduled in the same handler can be lost; once the
+  // first resume lands, play one soft droplet as confirmation. No button, no pre-click:
+  // the first touch on the surface is enough.
+  if (ctx.state !== 'running') {
+    void ctx.resume().then(() => {
+      if (!welcomed && !muted) {
+        welcomed = true;
+        droplet(0.3, 0.4);
+      }
+    });
+  }
 }
 
 /** 'locked' before the first touch, then the context's own state: running, suspended, … */
 export function audioState(): string {
   return ctx ? ctx.state : 'locked';
-}
-
-/** A short droplet-and-pop, so a person can tell at a glance whether sound works at all. */
-export function testSound(): void {
-  unlockAudio();
-  if (muted) setMuted(false);
-  droplet(0.35, 0.7);
-  window.setTimeout(() => pop(0.6), 180);
-  window.setTimeout(() => keyNote(523.25), 380);
 }
 
 function ready(): boolean {

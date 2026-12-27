@@ -13,7 +13,6 @@ import {
   squelch,
   stopRain,
   stretch,
-  testSound,
   tick,
   unlockAudio,
 } from './audio';
@@ -87,12 +86,6 @@ muteBtn.addEventListener('click', () => {
   setMuteIcon();
 });
 setMuteIcon();
-
-// A button whose only job is to prove sound works, and to unmute if it was left muted.
-$('soundtest').addEventListener('click', () => {
-  testSound();
-  setMuteIcon();
-});
 
 // The way back to the Game Night shelf, in the header.
 const shelf = gameNightLink();
