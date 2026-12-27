@@ -29,7 +29,9 @@ const canvas = $<HTMLCanvasElement>('stage');
 const chipsEl = $('chips');
 const hintEl = $('hint');
 const muteBtn = $<HTMLButtonElement>('mute');
+const actionsEl = $('slime-actions');
 const doneBtn = $<HTMLButtonElement>('done');
+const unwrapBtn = $<HTMLButtonElement>('unwrap');
 const gate = $<HTMLButtonElement>('gate');
 const surface = new Surface(canvas);
 
@@ -58,7 +60,7 @@ function selectScene(id: SceneId): void {
     chip.setAttribute('aria-pressed', String(chip.dataset.scene === id));
   }
   setItem(SCENE_KEY, id);
-  doneBtn.hidden = id !== 'slime';
+  actionsEl.hidden = id !== 'slime';
   stopRain();
   stopSlimeVoice();
   if (id === 'rain') {
@@ -157,6 +159,16 @@ doneBtn.addEventListener('click', () => {
   stopSlimeVoice();
   surface.rewrap(); // a fresh bow and shell, ready to unwrap again
   fabricRustle(0.4);
+});
+
+unwrapBtn.addEventListener('click', () => {
+  unlockAudio();
+  stopSlimeVoice();
+  if (surface.unwrapAll()) {
+    // Both layers go at once: a crinkle and a crack together, then free slime.
+    fabricRustle(0.6);
+    crackAndCrunch();
+  }
 });
 
 function onMove(e: PointerEvent): void {

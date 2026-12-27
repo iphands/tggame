@@ -18,7 +18,7 @@ export type Scene = {
 
 /** Slime comes first: it is the main surface and what a fresh visit opens on. */
 export const SCENES: readonly Scene[] = [
-  { id: 'slime', name: 'Slime', hint: 'Drag to peel the bow, then poke the shell.', touch: 'A rustle, a crack, then soft slime underneath.' },
+  { id: 'slime', name: 'Slime', hint: 'Drag to peel the bow, then poke the shell — or tap Unwrap all.', touch: 'A rustle, a crack, then soft slime underneath.' },
   { id: 'rain', name: 'Rain', hint: 'Drag slowly across the glass.', touch: 'Droplets and ripples, under a soft rain bed.' },
   { id: 'bubbles', name: 'Bubbles', hint: 'Tap a bubble to pop it.', touch: 'A crisp pop, higher toward the right.' },
   { id: 'paper', name: 'Paper', hint: 'Drag across the page.', touch: 'A crinkle that follows how fast you move.' },

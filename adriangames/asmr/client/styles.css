@@ -120,8 +120,19 @@ body {
   cursor: pointer;
 }
 
+#slime-actions {
+  display: flex;
+  gap: 10px;
+  padding: 10px 14px 0;
+  z-index: 2;
+}
+
+#slime-actions[hidden] {
+  display: none;
+}
+
 .done-btn {
-  margin: 10px 14px 0;
+  flex: 1;
   min-height: 44px; /* thumb-sized: this is a touch-first game */
   padding: 11px 18px;
   border: 1px solid rgba(255, 255, 255, 0.18);
@@ -138,8 +149,8 @@ body {
   transform: scale(0.97);
 }
 
-.done-btn[hidden] {
-  display: none;
+.unwrap-btn {
+  background: linear-gradient(135deg, #f8a5c2, #d98fb0);
 }
 
 #foot {

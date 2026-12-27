@@ -237,6 +237,23 @@ export class Surface {
     this.slimeAction = 'none';
   }
 
+  /**
+   * Take every layer off at once, straight to free slime. Returns false when
+   * the slime was already free, so the caller can stay silent. The Unwrap all
+   * button calls this.
+   */
+  unwrapAll(): boolean {
+    if (this.bowPatches.every((p) => p.gone) && this.shellPatches.every((p) => p.gone)) return false;
+    for (const p of this.bowPatches) p.gone = true;
+    for (const p of this.shellPatches) p.gone = true;
+    const { cx, cy } = slimeBlobGeometry(this.w, this.h);
+    this.spawnShards(cx, cy, 'fabric', 4);
+    this.spawnShards(cx, cy, 'shell', 6);
+    this.ribbonFlutter = performance.now();
+    this.slimeAction = 'none';
+    return true;
+  }
+
   private bowRemaining(): number {
     return this.bowPatches.filter((p) => !p.gone).length;
   }
