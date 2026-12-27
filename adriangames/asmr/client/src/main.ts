@@ -160,7 +160,9 @@ function onMove(e: PointerEvent): void {
       tick(level);
     }
   } else if (scene === 'slime') {
-    if (shouldSound(lastSound, now, 55)) {
+    // Slower than the other surfaces: each stretch is a ~150 ms cluster, and
+    // stacking them back-to-back is what made it sound like ticking.
+    if (shouldSound(lastSound, now, 85)) {
       lastSound = now;
       stretch(speed);
     }

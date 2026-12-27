@@ -3,7 +3,14 @@
  * droplets, crinkles, ticks and key-notes are filtered noise and oscillators, and the
  * rain bed is a looping noise buffer through a low-pass filter. Nothing leaves the device.
  */
-import { clamp01, crunchCount, pitchForX, squelchFrequency, stretchFrequency } from '../../shared/src/scenes';
+import {
+  clamp01,
+  crunchCount,
+  pitchForX,
+  squelchFrequency,
+  stretchCrunchCount,
+  stretchFrequency,
+} from '../../shared/src/scenes';
 
 const MUTE_KEY = 'ss-muted';
 
@@ -112,25 +119,30 @@ function note(wave: OscillatorType, f0: number, f1: number, dur: number, vol: nu
 }
 
 /**
- * A shower of tiny crunch grains: very short bandpass noise bursts, irregularly spaced
- * and pitched, all scheduled against `ctx.currentTime` (no timers). This is what makes
- * a squish read as *crunchy* rather than just wet. Grain count is capped by `crunchCount`.
+ * A cluster of crunch grains: short bandpass noise bursts, irregularly spaced and
+ * pitched, overlapping over a window of ~150–200 ms, all scheduled against
+ * `ctx.currentTime` (no timers). Short, isolated grains read as ticking; a dense,
+ * overlapping cluster with grains of 6–20 ms reads as crunch. Grain count is capped,
+ * and a lower `Q` keeps each grain broadband instead of whistly.
  */
-function crunchGrains(count: number, vol: number, fMin: number, fMax: number): void {
+function crunchGrains(count: number, vol: number, fMin: number, fMax: number, windowMs = 180): void {
   if (!ready()) return;
   const t0 = ctx!.currentTime;
   for (let i = 0; i < count; i++) {
-    const t = t0 + Math.random() * 0.09; // spread over the first 90 ms
-    const dur = 0.003 + Math.random() * 0.006;
+    // Irregular density: exponential-ish spacing, so grains clump and thin out
+    // like real fractures instead of arriving like a metronome.
+    const t = t0 + (Math.random() * Math.random() * windowMs) / 1000;
+    const dur = 0.006 + Math.random() * 0.014;
     const f = fMin + Math.random() * (fMax - fMin);
     const src = ctx!.createBufferSource();
     src.buffer = noiseBuf;
     const filter = ctx!.createBiquadFilter();
     filter.type = 'bandpass';
-    filter.Q.value = 2.5;
+    filter.Q.value = 1.1;
     filter.frequency.value = f;
     const g = ctx!.createGain();
-    g.gain.setValueAtTime(vol * (0.5 + Math.random() * 0.7), t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol * (0.6 + Math.random() * 0.6), t + 0.003);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     src.connect(filter).connect(g).connect(master!);
     src.start(t);
@@ -192,8 +204,9 @@ export function squelch(xFrac: number, level: number): void {
   const f = squelchFrequency(xFrac);
   note('sine', f, f * 0.5, 0.26, 0.4 + 0.25 * l); // the blorp
   note('triangle', f * 1.5, f * 0.7, 0.14, 0.12 + 0.1 * l);
-  burst(0.2, 0.2 + 0.25 * l, 1400, 220, 'lowpass', 0.7); // wet splash, closing down
-  crunchGrains(crunchCount(l), 0.09 + 0.06 * l, 1800, 4600);
+  burst(0.28, 0.22 + 0.25 * l, 1600, 180, 'lowpass', 0.6); // wet body, closing down
+  burst(0.22, 0.1 + 0.1 * l, 2600, 900, 'bandpass', 0.7); // a broad crackle bed under the grains
+  crunchGrains(crunchCount(l), 0.09 + 0.06 * l, 1100, 4800, 200);
   bubblePop(0.06 + Math.random() * 0.08, 0.12 + 0.1 * l);
   if (l > 0.5) bubblePop(0.14 + Math.random() * 0.1, 0.1);
   if (!muted) navigator.vibrate?.(8);
@@ -205,9 +218,9 @@ export function squelch(xFrac: number, level: number): void {
  */
 export function stretch(speedPxPerSec: number): void {
   const f = stretchFrequency(speedPxPerSec);
-  note('sine', f * 0.8, f, 0.09, 0.15);
-  burst(0.08, 0.1, 1100, 500, 'lowpass', 0.8);
-  crunchGrains(3, 0.06, 2200, 4200);
+  note('sine', f * 0.8, f, 0.12, 0.12);
+  burst(0.16, 0.12, 1300, 420, 'lowpass', 0.6); // goo tearing, not a tick
+  crunchGrains(stretchCrunchCount(speedPxPerSec), 0.07, 1100, 4800, 150);
 }
 
 /** A wooden key: a warm triangle with a quiet octave above, both decaying softly. */

@@ -96,6 +96,11 @@ export function crunchCount(level: number): number {
   return 4 + Math.round(8 * clamp01(level));
 }
 
+/** Crunch grains in one stretch burst: slow drags are sparse, fast ones are packed. */
+export function stretchCrunchCount(speedPxPerSec: number): number {
+  return 5 + Math.round(7 * speedToLevel(speedPxPerSec, 1200));
+}
+
 /** Which key a tap at fraction `frac` across the key row lands on. */
 export function keyAt(frac: number): number {
   return Math.min(SCALE.length - 1, Math.max(0, Math.floor(clamp01(frac) * SCALE.length)));
