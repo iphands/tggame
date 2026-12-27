@@ -13,6 +13,7 @@ import { reducedMotion } from '@tggame/base/client/dom';
 import {
   BOW_PATCH_COUNT,
   DEFAULT_SLIME_STEP,
+  advanceSlimeStep,
   SHELL_PATCH_COUNT,
   bowPeelProgress,
   continuousHue,
@@ -158,6 +159,12 @@ export class Surface {
   /** What the finger is on in slime mode, set by the latest `touch` — `main.ts` routes sound from it. */
   slimeAction: 'bow' | 'shell' | 'slime' | 'none' = 'none';
   private slimeStep = DEFAULT_SLIME_STEP; // pink by default; a poke steps it, a drag flows it
+  private slimeLocked = false; // when locked, touches keep the colour where it is
+
+  /** Lock or unlock the slime's colour. Unlocking resumes from the current hue. */
+  setSlimeLocked(locked: boolean): void {
+    this.slimeLocked = locked;
+  }
   private strand: Strand | null = null;
   private scrollX = 0;
   private scrollY = 0;
@@ -373,7 +380,8 @@ export class Surface {
             this.spawnShards(x, y, 'shell', 6);
           }
         } else if (zone === 'slime') {
-          this.slimeStep += poke ? 1 : 0.06; // poke: next rainbow colour; drag: flow onward
+          // Poke: next rainbow colour; drag: flow onward. Locked: the hue stays put.
+          this.slimeStep = advanceSlimeStep(this.slimeStep, poke ? 1 : 0.06, this.slimeLocked);
           if (Math.hypot(dx, dy) > 4) {
             this.strand = { x1: x - dx, y1: y - dy, x2: x, y2: y, born: performance.now() };
           }

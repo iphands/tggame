@@ -32,13 +32,16 @@ const muteBtn = $<HTMLButtonElement>('mute');
 const actionsEl = $('slime-actions');
 const doneBtn = $<HTMLButtonElement>('done');
 const unwrapBtn = $<HTMLButtonElement>('unwrap');
+const lockBtn = $<HTMLButtonElement>('lock');
 const gate = $<HTMLButtonElement>('gate');
 const surface = new Surface(canvas);
 
 // v2: bumped when Slime became the default, so an existing iPad lands on Slime
 // once instead of on whatever surface it last left; afterwards the choice sticks.
 const SCENE_KEY = 'ss-scene-v2';
+const LOCK_KEY = 'ss-slime-lock';
 let scene: SceneId = 'slime';
+let slimeLocked = getItem(LOCK_KEY) === '1';
 let lastSound = -1;
 let activePointer: number | null = null;
 let lastX = 0;
@@ -169,6 +172,21 @@ unwrapBtn.addEventListener('click', () => {
     fabricRustle(0.6);
     crackAndCrunch();
   }
+});
+
+/** Show the lock's state on the button and on the surface, and remember it. */
+function syncLock(): void {
+  surface.setSlimeLocked(slimeLocked);
+  lockBtn.setAttribute('aria-pressed', String(slimeLocked));
+  lockBtn.textContent = slimeLocked ? '🔒 Colour locked' : '🔓 Lock colour';
+  setItem(LOCK_KEY, slimeLocked ? '1' : '0');
+}
+
+lockBtn.addEventListener('click', () => {
+  unlockAudio();
+  slimeLocked = !slimeLocked;
+  syncLock();
+  tick(0.6);
 });
 
 function onMove(e: PointerEvent): void {
@@ -303,4 +321,5 @@ if (window.matchMedia('(pointer: coarse)').matches) {
 }
 
 selectScene(savedScene());
+syncLock(); // restore a locked colour from the last visit
 requestAnimationFrame(frame);

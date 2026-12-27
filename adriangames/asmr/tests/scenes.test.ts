@@ -11,6 +11,7 @@ import {
   speedToLevel,
   hueAt,
   DEFAULT_SLIME_STEP,
+  advanceSlimeStep,
   RAINBOW_HUES,
   rainbowCss,
   continuousHue,
@@ -132,6 +133,8 @@ describe('drawing maths', () => {
     expect(continuousHue(7)).toBe(322);
     expect(DEFAULT_SLIME_STEP).toBe(7); // a fresh slime starts on pastel pink
     expect(continuousHue(DEFAULT_SLIME_STEP)).toBe(322);
+    expect(advanceSlimeStep(7, 1, false)).toBe(8);
+    expect(advanceSlimeStep(7, 0.06, true)).toBe(7); // locked: the hue stays put
     expect(continuousHue(7.5)).toBeCloseTo(341); // 322 → 360, the short way
     expect(continuousHue(8)).toBeCloseTo(0); // wraps to red
     expect(continuousHue(-1)).toBe(322);

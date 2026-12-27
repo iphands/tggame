@@ -88,6 +88,11 @@ export const RAINBOW_HUES: readonly number[] = [0, 32, 55, 130, 185, 230, 272, 3
 /** The step a fresh slime starts on: pink (322°), the colour she asked for by default. */
 export const DEFAULT_SLIME_STEP = 7;
 
+/** Advance the rainbow by `delta` — unless the colour is locked, in which case it stays. */
+export function advanceSlimeStep(step: number, delta: number, locked: boolean): number {
+  return locked ? step : step + delta;
+}
+
 /** The hue for a slime step; any step, however large or negative, wraps round. */
 export function hueAt(step: number): number {
   const n = RAINBOW_HUES.length;

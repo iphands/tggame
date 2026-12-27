@@ -153,6 +153,15 @@ body {
   background: linear-gradient(135deg, #f8a5c2, #d98fb0);
 }
 
+.lock-btn {
+  background: linear-gradient(135deg, #ffe3ec, #f2b8d8);
+}
+
+.lock-btn[aria-pressed='true'] {
+  background: linear-gradient(135deg, #f8a5c2, #dd93b2);
+  box-shadow: inset 0 0 0 2px rgba(150, 70, 105, 0.55);
+}
+
 #foot {
   padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
   font-size: 12px;
