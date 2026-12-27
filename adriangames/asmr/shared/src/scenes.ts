@@ -4,7 +4,7 @@
  * these directly.
  */
 
-export type SceneId = 'rain' | 'bubbles' | 'paper' | 'keys' | 'sand';
+export type SceneId = 'rain' | 'bubbles' | 'paper' | 'keys' | 'sand' | 'slime';
 
 export type Scene = {
   id: SceneId;
@@ -22,6 +22,7 @@ export const SCENES: readonly Scene[] = [
   { id: 'paper', name: 'Paper', hint: 'Drag across the page.', touch: 'A crinkle that follows how fast you move.' },
   { id: 'keys', name: 'Keys', hint: 'Tap the wooden keys.', touch: 'A soft wooden note for each key, low to high.' },
   { id: 'sand', name: 'Sand', hint: 'Sweep through the grains.', touch: 'Fine, quiet ticks as grains roll aside.' },
+  { id: 'slime', name: 'Slime', hint: 'Poke it, then drag to stretch it.', touch: 'A wet squelch on a poke, a squeak while it stretches.' },
 ];
 
 /** Find a scene by id, or the first one — an unknown id never crashes the picker. */
@@ -72,6 +73,19 @@ export function speedToLevel(speedPxPerSec: number, fullSpeed = 900): number {
 export function shouldSound(lastMs: number, nowMs: number, minGapMs: number): boolean {
   if (lastMs < 0) return true; // no sound yet: the first one is always allowed
   return nowMs - lastMs >= minGapMs;
+}
+
+/** A slime squelch's pitch from where across the screen it was poked: lower on the left. */
+export function squelchFrequency(xFrac: number): number {
+  return pitchForX(xFrac, 140, 320);
+}
+
+/**
+ * A stretch's squeak pitch from drag speed: slow stretches squeak low, fast ones climb.
+ * Clamped, so a flick never whistles.
+ */
+export function stretchFrequency(speedPxPerSec: number): number {
+  return 280 + 420 * speedToLevel(speedPxPerSec, 1200);
 }
 
 /** Which key a tap at fraction `frac` across the key row lands on. */

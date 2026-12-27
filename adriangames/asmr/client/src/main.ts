@@ -10,7 +10,9 @@ import {
   setMuted,
   setRain,
   startRain,
+  squelch,
   stopRain,
+  stretch,
   testSound,
   tick,
   unlockAudio,
@@ -136,13 +138,16 @@ function onDown(e: PointerEvent): void {
     crinkle(0.5);
   } else if (scene === 'sand') {
     tick(0.6);
+  } else if (scene === 'slime') {
+    squelch(frac, 0.5);
   }
 }
 
 function onMove(e: PointerEvent): void {
   if (e.pointerId !== activePointer) return;
   const now = performance.now();
-  const level = speedToLevel(speedOf(e.clientX, e.clientY, now));
+  const speed = speedOf(e.clientX, e.clientY, now);
+  const level = speedToLevel(speed);
   const frac = e.clientX / window.innerWidth;
   surface.touch(e.clientX, e.clientY);
   if (scene === 'rain') {
@@ -160,6 +165,11 @@ function onMove(e: PointerEvent): void {
     if (shouldSound(lastSound, now, 35)) {
       lastSound = now;
       tick(level);
+    }
+  } else if (scene === 'slime') {
+    if (shouldSound(lastSound, now, 55)) {
+      lastSound = now;
+      stretch(speed);
     }
   }
 }
@@ -179,8 +189,8 @@ canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 document.addEventListener('pointerdown', unlockAudio, { capture: true });
 document.addEventListener('keydown', (e) => {
   unlockAudio();
-  const idx = ['1', '2', '3', '4', '5'].indexOf(e.key);
-  if (idx >= 0) selectScene(SCENES[idx].id);
+  const idx = ['1', '2', '3', '4', '5', '6'].indexOf(e.key);
+  if (idx >= 0 && SCENES[idx]) selectScene(SCENES[idx].id);
   if (scene === 'keys') {
     const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='];
     const k = keys.indexOf(e.key);

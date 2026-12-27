@@ -3,7 +3,7 @@
  * droplets, crinkles, ticks and key-notes are filtered noise and oscillators, and the
  * rain bed is a looping noise buffer through a low-pass filter. Nothing leaves the device.
  */
-import { clamp01, pitchForX } from '../../shared/src/scenes';
+import { clamp01, pitchForX, squelchFrequency, stretchFrequency } from '../../shared/src/scenes';
 
 const MUTE_KEY = 'ss-muted';
 
@@ -134,6 +134,20 @@ export function crinkle(level: number): void {
 /** A grain of sand rolls aside: a very short, very quiet tick. */
 export function tick(level: number): void {
   burst(0.025, 0.05 + 0.22 * clamp01(level), 3600, 2600, 'highpass', 0.5);
+}
+
+/** A poke in the slime: a wet squelch — low gliding note under a soft noise splash. */
+export function squelch(xFrac: number, level: number): void {
+  const f = squelchFrequency(xFrac);
+  note('sine', f, f * 0.55, 0.22, 0.35 + 0.2 * clamp01(level));
+  burst(0.12, 0.18 + 0.2 * clamp01(level), 900, 300, 'lowpass', 0.8);
+  if (!muted) navigator.vibrate?.(8);
+}
+
+/** Stretching the slime: a squeak that climbs with the speed of the drag. */
+export function stretch(speedPxPerSec: number): void {
+  const f = stretchFrequency(speedPxPerSec);
+  note('sine', f * 0.8, f, 0.09, 0.16);
 }
 
 /** A wooden key: a warm triangle with a quiet octave above, both decaying softly. */

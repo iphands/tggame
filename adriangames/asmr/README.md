@@ -24,6 +24,7 @@ Environment: `PORT` (8104), `STATIC_DIR` (`client/dist`).
 | Paper | Drag across the page | A crinkle that follows how fast you move |
 | Keys | Tap a wooden key | A soft pentatonic note, low to high (keys 1–5 switch surfaces; on Keys, `1`–`9`, `0`, `-`, `=` play) |
 | Sand | Sweep through the grains | Fine, quiet ticks as grains roll aside |
+| Slime | Poke it, then drag to stretch it | A wet squelch on a poke, a squeak that climbs while it stretches |
 
 One finger means one thing: a press or drag on the surface, never a long-press trick.
 Sounds are throttled (about one every 35–45 ms), so a fast sweep stays musical instead

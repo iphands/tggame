@@ -10,6 +10,9 @@ type Ripple = { x: number; y: number; born: number; r0: number };
 type Grain = { x: number; y: number; vx: number; vy: number; born: number; life: number };
 type Bubble = { x: number; y: number; r: number; poppedAt: number };
 type Fibre = { x: number; y: number; a: number; len: number };
+type SlimeBlob = { hx: number; hy: number; x: number; y: number; vx: number; vy: number; r: number };
+type SlimeBubble = { x: number; y: number; r: number; born: number };
+type Strand = { x1: number; y1: number; x2: number; y2: number; born: number };
 
 const POP_LIFETIME = 1200; // ms before a popped bubble drifts back in
 
@@ -24,6 +27,9 @@ export class Surface {
   private bubbles: Bubble[] = [];
   private grains: Grain[] = [];
   private fibres: Fibre[] = [];
+  private slimeBlobs: SlimeBlob[] = [];
+  private slimeBubbles: SlimeBubble[] = [];
+  private strand: Strand | null = null;
   private scrollX = 0;
   private scrollY = 0;
   private crinkle: { x: number; y: number; born: number } | null = null;
@@ -49,6 +55,7 @@ export class Surface {
     this.makeBubbles();
     this.makeFibres();
     this.makeStreaks();
+    this.makeSlime();
   }
 
   setScene(scene: SceneId): void {
@@ -59,8 +66,11 @@ export class Surface {
     this.pressedKey = -1;
     this.scrollX = 0;
     this.scrollY = 0;
+    this.slimeBubbles = [];
+    this.strand = null;
     this.makeBubbles();
     this.makeFibres();
+    this.makeSlime();
   }
 
   /** A finger landed or moved to (x, y) in CSS pixels. Returns true when a bubble popped. */
@@ -88,6 +98,28 @@ export class Surface {
         this.scrollX = Math.max(-40, Math.min(40, this.scrollX + dx * 0.3));
         this.scrollY = Math.max(-40, Math.min(40, this.scrollY + dy * 0.3));
         this.crinkle = { x, y, born: performance.now() };
+        break;
+      case 'slime':
+        // Push nearby blobs away from the finger, and let a strand follow a drag.
+        for (const b of this.slimeBlobs) {
+          const d = Math.hypot(b.x - x, b.y - y);
+          if (d < 130 && d > 0.01) {
+            const push = ((130 - d) / 130) * 0.9;
+            b.vx += ((b.x - x) / d) * push;
+            b.vy += ((b.y - y) / d) * push;
+          }
+        }
+        if (Math.hypot(dx, dy) > 4) {
+          this.strand = { x1: x - dx, y1: y - dy, x2: x, y2: y, born: performance.now() };
+        }
+        for (let i = 0; i < 3; i++) {
+          this.slimeBubbles.push({
+            x: x + (Math.random() - 0.5) * 40,
+            y: y + (Math.random() - 0.5) * 20,
+            r: 3 + Math.random() * 7,
+            born: performance.now(),
+          });
+        }
         break;
       case 'sand':
         for (let i = 0; i < 6; i++) {
@@ -164,6 +196,82 @@ export class Surface {
       case 'sand':
         this.drawSand(now);
         break;
+      case 'slime':
+        this.drawSlime(now);
+        break;
+    }
+  }
+
+  private makeSlime(): void {
+    this.slimeBlobs = Array.from({ length: 9 }, (_, i) => {
+      const hx = ((i % 3) + 0.5) * (this.w / 3);
+      const hy = ((Math.floor(i / 3) + 0.5) * this.h) / 3;
+      return { hx, hy, x: hx, y: hy, vx: 0, vy: 0, r: 46 + Math.random() * 22 };
+    });
+  }
+
+  private drawSlime(now: number): void {
+    const { ctx, w, h } = this;
+    ctx.fillStyle = '#1e2e1c';
+    ctx.fillRect(0, 0, w, h);
+    // The pool: a big wobbling blob of translucent green.
+    const t = now / 1000;
+    ctx.beginPath();
+    const cx = w / 2;
+    const cy = h / 2;
+    const rx = w * 0.38 + Math.sin(t * 0.9) * 10;
+    const ry = h * 0.3 + Math.cos(t * 0.7) * 8;
+    for (let i = 0; i <= 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      const wob = 1 + Math.sin(a * 3 + t * 1.4) * 0.045;
+      const px = cx + Math.cos(a) * rx * wob;
+      const py = cy + Math.sin(a) * ry * wob;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(120, 210, 90, 0.28)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(190, 255, 150, 0.55)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    // Blobs spring back to their homes, jiggled by pokes.
+    for (const b of this.slimeBlobs) {
+      b.vx += (b.hx - b.x) * 0.012;
+      b.vy += (b.hy - b.y) * 0.012;
+      b.vx *= 0.9;
+      b.vy *= 0.9;
+      b.x += b.vx * 14;
+      b.y += b.vy * 14;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(150, 230, 110, 0.32)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(220, 255, 190, 0.5)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    // Bubbles rise and fade.
+    this.slimeBubbles = this.slimeBubbles.filter((b) => now - b.born < 1600);
+    for (const b of this.slimeBubbles) {
+      const age = (now - b.born) / 1600;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y - age * 46, b.r, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(230, 255, 210, ${0.8 * (1 - age)})`;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+    // The stretch: a strand from where the finger was to where it is.
+    if (this.strand && now - this.strand.born < 450) {
+      const s = this.strand;
+      const age = (now - s.born) / 450;
+      ctx.beginPath();
+      ctx.moveTo(s.x1, s.y1);
+      ctx.quadraticCurveTo((s.x1 + s.x2) / 2, (s.y1 + s.y2) / 2 + 14, s.x2, s.y2);
+      ctx.strokeStyle = `rgba(170, 240, 130, ${0.65 * (1 - age)})`;
+      ctx.lineWidth = 10 * (1 - age) + 3;
+      ctx.lineCap = 'round';
+      ctx.stroke();
     }
   }
 

@@ -9,12 +9,14 @@ import {
   SCALE,
   shouldSound,
   speedToLevel,
+  squelchFrequency,
+  stretchFrequency,
 } from '../shared/src/scenes';
 
 describe('scenes', () => {
-  it('has five unique scenes, all with a name and a hint', () => {
-    expect(SCENES).toHaveLength(5);
-    expect(new Set(SCENES.map((s) => s.id)).size).toBe(5);
+  it('has six unique scenes, all with a name and a hint', () => {
+    expect(SCENES).toHaveLength(6);
+    expect(new Set(SCENES.map((s) => s.id)).size).toBe(6);
     for (const s of SCENES) {
       expect(s.name.length).toBeGreaterThan(0);
       expect(s.hint.length).toBeGreaterThan(0);
@@ -70,6 +72,21 @@ describe('pitches and levels', () => {
     expect(clamp01(-0.2)).toBe(0);
     expect(clamp01(1.4)).toBe(1);
     expect(clamp01(0.4)).toBe(0.4);
+  });
+});
+
+describe('slime', () => {
+  it('squelch pitch climbs across the screen, staying low and wet', () => {
+    expect(squelchFrequency(0)).toBe(140);
+    expect(squelchFrequency(1)).toBeCloseTo(320);
+    expect(squelchFrequency(1)).toBeGreaterThan(squelchFrequency(0));
+  });
+
+  it('stretch squeak climbs with speed and saturates', () => {
+    expect(stretchFrequency(0)).toBe(280);
+    expect(stretchFrequency(1200)).toBeCloseTo(700);
+    expect(stretchFrequency(9999)).toBeCloseTo(700);
+    expect(stretchFrequency(600)).toBeGreaterThan(stretchFrequency(100));
   });
 });
 
