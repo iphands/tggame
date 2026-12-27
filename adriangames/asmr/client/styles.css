@@ -180,8 +180,9 @@ body {
 
 #charm-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+  margin-top: 12px;
 }
 
 #charm-empty {
@@ -214,21 +215,21 @@ body {
 }
 
 .charm-toggle {
-  min-height: 56px; /* thumb-sized: this is a touch-first game */
-  padding: 6px 4px;
+  min-height: 44px; /* still thumb-sized, just tighter so six fit a row */
+  padding: 4px 2px;
   border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 12px;
+  border-radius: 10px;
   background: rgba(255, 255, 255, 0.08);
   color: inherit;
   font: inherit;
-  font-size: 27px;
-  line-height: 1.15;
+  font-size: 24px;
+  line-height: 1.1;
   cursor: pointer;
 }
 
 .charm-toggle small {
   display: block;
-  font-size: 11px;
+  font-size: 10px;
   opacity: 0.8;
 }
 
