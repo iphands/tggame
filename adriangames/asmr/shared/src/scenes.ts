@@ -88,6 +88,14 @@ export function stretchFrequency(speedPxPerSec: number): number {
   return 280 + 420 * speedToLevel(speedPxPerSec, 1200);
 }
 
+/**
+ * How many crunch grains a squish makes at this level (0..1): a soft poke is a few,
+ * a hard one is a shower. Capped, so grains never sum into a buzz.
+ */
+export function crunchCount(level: number): number {
+  return 4 + Math.round(8 * clamp01(level));
+}
+
 /** Which key a tap at fraction `frac` across the key row lands on. */
 export function keyAt(frac: number): number {
   return Math.min(SCALE.length - 1, Math.max(0, Math.floor(clamp01(frac) * SCALE.length)));

@@ -9,6 +9,7 @@ import {
   SCALE,
   shouldSound,
   speedToLevel,
+  crunchCount,
   squelchFrequency,
   stretchFrequency,
 } from '../shared/src/scenes';
@@ -87,6 +88,14 @@ describe('slime', () => {
     expect(stretchFrequency(1200)).toBeCloseTo(700);
     expect(stretchFrequency(9999)).toBeCloseTo(700);
     expect(stretchFrequency(600)).toBeGreaterThan(stretchFrequency(100));
+  });
+
+  it('crunchCount grows with level and stays capped', () => {
+    expect(crunchCount(0)).toBe(4);
+    expect(crunchCount(0.5)).toBe(8);
+    expect(crunchCount(1)).toBe(12);
+    expect(crunchCount(5)).toBe(12);
+    expect(crunchCount(-1)).toBe(4);
   });
 });
 
