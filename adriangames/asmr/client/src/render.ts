@@ -182,8 +182,11 @@ export class Surface {
   }
 
   resize(): void {
-    this.w = this.canvas.clientWidth || window.innerWidth;
-    this.h = this.canvas.clientHeight || window.innerHeight;
+    const cw = this.canvas.clientWidth;
+    const ch = this.canvas.clientHeight;
+    if (cw <= 0 || ch <= 0) return; // not laid out yet: the next frame will measure again
+    this.w = cw;
+    this.h = ch;
     this.dpr = fitDpr(this.w, this.h, 2, PIXELS);
     this.canvas.width = Math.round(this.w * this.dpr);
     this.canvas.height = Math.round(this.h * this.dpr);
@@ -662,7 +665,22 @@ export class Surface {
 
   // ---- frame -------------------------------------------------------------------
 
+  /**
+   * The stage is `flex: 1`, so its size changes whenever the hint wraps, the chips
+   * appear, or the Done button shows — none of which fires a `resize` event. Re-measure
+   * every frame and resize if it moved; otherwise drawing uses a stale height and
+   * every touch effect lands above the finger.
+   */
+  private syncSize(): void {
+    const cw = this.canvas.clientWidth;
+    const ch = this.canvas.clientHeight;
+    if (cw > 0 && ch > 0 && (Math.abs(cw - this.w) > 1 || Math.abs(ch - this.h) > 1)) {
+      this.resize();
+    }
+  }
+
   frame(now: number): void {
+    this.syncSize();
     this.ensureBackground();
     const dtMs = this.lastNow ? Math.min(50, Math.max(0, now - this.lastNow)) : 0;
     this.lastNow = now;
