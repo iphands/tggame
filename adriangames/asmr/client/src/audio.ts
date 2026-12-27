@@ -161,6 +161,53 @@ export function tick(level: number): void {
   burst(0.025, 0.05 + 0.22 * clamp01(level), 3600, 2600, 'highpass', 0.5);
 }
 
+/** A cluster of tiny noise grains — the crunch underneath a crack. */
+function crunchGrains(count: number, vol: number, fMin: number, fMax: number, windowMs = 110): void {
+  if (!ready()) return;
+  const t0 = ctx!.currentTime;
+  for (let i = 0; i < count; i++) {
+    const t = t0 + (Math.random() * Math.random() * windowMs) / 1000;
+    const dur = 0.006 + Math.random() * 0.014;
+    const src = ctx!.createBufferSource();
+    src.buffer = noiseBuf;
+    const filter = ctx!.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.value = 1.1;
+    filter.frequency.value = fMin + Math.random() * (fMax - fMin);
+    const g = ctx!.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol * (0.6 + Math.random() * 0.6), t + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(filter).connect(g).connect(master!);
+    src.start(t);
+    src.stop(t + dur + 0.01);
+  }
+}
+
+/**
+ * The bow's fabric rustles as a patch is dragged away: soft, high, and sweeping
+ * up as the hand moves faster. A poke on fabric is just a tug, so keep it quiet.
+ */
+export function fabricRustle(level: number): void {
+  const l = clamp01(level);
+  burst(0.07 + 0.07 * l, 0.1 + 0.16 * l, 1400, 3200, 'bandpass', 0.7);
+  burst(0.05, 0.05 + 0.08 * l, 800, 1600, 'lowpass', 0.5);
+}
+
+/** A crunchy shell patch breaks: a sharp crack, a low thump, then a grain crunch. */
+export function crackAndCrunch(): void {
+  burst(0.045, 0.55, 1100, 320, 'bandpass', 1.2);
+  note('sine', 190, 55, 0.18, 0.45);
+  crunchGrains(5, 0.12, 1400, 4600, 110);
+  if (!muted) navigator.vibrate?.(8);
+}
+
+/** Dragging on the shell crunches without breaking it — grains only, never a crack. */
+export function shellCrunch(level: number): void {
+  const l = clamp01(level);
+  crunchGrains(3 + Math.round(4 * l), 0.09 + 0.08 * l, 1400, 4600, 100);
+}
+
 /**
  * The slime's continuous voice. One looping source — Adrian's recording once it has
  * decoded, looping noise before that — through a bandpass filter and a gain. While

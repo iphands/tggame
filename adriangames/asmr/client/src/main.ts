@@ -3,13 +3,16 @@ import { blockTouchZoom } from '@tggame/base/client/noZoom';
 import { getItem, setItem } from '@tggame/base/client/storage';
 import { findScene, keyAt, keyFrequency, SCENES, shouldSound, speedToLevel, type SceneId } from '../../shared/src/scenes';
 import {
+  crackAndCrunch,
   crinkle,
   droplet,
+  fabricRustle,
   isMuted,
   keyNote,
   pop,
   setMuted,
   setRain,
+  shellCrunch,
   startRain,
   modulateSlime,
   startSlimeVoice,
@@ -26,6 +29,7 @@ const canvas = $<HTMLCanvasElement>('stage');
 const chipsEl = $('chips');
 const hintEl = $('hint');
 const muteBtn = $<HTMLButtonElement>('mute');
+const doneBtn = $<HTMLButtonElement>('done');
 const surface = new Surface(canvas);
 
 const SCENE_KEY = 'ss-scene';
@@ -51,6 +55,7 @@ function selectScene(id: SceneId): void {
     chip.setAttribute('aria-pressed', String(chip.dataset.scene === id));
   }
   setItem(SCENE_KEY, id);
+  doneBtn.hidden = id !== 'slime';
   stopRain();
   stopSlimeVoice();
   if (id === 'rain') {
@@ -136,9 +141,20 @@ function onDown(e: PointerEvent): void {
   } else if (scene === 'sand') {
     tick(0.6);
   } else if (scene === 'slime') {
-    startSlimeVoice();
+    // The surface has worked out which layer the finger landed on.
+    if (surface.slimeAction === 'bow') fabricRustle(0.4);
+    else if (surface.slimeAction === 'shell') crackAndCrunch();
+    else if (surface.slimeAction === 'slime') startSlimeVoice();
+    else stopSlimeVoice();
   }
 }
+
+doneBtn.addEventListener('click', () => {
+  unlockAudio();
+  stopSlimeVoice();
+  surface.rewrap(); // a fresh bow and shell, ready to unwrap again
+  fabricRustle(0.4);
+});
 
 function onMove(e: PointerEvent): void {
   if (e.pointerId !== activePointer) return;
@@ -164,9 +180,25 @@ function onMove(e: PointerEvent): void {
       tick(level);
     }
   } else if (scene === 'slime') {
-    // The voice follows the hand directly — every move, no throttle: speed and
-    // position are the modulation, and a still finger just holds a low, quiet tone.
-    modulateSlime(frac, speed, level);
+    if (surface.slimeAction === 'bow') {
+      if (shouldSound(lastSound, now, 50)) {
+        lastSound = now;
+        fabricRustle(level);
+      }
+    } else if (surface.slimeAction === 'shell') {
+      stopSlimeVoice();
+      if (shouldSound(lastSound, now, 45)) {
+        lastSound = now;
+        shellCrunch(level);
+      }
+    } else if (surface.slimeAction === 'slime') {
+      // The voice follows the hand directly — every move, no throttle: speed and
+      // position are the modulation, and a still finger just holds a low, quiet tone.
+      startSlimeVoice();
+      modulateSlime(frac, speed, level);
+    } else {
+      stopSlimeVoice();
+    }
   }
 }
 

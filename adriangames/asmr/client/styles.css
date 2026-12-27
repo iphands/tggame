@@ -120,6 +120,28 @@ body {
   cursor: pointer;
 }
 
+.done-btn {
+  margin: 10px 14px 0;
+  min-height: 44px; /* thumb-sized: this is a touch-first game */
+  padding: 11px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: linear-gradient(135deg, #d9c9ff, #f2b8d8);
+  color: #2b2340;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  z-index: 2;
+}
+
+.done-btn:active {
+  transform: scale(0.97);
+}
+
+.done-btn[hidden] {
+  display: none;
+}
+
 #foot {
   padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
   font-size: 12px;

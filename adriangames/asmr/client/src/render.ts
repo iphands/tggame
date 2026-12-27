@@ -11,8 +11,13 @@
 import { fitDpr, PIXEL_BUDGET } from '@tggame/base/client/canvas';
 import { reducedMotion } from '@tggame/base/client/dom';
 import {
+  BOW_PATCH_COUNT,
+  SHELL_PATCH_COUNT,
+  bowPeelProgress,
   continuousHue,
   easeOutCubic,
+  patchIndexAt,
+  slimeBlobGeometry,
   splashCount,
   wobbleRadius,
   type SceneId,
@@ -28,14 +33,20 @@ type PopBurst = { x: number; y: number; born: number; r: number; seed: number };
 type Fibre = { x: number; y: number; a: number; len: number; shade: number };
 type Grain = { x: number; y: number; vx: number; vy: number; born: number; life: number; shade: number };
 type Dimple = { x: number; y: number; born: number };
-type SlimeBlob = { hx: number; hy: number; x: number; y: number; vx: number; vy: number; r: number; seed: number };
+/** One wrapping patch: a wedge of the slime. Bow patches peel by drag; shell patches break by poke. */
+type WrapPatch = {
+  gone: boolean;
+  progress: number; // bow only: 0 intact, 1 peeled
+  seed: number;
+  dots: { ang: number; rad: number }[]; // texture speckles, fixed per patch
+};
+type Shard = { x: number; y: number; vx: number; vy: number; a: number; va: number; born: number; life: number; kind: 'fabric' | 'shell' };
 type SlimeBubble = { x: number; y: number; r: number; born: number; seed: number };
 type Strand = { x1: number; y1: number; x2: number; y2: number; born: number };
 
 /** Twice base's usual budget: an iPad keeps its full sharpness, and only a 4K screen is held back. */
 const PIXELS = PIXEL_BUDGET * 2;
 const POP_LIFETIME = 1200; // ms before a popped bubble drifts back in
-const SPRITE = 160; // slime blob sprite size, CSS pixels
 const BUBBLE_SPRITE = 128;
 
 /** Rounded-rect path, with a fallback for iPadOS before 16.4, where `roundRect` does not exist. */
@@ -117,50 +128,6 @@ function makeBubbleSprite(hue: number): HTMLCanvasElement {
   return c;
 }
 
-/** One glossy goo blob, baked per hue bucket and drawn scaled. Light from the top-left. */
-function makeSlimeSprite(hue: number): HTMLCanvasElement {
-  const c = makeCanvas(SPRITE, SPRITE);
-  const g = c.getContext('2d')!;
-  const cx = SPRITE / 2;
-  const grad = g.createRadialGradient(SPRITE * 0.42, SPRITE * 0.36, 4, cx, cx, cx);
-  grad.addColorStop(0, `hsla(${hue}, 95%, 82%, 0.95)`);
-  grad.addColorStop(0.35, `hsla(${hue}, 88%, 62%, 0.9)`);
-  grad.addColorStop(0.75, `hsla(${hue}, 82%, 48%, 0.88)`);
-  grad.addColorStop(1, `hsla(${hue}, 78%, 38%, 0.92)`);
-  g.beginPath();
-  g.arc(cx, cx, cx - 2, 0, Math.PI * 2);
-  g.fillStyle = grad;
-  g.fill();
-  // Rim light: bright where the light hits, dark where it doesn't.
-  g.beginPath();
-  g.arc(cx, cx, cx - 3, Math.PI * 0.85, Math.PI * 1.75);
-  g.strokeStyle = `hsla(${hue}, 95%, 88%, 0.85)`;
-  g.lineWidth = 4;
-  g.stroke();
-  g.beginPath();
-  g.arc(cx, cx, cx - 3, Math.PI * 0.1, Math.PI * 0.7);
-  g.strokeStyle = `hsla(${hue}, 80%, 28%, 0.5)`;
-  g.lineWidth = 4;
-  g.stroke();
-  // Specular highlight and a smaller glint.
-  g.beginPath();
-  g.ellipse(SPRITE * 0.36, SPRITE * 0.3, 15, 9, -0.6, 0, Math.PI * 2);
-  g.fillStyle = 'rgba(255,255,255,0.85)';
-  g.fill();
-  g.beginPath();
-  g.arc(SPRITE * 0.62, SPRITE * 0.5, 5, 0, Math.PI * 2);
-  g.fillStyle = 'rgba(255,255,255,0.5)';
-  g.fill();
-  // A faint inner swirl, so the goo reads as liquid, not a ball.
-  g.beginPath();
-  g.arc(SPRITE * 0.58, SPRITE * 0.6, 20, 0.4, 2.6);
-  g.strokeStyle = `hsla(${hue}, 90%, 80%, 0.28)`;
-  g.lineWidth = 5;
-  g.lineCap = 'round';
-  g.stroke();
-  return c;
-}
-
 export class Surface {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
@@ -182,8 +149,13 @@ export class Surface {
   private fibres: Fibre[] = [];
   private grains: Grain[] = [];
   private dimples: Dimple[] = [];
-  private slimeBlobs: SlimeBlob[] = [];
+  private bowPatches: WrapPatch[] = [];
+  private shellPatches: WrapPatch[] = [];
+  private shards: Shard[] = [];
+  private ribbonFlutter = 0; // performance.now() when the last bow patch peeled
   private slimeBubbles: SlimeBubble[] = [];
+  /** What the finger is on in slime mode, set by the latest `touch` — `main.ts` routes sound from it. */
+  slimeAction: 'bow' | 'shell' | 'slime' | 'none' = 'none';
   private slimeStep = 0; // position along the rainbow; a poke steps it, a drag flows it
   private strand: Strand | null = null;
   private scrollX = 0;
@@ -196,7 +168,6 @@ export class Surface {
   private lastY = 0;
   private glow: HTMLCanvasElement | null = null;
   private bubbleSprites: HTMLCanvasElement[] | null = null;
-  private slimeSprites = new Map<number, HTMLCanvasElement>();
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -224,7 +195,6 @@ export class Surface {
     this.makeFloaters();
     this.makeFibres();
     this.makeKeyGrains();
-    this.makeSlime();
   }
 
   setScene(scene: SceneId): void {
@@ -245,7 +215,69 @@ export class Surface {
     this.makeBubbles();
     this.makeFloaters();
     this.makeFibres();
-    this.makeSlime();
+    this.rewrap();
+  }
+
+  /** Wrap the slime fresh: every bow and shell patch back on. The Done button calls this. */
+  rewrap(): void {
+    const make = (n: number): WrapPatch[] =>
+      Array.from({ length: n }, () => ({
+        gone: false,
+        progress: 0,
+        seed: Math.random() * 10,
+        dots: Array.from({ length: 3 }, () => ({ ang: Math.random() * Math.PI * 2, rad: 0.35 + Math.random() * 0.5 })),
+      }));
+    this.bowPatches = make(BOW_PATCH_COUNT);
+    this.shellPatches = make(SHELL_PATCH_COUNT);
+    this.shards = [];
+    this.ribbonFlutter = 0;
+    this.slimeAction = 'none';
+  }
+
+  private bowRemaining(): number {
+    return this.bowPatches.filter((p) => !p.gone).length;
+  }
+
+  private shellRemaining(): number {
+    return this.shellPatches.filter((p) => !p.gone).length;
+  }
+
+  /**
+   * Which layer is under a point, topmost first: the bow while any fabric patch
+   * remains over the blob or the ribbon, then the shell, then the slime itself.
+   */
+  private zoneAt(x: number, y: number): 'bow' | 'shell' | 'slime' | 'none' {
+    const { cx, cy, r } = slimeBlobGeometry(this.w, this.h);
+    const inBlob = Math.hypot((x - cx) / (r * 1.05), (y - cy) / (r * 0.92)) < 1.15;
+    const inRibbon = Math.abs(x - cx) < r * 0.85 && y > cy - r * 1.3 && y < cy - r * 0.4;
+    if (!inBlob && !inRibbon) return 'none';
+    if (this.bowRemaining() > 0) return 'bow';
+    if (this.shellRemaining() > 0) {
+      return patchIndexAt(x, y, cx, cy, SHELL_PATCH_COUNT) < this.shellPatches.length &&
+        !this.shellPatches[patchIndexAt(x, y, cx, cy, SHELL_PATCH_COUNT)].gone
+        ? 'shell'
+        : 'slime';
+    }
+    return 'slime';
+  }
+
+  private spawnShards(x: number, y: number, kind: 'fabric' | 'shell', count: number): void {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 50 + Math.random() * 130;
+      this.shards.push({
+        x,
+        y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - 70,
+        a: Math.random() * Math.PI,
+        va: (Math.random() - 0.5) * 10,
+        born: performance.now(),
+        life: 550 + Math.random() * 250,
+        kind,
+      });
+    }
+    if (this.shards.length > 80) this.shards.splice(0, this.shards.length - 80);
   }
 
   private crinkleReset(): void {
@@ -293,31 +325,50 @@ export class Surface {
         this.scrollY = Math.max(-40, Math.min(40, this.scrollY + dy * 0.3));
         this.crease = { x, y, born: performance.now() };
         break;
-      case 'slime':
-        this.slimeStep += poke ? 1 : 0.06; // poke: next rainbow colour; drag: flow onward
-        for (const b of this.slimeBlobs) {
-          const d = Math.hypot(b.x - x, b.y - y);
-          if (d < 130 && d > 0.01) {
-            const push = ((130 - d) / 130) * 0.9;
-            b.vx += ((b.x - x) / d) * push;
-            b.vy += ((b.y - y) / d) * push;
+      case 'slime': {
+        const zone = this.zoneAt(x, y);
+        this.slimeAction = zone;
+        if (zone === 'bow') {
+          // Dragging peels a fabric patch; a poke is only a tug.
+          if (!poke && Math.hypot(dx, dy) > 0) {
+            const { cx, cy } = slimeBlobGeometry(this.w, this.h);
+            const patch = this.bowPatches[patchIndexAt(x, y, cx, cy, BOW_PATCH_COUNT)];
+            if (patch && !patch.gone) {
+              patch.progress = bowPeelProgress(patch.progress, Math.hypot(dx, dy));
+              if (patch.progress >= 1) {
+                patch.gone = true;
+                this.spawnShards(x, y, 'fabric', 3);
+                if (this.bowRemaining() === 0) this.ribbonFlutter = performance.now();
+              }
+            }
           }
-        }
-        if (Math.hypot(dx, dy) > 4) {
-          this.strand = { x1: x - dx, y1: y - dy, x2: x, y2: y, born: performance.now() };
-        }
-        if (this.slimeBubbles.length < 60) {
-          for (let i = 0; i < 2; i++) {
-            this.slimeBubbles.push({
-              x: x + (Math.random() - 0.5) * 40,
-              y: y + (Math.random() - 0.5) * 20,
-              r: 3 + Math.random() * 7,
-              born: performance.now(),
-              seed: Math.random() * 10,
-            });
+        } else if (zone === 'shell' && poke) {
+          // One poke breaks a shell patch away outright.
+          const { cx, cy } = slimeBlobGeometry(this.w, this.h);
+          const patch = this.shellPatches[patchIndexAt(x, y, cx, cy, SHELL_PATCH_COUNT)];
+          if (patch && !patch.gone) {
+            patch.gone = true;
+            this.spawnShards(x, y, 'shell', 6);
+          }
+        } else if (zone === 'slime') {
+          this.slimeStep += poke ? 1 : 0.06; // poke: next rainbow colour; drag: flow onward
+          if (Math.hypot(dx, dy) > 4) {
+            this.strand = { x1: x - dx, y1: y - dy, x2: x, y2: y, born: performance.now() };
+          }
+          if (this.slimeBubbles.length < 60) {
+            for (let i = 0; i < 2; i++) {
+              this.slimeBubbles.push({
+                x: x + (Math.random() - 0.5) * 40,
+                y: y + (Math.random() - 0.5) * 20,
+                r: 3 + Math.random() * 7,
+                born: performance.now(),
+                seed: Math.random() * 10,
+              });
+            }
           }
         }
         break;
+      }
       case 'sand':
         this.dimples.push({ x, y, born: performance.now() });
         if (this.dimples.length > 12) this.dimples.shift();
@@ -407,14 +458,6 @@ export class Surface {
     this.keyGrains = Array.from({ length: 12 }, () =>
       Array.from({ length: 4 }, () => 0.15 + Math.random() * 0.7),
     );
-  }
-
-  private makeSlime(): void {
-    this.slimeBlobs = Array.from({ length: 12 }, (_, i) => {
-      const hx = ((i % 4) + 0.5) * (this.w / 4);
-      const hy = ((Math.floor(i / 4) + 0.5) * this.h) / 3;
-      return { hx, hy, x: hx, y: hy, vx: 0, vy: 0, r: 40 + Math.random() * 22, seed: Math.random() * 10 };
-    });
   }
 
   // ---- cached background -------------------------------------------------------
@@ -615,16 +658,6 @@ export class Surface {
 
   private bubbleSpriteSet(): HTMLCanvasElement[] {
     return (this.bubbleSprites ??= [0, 110, 200, 300].map((hue) => makeBubbleSprite(hue)));
-  }
-
-  private slimeSprite(hue: number): HTMLCanvasElement {
-    const bucket = Math.round(((hue % 360) + 360) % 360 / 15) % 24;
-    let sprite = this.slimeSprites.get(bucket);
-    if (!sprite) {
-      sprite = makeSlimeSprite(bucket * 15);
-      this.slimeSprites.set(bucket, sprite);
-    }
-    return sprite;
   }
 
   // ---- frame -------------------------------------------------------------------
@@ -936,53 +969,175 @@ export class Surface {
     }
   }
 
+  /** A wedge of the blob between two angles, wobbling with time and lifted outward by `lift`. */
+  private wedgePath(cx: number, cy: number, rx: number, ry: number, a0: number, a1: number, t: number, lift: number): void {
+    const { ctx } = this;
+    const mid = (a0 + a1) / 2;
+    const ox = Math.cos(mid) * lift;
+    const oy = Math.sin(mid) * lift;
+    ctx.beginPath();
+    ctx.moveTo(cx + ox, cy + oy);
+    const steps = 6;
+    for (let i = 0; i <= steps; i++) {
+      const a = a0 + ((a1 - a0) * i) / steps;
+      const wob = wobbleRadius(1, a, t, 0.045);
+      ctx.lineTo(cx + ox + Math.cos(a) * rx * wob, cy + oy + Math.sin(a) * ry * wob);
+    }
+    ctx.closePath();
+  }
+
   private drawSlime(now: number, dt: number): void {
-    const { ctx, w, h } = this;
+    const { ctx } = this;
     this.drawBackground();
     const hue = continuousHue(this.slimeStep);
     const t = (now / 1000) * this.ambient();
-    const step = dtMsScale(dt);
-    // The pool: a big wobbling mass of translucent goo, rim-lit.
-    const cx = w / 2;
-    const cy = h / 2;
-    const rx = w * 0.38 + Math.sin(t * 0.9) * 10;
-    const ry = h * 0.3 + Math.cos(t * 0.7) * 8;
-    const pool = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.max(rx, ry));
-    pool.addColorStop(0, `hsla(${hue}, 78%, 56%, 0.38)`);
-    pool.addColorStop(1, `hsla(${hue}, 70%, 36%, 0.14)`);
+    const { cx, cy, r } = slimeBlobGeometry(this.w, this.h);
+    const rx = r * 1.05;
+    const ry = r * 0.92;
+    // Soft shadow under the blob.
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + ry * 0.92, rx * 0.85, ry * 0.18, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fill();
+    // The slime itself: one glossy blob, rainbow through the hue.
+    const body = ctx.createRadialGradient(cx - rx * 0.35, cy - ry * 0.4, 6, cx, cy, Math.max(rx, ry));
+    body.addColorStop(0, `hsla(${hue}, 95%, 82%, 0.98)`);
+    body.addColorStop(0.4, `hsla(${hue}, 88%, 62%, 0.96)`);
+    body.addColorStop(1, `hsla(${hue}, 78%, 40%, 0.98)`);
     ctx.beginPath();
     for (let i = 0; i <= 28; i++) {
       const a = (i / 28) * Math.PI * 2;
-      const wr = wobbleRadius(1, a, t, 0.045);
-      const px = cx + Math.cos(a) * rx * wr;
-      const py = cy + Math.sin(a) * ry * wr;
+      const wob = wobbleRadius(1, a, t, 0.045);
+      const px = cx + Math.cos(a) * rx * wob;
+      const py = cy + Math.sin(a) * ry * wob;
       if (i === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     }
     ctx.closePath();
-    ctx.fillStyle = pool;
+    ctx.fillStyle = body;
     ctx.fill();
-    ctx.strokeStyle = `hsla(${hue}, 90%, 78%, 0.55)`;
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = `hsla(${hue}, 90%, 80%, 0.6)`;
+    ctx.lineWidth = 2.5;
     ctx.stroke();
-    // A sheen across the pool, offset toward the light.
-    ctx.globalAlpha = 0.1;
-    ctx.drawImage(this.glowSprite(), cx - rx * 0.9, cy - ry * 0.9, rx * 1.1, ry * 0.9);
-    ctx.globalAlpha = 1;
-    // Blobs spring back to their homes, jiggled by pokes; drawn as baked sprites.
-    for (const b of this.slimeBlobs) {
-      b.vx += (b.hx - b.x) * 0.012 * step;
-      b.vy += (b.hy - b.y) * 0.012 * step;
-      const damp = Math.pow(0.9, step);
-      b.vx *= damp;
-      b.vy *= damp;
-      b.x += b.vx * 14 * step;
-      b.y += b.vy * 14 * step;
-      const wob = Math.sin(t * 1.4 + b.seed * 2);
-      const sx = b.r * (1 + 0.05 * wob);
-      const sy = b.r * (1 - 0.04 * wob);
-      ctx.globalAlpha = 0.92;
-      ctx.drawImage(this.slimeSprite(hue), b.x - sx, b.y - sy, sx * 2, sy * 2);
+    ctx.beginPath();
+    ctx.ellipse(cx - rx * 0.38, cy - ry * 0.42, rx * 0.22, ry * 0.13, -0.6, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.fill();
+    // The crunchy shell: golden wedges over the slime, broken by pokes.
+    this.shellPatches.forEach((patch, i) => {
+      if (patch.gone) return;
+      const a0 = -Math.PI + (i / SHELL_PATCH_COUNT) * Math.PI * 2;
+      const a1 = -Math.PI + ((i + 1) / SHELL_PATCH_COUNT) * Math.PI * 2;
+      this.wedgePath(cx, cy, rx * 0.99, ry * 0.99, a0, a1, t, 0);
+      ctx.fillStyle = i % 2 === 0 ? '#d99a4e' : '#c9863f';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(110, 66, 22, 0.55)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      for (const d of patch.dots) {
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(d.ang) * rx * d.rad, cy + Math.sin(d.ang) * ry * d.rad, 2.4, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(120, 72, 24, 0.6)';
+        ctx.fill();
+      }
+      ctx.beginPath();
+      ctx.arc(cx, cy, rx * 0.96, a0 + 0.08, a1 - 0.08);
+      ctx.strokeStyle = 'rgba(255, 226, 170, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    });
+    // The fabric bow: pink wedges, lifting as a drag peels them.
+    this.bowPatches.forEach((patch, i) => {
+      if (patch.gone) return;
+      const a0 = -Math.PI + (i / BOW_PATCH_COUNT) * Math.PI * 2;
+      const a1 = -Math.PI + ((i + 1) / BOW_PATCH_COUNT) * Math.PI * 2;
+      this.wedgePath(cx, cy, rx * 1.0, ry * 1.0, a0, a1, t, patch.progress * 12);
+      ctx.fillStyle = i % 2 === 0 ? '#e8a7c3' : '#dd93b2';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(150, 70, 105, 0.6)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      // A fold line and a hem stitch, so it reads as cloth, not paint.
+      const mid = (a0 + a1) / 2;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(mid) * rx * 0.2, cy + Math.sin(mid) * ry * 0.2);
+      ctx.lineTo(cx + Math.cos(mid) * rx * 0.88, cy + Math.sin(mid) * ry * 0.88);
+      ctx.strokeStyle = 'rgba(150, 70, 105, 0.45)';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx, cy, rx * 0.94, a0 + 0.06, a1 - 0.06);
+      ctx.strokeStyle = 'rgba(255, 235, 245, 0.6)';
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([5, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    });
+    // Ribbon cross and bow on top, while any fabric remains.
+    if (this.bowRemaining() > 0) {
+      const flutter = this.ribbonFlutter ? Math.min(1, (now - this.ribbonFlutter) / 600) : 0;
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.fillStyle = 'rgba(214, 130, 168, 0.9)';
+      ctx.fillRect(cx - 12, cy - ry, 24, ry * 2);
+      ctx.fillRect(cx - rx, cy - 12, rx * 2, 24);
+      ctx.restore();
+      // Two loops and a knot, fluttering away when the bow is done.
+      for (const side of [-1, 1]) {
+        const lx = cx + side * rx * 0.52 + (flutter ? side * flutter * 30 : 0);
+        const ly = cy - ry * 0.82 - flutter * 14;
+        ctx.beginPath();
+        ctx.ellipse(lx, ly, rx * 0.42, ry * 0.3, side * 0.5, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(232, 167, 195, 0.97)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(150, 70, 105, 0.6)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+      // Tails hanging from the knot.
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(cx + side * 10, cy - ry * 0.62);
+        ctx.quadraticCurveTo(cx + side * rx * 0.42, cy - ry * 0.1, cx + side * rx * 0.34, cy + ry * 0.45);
+        ctx.lineTo(cx + side * rx * 0.52, cy + ry * 0.4);
+        ctx.quadraticCurveTo(cx + side * rx * 0.5, cy - ry * 0.1, cx + side * 14, cy - ry * 0.6);
+        ctx.closePath();
+        ctx.fillStyle = '#d98fb0';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(150, 70, 105, 0.55)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      roundRectPath(ctx, cx - 16, cy - ry * 0.82 - 14, 32, 28, 8);
+      ctx.fillStyle = '#e8a7c3';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(150, 70, 105, 0.65)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    // Shards from peeled fabric and broken shell.
+    this.shards = this.shards.filter((s) => now - s.born < s.life);
+    for (const s of this.shards) {
+      const age = (now - s.born) / s.life;
+      s.vy += 700 * dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.a += s.va * dt;
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.rotate(s.a);
+      ctx.globalAlpha = 1 - age;
+      ctx.beginPath();
+      ctx.moveTo(-6, 0);
+      ctx.lineTo(6, -3);
+      ctx.lineTo(6, 3);
+      ctx.closePath();
+      ctx.fillStyle = s.kind === 'fabric' ? '#e8a7c3' : '#d99a4e';
+      ctx.fill();
+      ctx.restore();
     }
     ctx.globalAlpha = 1;
     // Bubbles rise inside the goo and fade.
@@ -1029,7 +1184,3 @@ export class Surface {
   }
 }
 
-/** Scale a per-frame spring constant from a 60 fps assumption to the real frame time. */
-function dtMsScale(dtSeconds: number): number {
-  return Math.min(3, Math.max(0.2, (dtSeconds * 1000) / 16.7));
-}
