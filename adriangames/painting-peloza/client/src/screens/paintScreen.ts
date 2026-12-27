@@ -1,6 +1,10 @@
 /** The nail paint screen: one hand at a time, with a Left / Right switch. */
 import { h } from '@tggame/base/client/dom';
 import { PALETTE, STENCILS, type StrokeTool } from '../../../shared/src/ops';
+import {
+  DEFAULT_LENGTH, DEFAULT_SHAPE, LENGTHS, SHAPES,
+  type LengthId, type ShapeId,
+} from '../../../shared/src/nails';
 import { findPlate, PLATES, type Plate } from '../../../shared/src/surfaces';
 import { sfx } from '../audio';
 import { defaultState, PlateCanvas, type PaintState } from '../paint';
@@ -12,6 +16,8 @@ export function createPaintScreen(initial: string): { el: HTMLElement; destroy: 
   let clearArmed = false;
   let clearTimer = 0;
   let stencilMenuOpen = false;
+  let shapeMenuOpen = false;
+  let lengthMenuOpen = false;
 
   const refresh = (): void => {
     for (const b of toolBtns) b.classList.toggle('on', b.dataset.tool === state.tool);
@@ -25,6 +31,23 @@ export function createPaintScreen(initial: string): { el: HTMLElement; destroy: 
     redoBtn.disabled = !canvas?.canRedo;
     sizeVal.textContent = String(state.size);
     stencilMenu.hidden = !stencilMenuOpen;
+    shapeMenu.hidden = !shapeMenuOpen;
+    lengthMenu.hidden = !lengthMenuOpen;
+
+    const shape = canvas?.currentShape ?? DEFAULT_SHAPE;
+    const length = canvas?.currentLength ?? DEFAULT_LENGTH;
+    shapeBtn.textContent = `💅 Shape: ${SHAPES.find((s) => s.id === shape)?.name ?? ''}`;
+    lengthBtn.textContent = `↕ Length: ${LENGTHS.find((l) => l.id === length)?.name ?? ''}`;
+    for (const b of shapeOptions) {
+      const on = b.dataset.shape === shape;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+    }
+    for (const b of lengthOptions) {
+      const on = b.dataset.length === length;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+    }
   };
 
   const show = (next: Plate): void => {
@@ -51,7 +74,13 @@ export function createPaintScreen(initial: string): { el: HTMLElement; destroy: 
 
   const stencilsBtn = h('button', {
     class: 'tool-btn', type: 'button', title: 'Stencils', 'aria-label': 'Stencils',
-    onclick: () => { stencilMenuOpen = !stencilMenuOpen; sfx.pop(); refresh(); },
+    onclick: () => {
+      stencilMenuOpen = !stencilMenuOpen;
+      shapeMenuOpen = false;
+      lengthMenuOpen = false;
+      sfx.pop();
+      refresh();
+    },
   }, '✂️');
   const stencilHint = h('div', { class: 'stencil-hint' });
   const stencilMenu = h('div', { class: 'stencil-menu', hidden: true },
@@ -71,6 +100,62 @@ export function createPaintScreen(initial: string): { el: HTMLElement; destroy: 
     h('button', {
       class: 'btn view-btn', type: 'button',
       onclick: () => { stencilMenuOpen = false; sfx.pop(); refresh(); },
+    }, 'Close'),
+  );
+
+  const shapeOptions: HTMLButtonElement[] = SHAPES.map((s) => h('button', {
+    class: 'btn view-btn', type: 'button', 'data-shape': s.id, 'aria-pressed': 'false',
+    onclick: () => {
+      canvas?.setShape(s.id as ShapeId);
+      shapeMenuOpen = false;
+      sfx.pop();
+      refresh();
+    },
+  }, s.name));
+  const shapeBtn = h('button', {
+    class: 'btn view-btn', type: 'button', title: 'Choose nail shape', 'aria-label': 'Nail shape',
+    onclick: () => {
+      shapeMenuOpen = !shapeMenuOpen;
+      lengthMenuOpen = false;
+      stencilMenuOpen = false;
+      sfx.pop();
+      refresh();
+    },
+  }, '💅 Shape');
+  const shapeMenu = h('div', { class: 'stencil-menu style-menu', hidden: true },
+    h('div', { class: 'stencil-menu-title' }, 'Nail shape — redraws the nail'),
+    h('div', { class: 'stencil-grid' }, ...shapeOptions),
+    h('button', {
+      class: 'btn view-btn', type: 'button',
+      onclick: () => { shapeMenuOpen = false; sfx.pop(); refresh(); },
+    }, 'Close'),
+  );
+
+  const lengthOptions: HTMLButtonElement[] = LENGTHS.map((l) => h('button', {
+    class: 'btn view-btn', type: 'button', 'data-length': l.id, 'aria-pressed': 'false',
+    onclick: () => {
+      canvas?.setLength(l.id as LengthId);
+      lengthMenuOpen = false;
+      sfx.pop();
+      refresh();
+    },
+  }, l.name));
+  const lengthBtn = h('button', {
+    class: 'btn view-btn', type: 'button', title: 'Choose nail length', 'aria-label': 'Nail length',
+    onclick: () => {
+      lengthMenuOpen = !lengthMenuOpen;
+      shapeMenuOpen = false;
+      stencilMenuOpen = false;
+      sfx.pop();
+      refresh();
+    },
+  }, '↕ Length');
+  const lengthMenu = h('div', { class: 'stencil-menu style-menu', hidden: true },
+    h('div', { class: 'stencil-menu-title' }, 'Nail length — Short, Medium, or Long'),
+    h('div', { class: 'stencil-grid' }, ...lengthOptions),
+    h('button', {
+      class: 'btn view-btn', type: 'button',
+      onclick: () => { lengthMenuOpen = false; sfx.pop(); refresh(); },
     }, 'Close'),
   );
 
@@ -98,7 +183,7 @@ export function createPaintScreen(initial: string): { el: HTMLElement; destroy: 
 
   const zoomCloseBtn = h('button', {
     class: 'btn view-btn', type: 'button', onclick: () => { canvas?.setZoom('close'); sfx.pop(); },
-  }, '🔍 Zoom in');
+  }, '🔍 Nail');
   const zoomWholeBtn = h('button', {
     class: 'btn view-btn', type: 'button', onclick: () => { canvas?.setZoom('whole'); sfx.pop(); },
   }, '✋ Whole hand');
@@ -142,7 +227,9 @@ export function createPaintScreen(initial: string): { el: HTMLElement; destroy: 
       h('div', { class: 'tool-row' }, [...toolBtns, stencilsBtn, ...handBtns]),
       stencilHint,
       stencilMenu,
-      h('div', { class: 'view-grid' }, prevNailBtn, nextNailBtn, zoomCloseBtn, zoomWholeBtn),
+      h('div', { class: 'view-grid' }, shapeBtn, lengthBtn, prevNailBtn, nextNailBtn, zoomCloseBtn, zoomWholeBtn),
+      shapeMenu,
+      lengthMenu,
       h('div', { class: 'tool-row palette' }, [...swatches, picker]),
       h('div', { class: 'tool-row actions' },
         h('label', { class: 'size-label' }, 'Size', sizeInput, sizeVal),
@@ -151,5 +238,5 @@ export function createPaintScreen(initial: string): { el: HTMLElement; destroy: 
     ),
   );
   show(plate);
-  return { el, destroy: () => canvas?.destroy() };
+  return { el, destroy: () => { window.clearTimeout(clearTimer); canvas?.destroy(); } };
 }

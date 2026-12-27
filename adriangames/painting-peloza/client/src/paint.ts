@@ -1,17 +1,20 @@
 /**
- * One hand plate with a paint layer over it. The plate is a generated picture; the
- * painting is a list of brush strokes and stencils replayed onto a transparent canvas.
- * Every stroke is masked by the plate's pixel mask (the exact drawn nail beds), and
- * every stencil by the mask of the single nail it belongs to, so paint can never land
- * on skin or cloth.
+ * One hand plate with a paint layer over it. The approved hand picture stays
+ * fixed; selectable nail beds are drawn over it and their masks are generated
+ * from the same paths. Paintings remain stroke/stencil lists replayed from scratch.
  */
 import { downloadBlob } from '@tggame/base/client/download';
 import { h } from '@tggame/base/client/dom';
 import { toast } from '@tggame/base/client/fx';
 import { PALETTE, STENCILS, type Op, type Pt, type StencilId, type StrokeTool } from '../../shared/src/ops';
+import {
+  DEFAULT_LENGTH, DEFAULT_SHAPE, nailBounds, nailMatrix,
+  type LengthId, type ShapeId,
+} from '../../shared/src/nails';
 import type { Nail, Plate } from '../../shared/src/surfaces';
+import { drawNailCover, drawStencilPattern, drawVectorMask, drawVectorNail } from './nailRenderer';
 import { sfx } from './audio';
-import { loadOps, saveOps } from './store';
+import { loadLength, loadOps, loadShape, saveLength, saveOps, saveShape } from './store';
 
 export interface PaintState {
   tool: StrokeTool | 'stencil';
@@ -27,6 +30,15 @@ export const defaultState = (): PaintState => ({
 /** The backing store is twice the plate size: sharp on phones, fixed once, never resized. */
 const SCALE = 2;
 
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error(`Could not load ${src}`));
+    img.src = src;
+  });
+}
+
 export class PlateCanvas {
   readonly el: HTMLElement;
   readonly plate: Plate;
@@ -40,8 +52,15 @@ export class PlateCanvas {
   private readonly maskCanvas: HTMLCanvasElement;
   private readonly mctx: CanvasRenderingContext2D;
   private readonly nailMasks = new Map<string, HTMLCanvasElement>();
+  private readonly originalNailImages = new Map<string, HTMLImageElement>();
+  private plateImage: HTMLImageElement | null = null;
+  private maskImage: HTMLImageElement | null = null;
+  private artReady = false;
   private maskReady = false;
   private nailsReady = false;
+  private loadToken = 0;
+  private shape: ShapeId;
+  private length: LengthId;
   private readonly onEdit: () => void;
   private drawing: Op | null = null;
   private pointerId = -1;
@@ -57,6 +76,8 @@ export class PlateCanvas {
     this.plate = plate;
     this.state = state;
     this.onEdit = opts.onEdit;
+    this.shape = loadShape(plate.id) ?? DEFAULT_SHAPE;
+    this.length = loadLength(plate.id) ?? DEFAULT_LENGTH;
     this.base = document.createElement('canvas');
     this.paint = document.createElement('canvas');
     this.maskCanvas = document.createElement('canvas');
@@ -78,11 +99,9 @@ export class PlateCanvas {
     this.paint.addEventListener('pointerup', this.onUp);
     this.paint.addEventListener('pointercancel', this.onUp);
     this.ops.push(...loadOps(plate.id));
-    this.drawPlate();
-    this.drawMask();
-    this.drawNailMasks();
-    this.replay();
     this.focus = plate.nails.find((n) => n.id === 'middle') ?? plate.nails[0];
+    this.loadArt();
+    this.replay();
     this.applyZoom();
     // the canvas is mounted right after construction: once a frame has layout, centre properly
     requestAnimationFrame(this.onResize);
@@ -90,53 +109,108 @@ export class PlateCanvas {
   }
 
   destroy(): void {
+    this.loadToken += 1;
     window.removeEventListener('resize', this.onResize);
   }
 
   private onResize = (): void => this.applyZoom();
 
   get zoom(): 'close' | 'whole' { return this.zoomMode; }
+  get currentShape(): ShapeId { return this.shape; }
+  get currentLength(): LengthId { return this.length; }
   get canUndo(): boolean { return this.ops.length > 0; }
   get canRedo(): boolean { return this.redoStack.length > 0; }
 
-  private drawPlate(): void {
-    const img = new Image();
-    img.onload = () => {
-      this.bctx.drawImage(img, 0, 0, this.plate.w, this.plate.h);
-    };
-    img.src = this.plate.image;
+  private get originalStyle(): boolean {
+    return this.shape === DEFAULT_SHAPE && this.length === DEFAULT_LENGTH;
   }
 
-  private drawMask(): void {
-    const img = new Image();
-    img.onload = () => {
-      this.mctx.drawImage(img, 0, 0, this.plate.w, this.plate.h);
-      this.maskReady = true;
-      // strokes drawn before the mask arrived are put right
-      this.replay();
-    };
-    img.src = this.plate.mask;
+  /** Change shape without replacing the hand picture or discarding the stroke list. */
+  setShape(shape: ShapeId): void {
+    if (shape === this.shape) return;
+    this.shape = shape;
+    saveShape(this.plate.id, shape);
+    this.renderArt();
+    this.onEdit();
   }
 
-  private drawNailMasks(): void {
-    let left = this.plate.nails.length;
-    for (const nail of this.plate.nails) {
-      const c = document.createElement('canvas');
-      c.width = this.plate.w;
-      c.height = this.plate.h;
-      const ctx = c.getContext('2d')!;
-      const img = new Image();
-      img.onload = () => {
-        ctx.drawImage(img, 0, 0);
+  /** Change length while keeping each cuticle anchored and the painting saved. */
+  setLength(length: LengthId): void {
+    if (length === this.length) return;
+    this.length = length;
+    saveLength(this.plate.id, length);
+    this.renderArt();
+    this.onEdit();
+  }
+
+  private loadArt(): void {
+    const token = ++this.loadToken;
+    const nailLoads = this.plate.nails.map((n) =>
+      loadImage(this.plate.maskTemplate.replace('{nail}', n.id)));
+    Promise.all([loadImage(this.plate.image), loadImage(this.plate.mask), ...nailLoads])
+      .then((images) => {
+        if (token !== this.loadToken) return;
+        this.plateImage = images[0];
+        this.maskImage = images[1];
+        this.plate.nails.forEach((n, i) => this.originalNailImages.set(n.id, images[i + 2]));
+        this.artReady = true;
+        this.renderArt();
+      })
+      .catch(() => {
+        if (token === this.loadToken) toast('The hand picture could not load.');
+      });
+  }
+
+  /** Draw the current style and make its visible paths and masks agree exactly. */
+  private renderArt(): void {
+    if (!this.artReady || !this.plateImage || !this.maskImage) return;
+    this.maskReady = false;
+    this.nailsReady = false;
+    this.nailMasks.clear();
+
+    this.bctx.save();
+    this.bctx.setTransform(1, 0, 0, 1, 0, 0);
+    this.bctx.clearRect(0, 0, this.base.width, this.base.height);
+    this.bctx.restore();
+    this.bctx.drawImage(this.plateImage, 0, 0, this.plate.w, this.plate.h);
+
+    this.mctx.save();
+    this.mctx.setTransform(1, 0, 0, 1, 0, 0);
+    this.mctx.clearRect(0, 0, this.plate.w, this.plate.h);
+    this.mctx.restore();
+
+    if (this.originalStyle) {
+      this.mctx.drawImage(this.maskImage, 0, 0, this.plate.w, this.plate.h);
+      for (const nail of this.plate.nails) {
+        const image = this.originalNailImages.get(nail.id);
+        if (!image) continue;
+        const c = document.createElement('canvas');
+        c.width = this.plate.w;
+        c.height = this.plate.h;
+        c.getContext('2d')!.drawImage(image, 0, 0);
         this.nailMasks.set(nail.id, c);
-        left -= 1;
-        if (left === 0) {
-          this.nailsReady = true;
-          this.replay();
-        }
-      };
-      img.src = this.plate.maskTemplate.replace('{nail}', nail.id);
+      }
+    } else {
+      for (const nail of this.plate.nails) {
+        const image = this.originalNailImages.get(nail.id);
+        if (!image) continue;
+        drawNailCover(this.bctx, nail, image, this.plateImage, this.plate.w, this.plate.h);
+        drawVectorNail(this.bctx, nail, this.shape, this.length);
+      }
+      for (const nail of this.plate.nails) {
+        const c = document.createElement('canvas');
+        c.width = this.plate.w;
+        c.height = this.plate.h;
+        drawVectorMask(c.getContext('2d')!, nail, this.shape, this.length);
+        this.nailMasks.set(nail.id, c);
+        drawVectorMask(this.mctx, nail, this.shape, this.length);
+      }
     }
+
+    this.maskReady = true;
+    this.nailsReady = true;
+    this.replay();
+    this.applyZoom();
   }
 
   /** Zoomed onto the focused nail, or the whole hand. */
@@ -154,11 +228,14 @@ export class PlateCanvas {
     this.applyZoom();
   }
 
-  /**
-   * Scale about the point of interest (the focused nail, or the plate centre for the
-   * whole hand) and translate it to the viewport's centre, so the nail is centred
-   * rather than staying where it happened to sit on the plate.
-   */
+  private focusCentre(): readonly [number, number] {
+    if (!this.focus) return [this.plate.w / 2, this.plate.h / 2] as const;
+    if (this.originalStyle) return this.focus.centre;
+    const [x0, y0, x1, y1] = nailBounds(this.focus.geometry, this.shape, this.length);
+    return [(x0 + x1) / 2, (y0 + y1) / 2] as const;
+  }
+
+  /** Scale about the focused nail, or the plate centre for the whole hand. */
   private applyZoom(): void {
     const stage = this.el as HTMLElement;
     const viewport = stage.parentElement as HTMLElement | null;
@@ -166,7 +243,7 @@ export class PlateCanvas {
     const whole = this.zoomMode === 'whole';
     const target = whole || !this.focus
       ? ([this.plate.w / 2, this.plate.h / 2] as const)
-      : this.focus.centre;
+      : this.focusCentre();
     const scale = whole ? PlateCanvas.WHOLE_SCALE : PlateCanvas.CLOSE_SCALE;
     const [cx, cy] = target;
     stage.style.transformOrigin = `${(cx / this.plate.w) * 100}% ${(cy / this.plate.h) * 100}%`;
@@ -177,7 +254,7 @@ export class PlateCanvas {
     stage.style.transform = `translate(${dx}px, ${dy}px) scale(${scale})`;
   }
 
-  /** The nail under the point, per the per-nail pixel masks. */
+  /** The nail under the point, per the current per-nail pixel masks. */
   private nailAtPoint(p: Pt): Nail | null {
     if (!this.nailsReady) return null;
     const x = Math.max(0, Math.min(this.plate.w - 1, Math.round(p.x)));
@@ -297,9 +374,10 @@ export class PlateCanvas {
   private replay(): void {
     const ctx = this.pctx;
     ctx.save();
-    ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
-    ctx.clearRect(0, 0, this.plate.w, this.plate.h);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, this.paint.width, this.paint.height);
     ctx.restore();
+    if (!this.maskReady || !this.nailsReady) return;
     for (const op of this.ops) this.applyOp(op);
   }
 
@@ -315,14 +393,14 @@ export class PlateCanvas {
   private drawSegment(from: Pt, to: Pt): void {
     if (!this.drawing || this.drawing.kind !== 'stroke') return;
     const { tool, colour, size } = this.drawing;
-    drawStroke(this.pctx, { kind: 'stroke', tool, colour, size, points: [from, to] });
+    // A zero-length stroke has no visible canvas stroke; use the dot path so a
+    // simple tap paints as well as a drag.
+    const points = from.x === to.x && from.y === to.y ? [from] : [from, to];
+    drawStroke(this.pctx, { kind: 'stroke', tool, colour, size, points });
     this.applyMask();
   }
 
-  /**
-   * Keep the paint only where the mask is white: `destination-in` multiplies the
-   * paint's alpha by the mask's, erasing anything off the drawn nails.
-   */
+  /** Keep paint only where the current nail mask is white. */
   private applyMask(): void {
     if (!this.maskReady) return;
     const ctx = this.pctx;
@@ -333,7 +411,7 @@ export class PlateCanvas {
     ctx.restore();
   }
 
-  /** Draw a stencil pattern, clip it to its one nail's mask, and lay it on the paint. */
+  /** Draw a stencil in nail-local coordinates, then clip it to that nail's mask. */
   private applyStencil(op: Extract<Op, { kind: 'stencil' }>): void {
     const nail = this.plate.nails.find((n) => n.id === op.nail);
     const mask = this.nailMasks.get(op.nail);
@@ -343,7 +421,8 @@ export class PlateCanvas {
     tmp.height = this.plate.h * SCALE;
     const ctx = tmp.getContext('2d')!;
     ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
-    drawStencilPattern(ctx, op, nail.bbox);
+    ctx.transform(...nailMatrix(nail.geometry));
+    drawStencilPattern(ctx, op, nail.geometry, this.length);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = 'destination-in';
     ctx.drawImage(mask, 0, 0, tmp.width, tmp.height);
@@ -373,97 +452,6 @@ function drawStroke(ctx: CanvasRenderingContext2D, op: Extract<Op, { kind: 'stro
     ctx.moveTo(points[0].x, points[0].y);
     for (const p of points.slice(1)) ctx.lineTo(p.x, p.y);
     ctx.stroke();
-  }
-  ctx.restore();
-}
-
-// ---- stencil patterns, drawn in plate coordinates inside the nail's bounding box
-
-function drawStencilPattern(
-  ctx: CanvasRenderingContext2D,
-  op: Extract<Op, { kind: 'stencil' }>,
-  bbox: [number, number, number, number],
-): void {
-  const [x0, y0, x1, y1] = bbox;
-  const w = x1 - x0, h = y1 - y0;
-  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-  const s = Math.min(w, h);
-  ctx.save();
-  ctx.fillStyle = op.colour;
-  ctx.strokeStyle = op.colour;
-  switch (op.stencil) {
-    case 'french': {
-      // A band along the free edge; the nail's mask shapes it to the nail.
-      ctx.fillRect(x0 - 2, y1 - h * 0.32, w + 4, h * 0.32 + 4);
-      break;
-    }
-    case 'dots': {
-      const gap = Math.max(10, s / 3);
-      const r = gap * 0.24;
-      for (let y = y0 + gap / 2; y < y1 + gap; y += gap) {
-        for (let x = x0 + gap / 2; x < x1 + gap; x += gap) {
-          ctx.beginPath();
-          ctx.arc(x, y, r, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-      break;
-    }
-    case 'stripes': {
-      ctx.lineWidth = Math.max(4, s * 0.14);
-      const gap = Math.max(10, s / 3);
-      for (let d = -h; d < w + h; d += gap) {
-        ctx.beginPath();
-        ctx.moveTo(x0 + d, y0 - 2);
-        ctx.lineTo(x0 + d - h, y1 + 2);
-        ctx.stroke();
-      }
-      break;
-    }
-    case 'butterfly': {
-      const k = s / 48;
-      ctx.translate(cx, cy);
-      ctx.scale(k, k);
-      for (const side of [-1, 1]) {
-        ctx.beginPath();
-        ctx.ellipse(side * 13, -8, 12, 9, side * -0.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.ellipse(side * 12, 9, 10, 8, side * 0.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 4, 14, 0, 0, Math.PI * 2);
-      ctx.fill();
-      break;
-    }
-    case 'heart': {
-      const k = s / 48;
-      ctx.translate(cx, cy);
-      ctx.scale(k, k);
-      ctx.beginPath();
-      ctx.moveTo(0, 20);
-      ctx.bezierCurveTo(-26, -2, -16, -22, 0, -10);
-      ctx.bezierCurveTo(16, -22, 26, -2, 0, 20);
-      ctx.closePath();
-      ctx.fill();
-      break;
-    }
-    case 'star': {
-      const k = s / 48;
-      ctx.translate(cx, cy);
-      ctx.scale(k, k);
-      ctx.beginPath();
-      for (let i = 0; i < 10; i++) {
-        const r = i % 2 === 0 ? 24 : 10.5;
-        const a = -Math.PI / 2 + (i * Math.PI) / 5;
-        const x = r * Math.cos(a), y = r * Math.sin(a);
-        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      }
-      ctx.closePath();
-      ctx.fill();
-      break;
-    }
   }
   ctx.restore();
 }

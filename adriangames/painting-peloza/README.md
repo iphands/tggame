@@ -25,33 +25,41 @@ Environment: `PORT` (8105), `STATIC_DIR` (`client/dist`).
 
 - **Two hands.** Left Hand and Right Hand, one at a time, five nails each. Switch
   with the buttons above the palette. Each hand saves separately.
-- **Freehand.** Drag to paint inside a nail, with a colour palette, any colour from
-  the picker, and a brush size. Paint never lands on skin or cloth — strokes are
-  clipped to the nail. The **eraser** wipes paint only.
+- **Shape and length.** **Shape** offers Almond, Square, Oval and Stiletto; **Length**
+  offers Short, Medium and Long. The default Almond / Medium keeps the original
+  picture and masks. Other choices redraw the nails without changing the hand pose,
+  and each hand remembers its own choices.
+- **Freehand.** Drag or tap to paint inside a nail, with a colour palette, any colour
+  from the picker, and a brush size. Paint never lands on skin or cloth — strokes are
+  clipped to the current nail shape. The **eraser** wipes paint only.
 - **Zoom.** By default you see one nail close up. Tap another nail to zoom to it, use
   **Prev nail** / **Next nail** to step through them, or tap **Whole hand** to see
   everything at once, and **Nail** to zoom back in.
 - **Stencils.** The ✂️ button opens a menu: French tip, butterfly, dots, stripes,
   heart and star. Pick a stencil and a colour, then tap a nail — the pattern is
-  clipped to that nail's exact shape.
+  clipped to that nail's current shape.
 - **Undo / Redo / Clear.** Clear asks twice. **Save picture** downloads the hand
   with your painting as a PNG.
 - **Saving.** Each hand's painting is kept in the browser as a list of strokes,
-  auto-saved as you paint. Nothing is sent anywhere.
+  auto-saved as you paint. Its shape and length are saved too. Nothing is sent anywhere.
 
 ## How it is built
 
 | Path | What |
 |---|---|
-| `shared/src/surfaces.ts` | the two hand plates and their nail centres |
+| `shared/src/surfaces.ts` | the two stable hand plates, original masks and nail geometry |
+| `shared/src/nails.ts` | pure shape/length definitions and the paths shared by art and masks |
 | `shared/src/ops.ts` | a painting as strokes, and saved text cleaned on the way back in |
-| `client/src/paint.ts` | plate picture + paint layer masked to the drawn nails; gestures and replay |
-| `client/src/screens/` | `home`, `paintScreen` (one hand, Left / Right switch) |
+| `client/src/nailRenderer.ts` | vector nail art, matching masks, local stencils and skin-matched removal of old nails |
+| `client/src/paint.ts` | plate picture + paint layer masked to the current nails; gestures and replay |
+| `client/src/screens/` | `home`, `paintScreen` (one hand, Left / Right switch, Shape and Length menus) |
 | `client/src/store.ts` | what is kept in `localStorage`, under `pz-…` keys |
-| `client/public/plates/` | the two generated hand pictures and their pixel masks (see the exception in `AGENTS.md`) |
+| `client/public/plates/` | the two generated hand pictures and their original pixel masks (see the exception in `AGENTS.md`) |
 | `server/src/index.ts` | hands out the page and answers `/health`; no game state |
 
-What the browser keeps: `pz-nails-left`, `pz-nails-right` (stroke lists), `pz-muted`.
+What the browser keeps: `pz-nails-left`, `pz-nails-right` (stroke lists),
+`pz-shape-nails-left`, `pz-shape-nails-right`, `pz-length-nails-left`,
+`pz-length-nails-right`, and `pz-muted`.
 
 ## Later
 

@@ -1,7 +1,7 @@
 {
   "name": "painting-peloza",
   "version": "0.1.0",
-  "description": "Painting Peloza: paint a phone case, ten nails, and rooms of a house. Freehand, fill, patterns and stickers — calm, alone, on your device.",
+  "description": "Painting Peloza: ten nails, two hands, freehand colour, shapes, lengths and stencils — calm, alone, on your device.",
   "type": "module",
   "private": true,
   "scripts": {

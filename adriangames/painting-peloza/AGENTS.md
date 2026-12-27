@@ -28,11 +28,12 @@ private server on a `PORT=18xxx`, stopping it by the pid that owns the port
 - **One finger means one thing.** A drag paints; tools are buttons. No long-press or
   double-tap gestures, no pinch or pan — zoom is a button or a tap on a nail. By default
   the view is zoomed onto a nail (`PlateCanvas.setZoom`); "Whole hand" zooms back out.
-- **Paint lands only on nails.** Each plate has a pixel mask (`plates/mask-*.png`, white
-  nails on transparency) generated from the picture. Taps are hit-tested against the
-  mask and every stroke is composited through it (`destination-in`), so paint can never
-  leave the drawn nail beds. The eraser wipes only the paint layer. If a plate changes,
-  regenerate its mask too.
+- **Paint lands only on nails.** Default Almond / Medium uses the original pixel masks
+  (`plates/mask-*.png`, white nails on transparency). Other shapes and lengths use the
+  shared vector paths in `shared/src/nails.ts` for both the visible nail and its mask.
+  Taps are hit-tested against the current mask and every stroke is composited through
+  it (`destination-in`), so paint can never leave the drawn nail beds. The eraser wipes
+  only the paint layer. If a plate or its geometry changes, keep art and mask in sync.
 - **The painting is strokes, never a picture.** A hand is a plate image; what the player
   did is a stroke list in `shared/src/ops.ts`, replayed from scratch on undo or load.
   Saved text is decoded through `decodeOps`, which drops anything odd.
@@ -41,7 +42,9 @@ private server on a `PORT=18xxx`, stopping it by the pid that owns the port
 - **`shared/` is pure and dependency-free**: no DOM, no `Date.now()`, no `Math.random()`.
   Server and shared files import with a `.js` suffix, client files without.
 - **Storage keys are `pz-…`** so they never collide with another game on the shared page.
-  Each hand saves separately (`pz-nails-left`, `pz-nails-right`).
+  Each hand saves its painting and style separately (`pz-nails-left`, `pz-nails-right`,
+  `pz-shape-nails-left`, `pz-shape-nails-right`, `pz-length-nails-left`,
+  `pz-length-nails-right`).
 
 ## Exception: the hand pictures
 
@@ -49,9 +52,11 @@ The repo's no-binary-assets rule is bent here, with Adrian's say-so: the two han
 in `client/public/plates/` are generated PNGs (Qwen Image 2.1 via the `hands-image`
 skill, seeds recorded in the sidecars in `/tmp/opencode/peloza-mockups/raw/`), not
 code-drawn art. `left.png` is seed 1673772294; `right.png` is the same picture mirrored.
-The masks are generated from the same pictures by colour-segmenting the nails (pale
-pink beds plus white tips); `shared/src/surfaces.ts` keeps their nail centres for the
-zoom focus.
+The original masks are generated from the same pictures by colour-segmenting the nails
+(pale pink beds plus white tips); `shared/src/surfaces.ts` keeps their nail centres and
+stable geometry for the zoom focus. Non-default styles are drawn by
+`client/src/nailRenderer.ts` over the unchanged hand picture, with matching vector masks;
+there are no generated full-hand shape variants.
 
 ## Conventions
 
