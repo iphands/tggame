@@ -144,12 +144,18 @@ body {
 }
 
 .paint-col {
-  /* A 9:16 plate: as wide as the screen, but no taller than the room above the toolbar. */
-  width: min(100%, calc((100dvh - 250px) * 0.5625));
+  /* A 9:16 plate: as wide as the screen, but no taller than the room above the toolbar.
+     Overflow hidden crops the close-up zoom, which scales the stage around a nail. */
+  width: min(100%, calc((100dvh - 290px) * 0.5625));
   margin-inline: auto;
   display: flex;
   flex-direction: column;
   gap: 6px;
+  overflow: hidden;
+}
+
+.paint-stage {
+  transition: transform 0.25s ease;
 }
 
 .paint-label {

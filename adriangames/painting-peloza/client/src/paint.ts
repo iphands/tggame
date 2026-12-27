@@ -44,6 +44,10 @@ export class PlateCanvas {
   private drawing: Op | null = null;
   private pointerId = -1;
   private lastScribble = 0;
+  private zoomMode: 'close' | 'whole' = 'close';
+  private focus: Nail | null = null;
+  /** How much a close-up magnifies the plate: the nail takes up real estate. */
+  private static readonly CLOSE_SCALE = 3.2;
 
   constructor(plate: Plate, state: PaintState, opts: { onEdit: () => void }) {
     this.plate = plate;
@@ -68,6 +72,27 @@ export class PlateCanvas {
     this.ops.push(...loadOps(plate.id));
     this.drawPlate();
     this.replay();
+    this.focus = plate.nails.find((n) => n.id === 'middle') ?? plate.nails[0];
+    this.applyZoom();
+  }
+
+  /** Zoomed onto the focused nail, or the whole hand. */
+  setZoom(mode: 'close' | 'whole'): void {
+    this.zoomMode = mode;
+    this.applyZoom();
+  }
+
+  private applyZoom(): void {
+    const stage = this.el as HTMLElement;
+    if (this.zoomMode === 'whole' || !this.focus) {
+      stage.style.transform = '';
+      stage.style.transformOrigin = '';
+      return;
+    }
+    const cx = this.focus.points.reduce((a, p) => a + p[0], 0) / this.focus.points.length;
+    const cy = this.focus.points.reduce((a, p) => a + p[1], 0) / this.focus.points.length;
+    stage.style.transformOrigin = `${(cx / this.plate.w) * 100}% ${(cy / this.plate.h) * 100}%`;
+    stage.style.transform = `scale(${PlateCanvas.CLOSE_SCALE})`;
   }
 
   get canUndo(): boolean { return this.ops.length > 0; }
@@ -94,7 +119,12 @@ export class PlateCanvas {
   private onDown = (e: PointerEvent): void => {
     e.preventDefault();
     const p = this.toLogical(e);
-    if (!nailAt(this.plate, p.x, p.y)) { sfx.nope(); return; }
+    const nail = nailAt(this.plate, p.x, p.y);
+    if (!nail) { sfx.nope(); return; }
+    // Painting a nail zooms to it: the nail is the whole point of the game.
+    this.focus = nail;
+    this.zoomMode = 'close';
+    this.applyZoom();
     this.pointerId = e.pointerId;
     try { this.paint.setPointerCapture(e.pointerId); } catch { /* a pointer that cannot be captured still paints */ }
     this.drawing = { kind: 'stroke', tool: this.state.tool, colour: this.state.colour, size: this.state.size, points: [p] };

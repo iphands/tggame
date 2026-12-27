@@ -26,7 +26,8 @@ private server on a `PORT=18xxx`, stopping it by the pid that owns the port
 - **Nails only, for now.** Phone case and rooms are in the README's "Later" list; do not
   build hooks for them.
 - **One finger means one thing.** A drag paints; tools are buttons. No long-press or
-  double-tap gestures, no pan or zoom on the plate — the hand fits the screen.
+  double-tap gestures, no pinch or pan — zoom is a button or a tap on a nail. By default
+  the view is zoomed onto a nail (`PlateCanvas.setZoom`); "Whole hand" zooms back out.
 - **Paint lands only on nails.** Strokes are clipped to the nail ellipses in
   `shared/src/surfaces.ts`, traced over the plate. The eraser wipes only the paint layer.
 - **The painting is strokes, never a picture.** A hand is a plate image; what the player

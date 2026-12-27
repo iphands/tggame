@@ -62,6 +62,13 @@ export function createPaintScreen(initial: string): { el: HTMLElement } {
     onclick: () => { if (p.id !== plate.id) { sfx.pop(); show(p); } },
   }, p.title));
 
+  const zoomCloseBtn = h('button', {
+    class: 'btn small', type: 'button', onclick: () => { canvas?.setZoom('close'); sfx.pop(); },
+  }, '🔍 Nail');
+  const zoomWholeBtn = h('button', {
+    class: 'btn small', type: 'button', onclick: () => { canvas?.setZoom('whole'); sfx.pop(); },
+  }, '✋ Whole hand');
+
   const undoBtn = h('button', {
     class: 'btn small', type: 'button', onclick: () => { if (canvas?.undo()) sfx.pop(); },
   }, '↩ Undo');
@@ -93,6 +100,7 @@ export function createPaintScreen(initial: string): { el: HTMLElement } {
     stage,
     h('div', { class: 'toolbar' },
       h('div', { class: 'tool-row' }, [...toolBtns, ...handBtns]),
+      h('div', { class: 'tool-row' }, zoomCloseBtn, zoomWholeBtn),
       h('div', { class: 'tool-row palette' }, [...swatches, picker]),
       h('div', { class: 'tool-row actions' },
         h('label', { class: 'size-label' }, 'Size', sizeInput, sizeVal),
