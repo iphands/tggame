@@ -617,6 +617,8 @@ input:focus-visible {
 
 /* ---- the new looks keep the charms to one side, so the slime shows what is being picked */
 html:not([data-look='classic']) #charm-panel {
+  scrollbar-width: thin;
+  scrollbar-color: var(--accent) transparent;
   right: auto;
   width: min(370px, calc(100% - 24px));
   max-height: calc(100% - 24px);
