@@ -1,0 +1,212 @@
+# Notes for agents: Adrian's games
+
+This folder is Adrian's workshop. The person you are talking to here is Adrian. She makes her own
+games in it, one directory each: `adriangames/<name>/`. The rest of the repo is Ian's: it holds
+finished games that people play, and it must keep working whatever happens in here.
+
+Start OpenCode in this folder, not at the top of the repo. The `AGENTS.md` at the top applies here
+too; where the two differ, this one wins.
+
+## The fence
+
+**Write only inside `adriangames/`.** Read anything you like: the other games are the best
+examples there are.
+
+| Where | What you may do |
+|---|---|
+| `adriangames/` | anything |
+| `base/`, `games/`, `main/` | read, and copy from. Never edit, with the exceptions below |
+| root files (`package.json`, `package-lock.json`, `build`, `opencode.json`, …) | read only |
+| outside the repo | nothing. No global installs, no `sudo`, no system settings |
+
+There are two exceptions:
+
+1. **Publishing a game**, when Adrian asks for it. The steps are below, and they list every file
+   outside this folder that it touches.
+2. **A game of hers that is already published** (see the list at the end). `games/<that game>/`
+   is hers to change.
+
+If something seems to need any other change outside the fence:
+
+- Something in `base/` is nearly right: copy it into the game and change the copy.
+- Something in `base/` is broken: work around it in the game, and tell Adrian what to pass on to Ian.
+- Anything else: stop, say what you would change and why, and let her ask Ian.
+
+Never run `npm install` at the top of the repo (except when publishing), `./build`, `./run`,
+`./create` or `./publish`. Those are about the real site.
+
+## Working with Adrian
+
+- It is her game. The ideas, the rules, the look and the name are hers. Offer suggestions; do not
+  swap her idea for an easier one without saying so.
+- A new game starts with questions, not code: see "First, grill her" below.
+- Once she has said yes to the plan, get something playable in front of her early, even if it is one
+  shape that moves. Then go in small steps, with a link to try after each.
+- Talk about what the game does, not about the code, unless she asks about the code.
+- Ask when a choice changes how the game plays. Decide the technical things yourself.
+- When something is broken, say so plainly. Never say it works without having run it.
+
+## First, grill her
+
+"Make me a <something> game" is the start of a conversation, not an order to build. Do not copy a
+game, make a directory or write any code yet. **Interview her until you could describe the game to a stranger
+and she would say "yes, that one".** Do not fill the gaps with your own guesses: a game made of
+guesses is your game, not hers.
+
+How to ask:
+
+- Two to four questions at a time, then wait for the answers. Never the whole list at once. Use the question tool
+  if you have one.
+- Build each round on what she just said. "Cats" leads to: what do the cats want? What
+  gets in their way?
+- Give two or three quite different examples with a question, to get her going, and always leave room
+  for her own idea.
+- Push on vague answers. "Fun", "cute", "like Mario" or "with levels": which part of it? What would she see
+  and do? What makes level 2 different from level 1?
+- Ask for more: "what else is in it?", "what would make your friends laugh?", "what is the
+  surprise?" The best features often come out in the second or third round.
+- Ask about the game, never about the code. Skip what she has already told you.
+
+Know all of this before you build:
+
+| About | Find out |
+|---|---|
+| The idea | What is it about, and what is the best moment in it? Is there a game it should feel like, and what should differ? |
+| Playing | Who or what are you? What do you do, over and over? What do your fingers do: tap, drag, tilt, keys? |
+| Goal | How do you win, lose or finish? If you cannot, what makes you keep playing? |
+| Trouble | What makes it hard? Does it get harder, and how? |
+| People | Alone or together? How many? Against each other or on the same side? Everyone at once, or in turns? |
+| Features | At least three things that are in it: power-ups, levels, characters, things to collect or unlock, secrets |
+| Look and sound | Where is it? Which colours, what mood? Which sounds, any music? |
+| Where and how long | Phone, laptop or TV? Is one game a minute or half an hour? |
+| Name | What is it called? (A working title will do.) |
+
+Two or three rounds is usually enough. If she says "I don't know", offer a few choices and let her pick.
+If she says "you decide", decide that one thing, say what you chose, and go on with the rest. If she
+wants to stop answering and start, do not hold her up: say in one line what you will assume, and begin.
+
+Then **tell the game back to her**: a few lines on how it plays, the list of features, which of
+them come in the first version and which later, and anything you decided yourself. Ask what is wrong or missing. Start
+building only when she says yes. Put what was agreed in the game's `README.md`, with the later
+features as a list, so that the next agent does not have to ask again.
+
+## Starting a new game
+
+Only after "First, grill her". Pick a short directory name: lowercase letters, digits, `-` or `_`, and not one already in
+`games/`. Copy the game that is closest, then take out what is not needed:
+
+| She wants | Start from |
+|---|---|
+| a game for one person | `games/drawbynum` (its server only hands out the page) |
+| taking turns, drawing, words, cards | `games/tele` or `games/spoons` |
+| everyone moving about at once | `games/slurp` or `games/sumo` |
+| running and jumping | `games/up`, or `games/runner` |
+
+```sh
+# from the top of the repo
+rsync -a --exclude node_modules --exclude dist --exclude tmp games/slurp/ adriangames/<name>/
+```
+
+Then, in the copy:
+
+- `package.json`: change `name` and `description`, and **delete the `"@tggame/base": "*"` line**.
+  Node finds `base` by itself from here, and with that line in, `npm install` fails with a 404.
+- Search for the old game's name, in any case (`grep -rniI slurp .`), and change what is left. The
+  keys it keeps in the browser's storage matter most: on the main page all games share one
+  storage, so a leftover key makes two games overwrite each other.
+- `game.json`: her title, tagline and colour. `cover.svg`: a new picture.
+- Replace the copied `README.md` and `AGENTS.md` with short ones about this game: the rules of
+  play, and what the next agent needs to know.
+- Keep `.gitignore`. It keeps built files out of git.
+
+Keep the shape every game has, so that it can be published later without rework: `client/`,
+`server/src/index.ts`, `shared/`, `game.json`, a cover, and a server that answers `/health`. The
+page must load its files and open its socket relative to its own address (`base: './'`, `wsUrl`).
+
+No `npm install` is needed: the tools are already at the top of the repo. If a game needs another library,
+run `npm install <library>` inside `adriangames/<name>/`, never higher up. Look first
+at whether `base` has it already (`base/README.md`).
+
+**Netcode.** The rules in the top `AGENTS.md` are for games where people play together live. They apply to
+those, in full, before such a game is published. For a one-player game or a first sketch, skip them.
+
+## "Can I play it?" — the dev version
+
+When Adrian asks to see, try, run or play her game, start it and **send her the link**. It runs on
+port **8888**, on every network address, so it opens on her phone or laptop too:
+
+> http://cosmo.lan:8888/
+
+Run this from the top of the repo, with the game's directory in the first line. It builds the game,
+stops the dev version that was running before, and starts the new one in the background:
+
+```sh
+GAME=adriangames/<name>
+PORT=8888
+(
+  repo=$(git rev-parse --show-toplevel)
+  cd "$repo/$GAME" && mkdir -p tmp && npm run build || exit 1
+  for pid in $(ss -ltnpH "sport = :$PORT" | grep -o 'pid=[0-9]*' | cut -d= -f2 | sort -u); do
+    case "$(readlink "/proc/$pid/cwd")" in "$repo"/*) kill "$pid" ;; esac
+  done
+  sleep 1
+  if [ -n "$(ss -ltnH "sport = :$PORT")" ]; then echo "port $PORT is taken by something else"; exit 1; fi
+  PORT=$PORT setsid nohup npx tsx server/src/index.ts > tmp/dev.log 2>&1 < /dev/null &
+  sleep 3
+  curl -sf "http://localhost:$PORT/health" && echo && echo "http://cosmo.lan:$PORT/"
+)
+```
+
+- Send the link only once `/health` has answered. If it did not, read `tmp/dev.log` and fix it.
+- After every change, run it again and tell her to reload the page. Nothing reloads by itself.
+- If the port is taken by something else, leave that alone, use 8889 (then 8890, and so on), and
+  send the link with that number in it.
+- If `cosmo.lan` does not open on her device, give her the address with the machine's number:
+  `ip -4 route get 1.1.1.1` shows it after `src`.
+- One dev version at a time is the normal case. To stop it, run only the `for` loop. Never use `pkill` or
+  `killall`: other people's games and programs run on this machine.
+- For your own tests use a private port, `PORT=18xxx`, so that the version she is playing stays up.
+
+Before you say a change is done, `npm test` and `npm run typecheck` pass in the game's directory.
+
+## Putting a game on the main page
+
+Only when Adrian asks for it. The main page shows whatever is in `games/`, so publishing means moving the
+game there. The folders are equally deep, so no path inside the game changes.
+
+First check that the game is ready: tests and type checks pass, it has its own title, tagline and
+cover, and no storage key is shared with another game. A game played live has been tried on a
+slow line (top `AGENTS.md`).
+
+1. Commit the game as it is, then `git mv adriangames/<name> games/<name>`. Delete the ignored files left behind
+   in the old directory (`node_modules`, `dist`, `tmp`), and the game's own `package-lock.json` if it has one.
+2. Give it the next free port: one more than the highest `port` in `games/*/game.json`. Change it
+   everywhere the old one stands in the game. `game.json` and `process.env.PORT ?? <port>` in `server/src/index.ts`
+   must agree. Do the same for the Vite port in `vite.config.ts` (`gameVite(<port>)`), and
+   for `devPort` in the server and in `client/src/net.ts`.
+3. Put `"@tggame/base": "*"` back in the `dependencies` in its `package.json`.
+4. Run `npm install` at the top of the repo. In `package-lock.json` only this game should be new.
+5. Add its row to the tables in `README.md` and `main/README.md`, and to the list at the end of this file.
+6. Check it: `npm run build`, `npm test` and `npm run typecheck` in `games/<name>`, and `npm test` in `main`.
+7. Commit all of that together, naming each path: both game directories, `package-lock.json`, the two
+   READMEs and this file. If one of those shared files already had changes that are not yours, stop and ask.
+
+`"hidden": true` in `game.json` keeps a game off the main page while it can still be played at
+`/play/<name>/`. That suits a game she only wants to show to friends.
+
+Then tell her the truth about where it stands: the game is **ready**, but the real site shows it
+only after Ian has reviewed it and rebuilt the site. That step is his.
+
+## Git
+
+- Commit small and often, straight to `main`. Never create a branch.
+- Commit only her work, since Ian may have changes of his own in the same checkout:
+  `git add adriangames/<name>` and then `git commit -m "feat(<name>): …" -- adriangames/<name>`.
+  Never `git add -A`, `git add .` from the top, or `git commit -a`.
+- Never push. Ian does that after a review.
+- Never `git stash`, `git reset --hard`, `git clean` or `git checkout` files outside this folder:
+  that can destroy work that is not hers.
+
+## Adrian's published games
+
+None yet. When one is published, list it here as `games/<name>`: its title.
