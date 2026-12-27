@@ -48,4 +48,15 @@ describe('ping, below the games', () => {
     expect(shownPingOf(server())).toBe(9000); // what the page says, for show
     expect(pingOf(server())).toBeLessThan(100); // what the server found, for the rules
   });
+
+  it('drops a socket whose message is too big, and stays up', async () => {
+    const { ws, server } = await serve();
+    const threw = vi.fn();
+    server().on('error', threw); // beside base's own, which is what keeps the server up
+    expect(server().listenerCount('error')).toBe(2);
+    const closed = new Promise<number>((r) => ws.on('close', r));
+    ws.send('x'.repeat(5000));
+    expect(await closed).toBe(1009);
+    expect(threw).toHaveBeenCalledOnce();
+  });
 });

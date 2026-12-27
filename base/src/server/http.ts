@@ -154,6 +154,9 @@ export function createGameServer(opts: GameServerOptions) {
   // Ping/pong lives below the games (see `client/net.ts`): answered here, at once, with this
   // server's clock. The game's own listener also sees the ping and ignores it as unknown.
   wss.on('connection', (ws) => {
+    // A frame that is too big or malformed makes `ws` emit 'error' and close the socket. With no
+    // listener Node throws it, and one bad message from anybody would take the server down.
+    ws.on('error', () => {});
     // The server's own measure of each line: a WebSocket ping frame, which the browser answers
     // by itself. A page cannot stretch this one to look slower than it is.
     let sentAt = 0;
