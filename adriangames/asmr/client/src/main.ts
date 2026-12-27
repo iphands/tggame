@@ -11,6 +11,7 @@ import {
   setRain,
   startRain,
   stopRain,
+  testSound,
   tick,
   unlockAudio,
 } from './audio';
@@ -85,6 +86,12 @@ muteBtn.addEventListener('click', () => {
 });
 setMuteIcon();
 
+// A button whose only job is to prove sound works, and to unmute if it was left muted.
+$('soundtest').addEventListener('click', () => {
+  testSound();
+  setMuteIcon();
+});
+
 // The way back to the Game Night shelf, in the header.
 const shelf = gameNightLink();
 if (shelf) {
@@ -115,9 +122,21 @@ function onDown(e: PointerEvent): void {
     keyNote(keyFrequency(index));
     return;
   }
+  // A tap alone must sound: on an iPad a light tap fires no move events at all.
+  const frac = e.clientX / window.innerWidth;
   const popped = surface.touch(e.clientX, e.clientY);
-  if (scene === 'bubbles' && popped) pop(e.clientX / window.innerWidth);
-  if (scene === 'rain') setRain(0.75);
+  if (scene === 'rain') {
+    startRain(); // from inside the gesture, so the bed actually starts on WebKit
+    droplet(frac, 0.5);
+    setRain(0.75);
+  } else if (scene === 'bubbles') {
+    if (popped) pop(frac);
+    else tick(0.4); // a soft tap on the sheet, so a miss still answers
+  } else if (scene === 'paper') {
+    crinkle(0.5);
+  } else if (scene === 'sand') {
+    tick(0.6);
+  }
 }
 
 function onMove(e: PointerEvent): void {
@@ -174,11 +193,16 @@ document.addEventListener('keydown', (e) => {
 
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') stopRain();
-  else if (scene === 'rain') {
-    startRain();
-    setRain(0.22);
+  else {
+    // Coming back from the background, an iPad may have left audio 'interrupted'.
+    unlockAudio();
+    if (scene === 'rain') {
+      startRain();
+      setRain(0.22);
+    }
   }
 });
+window.addEventListener('pageshow', () => unlockAudio());
 
 window.addEventListener('resize', () => surface.resize());
 blockTouchZoom();

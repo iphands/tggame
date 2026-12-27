@@ -30,7 +30,7 @@ export function setMuted(m: boolean): void {
   } catch {
     /* private mode: the mute lasts for this visit only */
   }
-  if (master && ctx) master.gain.setTargetAtTime(m ? 0 : 0.5, ctx.currentTime, 0.02);
+  if (master && ctx) master.gain.setTargetAtTime(m ? 0 : 0.6, ctx.currentTime, 0.02);
 }
 
 /** Call from a user gesture — browsers block audio before one. Safe to call repeatedly. */
@@ -42,14 +42,30 @@ export function unlockAudio(): void {
     if (!AC) return;
     ctx = new AC();
     master = ctx.createGain();
-    master.gain.value = muted ? 0 : 0.5;
+    master.gain.value = muted ? 0 : 0.6;
     master.connect(ctx.destination);
     // One reusable two-second white-noise buffer: every burst and the rain bed play from it.
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const data = noiseBuf.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
   }
-  if (ctx.state === 'suspended') void ctx.resume();
+  // iPad/WebKit can leave the context 'interrupted' (after a call, Siri, or backgrounding),
+  // not just 'suspended' — resume from any state that is not running, on every gesture.
+  if (ctx.state !== 'running') void ctx.resume();
+}
+
+/** 'locked' before the first touch, then the context's own state: running, suspended, … */
+export function audioState(): string {
+  return ctx ? ctx.state : 'locked';
+}
+
+/** A short droplet-and-pop, so a person can tell at a glance whether sound works at all. */
+export function testSound(): void {
+  unlockAudio();
+  if (muted) setMuted(false);
+  droplet(0.35, 0.7);
+  window.setTimeout(() => pop(0.6), 180);
+  window.setTimeout(() => keyNote(523.25), 380);
 }
 
 function ready(): boolean {
