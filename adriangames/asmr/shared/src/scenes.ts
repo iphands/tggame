@@ -96,6 +96,68 @@ export function rainbowCss(step: number, saturation = 82, lightness = 60): strin
   return `hsl(${hueAt(step)}, ${saturation}%, ${lightness}%)`;
 }
 
+// ---- drawing maths (pure, so the picture can be tested like the sound) ----------
+
+/** Straight-line interpolation between `a` and `b`, with `t` clamped to 0..1. */
+export function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * clamp01(t);
+}
+
+/** Fast start, soft landing — for ripples, pops and anything that should settle. */
+export function easeOutCubic(t: number): number {
+  const u = 1 - clamp01(t);
+  return 1 - u * u * u;
+}
+
+/** Slow, fast, slow — for things that travel, like a key being pressed. */
+export function easeInOutCubic(t: number): number {
+  const u = clamp01(t);
+  return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+}
+
+/**
+ * The rainbow hue for a fractional step, gliding between palette stops instead of
+ * jumping. Takes the short way round the wheel, so the pink stop (322°) flows on
+ * to red through 360°, never backwards through the whole spectrum. Any step,
+ * however large or negative, wraps. Returns 0..360.
+ */
+export function continuousHue(step: number): number {
+  const hues = RAINBOW_HUES;
+  const n = hues.length;
+  const i = Math.floor(step);
+  const frac = step - i;
+  const from = hues[((i % n) + n) % n];
+  let delta = hues[(((i + 1) % n) + n) % n] - from;
+  if (delta < -180) delta += 360;
+  if (delta > 180) delta -= 360;
+  return (((from + delta * frac) % 360) + 360) % 360;
+}
+
+/** A CSS colour gliding along the rainbow, e.g. for a drag flowing through pink. */
+export function continuousHueCss(step: number, saturation = 82, lightness = 60): string {
+  return `hsl(${continuousHue(step)}, ${saturation}%, ${lightness}%)`;
+}
+
+/**
+ * A wobbling edge: radius at `angle` for a blob of base radius `base`, breathing
+ * with time `t` (seconds). Integer harmonics only, so the edge joins seamlessly
+ * at 0 and 2π. Amplitude `amp` (0..1 of `base`) stays modest — goo, not jelly.
+ */
+export function wobbleRadius(base: number, angle: number, t: number, amp = 0.05): number {
+  return (
+    base *
+    (1 +
+      amp *
+        (0.62 * Math.sin(3 * angle + t * 1.35) +
+          0.38 * Math.sin(5 * angle - t * 0.9 + 1.7)))
+  );
+}
+
+/** How many splash droplets a touch throws up: a soft tap is a couple, a hard one a crown. */
+export function splashCount(level: number): number {
+  return 2 + Math.round(6 * clamp01(level));
+}
+
 // ---- the slime's continuous voice -------------------------------------------------
 
 /** Playback rate of the slime voice: lower on the left, higher on the right, faster when moving fast. */

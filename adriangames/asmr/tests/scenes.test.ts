@@ -12,6 +12,13 @@ import {
   hueAt,
   RAINBOW_HUES,
   rainbowCss,
+  continuousHue,
+  continuousHueCss,
+  easeInOutCubic,
+  easeOutCubic,
+  lerp,
+  splashCount,
+  wobbleRadius,
   slimeFilterFrequency,
   slimeVoiceGain,
   slimeVoiceRate,
@@ -89,6 +96,66 @@ describe('slime', () => {
 
   it('rainbowCss names the hue', () => {
     expect(rainbowCss(RAINBOW_HUES.length - 1)).toBe('hsl(322, 82%, 60%)');
+  });
+});
+
+describe('drawing maths', () => {
+  it('lerp clamps t and hits its ends', () => {
+    expect(lerp(10, 20, 0)).toBe(10);
+    expect(lerp(10, 20, 1)).toBe(20);
+    expect(lerp(10, 20, 0.5)).toBe(15);
+    expect(lerp(10, 20, 2)).toBe(20);
+  });
+
+  it('easings run 0 to 1 and land softly', () => {
+    expect(easeOutCubic(0)).toBe(0);
+    expect(easeOutCubic(1)).toBe(1);
+    expect(easeOutCubic(0.5)).toBeCloseTo(0.875);
+    expect(easeInOutCubic(0)).toBe(0);
+    expect(easeInOutCubic(0.5)).toBeCloseTo(0.5);
+    expect(easeInOutCubic(1)).toBe(1);
+  });
+
+  it('continuousHue glides between stops and wraps through pink to red', () => {
+    expect(continuousHue(0)).toBe(0);
+    expect(continuousHue(1)).toBe(32);
+    expect(continuousHue(0.5)).toBeCloseTo(16);
+    expect(continuousHue(7)).toBe(322);
+    expect(continuousHue(7.5)).toBeCloseTo(341); // 322 → 360, the short way
+    expect(continuousHue(8)).toBeCloseTo(0); // wraps to red
+    expect(continuousHue(-1)).toBe(322);
+    expect(continuousHue(-0.5)).toBeCloseTo(341);
+  });
+
+  it('continuousHue is continuous at every palette seam', () => {
+    for (let i = 0; i < RAINBOW_HUES.length; i++) {
+      const justBefore = continuousHue(i + 0.999);
+      const atStop = continuousHue(i + 1);
+      // The gap across the seam must be small, never a jump across the wheel.
+      let gap = Math.abs(atStop - justBefore) % 360;
+      if (gap > 180) gap = 360 - gap;
+      expect(gap).toBeLessThan(2);
+    }
+  });
+
+  it('continuousHueCss names the gliding hue', () => {
+    expect(continuousHueCss(7)).toBe('hsl(322, 82%, 60%)');
+  });
+
+  it('wobbleRadius joins at 0 and 2π and stays near its base', () => {
+    expect(wobbleRadius(50, 0, 1.2)).toBeCloseTo(wobbleRadius(50, Math.PI * 2, 1.2));
+    for (let a = 0; a < Math.PI * 2; a += 0.4) {
+      const r = wobbleRadius(50, a, 2.3);
+      expect(r).toBeGreaterThanOrEqual(50 * 0.95);
+      expect(r).toBeLessThanOrEqual(50 * 1.05);
+    }
+  });
+
+  it('splashCount is bounded by level', () => {
+    expect(splashCount(0)).toBe(2);
+    expect(splashCount(1)).toBe(8);
+    expect(splashCount(9)).toBe(8);
+    expect(splashCount(-1)).toBe(2);
   });
 });
 
