@@ -1,590 +1,735 @@
-import { h } from '@tggame/base/client/dom';
+/**
+ * Hair Hut. The salon fills the screen and the hair is what it is about: tools lie on one slim
+ * table along the edge, you pick one up, and your finger is the tool until you pick another.
+ */
+import { createDynRes, fitDpr } from '@tggame/base/client/canvas';
+import { h, reducedMotion } from '@tggame/base/client/dom';
+import { downloadBlob } from '@tggame/base/client/download';
 import { gameNightLink } from '@tggame/base/client/gameNight';
+import { NO_GL } from '@tggame/base/client/gl/guard';
 import { blockTouchZoom } from '@tggame/base/client/noZoom';
 import { clamp } from '@tggame/base/shared/num';
-import {
-  CUSTOMERS,
-  HAIR_STYLES,
-  applyHairStyle,
-  brushHair,
-  cutHair,
-  dryHair,
-  dyeHair,
-  washHair,
-  type Customer,
-  type HairState,
-  type HairStyle,
-} from '../../shared/src/salon';
-import { ColourWheel } from './colourWheel';
-import { SalonRenderer, drawStylePreview, drawToolIcon, type ScenePoint, type Station, type Tool } from './render';
-import { loadCurrentCustomer, loadHair, saveCurrentCustomer, saveHair } from './store';
+import { DYES } from '../../shared/src/colour';
+import { CUSTOMERS, type Customer } from '../../shared/src/customers';
+import { SCENE_W, STYLES, type StyleId } from '../../shared/src/groom';
+import { rgbOf, type CurlMode, type Hair, type Look } from '../../shared/src/hair';
+import { buzz, isMuted, setMuted, sfx, unlockAudio } from './audio';
+import { Bits, HEART, SPARKLE } from './bits';
+import { SalonGl, type Shot } from './salonGl';
+import { freshHair, loadCustomer, loadHair, loadMix, saveCustomer, saveHair, saveMix } from './store';
+import { TOOLS, toolById, wind, work, type Hold, type Station, type Tool, type ToolId } from './tools';
+import { colourWheel } from './wheel';
 
-const app = document.getElementById('app');
-if (!app) throw new Error('Hair Hut could not find its page');
+const app = document.getElementById('app')!;
+const art = (name: string): string => `./art/${name}.webp`;
 
-let current: Customer = loadCurrentCustomer();
-let hair: HairState = loadHair(current);
+// ---- what is going on
+
+let customer: Customer = loadCustomer();
+let hair: Hair = loadHair(customer);
 let station: Station = 'chair';
-let tool: Tool = 'scissors';
-let dyeOpen = false;
-let pendingColour = '#f49ac1';
-let activePointer: number | null = null;
-let lastPoint: ScenePoint | null = null;
-let strokeChanged = false;
-let saveWorked = true;
+let tool: Tool = toolById('scissors');
+/** What was last held at each station: coming back finds it in your hand again. */
+const lastAt: Record<Station, ToolId> = { chair: 'scissors', wash: 'shampoo', dry: 'dryer' };
+let mix = loadMix();
+let dyeHex: string = DYES[0].hex;
+let curl: CurlMode = 'curl';
+const air = new Bits();
+const undone: Look[] = [];
+const UNDO = 24;
 
-// ---- page skeleton
+// ---- the page
 
-const brand = h('div', { class: 'brand' }, [
-  h('span', { class: 'brand-mark', 'aria-hidden': 'true' }, '✂'),
-  h('span', {}, 'Hair Hut'),
-]);
-const customerTabs = h('nav', { class: 'customer-tabs', 'aria-label': 'Choose a customer' });
-const header = h('header', { id: 'top' }, [brand, customerTabs]);
-const shelf = gameNightLink();
-if (shelf) header.append(shelf.el);
+const canvas = h('canvas', { class: 'scene', 'aria-label': 'Your customer. Drag on the hair to use the tool you are holding.' });
+const bar = h('header', { class: 'bar' });
+const strip = h('div', { class: 'strip' });
+const hint = h('p', { class: 'hint', 'aria-live': 'polite' });
+const table = h('nav', { class: 'table', 'aria-label': 'Tools' });
+const hand = h('div', { class: 'hand', 'aria-hidden': 'true' });
+const sheet = h('div', { class: 'sheet', hidden: true });
+app.append(canvas, bar, hint, strip, table, hand, sheet);
 
-const stationLabel = h('div', { class: 'station-label' });
-const activeColour = h('span', { class: 'active-colour' });
-const saveNote = h('span', { class: 'save-note' }, 'Saved on this device');
-const statusEl = h('p', { class: 'status', 'aria-live': 'polite' });
-const canvas = h('canvas', {
-  class: 'scene-canvas',
-  'aria-label': 'The customer in the salon chair. Swipe on the hair to use the chosen tool.',
-});
-const canvasWrap = h('div', { class: 'canvas-wrap' }, canvas);
-const sceneCard = h('section', { class: 'scene-card' }, [
-  h('div', { class: 'scene-heading' }, [stationLabel, activeColour, saveNote]),
-  canvasWrap,
-  statusEl,
-]);
-
-const stationTabs = h('div', { class: 'station-tabs', 'aria-label': 'Salon stations' });
-const chairPanel = h('section', { class: 'panel chair-panel', 'aria-label': 'Cutting and styling' });
-const washPanel = h('section', { class: 'panel station-panel', 'aria-label': 'Wash station' });
-const dryPanel = h('section', { class: 'panel station-panel', 'aria-label': 'Dry station' });
-const dyePanel = h('section', { class: 'panel dye-panel', 'aria-label': 'Mix a hair colour' });
-const controls = h('aside', { class: 'controls' }, [stationTabs, chairPanel, washPanel, dryPanel, dyePanel]);
-const layout = h('div', { class: 'salon-layout' }, [sceneCard, controls]);
-const screen = h('main', { id: 'screen' }, layout);
-app.replaceChildren(header, screen);
-
-const renderer = new SalonRenderer(canvas);
-
-// ---- customers and stations
-
-const customerButtons = CUSTOMERS.map((customer) => {
-  const button = h('button', {
-    class: 'customer-tab',
-    type: 'button',
-    onClick: () => selectCustomer(customer),
-  }, [
-    h('span', { class: 'customer-dot', style: `background:${customer.hairColour}` }),
-    h('span', {}, customer.name),
-  ]);
-  customerTabs.append(button);
-  return button;
-});
-
-const stationInfo: Record<Station, { label: string; title: string; text: string }> = {
-  chair: { label: 'Chair', title: 'Cut & style', text: 'Choose a tool, then swipe on the hair.' },
-  wash: { label: 'Wash', title: 'Wash station', text: 'A clean rinse, whenever you want it.' },
-  dry: { label: 'Dry', title: 'Dry station', text: 'Dry the hair with the dryer.' },
+const icon = (path: string): SVGSVGElement => {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.innerHTML = `<path d="${path}"/>`;
+  return svg;
 };
-const stationButtons = (Object.keys(stationInfo) as Station[]).map((id) => {
-  const button = h('button', {
-    class: 'station-tab',
-    type: 'button',
-    onClick: () => selectStation(id),
-  }, stationInfo[id].label);
-  stationTabs.append(button);
-  return button;
-});
+const UNDO_ICON = 'M9 5 4 10l5 5M4.5 10H14a5.5 5.5 0 0 1 0 11h-3';
+const MORE_ICON = 'M5 12h.01M12 12h.01M19 12h.01';
 
-function setStatus(text: string): void {
-  statusEl.textContent = text;
-}
-
-function persist(): boolean {
-  saveCurrentCustomer(current);
-  saveWorked = saveHair(current, hair);
-  saveNote.textContent = saveWorked ? 'Saved on this device' : 'Save unavailable in this browser';
-  return saveWorked;
-}
-
-function cancelHairStroke(): void {
-  if (activePointer === null) return;
-  const pointer = activePointer;
-  activePointer = null;
-  lastPoint = null;
-  if (canvas.hasPointerCapture(pointer)) canvas.releasePointerCapture(pointer);
-  persist();
-  strokeChanged = false;
-  renderer.setHighlight(null, pendingColour);
-}
-
-function selectCustomer(customer: Customer): void {
-  if (customer.id === current.id) return;
-  cancelHairStroke();
-  persist();
-  current = customer;
-  hair = loadHair(current);
-  station = 'chair';
-  tool = 'scissors';
-  dyeOpen = false;
-  renderer.setHighlight(null, pendingColour);
-  setStatus(`${current.name} is ready. Choose a tool and swipe the hair.`);
-  persist();
-  refresh();
-}
-
-function selectStation(next: Station): void {
-  cancelHairStroke();
-  station = next;
-  tool = 'scissors';
-  dyeOpen = false;
-  renderer.setHighlight(null, pendingColour);
-  setStatus(stationInfo[next].text);
-  refresh();
-}
-
-function selectDye(colour: string, name: string): void {
-  cancelHairStroke();
-  station = 'chair';
-  tool = 'dye';
-  pendingColour = colour;
-  dyeOpen = false;
-  renderer.setHighlight(null, pendingColour);
-  setStatus(`${name} dye in hand. Drag on the hair to colour this section.`);
-  refresh();
-}
-
-function selectTool(id: Tool): void {
-  cancelHairStroke();
-  station = 'chair';
-  tool = id;
-  dyeOpen = false;
-  renderer.setHighlight(null, pendingColour);
-  setStatus(id === 'scissors' ? 'Scissors in hand. Swipe across the hair to trim it.' : id === 'brush' ? 'Brush in hand. Swipe to smooth the hair.' : 'Dye in hand. Drag on the hair to colour a section.');
-  refresh();
-}
-
-// ---- chair tools
-
-const toolButtons = (['scissors', 'brush'] as Tool[]).map((id) => {
-  const icon = h('canvas', { class: 'tool-icon', 'aria-hidden': 'true' });
-  drawToolIcon(icon, id);
-  const button = h('button', {
-    class: 'tool-button',
-    type: 'button',
-    'data-tool': id,
-    onClick: () => selectTool(id),
-  }, [icon, h('span', {}, id === 'scissors' ? 'Scissors' : 'Brush')]);
-  return button;
-});
-const toolRow = h('div', { class: 'tool-row' }, toolButtons);
-chairPanel.append(
-  h('div', { class: 'panel-heading' }, [
-    h('h2', {}, 'On the table'),
-    h('p', {}, 'Pick a tool. One finger does one thing.'),
-  ]),
-  toolRow,
-);
-
-// ---- the ready-made style machine
-
-const styleLabel = h('p', { class: 'style-label' });
-
-function applyStyle(style: HairStyle): void {
-  cancelHairStroke();
-  const name = HAIR_STYLES.find((item) => item.id === style)?.name ?? style;
-  hair = applyHairStyle(hair, style);
-  station = 'chair';
-  tool = 'scissors';
-  dyeOpen = false;
-  renderer.setHighlight(null, pendingColour);
-  persist();
-  setStatus(`${name} applied as a fresh style. Scissors ready - swipe to trim.`);
-  refresh();
-}
-
-const styleStrip = h('div', { class: 'style-strip', 'aria-label': 'Ready-made hairstyles. Tap a style or use the arrows to apply it.' });
-const styleButtons = HAIR_STYLES.map((style) => {
-  const preview = h('canvas', { class: 'style-preview', 'aria-hidden': 'true' });
-  drawStylePreview(preview, style.id);
-  const button = h('button', {
-    class: 'style-card',
-    type: 'button',
-    'data-style': style.id,
-    onClick: () => applyStyle(style.id),
-  }, [preview, h('span', {}, style.name)]);
-  styleStrip.append(button);
-  return button;
-});
-
-const stylePrevious = h('button', { class: 'round-button', type: 'button', 'aria-label': 'Apply previous hairstyle' }, '‹');
-const styleNext = h('button', { class: 'round-button', type: 'button', 'aria-label': 'Apply next hairstyle' }, '›');
-
-function cycleStyle(direction: number): void {
-  const index = Math.max(0, HAIR_STYLES.findIndex((style) => style.id === hair.style));
-  const next = (index + direction + HAIR_STYLES.length) % HAIR_STYLES.length;
-  applyStyle(HAIR_STYLES[next].id);
-  styleButtons[next].scrollIntoView({ block: 'nearest', inline: 'center' });
-}
-stylePrevious.addEventListener('click', () => cycleStyle(-1));
-styleNext.addEventListener('click', () => cycleStyle(1));
-chairPanel.append(
-  h('div', { class: 'panel-heading' }, [
-    h('h2', {}, 'Style machine'),
-    h('p', {}, 'Swipe to browse. Tap a style or use the arrows to apply it.'),
-  ]),
-  h('div', { class: 'style-machine' }, [stylePrevious, styleStrip, styleNext]),
-  styleLabel,
-);
-
-// ---- dye shelf and the custom colour wheel
-
-const presetColours: readonly { colour: string; name: string }[] = [
-  { colour: '#f49ac1', name: 'Pink' },
-  { colour: '#b7a4ed', name: 'Lilac' },
-  { colour: '#a9dfd2', name: 'Mint' },
-  { colour: '#ffd58a', name: 'Peach' },
-  { colour: '#f2c6a5', name: 'Sand' },
-  { colour: '#6b455f', name: 'Plum' },
+const face = h('button', { class: 'face', 'aria-label': 'Choose a customer', onclick: () => openCustomers() });
+const faceName = h('b');
+const undoButton = h('button', { class: 'round undo', 'aria-label': 'Undo', onclick: () => undo() }, icon(UNDO_ICON));
+const moreButton = h('button', { class: 'round', 'aria-label': 'More', onclick: () => openMore() }, icon(MORE_ICON));
+const PLACES: readonly { id: Station; name: string; art: string }[] = [
+  { id: 'chair', name: 'Style', art: 'chair' },
+  { id: 'wash', name: 'Wash', art: 'shower' },
+  { id: 'dry', name: 'Dry', art: 'dryer' },
 ];
-const dyeShelf = h('div', { class: 'dye-shelf' });
-const dyeButtons: HTMLButtonElement[] = [];
-for (const preset of presetColours) {
-  const bottle = h('button', {
-    class: 'dye-bottle',
-    type: 'button',
-    'data-colour': preset.colour,
-    'aria-label': `Pick ${preset.name} dye`,
-    style: `--bottle:${preset.colour}`,
-    onClick: () => selectDye(preset.colour, preset.name),
-  }, [
-    h('span', { class: 'bottle-shape', 'aria-hidden': 'true' }),
-    h('span', {}, preset.name),
-  ]);
-  dyeButtons.push(bottle);
-  dyeShelf.append(bottle);
-}
-const mixButton = h('button', {
-  class: 'mix-bottle',
-  type: 'button',
-  onClick: () => {
-    cancelHairStroke();
-    station = 'chair';
-    tool = 'dye';
-    dyeOpen = true;
-    pendingColour = wheel.colour;
-    setStatus('Turn the wheel to mix a colour, then use it on the hair.');
-    refresh();
-    wheel.refresh();
-  },
-}, [
-  h('span', { class: 'bottle-shape', 'aria-hidden': 'true' }),
-  h('span', {}, 'Mix'),
-  h('span', { class: 'plus-row', 'aria-hidden': 'true' }, '+ +'),
-]);
-dyeShelf.append(mixButton);
-chairPanel.append(
-  h('div', { class: 'panel-heading' }, [
-    h('h2', {}, 'Dye shelf'),
-    h('p', {}, 'Pick a bottle, then drag the colour onto the hair.'),
-  ]),
-  dyeShelf,
-);
+const places = PLACES.map(({ id, name, art: pic }) => h('button', { class: `place ${id}`, onclick: () => goTo(id) },
+  h('img', { src: art(pic), alt: '', draggable: false }), h('span', {}, name)));
+bar.append(face, h('div', { class: 'places', role: 'group', 'aria-label': 'Where in the salon' }, places), undoButton, moreButton);
 
-const wheelCanvas = h('canvas', { class: 'colour-wheel', 'aria-label': 'Colour wheel. Drag to choose a colour.' });
-const colourPreview = h('span', { class: 'colour-preview' });
-const colourValue = h('span', { class: 'colour-value' }, pendingColour);
-const wheel = new ColourWheel(wheelCanvas, (colour) => {
-  pendingColour = colour;
-  colourPreview.style.background = colour;
-  colourValue.textContent = colour;
+// ---- the picture
+
+let gl: SalonGl | null = null;
+/** Canvas pixels to a scene pixel, and where the scene's corner is, in CSS pixels. */
+let scale = 1, left = 0, top = 0, dpr = 1;
+const res = createDynRes();
+let tall = innerHeight > innerWidth;
+let from: Station | null = null;
+let slide = 1;
+let way = 1;
+let blink = 0;
+/** 0 open; while above 0 the eyes are closing, shut or opening. */
+let blinking = 0;
+let content = 0;
+
+const room = (id: Station): string => `${id === 'chair' ? 'salon' : id}-${tall ? 'tall' : 'wide'}`;
+
+const shot = (): Shot => ({
+  hair, body: customer.id, eyes: `${customer.id}-eyes`, blink, room: room(station), from: from && room(from), slide, way,
 });
-const applyColour = h('button', {
-  class: 'primary-button',
-  type: 'button',
-  onClick: () => {
-    cancelHairStroke();
-    station = 'chair';
-    pendingColour = wheel.colour;
-    tool = 'dye';
-    dyeOpen = false;
-    setStatus('Custom colour in hand. Drag on the hair to apply it.');
-    refresh();
-  },
-}, 'Use this colour');
-const closeDye = h('button', {
-  class: 'secondary-button',
-  type: 'button',
-  onClick: () => {
-    cancelHairStroke();
-    tool = 'scissors';
-    dyeOpen = false;
-    setStatus('Back to tools.');
-    refresh();
-  },
-}, 'Back to tools');
-dyePanel.append(
-  h('div', { class: 'panel-heading' }, [
-    h('h2', {}, 'Mix + +'),
-    h('p', {}, 'Drag around the wheel, then use your colour on the hair.'),
-  ]),
-  h('div', { class: 'wheel-wrap' }, wheelCanvas),
-  h('div', { class: 'colour-choice' }, [colourPreview, h('span', {}, 'Your colour'), colourValue]),
-  h('div', { class: 'button-row' }, [applyColour, closeDye]),
-);
 
-// A compact toolbar keeps tool and colour choice above the canvas on phones.
-const quickTools = h('div', { class: 'quick-tools', 'aria-label': 'Quick salon tools' });
-const quickScissors = h('button', {
-  class: 'quick-tool',
-  type: 'button',
-  'data-quick-tool': 'scissors',
-  onClick: () => selectTool('scissors'),
-}, 'Scissors');
-const quickBrush = h('button', {
-  class: 'quick-tool',
-  type: 'button',
-  'data-quick-tool': 'brush',
-  onClick: () => selectTool('brush'),
-}, 'Brush');
-const quickDye = h('select', { class: 'quick-dye', 'aria-label': 'Choose dye colour' });
-for (const preset of presetColours) quickDye.append(h('option', { value: preset.colour }, preset.name));
-quickDye.append(h('option', { value: 'custom' }, 'Custom…'));
-const chooseQuickDye = (): void => {
-  if (quickDye.value === 'custom') {
-    mixButton.click();
+const loading = new Map<string, Promise<void>>();
+function need(name: string): Promise<void> {
+  let p = loading.get(name);
+  if (!p) {
+    p = new Promise<void>((done, failed) => {
+      const img = new Image();
+      img.onload = () => { gl?.picture(name, img); wake(); done(); };
+      img.onerror = () => { loading.delete(name); failed(new Error(`Could not load ${name}`)); };
+      img.src = art(name);
+    });
+    loading.set(name, p);
+  }
+  return p;
+}
+
+/** Fit the customer between the bar and the table: the hair as big as there is room for. */
+function layout(): void {
+  const w = innerWidth, hgt = innerHeight;
+  tall = hgt > w;
+  const t = table.getBoundingClientRect();
+  const beside = t.height > t.width;
+  const right = beside ? t.left : w;
+  const floor = beside ? hgt : t.top + 6;
+  const ceiling = Math.min(64, hgt * 0.07);
+  // From just above the tallest hair to just below the longest.
+  scale = Math.min((floor - ceiling) / 1075, right / 690);
+  const low = Math.min(1236, 78 + (floor - ceiling) / scale);
+  left = right / 2 - 512 * scale;
+  top = floor - low * scale;
+  dpr = res.dpr(w, hgt, 2);
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(hgt * dpr);
+  for (const place of PLACES) if (place.id === station) void need(room(place.id));
+  showHand();
+  wake();
+}
+
+let awake = false;
+let before = 0;
+let owed = 0;
+let clock = 0;
+
+function wake(): void {
+  if (awake || !gl) return;
+  awake = true;
+  before = 0;
+  requestAnimationFrame(frame);
+}
+
+function frame(now: number): void {
+  const dt = before ? Math.min(100, now - before) : 16.7;
+  before = now;
+  res.sample(dt);
+  owed = Math.min(owed + dt, 50);
+  let busy = false;
+  while (owed >= 16) {
+    owed -= 16.67;
+    busy = step() || busy;
+  }
+  const want = res.dpr(innerWidth, innerHeight, 2);
+  if (Math.abs(want - dpr) > 0.01) layout();
+  gl?.draw(shot(), air, scale * dpr, left * dpr, top * dpr);
+  if (busy || hair.moving || held) requestAnimationFrame(frame);
+  else awake = false;
+}
+
+/** One sixtieth of a second of everything. True while there is more to come. */
+function step(): boolean {
+  clock += 1 / 60;
+  let busy = false;
+  if (held) {
+    const hold = holding();
+    if (tool.id === 'clippers') {
+      if (armed) clip();
+    } else if (armed && tool.id !== 'scissors') {
+      if (work(tool.id, hair, hold, air)) {
+        changed = true;
+        pleased(tool.id);
+      }
+    }
+    spent.x = hold.x; spent.y = hold.y;
+    if (!armed) arm();
+    hair.step(tool.id === 'dryer' ? wind(hold, clock) : undefined);
+  } else hair.step();
+  if (slide < 1) {
+    slide = Math.min(1, slide + 1 / 34);
+    busy = true;
+    if (slide >= 1) from = null;
+  }
+  if (blinking > 0) {
+    blinking = Math.max(0, blinking - 1 / 60);
+    blink = clamp(Math.min(blinking, BLINK - blinking) * 16, 0, 1);
+    if (content > 0) { content -= 1 / 60; blinking = Math.max(blinking, BLINK / 2); }
+    busy = true;
+  } else blink = 0;
+  return air.step() || busy;
+}
+
+const BLINK = 0.24;
+/** Being brushed, washed or warmed is lovely: eyes close for as long as it lasts. */
+function pleased(id: ToolId): void {
+  if (id !== 'brush' && id !== 'shampoo' && id !== 'towel') return;
+  if (blinking <= 0) blinking = BLINK;
+  content = 0.5;
+}
+
+function blinkNow(): void {
+  setTimeout(blinkNow, 2600 + Math.random() * 3800);
+  if (document.hidden || blinking > 0 || reducedMotion()) return;
+  blinking = BLINK;
+  wake();
+}
+
+// ---- a tool in the hand
+
+/** The pointer that is working, or null. */
+let held: { id: number; touch: boolean } | null = null;
+/** Where the working end of the tool is, on the page. */
+const tip = { x: 0, y: 0 };
+/** Where it was when the last step used it, in the scene. */
+const spent = { x: 0, y: 0 };
+/** Where the blades last cut, in the scene. */
+const cutAt = { x: 0, y: 0 };
+/** A tool does nothing over the table, and blades carried from it wait until you hold them still. */
+let armed = true;
+let still = 0;
+const lastTip = { x: 0, y: 0 };
+let changed = false;
+let snapshot: Look | null = null;
+let angle = 0;
+let open = 1;
+let hovering = false;
+let snipped = 0;
+
+const scene = (x: number, y: number): [number, number] => [(x - left) / scale, (y - top) / scale];
+
+/** A finger hides what is under it, so on a touch screen the working end is a little above it. */
+const above = (touch: boolean): number => (touch && tool.id !== 'towel' ? 62 : 0);
+
+function aim(): [number, number] {
+  const [x, y] = scene(tip.x, tip.y);
+  const dx = customer.skull.cx - x, dy = customer.skull.cy + 90 - y;
+  const d = Math.hypot(dx, dy) || 1;
+  return [dx / d, dy / d];
+}
+
+function holding(): Hold {
+  const [x, y] = scene(tip.x, tip.y);
+  return { x, y, dx: x - spent.x, dy: y - spent.y, aim: aim(), dye: rgbOf(dyeHex), curl };
+}
+
+function arm(): void {
+  const speed = Math.hypot(tip.x - lastTip.x, tip.y - lastTip.y);
+  lastTip.x = tip.x; lastTip.y = tip.y;
+  still = speed < 2.2 ? still + 1 : 0;
+  // The working end floats above a finger: over the table it may already be in the hair.
+  const under = document.elementFromPoint(tip.x, tip.y + above(!!held?.touch));
+  if (under && table.contains(under)) { still = 0; return; }
+  if (still < 7 && (tool.id === 'scissors' || tool.id === 'clippers')) return;
+  armed = true;
+  [cutAt.x, cutAt.y] = scene(tip.x, tip.y);
+  open = 1;
+  showHand();
+}
+
+function take(e: PointerEvent, fromTable: boolean): void {
+  if (held) return;
+  unlockAudio();
+  held = { id: e.pointerId, touch: e.pointerType !== 'mouse' };
+  snapshot = hair.copyLook();
+  changed = false;
+  armed = !fromTable;
+  still = 0;
+  tip.x = lastTip.x = e.clientX;
+  tip.y = lastTip.y = e.clientY - above(held.touch);
+  [spent.x, spent.y] = scene(tip.x, tip.y);
+  [cutAt.x, cutAt.y] = [spent.x, spent.y];
+  if (armed && tool.id === 'scissors') snipAlong(spent.x, spent.y);
+  app.classList.add('working');
+  showHand();
+  wake();
+}
+
+function move(e: PointerEvent): void {
+  if (!held || e.pointerId !== held.id) return;
+  const lift = above(held.touch);
+  const path = e.getCoalescedEvents?.() ?? [];
+  for (const p of path.length ? path : [e]) {
+    const x = p.clientX, y = p.clientY - lift;
+    const dx = x - tip.x, dy = y - tip.y;
+    tip.x = x; tip.y = y;
+    if (tool.id !== 'scissors') continue;
+    lean(dx, dy);
+    if (armed) snipAlong(...scene(x, y));
+  }
+  showHand();
+}
+
+/** Turn the blades the way they are going. */
+function lean(dx: number, dy: number): void {
+  const d = Math.hypot(dx, dy);
+  if (d < 1.2) return;
+  const want = clamp((Math.atan2(dx, -dy) * 180) / Math.PI, -112, 112);
+  angle += (want - angle) * Math.min(0.5, d * 0.035);
+}
+
+function snipAlong(x: number, y: number): void {
+  const cuts = hair.cut(cutAt.x, cutAt.y, x, y);
+  cutAt.x = x; cutAt.y = y;
+  if (!cuts) return;
+  changed = true;
+  snipped++;
+  open = snipped % 2 ? 0.12 : 0.85;
+  sfx.snip();
+  if (navigator.userActivation?.hasBeenActive ?? true) buzz(6);
+  wake();
+}
+
+function clip(): void {
+  const [x, y] = scene(tip.x, tip.y);
+  sfx.buzz();
+  const steps = clamp(Math.ceil(Math.hypot(x - spent.x, y - spent.y) / 24), 1, 8);
+  for (let i = 1; i <= steps; i++) {
+    if (hair.shave(spent.x + ((x - spent.x) * i) / steps, spent.y + ((y - spent.y) * i) / steps, 34)) changed = true;
+  }
+}
+
+function release(e: PointerEvent): void {
+  if (!held || e.pointerId !== held.id) return;
+  held = null;
+  open = 1;
+  app.classList.remove('working');
+  if (changed && snapshot) remember(snapshot);
+  if (changed) {
+    if (hint.classList.contains('show')) hideHint();
+    if (tool.id === 'shower' && hair.share('foam') < 0.02 && hair.share('wet') > 0.5) celebrate();
+    if (tool.id === 'dryer' && hair.share('wet') < 0.03 && wasWet) { wasWet = false; celebrate(); }
+    if (hair.share('wet') > 0.3) wasWet = true;
+  }
+  snapshot = null;
+  showHand();
+  wake();
+}
+let wasWet = false;
+
+function celebrate(): void {
+  for (let i = 0; i < 9; i++) air.add(i % 3 ? SPARKLE : HEART, customer.skull.cx, customer.skull.cy, 430, 0, -1);
+  sfx.style();
+  wake();
+}
+
+/** The picture of the tool in the hand. A mouse always sees it; a finger only while it works. */
+function showHand(): void {
+  const on = !!held || hovering;
+  hand.hidden = !on;
+  if (!on) return;
+  const px = tool.size * scale;
+  let turn = tool.lean, flip = 1;
+  if (tool.id === 'scissors') turn = angle;
+  if (tool.id === 'dryer') {
+    // Painted blowing to the left: turn it over when the customer is on the right of it.
+    const [ax, ay] = aim();
+    flip = ax > 0 ? -1 : 1;
+    turn = clamp((Math.asin(ay) * 180) / Math.PI, -60, 60) * -flip;
+  } else if (tool.id !== 'scissors' && tip.x > left + (SCENE_W / 2) * scale) {
+    // Hold it from the side the customer is not on.
+    turn = -turn;
+  }
+  hand.style.setProperty('--px', `${px}px`);
+  hand.style.transform = `translate(${tip.x}px, ${tip.y}px) rotate(${turn}deg) scaleX(${flip})`;
+  hand.style.setProperty('--open', String(armed ? open : 0.1));
+}
+
+function fillHand(): void {
+  const [fx, fy] = tool.tip;
+  hand.style.setProperty('--fx', String(fx));
+  hand.style.setProperty('--fy', String(fy));
+  hand.className = `hand ${tool.id}`;
+  hand.replaceChildren(...(tool.id === 'scissors' ? ['scissors-back', 'scissors-front'] : [tool.art])
+    .map((name) => h('img', { src: art(name), alt: '', class: name, draggable: false })));
+  if (tool.id === 'dye') hand.append(h('i', { class: 'load', style: `--dye:${dyeHex}` }));
+  showHand();
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (e.button) return;
+  e.preventDefault();
+  canvas.setPointerCapture(e.pointerId);
+  take(e, false);
+});
+addEventListener('pointermove', (e) => {
+  if (held) return move(e);
+  if (e.pointerType !== 'mouse') return;
+  hovering = e.target === canvas;
+  if (hovering) {
+    if (tool.id === 'scissors') lean(e.clientX - tip.x, e.clientY - tip.y);
+    tip.x = e.clientX; tip.y = e.clientY;
+  }
+  showHand();
+});
+addEventListener('pointerup', release);
+// A touch only counts as asking for sound once the finger lifts.
+addEventListener('pointerup', unlockAudio);
+addEventListener('pointercancel', release);
+document.documentElement.addEventListener('pointerleave', () => { if (!held) { hovering = false; showHand(); } });
+
+// ---- picking things up
+
+function choose(id: ToolId): void {
+  tool = toolById(id);
+  lastAt[tool.station] = id;
+  angle = 0;
+  open = 1;
+  for (const el of table.querySelectorAll<HTMLElement>('[data-tool]')) {
+    const on = el.dataset.tool === id;
+    el.classList.toggle('on', on);
+    el.setAttribute('aria-pressed', String(on));
+  }
+  fillHand();
+  fillStrip();
+  say(tool.hint);
+}
+
+let hintTimer = 0;
+function say(text: string): void {
+  hint.textContent = text;
+  hint.classList.add('show');
+  clearTimeout(hintTimer);
+  hintTimer = window.setTimeout(hideHint, 4200);
+}
+function hideHint(): void {
+  clearTimeout(hintTimer);
+  hint.classList.remove('show');
+}
+
+function fillTable(): void {
+  const mine = TOOLS.filter((t) => t.station === station).map((t) => {
+    const pics = t.id === 'scissors' ? ['scissors-back', 'scissors-front'] : [t.art];
+    const el = h('button', { class: `tool ${t.id}`, 'data-tool': t.id, 'aria-pressed': 'false' },
+      h('span', { class: 'lie' }, pics.map((p) => h('img', { src: art(p), alt: '', draggable: false }))),
+      h('span', { class: 'name' }, t.name));
+    // Press to pick it up; keep the finger down and it is already in your hand.
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button) return;
+      e.preventDefault();
+      closeSheet();
+      if (tool.id !== t.id) { unlockAudio(); sfx.pick(); }
+      choose(t.id);
+      take(e, true);
+    });
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') choose(t.id); });
+    return el;
+  });
+  if (station === 'chair') {
+    mine.push(h('button', { class: 'tool looks', onclick: () => openStyles() },
+      h('span', { class: 'lie' }, h('span', { class: 'cards' }, h('i'), h('i'), h('i'))),
+      h('span', { class: 'name' }, 'Styles')));
+  }
+  table.replaceChildren(...mine);
+}
+
+/** The shelf over the table: dye bottles, or what the tongs are set to. */
+function fillStrip(): void {
+  strip.className = `strip ${tool.id}`;
+  if (tool.id === 'dye') {
+    const bottle = (name: string, hex: string, isMix = false): HTMLElement => h('button', {
+      class: `bottle${dyeHex === hex ? ' on' : ''}${isMix ? ' mix' : ''}`,
+      style: `--dye:${hex}`,
+      'aria-label': isMix ? 'Mix your own colour' : name,
+      onclick: () => {
+        dyeHex = hex;
+        sfx.pick();
+        fillStrip();
+        fillHand();
+        if (isMix) openWheel();
+      },
+    }, h('i'));
+    strip.replaceChildren(...DYES.map((d) => bottle(d.name, d.hex)), bottle('Mix', mix, true));
+  } else if (tool.id === 'tongs') {
+    const modes: [CurlMode, string, string][] = [
+      ['curl', 'Curls', 'M8 3c8 3-6 5 2 8s-6 5 2 8M15 3c8 3-6 5 2 8s-6 5 2 8'],
+      ['wave', 'Waves', 'M8 3c5 5-5 9 0 18M15 3c5 5-5 9 0 18'],
+      ['straight', 'Straight', 'M8 3v18M12 3v18M16 3v18'],
+    ];
+    strip.replaceChildren(...modes.map(([id, name, path]) => h('button', {
+      class: `mode${curl === id ? ' on' : ''}`,
+      'aria-pressed': String(curl === id),
+      onclick: () => { curl = id; sfx.pick(); fillStrip(); },
+    }, icon(path), name)));
+  } else strip.replaceChildren();
+}
+
+// ---- going about the salon
+
+function goTo(next: Station): void {
+  closeSheet();
+  if (next !== station) {
+    const order: Station[] = ['chair', 'wash', 'dry'];
+    way = order.indexOf(next) > order.indexOf(station) ? 1 : -1;
+    from = station;
+    station = next;
+    slide = reducedMotion() ? 1 : 0;
+    if (slide) from = null;
+    void need(room(next));
+    unlockAudio();
+    sfx.roll();
+    // The chair rolls over there, and the hair follows a moment later.
+    if (!reducedMotion()) for (let k = 0; k < hair.pos.length; k += 2) hair.pos[k] += way * 10 * Math.min(1, (k % 44) / 16);
+    hair.moving = true;
+    fillTable();
+  }
+  PLACES.forEach((place, i) => {
+    places[i].classList.toggle('on', place.id === station);
+    places[i].setAttribute('aria-pressed', String(place.id === station));
+  });
+  choose(lastAt[station]);
+  wake();
+}
+
+function remember(look: Look): void {
+  undone.push(look);
+  if (undone.length > UNDO) undone.shift();
+  undoButton.toggleAttribute('disabled', false);
+  save();
+}
+
+function undo(): void {
+  const look = undone.pop();
+  if (!look) return;
+  hair.setLook(look);
+  hair.offcuts.clear();
+  sfx.undo();
+  undoButton.toggleAttribute('disabled', !undone.length);
+  save();
+  wake();
+}
+
+let saveTimer = 0;
+function save(): void {
+  clearTimeout(saveTimer);
+  saveTimer = window.setTimeout(saveNow, 500);
+}
+function saveNow(): void {
+  if (!saveTimer) return;
+  clearTimeout(saveTimer);
+  saveTimer = 0;
+  saveHair(customer, hair);
+  showFace();
+}
+addEventListener('pagehide', saveNow);
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
+
+// ---- cards and sheets
+
+/** A painted portrait of someone with some hair, framed like the salon's style cards. */
+function portrait(who: Customer, theirs: Hair, width: number): HTMLCanvasElement {
+  const px = fitDpr(width, width * 1.18);
+  const w = Math.round(width * px), hgt = Math.round(w * 1.18), s = w / 830;
+  return gl!.portrait({ hair: theirs, body: who.id, eyes: '', blink: 0, room: '', from: null, slide: 1, way: 1 }, w, hgt, s, (415 - 512) * s, -62 * s);
+}
+
+function showFace(): void {
+  if (!gl?.has(customer.id)) return;
+  faceName.textContent = customer.name;
+  face.replaceChildren(portrait(customer, hair, 60), faceName);
+}
+
+function openSheet(kind: string, title: string, ...inside: Node[]): void {
+  sheet.className = `sheet ${kind}`;
+  sheet.replaceChildren(
+    h('div', { class: 'sheet-top' }, h('h2', {}, title), h('button', { class: 'round', 'aria-label': 'Close', onclick: closeSheet }, icon('M6 6l12 12M18 6 6 18'))),
+    ...inside,
+  );
+  // A mouse wheel turns the cards over too.
+  sheet.onwheel = (e) => sheet.querySelector('.cards-row')?.scrollBy({ left: e.deltaY || e.deltaX });
+  sheet.hidden = false;
+  app.classList.add('sheeted');
+}
+function closeSheet(): void {
+  sheet.hidden = true;
+  app.classList.remove('sheeted');
+}
+
+function openStyles(): void {
+  if (!sheet.hidden && sheet.classList.contains('styles')) return closeSheet();
+  unlockAudio();
+  sfx.pick();
+  const row = h('div', { class: 'cards-row' });
+  for (const style of STYLES) {
+    // In the colours they have now, on their own head: what you see is what you will get.
+    const theirs = freshHair(customer);
+    theirs.col.set(hair.col);
+    theirs.restyle(style.id);
+    theirs.settle();
+    row.append(h('button', { class: 'card', onclick: () => applyStyle(style.id) }, portrait(customer, theirs, 124), h('b', {}, style.name)));
+  }
+  openSheet('styles', 'Hairstyle machine', row);
+}
+
+function applyStyle(id: StyleId): void {
+  const was = hair.copyLook();
+  hair.restyle(id);
+  remember(was);
+  sfx.style();
+  for (let i = 0; i < 14; i++) air.add(SPARKLE, customer.skull.cx, customer.skull.cy, 520);
+  closeSheet();
+  if (tool.id !== 'scissors') choose('scissors');
+  say('All yours: snip away!');
+  wake();
+}
+
+function openCustomers(): void {
+  if (!sheet.hidden && sheet.classList.contains('people')) return closeSheet();
+  saveNow();
+  unlockAudio();
+  sfx.pick();
+  void Promise.all(CUSTOMERS.map((c) => need(c.id))).then(() => {
+    openSheet('people', 'Who is next?', h('div', { class: 'cards-row' }, CUSTOMERS.map((c) => h('button', {
+      class: `card${c.id === customer.id ? ' on' : ''}`,
+      onclick: () => seat(c),
+    }, portrait(c, c.id === customer.id ? hair : loadHair(c), 150), h('b', {}, c.name)))));
+  });
+}
+
+function seat(next: Customer): void {
+  closeSheet();
+  if (next.id === customer.id) return;
+  saveNow();
+  customer = next;
+  saveCustomer(next);
+  hair = loadHair(next);
+  undone.length = 0;
+  undoButton.toggleAttribute('disabled', true);
+  wasWet = false;
+  sfx.style();
+  void need(`${next.id}-eyes`);
+  showFace();
+  if (station === 'chair') choose('scissors');
+  else goTo('chair');
+  wake();
+}
+
+function openWheel(): void {
+  const preview = h('span', { class: 'bottle mix on', style: `--dye:${mix}` }, h('i'));
+  openSheet('mixer', 'Mix a colour', h('div', { class: 'mixing' }, preview, colourWheel(mix, (hex) => {
+    mix = hex;
+    dyeHex = hex;
+    preview.style.setProperty('--dye', hex);
+    saveMix(hex);
+    fillStrip();
+    fillHand();
+  })), h('button', { class: 'done', onclick: () => { sfx.style(); closeSheet(); } }, 'Use this colour'));
+}
+
+function openMore(): void {
+  if (!sheet.hidden && sheet.classList.contains('more')) return closeSheet();
+  const sound = h('button', { class: 'row', onclick: () => {
+    setMuted(!isMuted());
+    unlockAudio();
+    sound.textContent = isMuted() ? 'Turn sound on' : 'Turn sound off';
+    sfx.pick();
+  } }, isMuted() ? 'Turn sound on' : 'Turn sound off');
+  let sure = false;
+  const again = h('button', { class: 'row', onclick: () => {
+    if (!sure) { sure = true; again.textContent = `Really? ${customer.name}'s hair goes back to the start`; return; }
+    const was = hair.copyLook();
+    hair.setLook(freshHair(customer).copyLook());
+    remember(was);
+    closeSheet();
+    sfx.style();
+    wake();
+  } }, 'Start this customer again');
+  const shelf = gameNightLink();
+  openSheet('more', 'Hair Hut', h('button', { class: 'row', onclick: photo }, 'Take a photo'), sound, again, ...(shelf ? [shelf.el] : []));
+}
+
+/** The finished look, framed like the cards, as a picture to keep. */
+function photo(): void {
+  if (!gl) return;
+  closeSheet();
+  gl.draw({ ...shot(), blink: 0 }, air, scale * dpr, left * dpr, top * dpr);
+  // Read back at once: the browser clears a WebGL canvas as soon as it has been shown.
+  const wide = Math.min(canvas.width, 860 * scale * dpr), high = Math.min(canvas.height, 1080 * scale * dpr);
+  const x = clamp((left + 512 * scale) * dpr - wide / 2, 0, canvas.width - wide);
+  const y = clamp((top + 80 * scale) * dpr, 0, canvas.height - high);
+  const w = 1000, tallness = Math.round((w * high) / wide), edge = 44, foot = 150;
+  const out = h('canvas', { width: w + edge * 2, height: tallness + edge + foot });
+  const ctx = out.getContext('2d')!;
+  ctx.fillStyle = '#fff6ec';
+  ctx.fillRect(0, 0, out.width, out.height);
+  ctx.drawImage(canvas, x, y, wide, high, edge, edge, w, tallness);
+  ctx.fillStyle = '#7a4a58';
+  ctx.font = '700 58px ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(`${customer.name} at Hair Hut`, out.width / 2, tallness + edge + 96);
+  out.toBlob((blob) => { if (blob) downloadBlob(blob, `hair-hut-${customer.id}.png`); }, 'image/png');
+  sfx.photo();
+  app.classList.remove('flash');
+  void app.offsetWidth;
+  app.classList.add('flash');
+}
+
+// ---- keys, for a laptop
+
+addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
+  if (e.key === 'Escape') closeSheet();
+  if (e.ctrlKey || e.metaKey || e.altKey || held) return;
+  const mine = TOOLS.filter((t) => t.station === station);
+  const n = Number(e.key);
+  if (n >= 1 && n <= mine.length) { sfx.pick(); choose(mine[n - 1].id); }
+});
+
+// ---- open the door
+
+async function start(): Promise<void> {
+  gl = SalonGl.create(canvas, wake);
+  if (!gl) {
+    app.replaceChildren(h('p', { class: 'no-gl' }, NO_GL));
     return;
   }
-  const preset = presetColours.find((colour) => colour.colour === quickDye.value);
-  if (preset) selectDye(preset.colour, preset.name);
-};
-quickDye.addEventListener('change', chooseQuickDye);
-quickDye.addEventListener('click', () => {
-  if (station !== 'chair' || tool !== 'dye') chooseQuickDye();
-});
-quickTools.append(quickScissors, quickBrush, quickDye);
-sceneCard.insertBefore(quickTools, canvasWrap);
-
-// ---- separate wash and dry stations
-
-const washButton = h('button', {
-  class: 'primary-button',
-  type: 'button',
-  onClick: () => {
-    hair = washHair(hair);
-    persist();
-    setStatus('Clean and wet. The hair is ready for the dryer.');
-    refresh();
-  },
-}, 'Wash hair');
-washPanel.append(
-  h('div', { class: 'panel-heading' }, [
-    h('h2', {}, stationInfo.wash.title),
-    h('p', {}, stationInfo.wash.text),
-  ]),
-  h('div', { class: 'station-art', 'aria-hidden': 'true' }, '≈'),
-  washButton,
-);
-
-const dryButton = h('button', {
-  class: 'primary-button',
-  type: 'button',
-  onClick: () => {
-    hair = dryHair(hair);
-    persist();
-    setStatus('Dry and fluffy. Back to the chair whenever you like.');
-    refresh();
-  },
-}, 'Dry hair');
-dryPanel.append(
-  h('div', { class: 'panel-heading' }, [
-    h('h2', {}, stationInfo.dry.title),
-    h('p', {}, stationInfo.dry.text),
-  ]),
-  h('div', { class: 'station-art', 'aria-hidden': 'true' }, '≋'),
-  dryButton,
-);
-
-// ---- refresh the visible controls and the painted scene
-
-function refresh(): void {
-  customerButtons.forEach((button, index) => {
-    const selected = CUSTOMERS[index].id === current.id;
-    button.classList.toggle('selected', selected);
-    button.setAttribute('aria-pressed', String(selected));
-  });
-  stationButtons.forEach((button, index) => {
-    const id = (Object.keys(stationInfo) as Station[])[index];
-    const selected = id === station;
-    button.classList.toggle('selected', selected);
-    button.setAttribute('aria-pressed', String(selected));
-  });
-  stationLabel.textContent = `${stationInfo[station].title} · ${current.name}`;
-  const dyeActive = station === 'chair' && tool === 'dye';
-  activeColour.style.setProperty('--active', pendingColour);
-  activeColour.textContent = station !== 'chair'
-    ? `${stationInfo[station].label} station`
-    : dyeActive ? 'Dye in hand' : tool === 'brush' ? 'Brush' : 'Scissors';
-  activeColour.classList.toggle('dye', dyeActive);
-  activeColour.title = dyeActive ? `Dye colour ${pendingColour}` : '';
-  chairPanel.hidden = station !== 'chair' || dyeOpen;
-  washPanel.hidden = station !== 'wash' || dyeOpen;
-  dryPanel.hidden = station !== 'dry' || dyeOpen;
-  dyePanel.hidden = !dyeOpen;
-  toolButtons.forEach((button) => {
-    const selected = button.dataset.tool === tool;
-    button.classList.toggle('selected', selected);
-    button.setAttribute('aria-pressed', String(selected));
-  });
-  styleButtons.forEach((button) => {
-    const selected = button.dataset.style === hair.style;
-    button.classList.toggle('selected', selected);
-    button.setAttribute('aria-pressed', String(selected));
-  });
-  styleLabel.textContent = `Style: ${HAIR_STYLES.find((style) => style.id === hair.style)?.name ?? hair.style}`;
-  const presetSelected = dyeButtons.some((button) => button.dataset.colour === pendingColour);
-  dyeButtons.forEach((button) => {
-    const selected = dyeActive && button.dataset.colour === pendingColour;
-    button.classList.toggle('selected', selected);
-    button.setAttribute('aria-pressed', String(selected));
-  });
-  const mixSelected = dyeActive && !presetSelected;
-  mixButton.classList.toggle('selected', mixSelected);
-  mixButton.setAttribute('aria-pressed', String(mixSelected));
-  const quickScissorsSelected = station === 'chair' && tool === 'scissors';
-  const quickBrushSelected = station === 'chair' && tool === 'brush';
-  quickScissors.classList.toggle('selected', quickScissorsSelected);
-  quickScissors.setAttribute('aria-pressed', String(quickScissorsSelected));
-  quickBrush.classList.toggle('selected', quickBrushSelected);
-  quickBrush.setAttribute('aria-pressed', String(quickBrushSelected));
-  quickDye.classList.toggle('selected', dyeActive);
-  quickDye.value = presetColours.some((colour) => colour.colour === pendingColour) ? pendingColour : 'custom';
-  colourPreview.style.background = pendingColour;
-  colourValue.textContent = pendingColour;
-  renderer.render(current, hair, station);
+  blockTouchZoom();
+  undoButton.toggleAttribute('disabled', true);
+  fillTable();
+  goTo('chair');
+  layout();
+  addEventListener('resize', layout);
+  await Promise.all([need('chair'), need(customer.id), need(room('chair'))]);
+  app.classList.add('ready');
+  showFace();
+  wake();
+  setTimeout(blinkNow, 2500);
+  // The rest while nobody is waiting for it.
+  const rest = [`${customer.id}-eyes`, room('wash'), room('dry'), ...CUSTOMERS.map((c) => c.id)];
+  await Promise.allSettled(rest.map(need));
 }
 
-// ---- one finger on the hair: cut, brush, or drag dye
-
-/** Sample a pointer segment so a fast drag cannot skip a lock. */
-function dyeStroke(from: ScenePoint, to: ScenePoint): void {
-  const distance = Math.hypot(to.x - from.x, to.y - from.y);
-  const steps = Math.max(1, Math.ceil(distance / 10));
-  let changed = false;
-  for (let step = 0; step <= steps; step++) {
-    const t = step / steps;
-    const point = { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
-    const part = renderer.hairPartAt(point);
-    if (!part) continue;
-    const next = dyeHair(hair, pendingColour, part.index);
-    if (next !== hair) {
-      hair = next;
-      changed = true;
-    }
-  }
-  if (!changed) return;
-  strokeChanged = true;
-  setStatus('Dyeing this section… drag to colour more.');
-  renderer.render(current, hair, station);
-}
-
-/** Cut along the segment with a bounded amount at each sample. */
-function cutStroke(from: ScenePoint, to: ScenePoint): void {
-  const distance = Math.hypot(to.x - from.x, to.y - from.y);
-  const steps = Math.max(1, Math.ceil(distance / 10));
-  const amount = clamp(0.025 + distance / 1000, 0.025, 0.08);
-  let changed = false;
-  for (let step = 1; step <= steps; step++) {
-    const t = step / steps;
-    const point = { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
-    const part = renderer.hairPartAt(point);
-    if (!part) continue;
-    const next = cutHair(hair, part.index, amount);
-    if (next.strands.some((length, index) => length !== hair.strands[index]) || next.brushed !== hair.brushed) {
-      hair = next;
-      changed = true;
-    }
-  }
-  if (!changed) return;
-  strokeChanged = true;
-  setStatus('Snip, snip… keep swiping.');
-  renderer.render(current, hair, station);
-}
-
-canvas.addEventListener('pointerdown', (event) => {
-  if (station !== 'chair' || dyeOpen || activePointer !== null) return;
-  const point = renderer.toScene(event);
-  if (!renderer.hairPartAt(point)) {
-    setStatus(tool === 'dye' ? 'Start the dye drag on the hair.' : 'Start the swipe on the hair.');
-    return;
-  }
-  event.preventDefault();
-  activePointer = event.pointerId;
-  lastPoint = point;
-  strokeChanged = false;
-  canvas.setPointerCapture(event.pointerId);
-  renderer.setHighlight(point, tool === 'dye' ? pendingColour : '#674b63', tool);
-  if (tool === 'brush') {
-    hair = brushHair(hair);
-    strokeChanged = true;
-    persist();
-    setStatus('Brushing smooth…');
-    refresh();
-  } else if (tool === 'dye') {
-    setStatus('Drag across the hair to apply the dye.');
-  } else {
-    setStatus('Swipe across the hair to trim it.');
-  }
+start().catch((e: unknown) => {
+  console.error(e);
+  app.append(h('p', { class: 'no-gl' }, 'The salon could not open. Reload the page to try again.'));
 });
-
-canvas.addEventListener('pointermove', (event) => {
-  if (event.pointerId !== activePointer || station !== 'chair') return;
-  event.preventDefault();
-  const point = renderer.toScene(event);
-  renderer.setHighlight(point, tool === 'dye' ? pendingColour : '#674b63', tool);
-  if (tool === 'scissors') {
-    cutStroke(lastPoint ?? point, point);
-  } else if (tool === 'brush') {
-    hair = brushHair(hair);
-    strokeChanged = true;
-    setStatus('Brushing smooth…');
-    renderer.render(current, hair, station);
-  } else if (tool === 'dye' && lastPoint && (point.x !== lastPoint.x || point.y !== lastPoint.y)) {
-    dyeStroke(lastPoint, point);
-  }
-  lastPoint = point;
-});
-
-const finishHairStroke = (event: PointerEvent): void => {
-  if (event.pointerId !== activePointer) return;
-  activePointer = null;
-  lastPoint = null;
-  renderer.setHighlight(null, pendingColour);
-  if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
-  persist();
-  if (!strokeChanged) {
-    setStatus(tool === 'dye' ? 'Drag across the hair to apply the dye.' : 'Swipe on the hair to use the tool.');
-  } else {
-    setStatus(tool === 'scissors' ? 'A fresh trim. Swipe again whenever you like.' : tool === 'brush' ? 'Brushed smooth.' : 'Dye applied to this section. Drag again for more.');
-  }
-  refresh();
-};
-canvas.addEventListener('pointerup', finishHairStroke);
-canvas.addEventListener('pointercancel', finishHairStroke);
-canvas.addEventListener('pointerleave', () => {
-  if (activePointer === null) renderer.setHighlight(null, pendingColour);
-});
-
-blockTouchZoom();
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') renderer.render(current, hair, station);
-});
-
-setStatus('Welcome to Hair Hut. Choose a tool and swipe the hair.');
-persist();
-refresh();

@@ -1,37 +1,30 @@
-/** Browser-only saves, namespaced so Hair Hut cannot collide with another game. */
-import { getItem, setItem } from '@tggame/base/client/storage';
-import {
-  CUSTOMERS,
-  decodeHair,
-  encodeHair,
-  initialHair,
-  type Customer,
-  type HairState,
-} from '../../shared/src/salon';
+/** Browser-only saves, under `hh-…` so that no other game on the same page can collide. */
+import { getItem, savedBits, setItem } from '@tggame/base/client/storage';
+import { customerById, type Customer } from '../../shared/src/customers';
+import { isHex } from '../../shared/src/colour';
+import { Hair, rgbOf } from '../../shared/src/hair';
+import { decodeHair, encodeHair } from '../../shared/src/save';
 
-const hairKey = (customer: Customer): string => `hh-hair-${customer.id}`;
+export const bits = savedBits('hh');
 
-export function loadHair(customer: Customer): HairState {
-  return decodeHair(getItem(hairKey(customer)), customer);
+const key = (customer: Customer): string => `hh-hair-${customer.id}`;
+
+export const freshHair = (customer: Customer): Hair =>
+  new Hair(customer.skull, customer.seed, customer.style, rgbOf(customer.hairColour));
+
+export function loadHair(customer: Customer): Hair {
+  const hair = freshHair(customer);
+  decodeHair(getItem(key(customer)), hair);
+  return hair;
 }
 
-/** False when private browsing or storage limits prevented the save. */
-export function saveHair(customer: Customer, hair: HairState): boolean {
-  const text = encodeHair(hair);
-  setItem(hairKey(customer), text);
-  return getItem(hairKey(customer)) === text;
-}
+export const saveHair = (customer: Customer, hair: Hair): void => setItem(key(customer), encodeHair(hair));
 
-export function loadCurrentCustomer(): Customer {
-  const id = getItem('hh-current');
-  return CUSTOMERS.find((customer) => customer.id === id) ?? CUSTOMERS[0];
-}
+export const loadCustomer = (): Customer => customerById(getItem('hh-current'));
+export const saveCustomer = (customer: Customer): void => setItem('hh-current', customer.id);
 
-export function saveCurrentCustomer(customer: Customer): void {
-  setItem('hh-current', customer.id);
+export function loadMix(): string {
+  const saved = getItem('hh-mix');
+  return isHex(saved) ? saved : '#7ad0d8';
 }
-
-/** A fresh start is explicit; the button asks before calling this. */
-export function freshHair(customer: Customer): HairState {
-  return initialHair(customer);
-}
+export const saveMix = (hex: string): void => setItem('hh-mix', hex);
