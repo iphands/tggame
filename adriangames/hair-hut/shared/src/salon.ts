@@ -1,6 +1,6 @@
 import { clamp } from '@tggame/base/shared/num';
 
-/** The ready-made looks in the style machine. Choosing one is only a guide. */
+/** The ready-made looks in the style machine. Choosing one applies it immediately. */
 export const HAIR_STYLES = [
   { id: 'long', name: 'Long layers' },
   { id: 'bob', name: 'Soft bob' },
@@ -45,7 +45,7 @@ export interface HairState {
   readonly wet: boolean;
   readonly clean: boolean;
   readonly brushed: boolean;
-  /** The chosen machine guide, never an automatic haircut. */
+  /** The last style applied by the machine; retained for saved-state compatibility. */
   readonly guide: HairStyle | null;
 }
 
@@ -115,9 +115,16 @@ export function dyeHair(hair: HairState, colour: string, index: number): HairSta
   return { ...hair, colours };
 }
 
-/** Choose a guide without changing a single strand. */
-export function chooseGuide(hair: HairState, style: HairStyle): HairState {
-  return isHairStyle(style) ? { ...hair, guide: style } : hair;
+/** Apply a fresh full style immediately, preserving colour and wash/dry state. */
+export function applyHairStyle(hair: HairState, style: HairStyle): HairState {
+  if (!isHairStyle(style)) return hair;
+  return {
+    ...hair,
+    style,
+    guide: style,
+    strands: Array.from({ length: STRAND_COUNT }, () => 1),
+    brushed: false,
+  };
 }
 
 export const encodeHair = (hair: HairState): string => JSON.stringify(hair);
@@ -138,15 +145,19 @@ export function decodeHair(text: string | null, customer: Customer): HairState {
     const colours = Array.isArray(value.colours) && value.colours.length === STRAND_COUNT
       ? value.colours.map((saved) => isHexColour(saved) ? saved.toLowerCase() : colour)
       : Array.from({ length: STRAND_COUNT }, () => colour);
+    const style = isHairStyle(value.style) ? value.style : fallback.style;
+    const savedGuide = isHairStyle(value.guide) ? value.guide : null;
+    // Old saves could contain a guide that was never applied. Discard that mismatch
+    // rather than resetting the customer's cut hair during decoding.
     return {
-      style: isHairStyle(value.style) ? value.style : fallback.style,
+      style,
       colour,
       colours,
       strands,
       wet: value.wet === true,
       clean: value.clean === true,
       brushed: value.brushed === true,
-      guide: isHairStyle(value.guide) ? value.guide : null,
+      guide: savedGuide && savedGuide !== style ? null : savedGuide,
     };
   } catch {
     return fallback;

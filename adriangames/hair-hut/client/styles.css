@@ -292,7 +292,7 @@ button {
   line-height: 1;
 }
 
-.guide-label {
+.style-label {
   margin-top: 8px;
   color: var(--muted);
   font-size: 0.85rem;

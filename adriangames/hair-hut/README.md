@@ -24,8 +24,9 @@ Open `http://localhost:5202` while developing, or the built game on `PORT`. Envi
 - **Chair.** Pick **Scissors** or **Brush** on the table, then drag a finger across the hair. A
   scissor swipe trims the strands under your finger; brushing smooths them. No long-press or
   double-tap gestures.
-- **Style machine.** Swipe the row of ready-made hairstyles, or use its arrows, and tap a style
-  to choose it as a guide. Choosing a guide never cuts automatically: you still swipe the hair.
+- **Style machine.** Swipe to browse the ready-made hairstyles, then tap a style or use its arrows
+  to apply a fresh full style immediately. This replaces the previous cut and leaves Scissors ready,
+  so you can trim the new style yourself.
 - **Wash and dry.** The **Wash** and **Dry** stations are separate. Tap **Wash hair** at the sink
   to clean and wet the hair, then **Dry hair** at the dryer station.
 - **Dye shelf.** Tap a bottle to choose a dye, then drag on the hair to colour the locks under your

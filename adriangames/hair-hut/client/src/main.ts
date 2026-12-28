@@ -5,14 +5,15 @@ import { clamp } from '@tggame/base/shared/num';
 import {
   CUSTOMERS,
   HAIR_STYLES,
+  applyHairStyle,
   brushHair,
-  chooseGuide,
   cutHair,
   dryHair,
   dyeHair,
   washHair,
   type Customer,
   type HairState,
+  type HairStyle,
 } from '../../shared/src/salon';
 import { ColourWheel } from './colourWheel';
 import { SalonRenderer, drawStylePreview, drawToolIcon, type ScenePoint, type Station, type Tool } from './render';
@@ -111,8 +112,20 @@ function persist(): boolean {
   return saveWorked;
 }
 
+function cancelHairStroke(): void {
+  if (activePointer === null) return;
+  const pointer = activePointer;
+  activePointer = null;
+  lastPoint = null;
+  if (canvas.hasPointerCapture(pointer)) canvas.releasePointerCapture(pointer);
+  persist();
+  strokeChanged = false;
+  renderer.setHighlight(null, pendingColour);
+}
+
 function selectCustomer(customer: Customer): void {
   if (customer.id === current.id) return;
+  cancelHairStroke();
   persist();
   current = customer;
   hair = loadHair(current);
@@ -126,6 +139,7 @@ function selectCustomer(customer: Customer): void {
 }
 
 function selectStation(next: Station): void {
+  cancelHairStroke();
   station = next;
   tool = 'scissors';
   dyeOpen = false;
@@ -135,6 +149,7 @@ function selectStation(next: Station): void {
 }
 
 function selectDye(colour: string, name: string): void {
+  cancelHairStroke();
   station = 'chair';
   tool = 'dye';
   pendingColour = colour;
@@ -145,6 +160,7 @@ function selectDye(colour: string, name: string): void {
 }
 
 function selectTool(id: Tool): void {
+  cancelHairStroke();
   station = 'chair';
   tool = id;
   dyeOpen = false;
@@ -177,8 +193,22 @@ chairPanel.append(
 
 // ---- the ready-made style machine
 
-const guideLabel = h('p', { class: 'guide-label' });
-const styleStrip = h('div', { class: 'style-strip', 'aria-label': 'Ready-made hairstyles. Swipe or tap a style.' });
+const styleLabel = h('p', { class: 'style-label' });
+
+function applyStyle(style: HairStyle): void {
+  cancelHairStroke();
+  const name = HAIR_STYLES.find((item) => item.id === style)?.name ?? style;
+  hair = applyHairStyle(hair, style);
+  station = 'chair';
+  tool = 'scissors';
+  dyeOpen = false;
+  renderer.setHighlight(null, pendingColour);
+  persist();
+  setStatus(`${name} applied as a fresh style. Scissors ready - swipe to trim.`);
+  refresh();
+}
+
+const styleStrip = h('div', { class: 'style-strip', 'aria-label': 'Ready-made hairstyles. Tap a style or use the arrows to apply it.' });
 const styleButtons = HAIR_STYLES.map((style) => {
   const preview = h('canvas', { class: 'style-preview', 'aria-hidden': 'true' });
   drawStylePreview(preview, style.id);
@@ -186,39 +216,30 @@ const styleButtons = HAIR_STYLES.map((style) => {
     class: 'style-card',
     type: 'button',
     'data-style': style.id,
-    onClick: () => {
-      hair = chooseGuide(hair, style.id);
-      persist();
-      setStatus(`${style.name} is your guide. Swipe the hair yourself to cut it.`);
-      refresh();
-    },
+    onClick: () => applyStyle(style.id),
   }, [preview, h('span', {}, style.name)]);
   styleStrip.append(button);
   return button;
 });
 
-const stylePrevious = h('button', { class: 'round-button', type: 'button', 'aria-label': 'Previous hairstyle' }, '‹');
-const styleNext = h('button', { class: 'round-button', type: 'button', 'aria-label': 'Next hairstyle' }, '›');
+const stylePrevious = h('button', { class: 'round-button', type: 'button', 'aria-label': 'Apply previous hairstyle' }, '‹');
+const styleNext = h('button', { class: 'round-button', type: 'button', 'aria-label': 'Apply next hairstyle' }, '›');
 
-function cycleGuide(direction: number): void {
-  const index = HAIR_STYLES.findIndex((style) => style.id === hair.guide);
+function cycleStyle(direction: number): void {
+  const index = Math.max(0, HAIR_STYLES.findIndex((style) => style.id === hair.style));
   const next = (index + direction + HAIR_STYLES.length) % HAIR_STYLES.length;
-  const style = HAIR_STYLES[next];
-  hair = chooseGuide(hair, style.id);
-  persist();
-  setStatus(`${style.name} is your guide. Swipe the hair yourself to cut it.`);
-  refresh();
+  applyStyle(HAIR_STYLES[next].id);
   styleButtons[next].scrollIntoView({ block: 'nearest', inline: 'center' });
 }
-stylePrevious.addEventListener('click', () => cycleGuide(-1));
-styleNext.addEventListener('click', () => cycleGuide(1));
+stylePrevious.addEventListener('click', () => cycleStyle(-1));
+styleNext.addEventListener('click', () => cycleStyle(1));
 chairPanel.append(
   h('div', { class: 'panel-heading' }, [
     h('h2', {}, 'Style machine'),
-    h('p', {}, 'Swipe the styles, then tap one as your guide.'),
+    h('p', {}, 'Swipe to browse. Tap a style or use the arrows to apply it.'),
   ]),
   h('div', { class: 'style-machine' }, [stylePrevious, styleStrip, styleNext]),
-  guideLabel,
+  styleLabel,
 );
 
 // ---- dye shelf and the custom colour wheel
@@ -252,6 +273,7 @@ const mixButton = h('button', {
   class: 'mix-bottle',
   type: 'button',
   onClick: () => {
+    cancelHairStroke();
     station = 'chair';
     tool = 'dye';
     dyeOpen = true;
@@ -286,6 +308,7 @@ const applyColour = h('button', {
   class: 'primary-button',
   type: 'button',
   onClick: () => {
+    cancelHairStroke();
     station = 'chair';
     pendingColour = wheel.colour;
     tool = 'dye';
@@ -298,6 +321,7 @@ const closeDye = h('button', {
   class: 'secondary-button',
   type: 'button',
   onClick: () => {
+    cancelHairStroke();
     tool = 'scissors';
     dyeOpen = false;
     setStatus('Back to tools.');
@@ -418,13 +442,11 @@ function refresh(): void {
     button.setAttribute('aria-pressed', String(selected));
   });
   styleButtons.forEach((button) => {
-    const selected = button.dataset.style === hair.guide;
+    const selected = button.dataset.style === hair.style;
     button.classList.toggle('selected', selected);
     button.setAttribute('aria-pressed', String(selected));
   });
-  guideLabel.textContent = hair.guide
-    ? `Guide: ${HAIR_STYLES.find((style) => style.id === hair.guide)?.name ?? hair.guide}`
-    : 'No guide chosen';
+  styleLabel.textContent = `Style: ${HAIR_STYLES.find((style) => style.id === hair.style)?.name ?? hair.style}`;
   const presetSelected = dyeButtons.some((button) => button.dataset.colour === pendingColour);
   dyeButtons.forEach((button) => {
     const selected = dyeActive && button.dataset.colour === pendingColour;

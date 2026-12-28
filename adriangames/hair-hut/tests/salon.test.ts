@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   CUSTOMERS,
   STRAND_COUNT,
+  applyHairStyle,
   brushHair,
-  chooseGuide,
   cutHair,
   decodeHair,
   dryHair,
@@ -103,11 +103,52 @@ describe('Hair Hut salon rules', () => {
     expect(decoded.colours).toEqual(Array.from({ length: STRAND_COUNT }, () => '#abcdef'));
   });
 
-  it('chooses a guide without cutting the hair', () => {
-    const before = initialHair(customer);
-    const after = chooseGuide(before, 'pixie');
+  it('applies a fresh style immediately and allows cutting afterwards', () => {
+    const dyed = dyeHair(initialHair(customer), '#ABCDEF', 7);
+    const before = {
+      ...dyed,
+      colour: '#123456',
+      strands: Array.from({ length: STRAND_COUNT }, () => 0.4),
+      wet: true,
+      clean: true,
+      brushed: true,
+    };
+    const after = applyHairStyle(before, 'pixie');
+    expect(after.style).toBe('pixie');
     expect(after.guide).toBe('pixie');
-    expect(after.strands).toEqual(before.strands);
+    expect(after.strands).toEqual(Array.from({ length: STRAND_COUNT }, () => 1));
+    expect(after.colour).toBe(before.colour);
+    expect(after.colours).toEqual(before.colours);
+    expect(after.wet).toBe(true);
+    expect(after.clean).toBe(true);
+    expect(after.brushed).toBe(false);
+    expect(before.strands.every((length) => length === 0.4)).toBe(true);
+    const cut = cutHair(after, 7, 0.1);
+    expect(cut.strands[7]).toBeLessThan(after.strands[7]);
+    const reapplied = applyHairStyle(cut, 'pixie');
+    expect(reapplied.strands.every((length) => length === 1)).toBe(true);
+  });
+
+  it('discards a legacy guide-only choice without changing the saved hair', () => {
+    const dyed = dyeHair(initialHair(customer), '#ABCDEF', 7);
+    const legacy = {
+      ...dyed,
+      style: 'long' as const,
+      guide: 'bob' as const,
+      strands: Array.from({ length: STRAND_COUNT }, () => 0.4),
+      wet: true,
+      clean: true,
+    };
+    const decoded = decodeHair(encodeHair(legacy), customer);
+    expect(decoded.style).toBe('long');
+    expect(decoded.guide).toBeNull();
+    expect(decoded.strands).toEqual(legacy.strands);
+    expect(decoded.colours).toEqual(legacy.colours);
+    expect(decoded.wet).toBe(true);
+    expect(decoded.clean).toBe(true);
+    const invalidGuide = decodeHair(JSON.stringify({ ...legacy, guide: 'invalid' }), customer);
+    expect(invalidGuide.guide).toBeNull();
+    expect(invalidGuide.strands).toEqual(legacy.strands);
   });
 
   it('round-trips saved hair and refuses rubbish', () => {
@@ -129,7 +170,7 @@ describe('Hair Hut salon rules', () => {
       wet: true,
       clean: 'yes',
       brushed: true,
-      guide: 'curls',
+      guide: 'bob',
     }), customer);
     expect(decoded.style).toBe('bob');
     expect(decoded.colour).toBe('#a1b2c3');
@@ -137,7 +178,7 @@ describe('Hair Hut salon rules', () => {
     expect(decoded.wet).toBe(true);
     expect(decoded.clean).toBe(false);
     expect(decoded.brushed).toBe(true);
-    expect(decoded.guide).toBe('curls');
+    expect(decoded.guide).toBe('bob');
   });
 });
 

@@ -27,8 +27,9 @@ the 8880–8889 dev snippet in `../AGENTS.md` and send the link only once `/heal
   drags dye onto local locks and crown sections. Tools, stations and style choices are buttons; dye
   bottles select a colour rather than applying it immediately. No long-press, double-tap, pinch or
   pan gestures.
-- **The guide does not cut.** The style machine chooses a reference style only. Hair changes only
-  through the scissors, dye, wash and dry actions.
+- **The style machine applies immediately.** Picking a style or using its arrows applies a fresh full
+  style and leaves Scissors ready. It replaces the previous cut while preserving colour and wash/dry
+  state; later length changes happen through scissors.
 - **Separate stations.** Washing makes hair clean and wet; drying makes it dry again. They are not
   timers and do not happen automatically.
 - **The colour wheel makes colour.** Preset bottles select a dye; Mix + + opens the wheel and Use
