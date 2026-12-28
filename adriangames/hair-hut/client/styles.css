@@ -54,6 +54,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--mint); outl
 body:has(.no-gl) .opening { display: none; }
 
 .scene { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: none; }
+.guide { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.guide, .guide * { pointer-events: none; }
 .no-gl { position: absolute; inset: 30% 10% auto; text-align: center; }
 
 /* ---- the bar */

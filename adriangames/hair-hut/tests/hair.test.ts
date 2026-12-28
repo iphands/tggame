@@ -4,6 +4,7 @@ import { hslToHex, isHex } from '../shared/src/colour';
 import { CUSTOMERS, customerById } from '../shared/src/customers';
 import { MAX_LEN, MIN_LEN, POINTS, SEG, STYLES, groom, growRoots, type Root } from '../shared/src/groom';
 import { Hair, STRANDS, rgbOf } from '../shared/src/hair';
+import { HAIR_RADII } from '../shared/src/radii';
 import { decodeHair, encodeHair } from '../shared/src/save';
 
 const mia = CUSTOMERS[0];
@@ -177,6 +178,18 @@ describe('scissors', () => {
     for (let y = 100; y < 1100; y += 30) for (let x = 100; x < 950; x += 30) hair.shave(x, y, 40);
     expect(Math.min(...hair.len)).toBeGreaterThanOrEqual(MIN_LEN - 1e-6);
     expect(Math.max(...hair.len)).toBeLessThan(3);
+  });
+
+  it('keeps the clippers’ inner cut radius when using the shared outer radius', () => {
+    const hair = head();
+    const original = hair.cut.bind(hair);
+    let inner = 0;
+    hair.cut = (ax: number, ay: number, bx: number, by: number, r = 13): number => {
+      inner = r;
+      return original(ax, ay, bx, by, r);
+    };
+    hair.shave(500, 700, HAIR_RADII.clippers);
+    expect(inner).toBeCloseTo(HAIR_RADII.clippers * 0.45);
   });
 });
 

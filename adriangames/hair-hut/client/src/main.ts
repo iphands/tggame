@@ -13,10 +13,12 @@ import { DYES } from '../../shared/src/colour';
 import { CUSTOMERS, type Customer } from '../../shared/src/customers';
 import { SCENE_W, STYLES, type StyleId } from '../../shared/src/groom';
 import { rgbOf, type CurlMode, type Hair, type Look } from '../../shared/src/hair';
+import { HAIR_RADII } from '../../shared/src/radii';
 import { buzz, isMuted, setMuted, sfx, unlockAudio } from './audio';
 import { Bits, HEART, SPARKLE } from './bits';
 import { SalonGl, type Shot } from './salonGl';
 import { freshHair, loadCustomer, loadHair, loadMix, saveCustomer, saveHair, saveMix } from './store';
+import { guideGeometry, guideRadius, guideVisible } from './guide';
 import { TOOLS, toolById, wind, work, type Hold, type Station, type Tool, type ToolId } from './tools';
 import { colourWheel } from './wheel';
 
@@ -47,7 +49,24 @@ const hint = h('p', { class: 'hint', 'aria-live': 'polite' });
 const table = h('nav', { class: 'table', 'aria-label': 'Tools' });
 const hand = h('div', { class: 'hand', 'aria-hidden': 'true' });
 const sheet = h('div', { class: 'sheet', hidden: true });
-app.append(canvas, bar, hint, strip, table, hand, sheet);
+const guide = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+guide.setAttribute('class', 'guide');
+guide.setAttribute('aria-hidden', 'true');
+guide.setAttribute('pointer-events', 'none');
+guide.setAttribute('visibility', 'hidden');
+const guideCircle = (stroke: string, dash?: string): SVGCircleElement => {
+  const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  circle.setAttribute('fill', 'none');
+  circle.setAttribute('stroke', stroke);
+  circle.setAttribute('stroke-linecap', 'round');
+  circle.setAttribute('pointer-events', 'none');
+  if (dash) circle.setAttribute('stroke-dasharray', dash);
+  return circle;
+};
+const guideCream = guideCircle('#fff6ec');
+const guideLilac = guideCircle('#c9b6f4', '7 6');
+guide.append(guideCream, guideLilac);
+app.append(canvas, guide, bar, hint, strip, table, hand, sheet);
 
 const icon = (path: string): SVGSVGElement => {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -125,6 +144,7 @@ function layout(): void {
   canvas.width = Math.round(w * dpr);
   canvas.height = Math.round(hgt * dpr);
   for (const place of PLACES) if (place.id === station) void need(room(place.id));
+  syncRetainedPointer();
   showHand();
   wake();
 }
@@ -226,10 +246,51 @@ let open = 1;
 let hovering = false;
 let snipped = 0;
 
+type PointerKind = 'mouse' | 'touch' | 'pen';
+/** The last raw pointer position is kept for layout and sheet changes, never for drawing the tip. */
+const pointer: { x: number; y: number; kind: PointerKind; seen: boolean } = {
+  x: 0, y: 0, kind: 'mouse', seen: false,
+};
+let pointerInside = false;
+let overTable = false;
+
 const scene = (x: number, y: number): [number, number] => [(x - left) / scale, (y - top) / scale];
 
 /** A finger hides what is under it, so on a touch screen the working end is a little above it. */
 const above = (touch: boolean): number => (touch && tool.id !== 'towel' ? 62 : 0);
+
+/** Raw pointer hit testing is for visibility only; the guide itself is drawn at `tip`. */
+function syncHit(x: number, y: number, kind: PointerKind): void {
+  const under = document.elementFromPoint(x, y);
+  pointerInside = under !== null && (under === canvas || canvas.contains(under));
+  overTable = under !== null && table.contains(under);
+  hovering = kind === 'mouse' && pointerInside;
+}
+
+function syncPointer(e: PointerEvent): void {
+  pointer.x = e.clientX;
+  pointer.y = e.clientY;
+  pointer.kind = e.pointerType === 'mouse' ? 'mouse' : e.pointerType === 'pen' ? 'pen' : 'touch';
+  pointer.seen = true;
+  syncHit(pointer.x, pointer.y, pointer.kind);
+}
+
+function syncRetainedPointer(): void {
+  if (!pointer.seen) {
+    pointerInside = false;
+    overTable = false;
+    hovering = false;
+    return;
+  }
+  syncHit(pointer.x, pointer.y, pointer.kind);
+}
+
+function clearPointer(): void {
+  pointer.seen = false;
+  pointerInside = false;
+  overTable = false;
+  hovering = false;
+}
 
 function aim(): [number, number] {
   const [x, y] = scene(tip.x, tip.y);
@@ -259,6 +320,7 @@ function arm(): void {
 
 function take(e: PointerEvent, fromTable: boolean): void {
   if (held) return;
+  syncPointer(e);
   unlockAudio();
   held = { id: e.pointerId, touch: e.pointerType !== 'mouse' };
   snapshot = hair.copyLook();
@@ -299,7 +361,7 @@ function lean(dx: number, dy: number): void {
 }
 
 function snipAlong(x: number, y: number): void {
-  const cuts = hair.cut(cutAt.x, cutAt.y, x, y);
+  const cuts = hair.cut(cutAt.x, cutAt.y, x, y, HAIR_RADII.scissors);
   cutAt.x = x; cutAt.y = y;
   if (!cuts) return;
   changed = true;
@@ -315,15 +377,20 @@ function clip(): void {
   sfx.buzz();
   const steps = clamp(Math.ceil(Math.hypot(x - spent.x, y - spent.y) / 24), 1, 8);
   for (let i = 1; i <= steps; i++) {
-    if (hair.shave(spent.x + ((x - spent.x) * i) / steps, spent.y + ((y - spent.y) * i) / steps, 34)) changed = true;
+    if (hair.shave(spent.x + ((x - spent.x) * i) / steps, spent.y + ((y - spent.y) * i) / steps, HAIR_RADII.clippers)) changed = true;
   }
 }
 
 function release(e: PointerEvent): void {
-  if (!held || e.pointerId !== held.id) return;
-  held = null;
+  if (held && e.pointerId !== held.id) return;
+  syncPointer(e);
+  const active = !!held;
+  if (active) held = null;
+  if (e.type === 'pointercancel') clearPointer();
+  if (!active) { showHand(); return; }
   open = 1;
   app.classList.remove('working');
+  syncRetainedPointer();
   if (changed && snapshot) remember(snapshot);
   if (changed) {
     if (hint.classList.contains('show')) hideHint();
@@ -343,8 +410,37 @@ function celebrate(): void {
   wake();
 }
 
+/** A nominal local guide, not a map of the whole stroke or every affected strand. */
+function showGuide(): void {
+  const radius = guideRadius(tool.id);
+  const on = radius !== null && guideVisible({
+    included: radius !== null,
+    sheetOpen: !sheet.hidden,
+    overTable,
+    pointerInside,
+    held: !!held,
+    mouse: pointer.kind === 'mouse',
+  });
+  guide.setAttribute('visibility', on ? 'visible' : 'hidden');
+  if (radius === null || !on) return;
+  const geometry = guideGeometry(radius, scale);
+  for (const circle of [guideCream, guideLilac]) {
+    circle.setAttribute('cx', String(tip.x));
+    circle.setAttribute('cy', String(tip.y));
+    circle.setAttribute('r', String(geometry.centreline));
+  }
+  guideCream.setAttribute('stroke-width', String(geometry.creamWidth));
+  guideLilac.setAttribute('stroke-width', String(geometry.lilacWidth));
+}
+
 /** The picture of the tool in the hand. A mouse always sees it; a finger only while it works. */
 function showHand(): void {
+  // DOM changes can restore a mouse hover without another move event.
+  if (!held && pointer.kind === 'mouse' && pointerInside) {
+    tip.x = pointer.x;
+    tip.y = pointer.y;
+  }
+  showGuide();
   const on = !!held || hovering;
   hand.hidden = !on;
   if (!on) return;
@@ -383,9 +479,10 @@ canvas.addEventListener('pointerdown', (e) => {
   take(e, false);
 });
 addEventListener('pointermove', (e) => {
-  if (held) return move(e);
-  if (e.pointerType !== 'mouse') return;
-  hovering = e.target === canvas;
+  if (held && e.pointerId !== held.id) return;
+  syncPointer(e);
+  if (held) { move(e); return; }
+  if (pointer.kind !== 'mouse') { showHand(); return; }
   if (hovering) {
     if (tool.id === 'scissors') lean(e.clientX - tip.x, e.clientY - tip.y);
     tip.x = e.clientX; tip.y = e.clientY;
@@ -396,7 +493,10 @@ addEventListener('pointerup', release);
 // A touch only counts as asking for sound once the finger lifts.
 addEventListener('pointerup', unlockAudio);
 addEventListener('pointercancel', release);
-document.documentElement.addEventListener('pointerleave', () => { if (!held) { hovering = false; showHand(); } });
+document.documentElement.addEventListener('pointerleave', () => {
+  clearPointer();
+  showHand();
+});
 
 // ---- picking things up
 
@@ -437,6 +537,8 @@ function fillTable(): void {
     el.addEventListener('pointerdown', (e) => {
       if (e.button) return;
       e.preventDefault();
+      if (held) return;
+      el.setPointerCapture(e.pointerId);
       closeSheet();
       if (tool.id !== t.id) { unlockAudio(); sfx.pick(); }
       choose(t.id);
@@ -482,6 +584,8 @@ function fillStrip(): void {
       onclick: () => { curl = id; sfx.pick(); fillStrip(); },
     }, icon(path), name)));
   } else strip.replaceChildren();
+  syncRetainedPointer();
+  showHand();
 }
 
 // ---- going about the salon
@@ -569,10 +673,14 @@ function openSheet(kind: string, title: string, ...inside: Node[]): void {
   sheet.onwheel = (e) => sheet.querySelector('.cards-row')?.scrollBy({ left: e.deltaY || e.deltaX });
   sheet.hidden = false;
   app.classList.add('sheeted');
+  syncRetainedPointer();
+  showHand();
 }
 function closeSheet(): void {
   sheet.hidden = true;
   app.classList.remove('sheeted');
+  syncRetainedPointer();
+  showHand();
 }
 
 function openStyles(): void {

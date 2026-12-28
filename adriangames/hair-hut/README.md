@@ -24,6 +24,9 @@ Open `http://localhost:5202` while developing, or the built game on `PORT`. Envi
 - **Pick up a tool and use it.** Tap it and then work on the hair, or press it and carry it there in
   one go. On a touch screen the working end floats a little above your finger, so you can see what
   you are doing.
+- **A dashed guide shows the local working area.** Hover with a mouse or hold a tool on touch to see
+  a lilac and cream circle at its working end. It is a local guide, not a map of the whole stroke;
+  shower and dryer keep their directional effects without a circle.
 - **Scissors** cut every strand exactly where the blades cross it, and the ends fall to the floor.
   One swipe makes a bob; small snips make layers. Scissors carried straight from the table wait until you
   hold them still, so nothing is cut on the way.
@@ -44,9 +47,11 @@ Open `http://localhost:5202` while developing, or the built game on `PORT`. Envi
 |---|---|
 | `shared/src/groom.ts` | where hair grows, and how each style combs it |
 | `shared/src/hair.ts` | the head of hair: movement, and what each tool does to it |
+| `shared/src/radii.ts` | the shared tool radii and local-guide choices |
 | `shared/src/customers.ts`, `colour.ts`, `save.ts` | who sits down, dyes, the saved text |
 | `client/src/salonGl.ts`, `hairGl.ts` | the picture: room, customer, hair, in WebGL2 |
 | `client/src/tools.ts` | the ten tools and what each does while held |
+| `client/src/guide.ts` | the local guide's mapping, sizing and visibility rules |
 | `client/src/main.ts` | the page: table, cards, tool in the hand, undo, saving |
 | `client/src/audio.ts`, `bits.ts`, `wheel.ts`, `store.ts` | sounds, bubbles and sparkles, colour wheel, storage |
 | `client/public/art/` | the painted people, rooms and tools |

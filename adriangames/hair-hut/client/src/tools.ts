@@ -1,6 +1,7 @@
 /** What is on the table, and what each thing does to hair. */
 import { clamp } from '@tggame/base/shared/num';
 import type { CurlMode, Hair, Rgb } from '../../shared/src/hair';
+import { HAIR_RADII } from '../../shared/src/radii';
 import { sfx } from './audio';
 import { BUBBLE, DROP, PUFF, SPARKLE, type Bits } from './bits';
 
@@ -68,38 +69,38 @@ export function work(id: ToolId, hair: Hair, h: Hold, bits: Bits): number {
   switch (id) {
     case 'brush':
       if (moved < 0.5) return 0;
-      along((px, py) => hair.brush(px, py, dx / steps, dy / steps));
+      along((px, py) => hair.brush(px, py, dx / steps, dy / steps, HAIR_RADII.brush));
       if (n) { sfx.brush(); if (chance(0.1)) bits.add(SPARKLE, x, y, 90); }
       break;
     case 'dye':
-      along((px, py) => hair.dye(px, py, h.dye));
+      along((px, py) => hair.dye(px, py, h.dye, HAIR_RADII.dye));
       if (n) sfx.dye();
       break;
     case 'tongs':
-      n = hair.tongs(x, y, h.curl);
+      n = hair.tongs(x, y, h.curl, HAIR_RADII.tongs);
       if (n) { sfx.sizzle(); if (chance(0.15)) bits.add(PUFF, x, y, 50, 0, -1.6); }
       break;
     case 'tonic':
-      n = hair.grow(x, y);
+      n = hair.grow(x, y, HAIR_RADII.tonic);
       if (chance(0.3)) bits.add(DROP, x, y, 36, 0, 1);
       if (n) { sfx.grow(); if (chance(0.18)) bits.add(SPARKLE, x, y, 130); }
       break;
     case 'shampoo':
-      along((px, py) => hair.shampoo(px, py));
+      along((px, py) => hair.shampoo(px, py, HAIR_RADII.shampoo));
       if (n) { sfx.foam(); if (chance(0.28)) bits.add(BUBBLE, x, y, 130, 0, -1); }
       break;
     case 'shower':
-      n = hair.rinse(x, y + 70);
+      n = hair.rinse(x, y + 70, HAIR_RADII.shower);
       for (let i = 0; i < 3; i++) bits.add(DROP, x, y + 10, 74, 0, 5);
       sfx.water();
       break;
     case 'towel':
       if (moved < 0.5) return 0;
-      along((px, py) => hair.dry(px, py, 96, 0.035, 0.3));
+      along((px, py) => hair.dry(px, py, HAIR_RADII.towel, 0.035, 0.3));
       if (n) sfx.towel();
       break;
     case 'dryer':
-      n = hair.dry(x + h.aim[0] * REACH, y + h.aim[1] * REACH, 135, 0.03);
+      n = hair.dry(x + h.aim[0] * REACH, y + h.aim[1] * REACH, HAIR_RADII.dryer, 0.03);
       if (chance(0.22)) bits.add(PUFF, x + h.aim[0] * 30, y + h.aim[1] * 30, 24, h.aim[0] * 7, h.aim[1] * 7);
       sfx.air();
       break;

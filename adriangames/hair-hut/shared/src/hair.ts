@@ -5,6 +5,7 @@
 import { clamp } from '@tggame/base/shared/num';
 import { makeRng } from '@tggame/base/shared/rng';
 import { MAX_LEN, MIN_LEN, POINTS, SCENE_H, SEG, groom, growRoots, type Root, type Skull, type StyleId } from './groom.js';
+import { HAIR_RADII } from './radii.js';
 
 export const STRANDS = 640;
 export const OFFCUTS = 420;
@@ -234,7 +235,7 @@ export class Hair implements Look {
    * Cut every strand the blade meets on its way from A to B, exactly where it meets it. What is
    * beyond the blade falls. Returns how many strands were cut.
    */
-  cut(ax: number, ay: number, bx: number, by: number, r = 13): number {
+  cut(ax: number, ay: number, bx: number, by: number, r: number = HAIR_RADII.scissors): number {
     const p: [number, number] = [0, 0];
     const dx = bx - ax, dy = by - ay;
     const l2 = dx * dx + dy * dy;
@@ -326,7 +327,7 @@ export class Hair implements Look {
   }
 
   /** Drag the brush: hair follows it, lies smooth, shines, and stays how it was left. */
-  brush(x: number, y: number, dx: number, dy: number, r = 74): number {
+  brush(x: number, y: number, dx: number, dy: number, r: number = HAIR_RADII.brush): number {
     const touched = new Set<number>();
     const pull = Math.min(1, 26 / (Math.hypot(dx, dy) || 1));
     const mx = dx * pull, my = dy * pull;
@@ -369,7 +370,7 @@ export class Hair implements Look {
   }
 
   /** Dye soaks in while the brush is on the hair, so a quick stroke blends and a slow one covers. */
-  dye(x: number, y: number, colour: Rgb, r = 46): number {
+  dye(x: number, y: number, colour: Rgb, r: number = HAIR_RADII.dye): number {
     return this.under(x, y, r, (i, j, w) => {
       const k = (i * POINTS + j) * 3;
       const soak = Math.min(1, w * 0.75);
@@ -381,7 +382,7 @@ export class Hair implements Look {
     });
   }
 
-  tongs(x: number, y: number, mode: CurlMode, r = 62): number {
+  tongs(x: number, y: number, mode: CurlMode, r: number = HAIR_RADII.tongs): number {
     const want = TONGS[mode];
     const seen = new Set<number>();
     return this.under(x, y, r, (i, j, w) => {
@@ -397,7 +398,7 @@ export class Hair implements Look {
   }
 
   /** The growing tonic. */
-  grow(x: number, y: number, r = 80): number {
+  grow(x: number, y: number, r: number = HAIR_RADII.tonic): number {
     const seen = new Set<number>();
     return this.under(x, y, r, (i, _j, w) => {
       if (seen.has(i)) return;
@@ -409,7 +410,7 @@ export class Hair implements Look {
 
   // ---- washing and drying
 
-  shampoo(x: number, y: number, r = 74): number {
+  shampoo(x: number, y: number, r: number = HAIR_RADII.shampoo): number {
     return this.under(x, y, r, (i, j, w) => {
       const k = i * POINTS + j;
       this.foam[k] = Math.min(1, this.foam[k] + w * 0.16);
@@ -417,7 +418,7 @@ export class Hair implements Look {
     });
   }
 
-  rinse(x: number, y: number, r = 88): number {
+  rinse(x: number, y: number, r: number = HAIR_RADII.shower): number {
     const seen = new Set<number>();
     return this.under(x, y, r, (i, j, w) => {
       const k = i * POINTS + j;
