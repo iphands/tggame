@@ -28,8 +28,9 @@ Open `http://localhost:5202` while developing, or the built game on `PORT`. Envi
   to choose it as a guide. Choosing a guide never cuts automatically: you still swipe the hair.
 - **Wash and dry.** The **Wash** and **Dry** stations are separate. Tap **Wash hair** at the sink
   to clean and wet the hair, then **Dry hair** at the dryer station.
-- **Dye shelf.** Tap a bottle to colour the hair, or open the bottle marked **Mix + +** to use the
-  colour wheel. The wheel makes a custom colour; **Apply colour** dyes the hair.
+- **Dye shelf.** Tap a bottle to choose a dye, then drag on the hair to colour the locks under your
+  finger. The crown dyes in local sections too, never the whole head at once. Open **Mix + +** for
+  the colour wheel; **Use this colour** selects your custom dye for the next drag.
 - **Saving.** Each customer's hair is saved in the browser under `hh-…` keys. Nothing is uploaded,
   and there is no socket or game state on the server.
 

@@ -23,15 +23,16 @@ the 8880–8889 dev snippet in `../AGENTS.md` and send the link only once `/heal
 - **Nothing leaves the device.** No socket, upload, analytics or game state on the server.
 - **Calm and unlimited.** No timers, scores, penalties, countdowns or unlocks. Free play and
   switching customers are the whole loop; there are no customer requests.
-- **One finger means one thing.** A drag on the hair cuts with scissors or brushes with the brush.
-  Tools, stations, style choices and dye bottles are buttons. No long-press, double-tap, pinch or
+- **One finger means one thing.** A drag on the hair cuts with scissors, brushes with the brush, or
+  drags dye onto local locks and crown sections. Tools, stations and style choices are buttons; dye
+  bottles select a colour rather than applying it immediately. No long-press, double-tap, pinch or
   pan gestures.
 - **The guide does not cut.** The style machine chooses a reference style only. Hair changes only
   through the scissors, dye, wash and dry actions.
 - **Separate stations.** Washing makes hair clean and wet; drying makes it dry again. They are not
   timers and do not happen automatically.
-- **The colour wheel makes colour.** Preset bottles dye immediately; the Mix + + bottle opens the
-  wheel and Apply colour dyes the selected custom colour.
+- **The colour wheel makes colour.** Preset bottles select a dye; Mix + + opens the wheel and Use
+  this colour selects the custom dye. Hair is dyed only by dragging local sections on the canvas.
 - **Saved text is checked.** `decodeHair` in `shared/src/salon.ts` accepts only sane hair state;
   storage keys are `hh-…` so they never collide with another game.
 - **`shared/` is pure**: no DOM, no `Date.now()`, no `Math.random()`. Server and shared files use

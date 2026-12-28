@@ -24,9 +24,9 @@ export interface Customer {
 
 /** Three deterministic customers; there is no random or networked customer generator. */
 export const CUSTOMERS: readonly Customer[] = [
-  { id: 'mia', name: 'Mia', skin: '#f2c6a5', shirt: '#b7a4ed', hairColour: '#6b455f', style: 'long' },
-  { id: 'lulu', name: 'Lulu', skin: '#9a624b', shirt: '#f4b6ce', hairColour: '#352b3d', style: 'curls' },
-  { id: 'sol', name: 'Sol', skin: '#edbd98', shirt: '#a9dfd2', hairColour: '#c77c4e', style: 'bob' },
+  { id: 'mia', name: 'Mia', skin: '#edbd98', shirt: '#b7a4ed', hairColour: '#5d3b32', style: 'long' },
+  { id: 'lulu', name: 'Lulu', skin: '#9a624b', shirt: '#f4b6ce', hairColour: '#302528', style: 'curls' },
+  { id: 'sol', name: 'Sol', skin: '#edbd98', shirt: '#a9dfd2', hairColour: '#b86b3f', style: 'pixie' },
 ];
 
 export const customerById = (id: string): Customer =>
@@ -36,7 +36,10 @@ export const STRAND_COUNT = 15;
 
 export interface HairState {
   readonly style: HairStyle;
+  /** The original/default colour, retained for older saves and the hair underpainting. */
   readonly colour: string;
+  /** One colour per lock, including the part of each lock on the top of the head. */
+  readonly colours: readonly string[];
   /** One relative length per lock, from short (0.05) to full (1). */
   readonly strands: readonly number[];
   readonly wet: boolean;
@@ -62,6 +65,7 @@ export function initialHair(customer: Customer): HairState {
   return {
     style: customer.style,
     colour: customer.hairColour,
+    colours: Array.from({ length: STRAND_COUNT }, () => customer.hairColour),
     strands: Array.from({ length: STRAND_COUNT }, (_, index) =>
       clamp(0.88 + ((index * 7 + offset) % 5) * 0.03, 0.05, 1),
     ),
@@ -84,7 +88,7 @@ export function cutHair(hair: HairState, index: number, amount: number): HairSta
   return { ...hair, strands, brushed: false };
 }
 
-/** Brushing changes the finish, never the length. */
+/** Brushing changes the finish, never the length or colour. */
 export function brushHair(hair: HairState): HairState {
   return { ...hair, brushed: true };
 }
@@ -99,9 +103,16 @@ export function dryHair(hair: HairState): HairState {
   return { ...hair, wet: false };
 }
 
-/** Dye only a valid colour; a bad saved value leaves the hair alone. */
-export function dyeHair(hair: HairState, colour: string): HairState {
-  return isHexColour(colour) ? { ...hair, colour: colour.toLowerCase() } : hair;
+/** Dye a few neighbouring locks under the finger, never the whole head at once. */
+export function dyeHair(hair: HairState, colour: string, index: number): HairState {
+  if (!isHexColour(colour) || !Number.isFinite(index)) return hair;
+  const at = Math.round(clamp(index, 0, STRAND_COUNT - 1));
+  const dyed = colour.toLowerCase();
+  const colours = hair.colours.map((current, strand) =>
+    Math.abs(strand - at) <= 1 ? dyed : current,
+  );
+  if (colours.every((saved, strand) => saved === hair.colours[strand])) return hair;
+  return { ...hair, colours };
 }
 
 /** Choose a guide without changing a single strand. */
@@ -118,14 +129,19 @@ export function decodeHair(text: string | null, customer: Customer): HairState {
   try {
     const value: unknown = JSON.parse(text);
     if (!isRecord(value)) return fallback;
+    const colour = isHexColour(value.colour) ? value.colour.toLowerCase() : fallback.colour;
     const strands = Array.isArray(value.strands) && value.strands.length === STRAND_COUNT
       ? value.strands.map((length, index) =>
         isFiniteNumber(length) ? clamp(length, 0.05, 1) : fallback.strands[index],
       )
       : fallback.strands;
+    const colours = Array.isArray(value.colours) && value.colours.length === STRAND_COUNT
+      ? value.colours.map((saved) => isHexColour(saved) ? saved.toLowerCase() : colour)
+      : Array.from({ length: STRAND_COUNT }, () => colour);
     return {
       style: isHairStyle(value.style) ? value.style : fallback.style,
-      colour: isHexColour(value.colour) ? value.colour.toLowerCase() : fallback.colour,
+      colour,
+      colours,
       strands,
       wet: value.wet === true,
       clean: value.clean === true,

@@ -15,7 +15,7 @@ html,
 body {
   margin: 0;
   min-height: 100%;
-  background: #fff0f7;
+  background: #fff4f1;
   color: var(--ink);
   font-family: var(--display);
 }
@@ -39,8 +39,8 @@ button {
   align-items: center;
   gap: 14px;
   padding: 12px clamp(12px, 3vw, 28px);
-  background: rgba(255, 249, 252, 0.94);
-  border-bottom: 3px solid #efc4d9;
+  background: rgba(255, 249, 252, 0.92);
+  border-bottom: 2px solid #efc4d9;
 }
 
 .brand {
@@ -86,7 +86,7 @@ button {
 .secondary-button {
   color: var(--ink);
   background: #fff;
-  border: 2px solid var(--ink);
+  border: 2px solid #b77f9c;
   border-radius: 14px;
   cursor: pointer;
   touch-action: manipulation;
@@ -140,10 +140,10 @@ button {
 
 .scene-card,
 .panel {
-  background: rgba(255, 249, 252, 0.96);
-  border: 3px solid #d895b5;
-  border-radius: 26px;
-  box-shadow: 5px 7px 0 rgba(103, 75, 99, 0.12);
+  background: rgba(255, 249, 252, 0.9);
+  border: 2px solid #e2b3c5;
+  border-radius: 24px;
+  box-shadow: 0 8px 24px rgba(103, 75, 99, 0.1);
 }
 
 .scene-card {
@@ -173,8 +173,9 @@ button {
   aspect-ratio: 4 / 3;
   overflow: hidden;
   background: #f5d7e8;
-  border: 3px solid var(--ink);
-  border-radius: 19px;
+  border: 2px solid rgba(103, 75, 99, 0.55);
+  border-radius: 18px;
+  box-shadow: inset 0 0 24px rgba(255, 255, 255, 0.25);
 }
 
 .scene-canvas {
@@ -247,7 +248,7 @@ button {
 
 .style-machine {
   display: grid;
-  grid-template-columns: 42px minmax(0, 1fr) 42px;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
   gap: 7px;
   align-items: center;
 }
@@ -284,7 +285,7 @@ button {
 }
 
 .round-button {
-  width: 42px;
+  width: 44px;
   height: 48px;
   padding: 0;
   font-size: 1.8rem;
@@ -419,6 +420,72 @@ button {
   line-height: 1;
 }
 
+.active-colour {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 3px 9px;
+  color: var(--muted);
+  background: #fff;
+  border: 1px solid #e2b3c5;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.active-colour::before {
+  content: '';
+  width: 13px;
+  height: 13px;
+  flex: none;
+  background: var(--active, #fff);
+  border: 1px solid var(--ink);
+  border-radius: 50%;
+}
+
+.active-colour.dye {
+  color: var(--ink);
+  background: #fff0f7;
+}
+
+.quick-tools {
+  display: none;
+  gap: 7px;
+  margin: 0 0 10px;
+}
+
+.quick-tool,
+.quick-dye {
+  min-height: 44px;
+  color: var(--ink);
+  background: #fff;
+  border: 2px solid #b77f9c;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 750;
+}
+
+.quick-tool {
+  flex: 1;
+  padding: 6px 8px;
+}
+
+.quick-tool.selected,
+.quick-dye.selected {
+  background: #f9c6dc;
+  box-shadow: 0 2px 0 #b77f9c;
+}
+
+.quick-dye {
+  flex: 1.25;
+  min-width: 0;
+  padding: 6px;
+  touch-action: manipulation;
+}
+
 @media (max-width: 800px) {
   #top {
     flex-wrap: wrap;
@@ -436,6 +503,10 @@ button {
 
   .salon-layout {
     grid-template-columns: 1fr;
+  }
+
+  .quick-tools {
+    display: flex;
   }
 }
 
@@ -483,6 +554,61 @@ button {
   .style-card {
     flex-basis: 102px;
   }
+}
+
+/* Painted tool pictures and the little style portraits are canvases, not emoji. */
+.tool-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.tool-icon {
+  display: block;
+  flex: none;
+  width: 42px;
+  height: 32px;
+}
+
+.style-preview {
+  display: block;
+  width: 100%;
+  height: 64px;
+  object-fit: contain;
+}
+
+.style-card {
+  min-height: 126px;
+}
+
+.dye-bottle.selected,
+.mix-bottle.selected {
+  background: #f9c6dc;
+  box-shadow: 2px 3px 0 var(--ink);
+}
+
+.bottle-shape {
+  background: linear-gradient(135deg, rgba(255,255,255,.65), var(--bottle, #f49ac1) 45%, rgba(103,75,99,.18));
+  box-shadow: inset 3px 2px 0 rgba(255,255,255,.45), 2px 3px 0 rgba(103,75,99,.12);
+}
+
+.bottle-shape::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: 13px;
+  height: 15px;
+  background: rgba(255,255,255,.78);
+  border-radius: 4px;
+}
+
+.colour-value {
+  color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.78rem;
+  font-weight: 750;
 }
 
 @media (prefers-reduced-motion: reduce) {

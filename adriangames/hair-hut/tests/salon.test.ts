@@ -22,6 +22,8 @@ describe('Hair Hut salon rules', () => {
       const hair = initialHair(person);
       expect(hair.strands).toHaveLength(STRAND_COUNT);
       expect(hair.colour).toBe(person.hairColour);
+      expect(hair.colours).toHaveLength(STRAND_COUNT);
+      expect(hair.colours.every((colour) => colour === person.hairColour)).toBe(true);
       expect(hair.style).toBe(person.style);
       expect(hair.wet).toBe(false);
       expect(hair.guide).toBeNull();
@@ -51,6 +53,7 @@ describe('Hair Hut salon rules', () => {
     expect(after.brushed).toBe(true);
     expect(after.strands).toEqual(before.strands);
     expect(after.colour).toBe(before.colour);
+    expect(after.colours).toEqual(before.colours);
   });
 
   it('washes and dries at separate stations', () => {
@@ -63,10 +66,41 @@ describe('Hair Hut salon rules', () => {
     expect(dried.clean).toBe(true);
   });
 
-  it('dyes valid colours and ignores invalid ones', () => {
+  it('dyes only the locks under the finger and ignores invalid colours', () => {
     const before = initialHair(customer);
-    expect(dyeHair(before, '#ABCDEF').colour).toBe('#abcdef');
-    expect(dyeHair(before, 'not-a-colour')).toBe(before);
+    const after = dyeHair(before, '#ABCDEF', 7);
+    expect(after.colours[7]).toBe('#abcdef');
+    expect(after.colours[6]).toBe('#abcdef');
+    expect(after.colours[8]).toBe('#abcdef');
+    expect(after.colours[12]).toBe(before.colours[12]);
+    expect(after.colour).toBe(before.colour);
+    expect(dyeHair(before, 'not-a-colour', 7)).toBe(before);
+    expect(dyeHair(before, '#ABCDEF', Number.NaN)).toBe(before);
+  });
+
+  it('dyes crown sections locally without changing the original underpainting', () => {
+    const before = initialHair(customer);
+    const after = dyeHair(before, '#ABCDEF', 7);
+    expect(after.colour).toBe(before.colour);
+    expect(after.colours.slice(0, 6)).toEqual(before.colours.slice(0, 6));
+    expect(after.colours.slice(9)).toEqual(before.colours.slice(9));
+    expect(after.colours[7]).toBe('#abcdef');
+  });
+
+  it('migrates an older whole-head save into per-lock colours', () => {
+    const before = initialHair(customer);
+    const legacy = {
+      style: before.style,
+      colour: '#ABCDEF',
+      strands: before.strands,
+      wet: before.wet,
+      clean: before.clean,
+      brushed: before.brushed,
+      guide: before.guide,
+    };
+    const decoded = decodeHair(JSON.stringify(legacy), customer);
+    expect(decoded.colour).toBe('#abcdef');
+    expect(decoded.colours).toEqual(Array.from({ length: STRAND_COUNT }, () => '#abcdef'));
   });
 
   it('chooses a guide without cutting the hair', () => {
