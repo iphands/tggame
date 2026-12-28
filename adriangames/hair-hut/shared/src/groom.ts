@@ -254,8 +254,10 @@ export function groom(roots: readonly Root[], skull: Skull, style: StyleId, seed
     const at = i * POINTS;
     // Begin a little behind the root: hair from either side then meets over the parting.
     const back = (root.front ? 0.14 : 0.075) / (Math.hypot(dx, dy, dz) || 1);
+    // In y-down scene coordinates, the back offset must not move a root below its scalp anchor.
+    const rootY = y - dy * back;
     rest[at * 2] = skull.cx + (x - dx * back) * skull.rx;
-    rest[at * 2 + 1] = skull.cy + (y - dy * back) * skull.ry;
+    rest[at * 2 + 1] = skull.cy + Math.min(y, rootY) * skull.ry;
     const step = SEG / STEPS;
     for (let j = 1; j < POINTS; j++) {
       for (let s = 0; s < STEPS; s++) {

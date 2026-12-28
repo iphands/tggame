@@ -8,7 +8,7 @@ import { MAX_LEN, MIN_LEN, POINTS, SEG } from './groom.js';
 import { STRANDS, type Hair } from './hair.js';
 
 /** Bump it when the numbers below change meaning: older saves are then a fresh visit. */
-const VERSION = 'hh2.';
+const VERSION = 'hh3.';
 /** Curl changes slowly along a strand, so every second point is enough. Colour and wetness have sharp edges. */
 const HALF = Math.ceil(POINTS / 2);
 const PER = (POINTS - 1) * 2 + 2 + POINTS * 4 + HALF + 4;

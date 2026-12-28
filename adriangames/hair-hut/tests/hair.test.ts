@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { makeRng } from '@tggame/base/shared/rng';
 import { hslToHex, isHex } from '../shared/src/colour';
 import { CUSTOMERS, customerById } from '../shared/src/customers';
-import { MAX_LEN, MIN_LEN, POINTS, SEG, STYLES, groom, growRoots } from '../shared/src/groom';
+import { MAX_LEN, MIN_LEN, POINTS, SEG, STYLES, groom, growRoots, type Root } from '../shared/src/groom';
 import { Hair, STRANDS, rgbOf } from '../shared/src/hair';
 import { decodeHair, encodeHair } from '../shared/src/save';
 
@@ -12,6 +13,32 @@ const endOf = (hair: Hair, i: number): [number, number] => {
   const p: [number, number] = [0, 0];
   hair.at(i, hair.len[i], p);
   return p;
+};
+
+const rootSkull = { cx: 512, cy: 400, rx: 200, ry: 200 };
+
+/** Independent first-point calculation for the quiff cases below. */
+const expectedQuiffRoot = (root: Root, seed: number) => {
+  const rng = makeRng(seed ^ 0x51f7);
+  rng();
+  const r2 = rng();
+  const c: [number, number, number] = root.y < -0.5
+    ? [0.75, -0.42, root.z > 0 ? 0.25 : -0.4]
+    : [root.x * 0.5, 0.9, -0.3];
+  const dot = c[0] * root.x + c[1] * root.y + c[2] * root.z;
+  const lift = 0.7 * (0.5 + r2);
+  const dx = c[0] - dot * root.x + root.x * lift;
+  const dy = c[1] - dot * root.y + root.y * lift;
+  const dz = c[2] - dot * root.z + root.z * lift;
+  const back = (root.front ? 0.14 : 0.075) / (Math.hypot(dx, dy, dz) || 1);
+  const unclampedY = root.y - dy * back;
+  return {
+    x: rootSkull.cx + (root.x - dx * back) * rootSkull.rx,
+    y: rootSkull.cy + Math.min(root.y, unclampedY) * rootSkull.ry,
+    unclampedY: rootSkull.cy + unclampedY * rootSkull.ry,
+    anchorY: rootSkull.cy + root.y * rootSkull.ry,
+    dy,
+  };
 };
 
 describe('a head of hair', () => {
@@ -27,6 +54,46 @@ describe('a head of hair', () => {
 
   it('is the same every time for the same customer', () => {
     expect(head().rest).toEqual(head().rest);
+  });
+
+  it('never puts a root below its scalp anchor', () => {
+    let upward = 0;
+    for (const who of CUSTOMERS) {
+      const roots = growRoots(STRANDS, who.seed);
+      for (const { id } of STYLES) {
+        const g = groom(roots, who.skull, id, who.seed);
+        for (let i = 0; i < STRANDS; i++) {
+          const anchorY = who.skull.cy + roots[i].y * who.skull.ry;
+          const rootY = g.rest[i * POINTS * 2 + 1];
+          expect(rootY).toBeLessThanOrEqual(anchorY + 0.05);
+          if (rootY < anchorY - 0.05) upward++;
+        }
+      }
+    }
+    expect(upward).toBeGreaterThan(0);
+  });
+
+  it('clamps only downward root displacement for front and back roots', () => {
+    const seed = 47;
+    const cases = [
+      { root: { x: 0, y: -1, z: 0 }, downward: true },
+      { root: { x: 0.2, y: 0.5, z: 0 }, downward: false },
+    ] as const;
+    for (const { root: base, downward } of cases) {
+      for (const front of [true, false]) {
+        const root: Root = { ...base, front, luck: 0.5, lock: 0, phase: 0 };
+        const expected = expectedQuiffRoot(root, seed);
+        expect(expected.dy < 0).toBe(downward);
+        const g = groom([root], rootSkull, 'quiff', seed);
+        expect(g.rest[0]).toBeCloseTo(expected.x, 3);
+        expect(g.rest[1]).toBeCloseTo(expected.y, 3);
+        if (downward) expect(g.rest[1]).toBeCloseTo(expected.anchorY, 3);
+        else {
+          expect(expected.unclampedY).toBeLessThan(expected.anchorY);
+          expect(g.rest[1]).toBeCloseTo(expected.unclampedY, 3);
+        }
+      }
+    }
   });
 
   it('gives sound numbers for every style on every customer', () => {
@@ -208,7 +275,8 @@ describe('saving', () => {
     const hair = head();
     const before = hair.copyLook();
     const good = encodeHair(hair);
-    for (const text of [null, '', 'hh2.', 'hh2.%%%', '{"style":"long"}', good.slice(0, -40), `hh1.${good.slice(4)}`]) {
+    const old = `hh2.${good.slice(4)}`;
+    for (const text of [null, '', 'hh3.', 'hh3.%%%', '{"style":"long"}', good.slice(0, -40), old, `hh1.${good.slice(4)}`]) {
       expect(decodeHair(text, hair)).toBe(false);
     }
     expect(hair.copyLook()).toEqual(before);

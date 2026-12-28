@@ -13,7 +13,7 @@ export interface Customer {
 
 export const CUSTOMERS: readonly Customer[] = [
   { id: 'mia', name: 'Mia', skull: { cx: 512, cy: 385, rx: 176, ry: 203 }, hairColour: '#5b3622', style: 'long', seed: 11 },
-  { id: 'lulu', name: 'Lulu', skull: { cx: 512, cy: 386, rx: 174, ry: 206 }, hairColour: '#2c2024', style: 'cloud', seed: 29 },
+  { id: 'lulu', name: 'Lulu', skull: { cx: 512, cy: 384, rx: 174, ry: 206 }, hairColour: '#2c2024', style: 'cloud', seed: 29 },
   { id: 'sol', name: 'Sol', skull: { cx: 512, cy: 376, rx: 180, ry: 206 }, hairColour: '#b4501f', style: 'quiff', seed: 47 },
 ];
 
