@@ -579,16 +579,21 @@ function openStyles(): void {
   if (!sheet.hidden && sheet.classList.contains('styles')) return closeSheet();
   unlockAudio();
   sfx.pick();
-  const row = h('div', { class: 'cards-row' });
-  for (const style of STYLES) {
-    // In the colours they have now, on their own head: what you see is what you will get.
-    const theirs = freshHair(customer);
-    theirs.col.set(hair.col);
-    theirs.restyle(style.id);
+  const pics = STYLES.map(() => h('span', { class: 'pic' }));
+  openSheet('styles', 'Hairstyle machine', h('div', { class: 'cards-row' }, STYLES.map((style, i) =>
+    h('button', { class: 'card', onclick: () => applyStyle(style.id) }, pics[i], h('b', {}, style.name)))));
+  // In the colours they have now, on their own head: what you see is what you will get. Combing a
+  // whole head takes a moment, so the cards are there at once and fill in one a frame.
+  const theirs = freshHair(customer);
+  theirs.col.set(hair.col);
+  const fill = (i: number): void => {
+    if (i >= pics.length || !pics[i].isConnected || sheet.hidden) return;
+    theirs.restyle(STYLES[i].id);
     theirs.settle();
-    row.append(h('button', { class: 'card', onclick: () => applyStyle(style.id) }, portrait(customer, theirs, 124), h('b', {}, style.name)));
-  }
-  openSheet('styles', 'Hairstyle machine', row);
+    pics[i].replaceWith(portrait(customer, theirs, 124));
+    requestAnimationFrame(() => fill(i + 1));
+  };
+  requestAnimationFrame(() => fill(0));
 }
 
 function applyStyle(id: StyleId): void {
@@ -721,6 +726,7 @@ async function start(): Promise<void> {
   addEventListener('resize', layout);
   await Promise.all([need('chair'), need(customer.id), need(room('chair'))]);
   app.classList.add('ready');
+  setTimeout(() => document.querySelector('.opening')?.remove(), 500);
   showFace();
   wake();
   setTimeout(blinkNow, 2500);
