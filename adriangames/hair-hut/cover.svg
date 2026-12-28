@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 750" width="1200" height="750">
+  <defs>
+    <linearGradient id="wall" x2="0" y2="1"><stop stop-color="#fff4fa"/><stop offset="1" stop-color="#f8d8e9"/></linearGradient>
+    <linearGradient id="hair" x2="0" y2="1"><stop stop-color="#8c5b78"/><stop offset="1" stop-color="#5d3c59"/></linearGradient>
+  </defs>
+  <rect width="1200" height="750" fill="url(#wall)"/>
+  <circle cx="1010" cy="130" r="180" fill="#f9c6dc" opacity=".55"/>
+  <circle cx="150" cy="610" r="230" fill="#e6d7fa" opacity=".6"/>
+  <path d="M0 610 Q300 560 600 610 T1200 600 V750 H0Z" fill="#f2c4d8"/>
+  <rect x="80" y="110" width="250" height="300" rx="28" fill="#fff" stroke="#d98fb3" stroke-width="8"/>
+  <rect x="105" y="140" width="200" height="240" rx="16" fill="#d9f0f2"/>
+  <path d="M205 140V380M105 260H305" stroke="#fff" stroke-width="10"/>
+  <ellipse cx="600" cy="650" rx="280" ry="45" fill="#d795b2" opacity=".35"/>
+  <path d="M420 650V410Q600 350 780 410V650" fill="#c98eae" stroke="#8e5c7d" stroke-width="10"/>
+  <path d="M455 650V430Q600 390 745 430V650" fill="#f4b6ce"/>
+  <path d="M480 530Q600 470 720 530V700H480Z" fill="#b7a4ed" stroke="#8e5c7d" stroke-width="9"/>
+  <path d="M530 380V470H670V380" fill="#edb18e"/>
+  <ellipse cx="600" cy="285" rx="125" ry="145" fill="#f2c6a5" stroke="#8e5c7d" stroke-width="9"/>
+  <path d="M475 285Q450 90 600 105Q750 90 725 285L675 230Q600 275 525 230Z" fill="url(#hair)" stroke="#8e5c7d" stroke-width="9"/>
+  <path d="M485 220Q450 400 500 520M715 220Q750 400 700 520" fill="none" stroke="url(#hair)" stroke-width="55" stroke-linecap="round"/>
+  <g fill="#573b55"><ellipse cx="555" cy="285" rx="10" ry="15"/><ellipse cx="645" cy="285" rx="10" ry="15"/></g>
+  <path d="M565 345Q600 370 635 345" fill="none" stroke="#b56f82" stroke-width="8" stroke-linecap="round"/>
+  <g transform="translate(895 400) rotate(18)" stroke="#8e5c7d" stroke-width="10" stroke-linecap="round">
+    <circle cx="-35" cy="-45" r="28" fill="none"/><circle cx="35" cy="-45" r="28" fill="none"/>
+    <path d="M-18-25L55 85M18-25L-55 85" fill="none"/>
+  </g>
+  <g transform="translate(210 500)" stroke="#8e5c7d" stroke-width="7">
+    <rect x="-65" y="-85" width="130" height="170" rx="25" fill="#f7a8c9"/>
+    <rect x="-35" y="-115" width="70" height="35" rx="10" fill="#fff"/>
+    <path d="M-25-20H25M0-45V5" stroke="#fff" stroke-width="12" stroke-linecap="round"/>
+  </g>
+  <text x="600" y="710" text-anchor="middle" font-family="system-ui,sans-serif" font-size="42" font-weight="700" fill="#8e5c7d">Hair Hut</text>
+</svg>

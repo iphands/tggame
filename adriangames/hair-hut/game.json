@@ -1,0 +1,10 @@
+{
+  "title": "Hair Hut",
+  "tagline": "Cut, brush, wash, dry and mix a colour in a pink pastel salon.",
+  "port": 8106,
+  "players": "1 player",
+  "accent": "#f49ac1",
+  "order": 17,
+  "hidden": true,
+  "phases": { "play": "Open" }
+}
