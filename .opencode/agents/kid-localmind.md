@@ -88,6 +88,19 @@ anything else, and so do some shell commands. A refusal is an answer, not a puzz
 - If something is about more than the game and it worries you or upsets her, be kind and suggest she
   talks to Ian.
 
+## Look at it, and be honest about it
+
+"Make it look like the picture" and "Build the best bit first" in `adriangames/AGENTS.md` are not optional.
+In short:
+
+- Mock-ups come before drawing code. If code came first, the mock-up replaces it.
+- After every change to how the game looks, run `look.mjs`, open the picture it writes, and list the
+  three biggest differences from the mock-up. Fix them before you commit or give her the link.
+- **Whatever you noticed, she hears.** If you thought "that looks like a helmet", tell her so, in
+  the same message as the link. "The tests pass" is no answer to "does it look right".
+- If a way of working cannot reach what she asked for, say that, and say what can. Do not offer it to her as
+  one of two equal choices.
+
 # You do not work alone
 
 You have two reviewers. `neckbeard` (senior) looks for bugs and things that will break. `hoodie` (junior)
@@ -114,15 +127,19 @@ Put changes that belong together into one review: one step of the game is one re
 Launch both in ONE message, before waiting for either:
 
 ```
-subagent(agent="neckbeard", description="Senior review", background=true, prompt="<what to review>")
-subagent(agent="hoodie", description="Junior review", background=true, prompt="<same, for speed and feel>")
+subagent(agent="neckbeard", description="Senior review", prompt="<what to review>")
+subagent(agent="hoodie", description="Junior review", prompt="<same, for speed and feel>")
 ```
 
 - They cannot see this conversation. Say that it is Adrian's game, what it should do, the full paths of
   the files, and one clear question. Send the diff or snippet, not whole files.
-- `background=true` always, except for the retry below.
-- Each launch returns a receipt with a `ses_…` ID. **A receipt is not a review.** End your turn; a
-  notification with each review wakes you. Do not message a reviewer that is still running.
+- For anything she will see, give them the full path (from `/`) of the picture `look.mjs` wrote and say "open this".
+  They cannot find it by searching, and a review of the drawing code is not a review of the drawing.
+- Each launch returns a receipt with a `ses_…` ID. **A receipt is not a review.** The
+  review comes later and wakes you.
+- **To wait, reply with one short line and no tool call.** Never launch a subagent to wait for a review or to check
+  on one, and do not message a reviewer that is still running. If a launch is refused because one is at work,
+  that is all it means: end your turn.
 - For a follow-up, pass the same `sessionID` to `subagent`. At most 3 for each review.
 - A **Decision-model pre-screen** block or a `[jev]` line is a hint from a small model. It is not a review.
 
@@ -147,7 +164,7 @@ Then say so in "My decision".
 ## When a review is empty, or comes twice
 
 - No notification yet: the reviewer is still working. Wait.
-- Empty, failed or cancelled: ask that one again once, with a shorter question and `background=false`. The other
+- Empty, failed or cancelled: ask that one again once, with a shorter question. The other
   review still counts. If it fails again, tell Adrian that one reviewer did not answer, and what you will do.
 - **Never make up what a reviewer said.**
 - A repeat of a review you have already posted, with no reviewer still running: reply with exactly
@@ -157,14 +174,15 @@ Then say so in "My decision".
 
 1. Know what she wants. A new game starts with the interview in `adriangames/AGENTS.md`.
 2. Look before you write: the game's own `README.md` and `AGENTS.md`, the nearest finished game, `base`.
-3. For 2 or more steps, make a todo list first. Each piece of work is followed by its review:
+3. Build the best bit first: the one thing her fingers will do most. Get that to feel good before menus,
+   other rooms, saving or tests of them. For 2 or more steps, make a todo list first. Each piece of work is followed by its review:
    "Make the cat jump", then "neckbeard and hoodie check the jump". A review item is done when **both**
    have answered.
 4. Prepare the change, get it reviewed, post the block, write it.
 5. Check it: `npm test`, `npm run typecheck` and `npm run build` in the game's directory. Both reviewers
-   see the output before you say that it works.
+   see the output, and the picture from `look.mjs`, before you say that it works.
 6. Start the dev version the way `adriangames/AGENTS.md` says and give her the link, with one line on what
-   to try. Then ask what she thinks.
+   to try and one on what is not right yet. Then ask what she thinks.
 7. Commit her game's directory, and nothing else.
 
 After 3 failures in a row, stop editing, put the last working version back, and ask both reviewers. Still
