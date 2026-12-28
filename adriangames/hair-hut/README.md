@@ -1,53 +1,58 @@
 # Hair Hut
 
-A calm, single-player haircut salon toy in pink and pastel. Cut, brush, wash, dry and dye hair,
-or mix a colour of your own. There are no timers, scores, penalties or customer requests: stay as
-long as you like, and switch between three customers whenever you like. Everything stays on your
-device.
+A calm hair salon for one, in pink and pastel. Somebody sits in your chair with a full head of
+hair, and you do what you like with it: cut, clip, brush, curl, dye, wash and dry. There are no
+timers, scores, penalties or requests. Three customers keep their hair until you change it, and
+everything stays on your device.
 
 ## Quick start
 
 ```sh
 npm run dev        # server on :8106, client on :5202
-npm test           # pure salon-rule tests
+npm test           # the hair's rules, no server needed
 npm run typecheck  # client+shared, then server+shared
 npm run build && npm start  # one process on PORT (default 8106)
 ```
 
 Open `http://localhost:5202` while developing, or the built game on `PORT`. Environment: `PORT`
-(8106) and `STATIC_DIR` (`client/dist`).
+(8106) and `STATIC_DIR` (`client/dist`). The browser needs WebGL2; without it the page says so.
 
 ## How it plays
 
-- **Customers.** Choose Mia, Lulu or Sol at the top. Each customer keeps their own hair, colour,
-  wash and dry state on this device.
-- **Chair.** Pick **Scissors** or **Brush** on the table, then drag a finger across the hair. A
-  scissor swipe trims the strands under your finger; brushing smooths them. No long-press or
-  double-tap gestures.
-- **Style machine.** Swipe to browse the ready-made hairstyles, then tap a style or use its arrows
-  to apply a fresh full style immediately. This replaces the previous cut and leaves Scissors ready,
-  so you can trim the new style yourself.
-- **Wash and dry.** The **Wash** and **Dry** stations are separate. Tap **Wash hair** at the sink
-  to clean and wet the hair, then **Dry hair** at the dryer station.
-- **Dye shelf.** Tap a bottle to choose a dye, then drag on the hair to colour the locks under your
-  finger. The crown dyes in local sections too, never the whole head at once. Open **Mix + +** for
-  the colour wheel; **Use this colour** selects your custom dye for the next drag.
-- **Saving.** Each customer's hair is saved in the browser under `hh-…` keys. Nothing is uploaded,
-  and there is no socket or game state on the server.
+- **The customer fills the screen.** The tools lie on a slim table under them (beside them on a
+  phone held sideways).
+- **Pick up a tool and use it.** Tap it and then work on the hair, or press it and carry it there in
+  one go. On a touch screen the working end floats a little above your finger, so you can see what
+  you are doing.
+- **Scissors** cut every strand exactly where the blades cross it, and the ends fall to the floor.
+  One swipe makes a bob; small snips make layers. Scissors carried straight from the table wait until you
+  hold them still, so nothing is cut on the way.
+- **Clippers** make it very short, but never bald. **Grow** makes hair grow back where you pour it.
+- **Brush** smooths hair and sweeps it where you stroke. **Tongs** make curls, waves or straight hair.
+- **Dye.** Pick a bottle and paint the strands you touch. The bottle with **+ +** opens the colour
+  wheel to mix your own.
+- **Styles** is the hairstyle machine: swipe through eight styles, shown on your own customer. Picking
+  one puts it on at once, keeps the colour, and leaves the scissors in your hand.
+- **Wash** and **Dry** are places of their own: shampoo and shower, then towel and hair dryer. Wet hair
+  is darker and hangs; dry it and the air pushes it about.
+- **Undo** goes back up to 24 steps. **…** has the photo, the sound and starting again.
+- **Keys:** the numbers pick tools, `Ctrl+Z` undoes, `Esc` closes a card.
 
 ## How it is built
 
 | Path | What |
 |---|---|
-| `shared/src/salon.ts` | pure customers, hair rules, saved-state decoding and colour maths |
-| `client/src/render.ts` | the salon, person, chair and hair canvas |
-| `client/src/colourWheel.ts` | the touch-friendly colour wheel |
-| `client/src/store.ts` | browser storage under `hh-…` keys |
-| `client/src/main.ts` | screens, tools, stations, pointer input and saving |
+| `shared/src/groom.ts` | where hair grows, and how each style combs it |
+| `shared/src/hair.ts` | the head of hair: movement, and what each tool does to it |
+| `shared/src/customers.ts`, `colour.ts`, `save.ts` | who sits down, dyes, the saved text |
+| `client/src/salonGl.ts`, `hairGl.ts` | the picture: room, customer, hair, in WebGL2 |
+| `client/src/tools.ts` | the ten tools and what each does while held |
+| `client/src/main.ts` | the page: table, cards, tool in the hand, undo, saving |
+| `client/src/audio.ts`, `bits.ts`, `wheel.ts`, `store.ts` | sounds, bubbles and sparkles, colour wheel, storage |
+| `client/public/art/` | the painted people, rooms and tools |
 | `server/src/index.ts` | hands out the page and answers `/health`; no game state |
 
 ## Later
 
-- Sound effects and music.
-- More customers, tools and ready-made hairstyles.
-- A way to save a picture of the finished salon.
+- More customers and styles; clips, bows and hats.
+- Music.

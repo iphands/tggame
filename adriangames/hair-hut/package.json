@@ -1,7 +1,7 @@
 {
   "name": "hair-hut",
   "version": "0.1.0",
-  "description": "Hair Hut: a calm pink pastel haircut, dye, wash and dry salon toy.",
+  "description": "Hair Hut: a calm pastel hair salon where every strand can be cut, curled, dyed, washed and dried.",
   "type": "module",
   "private": true,
   "scripts": {
