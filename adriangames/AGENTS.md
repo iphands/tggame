@@ -42,7 +42,10 @@ every `docker` or `podman` command: leave the containers on this machine alone.
   shape that moves. Then go in small steps, with a link to try after each.
 - Talk about what the game does, not about the code, unless she asks about the code.
 - Ask when a choice changes how the game plays. Decide the technical things yourself.
-- When something is broken, say so plainly. Never say it works without having run it.
+- When something is broken, say so plainly. Never say it works without having run it. The same goes for ugly:
+  what you noticed yourself, tell her, before she has to find it.
+- When you ask her to choose, say which you would pick and why, and what each choice cannot do. A choice that
+  cannot get her what she asked for is not offered as an equal one.
 
 ## First, grill her
 
@@ -87,6 +90,44 @@ Then **tell the game back to her**: a few lines on how it plays, the list of fea
 them come in the first version and which later, and anything you decided yourself. Ask what is wrong or missing. Start
 building only when she says yes. Put what was agreed in the game's `README.md`, with the later
 features as a list, so that the next agent does not have to ask again.
+
+## Build the best bit first
+
+Every game has one thing the player's fingers do over and over: cutting the hair, painting the nail, poking the
+slime. **Build that first, alone, and get it to feel good** before other rooms, menus, saving, or tests of them.
+
+- It happens where the finger is and at once, all along the swipe, however fast. Try it with a real drag in
+  a browser, not only by calling the function.
+- It fits what she asked for. "Swipe to cut" means that the hair is cut where the swipe went, not that a swipe makes
+  a number smaller. If the model underneath cannot do that, change the model now.
+- What the game is about fills the screen, on a phone too. Tools lie along an edge; they do not take half of it.
+- Show her this before you build the rest.
+
+## Make it look like the picture
+
+**Pictures before drawing code.** If she wants mock-ups, or the look matters (it nearly always does), make them with
+the `hands-image` skill and let her choose before you write any drawing code. If some was already written, the mock-up
+replaces it: do not carry on from what was there.
+
+**An approved mock-up is where the art comes from.** Paint the parts the game needs in the same style (people, rooms,
+tools, each on its own and cut out), and use them in the game. Only what moves or changes under the finger is drawn
+in code, and it has to match. Code alone does not reach a painted picture; do not spend an hour finding that out again.
+
+- Pictures she has approved may be in the game and in git, whatever the image skill says about committing what it
+  makes. Keep them as WebP in `client/public/art/`, about 1 MB for a whole game. All the rest stays in `tmp/`.
+- "No image files" is a rule of `asmr/`, not of this folder. Do not copy a rule like that from one game to another:
+  the rules in a new game's `AGENTS.md` are things she asked for or things this game needs.
+
+**Then compare.** After every change to the look, with the dev version running, from the top of the repo:
+
+```sh
+node adriangames/look.mjs http://localhost:8888/ adriangames/<name>/tmp/look.png <mock-up.png>
+```
+
+It writes one picture: the mock-up, the game on a phone, the game on a laptop. (A fourth argument is javascript to
+run first, to get to another screen.) Open it with the read tool and write down the three biggest differences, as she
+would see them. Fix those and look again. Do not commit or send the link while the first thing anyone would say is
+"that is not the picture"; if you cannot get closer, show her both and say so.
 
 ## Learn from the other games
 
@@ -245,8 +286,8 @@ PORT=8888
   `killall`: other people's games and programs run on this machine.
 - For your own tests use a private port, `PORT=18xxx`, so that the version she is playing stays up.
 
-Before you say a change is done, `npm test` and `npm run typecheck` pass in the game's directory, and nothing new
-in it is something `base` already has.
+Before you say a change is done, `npm test` and `npm run typecheck` pass in the game's directory, nothing new
+in it is something `base` already has, and if it can be seen, you have looked at it (see "Make it look like the picture").
 
 ## Putting a game on the main page
 
