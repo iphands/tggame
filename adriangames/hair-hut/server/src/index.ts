@@ -13,7 +13,7 @@ const { server, wss, listen } = createGameServer({
   bg: '#fff0f7',
   fg: '#573b55',
   maxPayload: 1024,
-  health: () => ({ phase: 'play', players: 1 }),
+  health: () => ({ phase: 'play' }),
 });
 
 // There is no game socket: close the base server's unused WebSocket endpoint.
