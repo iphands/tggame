@@ -1,4 +1,4 @@
-/** The nail paint screen: one hand at a time, with a Left / Right switch. */
+/** The nail paint screen: one hand at a time, compact tools along the edge. */
 import { h } from '@tggame/base/client/dom';
 import { PALETTE, STENCILS, type StrokeTool } from '../../../shared/src/ops';
 import {
@@ -60,7 +60,6 @@ export function createPaintScreen(initial: string): { el: HTMLElement; destroy: 
     plate = next;
     canvas = new PlateCanvas(plate, state, { onEdit: refresh });
     stage.replaceChildren(h('div', { class: 'paint-col' },
-      h('div', { class: 'paint-label' }, plate.title),
       h('div', { class: 'paint-viewport' }, canvas.el),
     ));
     // the first zoom needs the layout: re-apply now that the canvas is mounted
@@ -182,9 +181,10 @@ export function createPaintScreen(initial: string): { el: HTMLElement; destroy: 
   const sizeVal = h('span', { class: 'size-val' }, String(state.size));
 
   const handBtns = PLATES.map((p) => h('button', {
-    class: 'btn small', type: 'button', 'data-hand': p.id,
+    class: 'btn small hand-btn', type: 'button', 'data-hand': p.id,
+    title: p.title, 'aria-label': p.title,
     onclick: () => { if (p.id !== plate.id) { sfx.pop(); show(p); } },
-  }, p.title));
+  }, p.title.replace(' Hand', '')));
 
   const frenchBtn = h('button', {
     class: 'btn view-btn french-toggle', type: 'button', 'aria-pressed': 'false',
@@ -198,30 +198,36 @@ export function createPaintScreen(initial: string): { el: HTMLElement; destroy: 
   }, 'French tips');
 
   const zoomOutBtn = h('button', {
-    class: 'btn view-btn', type: 'button', onclick: () => { canvas?.stepZoom(-1); sfx.pop(); refresh(); },
-  }, '− Zoom out');
+    class: 'btn view-btn step-btn', type: 'button', title: 'Zoom out', 'aria-label': 'Zoom out',
+    onclick: () => { canvas?.stepZoom(-1); sfx.pop(); refresh(); },
+  }, '−');
   const zoomInBtn = h('button', {
-    class: 'btn view-btn', type: 'button', onclick: () => { canvas?.stepZoom(1); sfx.pop(); refresh(); },
-  }, 'Zoom in +');
+    class: 'btn view-btn step-btn', type: 'button', title: 'Zoom in', 'aria-label': 'Zoom in',
+    onclick: () => { canvas?.stepZoom(1); sfx.pop(); refresh(); },
+  }, '+');
   const prevNailBtn = h('button', {
-    class: 'btn view-btn', type: 'button', onclick: () => { canvas?.stepNail(-1); sfx.pop(); },
+    class: 'btn view-btn step-btn', type: 'button', title: 'Previous nail', 'aria-label': 'Previous nail',
+    onclick: () => { canvas?.stepNail(-1); sfx.pop(); },
   }, '← Prev');
   const nextNailBtn = h('button', {
-    class: 'btn view-btn', type: 'button', onclick: () => { canvas?.stepNail(1); sfx.pop(); },
+    class: 'btn view-btn step-btn', type: 'button', title: 'Next nail', 'aria-label': 'Next nail',
+    onclick: () => { canvas?.stepNail(1); sfx.pop(); },
   }, 'Next →');
 
   const undoBtn = h('button', {
-    class: 'btn small', type: 'button', onclick: () => { if (canvas?.undo()) sfx.pop(); },
+    class: 'btn small compact-btn', type: 'button', title: 'Undo', 'aria-label': 'Undo',
+    onclick: () => { if (canvas?.undo()) sfx.pop(); },
   }, '↩ Undo');
   const redoBtn = h('button', {
-    class: 'btn small', type: 'button', onclick: () => { if (canvas?.redo()) sfx.pop(); },
+    class: 'btn small compact-btn', type: 'button', title: 'Redo', 'aria-label': 'Redo',
+    onclick: () => { if (canvas?.redo()) sfx.pop(); },
   }, '↪ Redo');
   const clearBtn = h('button', {
-    class: 'btn small danger', type: 'button',
+    class: 'btn small danger compact-btn', type: 'button',
     onclick: () => {
       if (!clearArmed) {
         clearArmed = true;
-        clearBtn.textContent = 'Tap again to clear';
+        clearBtn.textContent = 'Tap again';
         window.clearTimeout(clearTimer);
         clearTimer = window.setTimeout(() => { clearArmed = false; clearBtn.textContent = 'Clear'; }, 2500);
         return;
@@ -233,18 +239,19 @@ export function createPaintScreen(initial: string): { el: HTMLElement; destroy: 
     },
   }, 'Clear');
   const saveBtn = h('button', {
-    class: 'btn small primary', type: 'button',
+    class: 'btn small primary compact-btn', type: 'button', title: 'Save picture',
     onclick: () => { canvas?.download(); sfx.tada(); },
-  }, '⬇ Save picture');
+  }, '⬇ Save');
 
   const el = h('div', { class: 'screen paint' },
     stage,
     h('div', { class: 'toolbar' },
-      h('div', { class: 'tool-row' }, [...toolBtns, stencilsBtn, ...handBtns]),
+      h('div', { class: 'tool-row primary' },
+        ...toolBtns, stencilsBtn, ...handBtns, zoomOutBtn, zoomInBtn, frenchBtn,
+      ),
       stencilHint,
       stencilMenu,
-      h('div', { class: 'view-grid' }, shapeBtn, lengthBtn, prevNailBtn, nextNailBtn, zoomOutBtn, zoomInBtn),
-      h('div', { class: 'french-row' }, frenchBtn),
+      h('div', { class: 'view-grid' }, shapeBtn, lengthBtn, prevNailBtn, nextNailBtn),
       shapeMenu,
       lengthMenu,
       h('div', { class: 'tool-row palette' }, [...swatches, picker]),

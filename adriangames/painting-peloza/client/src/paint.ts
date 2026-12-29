@@ -82,8 +82,8 @@ export class PlateCanvas {
   private focus: Nail | null = null;
   /** Close-up magnification: big enough for painting, small enough to back out a little. */
   private static readonly CLOSE_SCALE = 2.6;
-  /** Leave a small margin around the plate at the widest step. */
-  private static readonly WHOLE_MARGIN = 0.96;
+  /** Widest step fills the viewport, cropping a little background rather than leaving margins. */
+  private static readonly WHOLE_FILL = 1.25;
 
   constructor(plate: Plate, state: PaintState, opts: { onEdit: () => void }) {
     this.plate = plate;
@@ -313,11 +313,9 @@ export class PlateCanvas {
     const viewport = stage.parentElement as HTMLElement | null;
     if (!viewport || !stage.offsetWidth || !stage.offsetHeight || !viewport.clientWidth || !viewport.clientHeight) return;
     const t = this.zoomStep / (PlateCanvas.ZOOM_STEPS - 1);
-    const fit = Math.min(
-      viewport.clientWidth / stage.offsetWidth,
-      viewport.clientHeight / stage.offsetHeight,
-    );
-    const whole = Math.min(1, fit * PlateCanvas.WHOLE_MARGIN);
+    const fitW = viewport.clientWidth / stage.offsetWidth;
+    const fitH = viewport.clientHeight / stage.offsetHeight;
+    const whole = Math.min(Math.max(fitW, fitH), Math.min(fitW, fitH) * PlateCanvas.WHOLE_FILL);
     const scale = whole * Math.pow(PlateCanvas.CLOSE_SCALE / whole, t);
     const focus = this.focusCentre();
     const cx = this.plate.w / 2 + (focus[0] - this.plate.w / 2) * t;

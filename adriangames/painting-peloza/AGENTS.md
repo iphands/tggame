@@ -27,8 +27,8 @@ private server on a `PORT=18xxx`, stopping it by the pid that owns the port
   build hooks for them.
 - **One finger means one thing.** A drag paints; tools are buttons. No long-press or
   double-tap gestures, no pinch or pan — zoom and nail focus are buttons only. Seven
-  discrete zoom steps span the whole plate and a close-up nail (`− Zoom out` /
-  `Zoom in +`), starting at the closest step; each step moves evenly in scale and
+  discrete zoom steps span the whole plate and a close-up nail (`−` / `+`),
+  starting at the closest step; each step moves evenly in scale and
   slides the centre toward the focused nail. Prev / Next change the focused nail
   without changing zoom. Painting never auto-switches the focused nail.
 - **Paint lands only on nails, pixel for pixel.** Default Almond / Medium clips to the

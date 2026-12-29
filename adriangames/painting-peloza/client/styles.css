@@ -21,7 +21,8 @@ body {
 }
 
 body {
-  background: #fff6ec;
+  /* Matches the plate's cream paper, so the hand fills the screen with no visible edge. */
+  background: #faf2d5;
   color: #3a2340;
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
   -webkit-tap-highlight-color: transparent;
@@ -30,20 +31,31 @@ body {
 }
 
 #game {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100dvh;
 }
 
+/* The little header floats above the picture instead of taking a row of height. */
 #top {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 40;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
+  gap: 8px;
+  padding: 4px 8px;
+  pointer-events: none;
+}
+
+#top > * {
+  pointer-events: auto;
 }
 
 #progress {
   font-weight: 800;
+  font-size: 0.85rem;
   color: #ff6fa5;
   white-space: nowrap;
 }
@@ -74,36 +86,34 @@ body {
 /* party.css styles icon buttons for dark desks; ours sit on cream. */
 #top .icon-btn {
   color: var(--ink);
-  background: #ffffff;
+  background: rgba(255, 255, 255, 0.7);
   border: 2px solid var(--ink);
-  width: 44px;
-  height: 44px;
+  width: 32px;
+  height: 32px;
 }
 
-/* ---- paint screen */
+/* ---- paint screen: the hand fills the screen, tools float along the bottom edge */
 
 .screen.paint {
-  overflow-y: auto;
+  position: relative;
+  overflow: hidden;
+  padding: 0;
 }
 
 .paint-wrap {
   display: flex;
   width: 100%;
-  margin: 0 auto;
-  flex: 1;
-  min-height: 0;
+  height: 100%;
 }
 
 .paint-col {
-  /* A 9:16 plate: as wide as the screen, but no taller than the room above the toolbar. */
-  width: min(100%, calc((100dvh - 240px) * 0.5625));
-  margin-inline: auto;
+  width: 100%;
+  height: 100%;
   display: flex;
   flex-direction: column;
-  gap: 6px;
 }
 
-/* The plate lives in a viewport: wide screens crop it vertically, tall screens fit it. */
+/* The plate fills this viewport; zoom steps scale it from inside. */
 .paint-viewport {
   position: relative;
   flex: 1;
@@ -115,20 +125,9 @@ body {
 
 .paint-stage {
   transition: transform 0.25s ease;
-}
-
-.paint-label {
-  font-weight: 800;
-  text-align: center;
-}
-
-.paint-stage {
   position: relative;
   width: 100%;
-  border: 3px solid #3a2340;
-  border-radius: 12px;
-  overflow: hidden;
-  background: #fff6ec;
+  background: #faf2d5;
   touch-action: none;
 }
 
@@ -151,52 +150,148 @@ body {
 }
 
 .toolbar {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 20;
   width: 100%;
-  max-width: 560px;
-  margin: 12px auto 0;
+  padding: 4px 6px 6px;
+  background: rgba(250, 242, 213, 0.88);
+  border-top: 2px solid rgba(58, 35, 64, 0.18);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
 }
 
 .tool-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 3px;
   align-items: center;
 }
 
-/* View controls are big touch targets: two per row, half the toolbar wide each. */
+.tool-row.primary {
+  flex-wrap: nowrap;
+  justify-content: space-between;
+}
+
 .view-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: 4px;
+}
+
+.toolbar .btn {
+  min-height: 32px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 0 7px;
+  line-height: 1.1;
+  white-space: nowrap;
 }
 
 .view-grid .view-btn {
   min-width: 0;
-  min-height: 52px;
-  padding: 0 10px;
-  font-size: 1rem;
-  font-weight: 700;
-  line-height: 1.15;
-  white-space: normal;
+  padding: 0 6px;
   text-align: center;
 }
 
-.french-row .french-toggle {
-  width: 100%;
-  min-height: 48px;
+.tool-btn {
+  min-width: 32px;
+  width: 32px;
+  height: 32px;
+  padding: 0 3px;
+  font-size: 1rem;
+  background: #ffffff;
+  border: 2px solid #3a2340;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.tool-btn.on,
+.french-toggle.on {
+  background: #ffd23f;
+  box-shadow: 2px 2px 0 rgba(58, 35, 64, 0.35);
+}
+
+.french-toggle {
+  font-size: 0.78rem;
+}
+
+.hand-btn {
+  min-width: 44px;
+}
+
+.step-btn {
+  font-weight: 800;
+}
+
+/* All sixteen colours in two tidy rows of eight, plus the colour picker. */
+.palette {
+  display: grid;
+  grid-template-columns: repeat(9, 22px);
+  gap: 3px;
+  justify-content: center;
+  align-items: center;
+}
+
+.palette .colour-picker {
+  grid-column: 9;
+  grid-row: 1;
+}
+
+.swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid #3a2340;
+  cursor: pointer;
+  padding: 0;
+}
+
+.swatch.on {
+  outline: 2px solid #ffd23f;
+  outline-offset: 1px;
+}
+
+.colour-picker {
+  width: 24px;
+  height: 22px;
+  border: 2px solid #3a2340;
+  border-radius: 7px;
+  background: #ffffff;
+  padding: 1px;
+  cursor: pointer;
+}
+
+.actions {
+  justify-content: center;
+  gap: 3px;
+  flex-wrap: nowrap;
+}
+
+.compact-btn {
+  padding: 0 5px;
+  font-size: 0.76rem;
+}
+
+.size-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.8rem;
   font-weight: 700;
 }
 
-.french-toggle.on {
-  background: #ffd23f;
-  box-shadow: 2px 3px 0 rgba(58, 35, 64, 0.35);
+.size-input {
+  width: 58px;
 }
 
-.toolbar .btn {
-  min-height: 44px;
+.actions .btn {
+  margin-left: 0;
+}
+
+.btn.danger {
+  color: #b3261e;
 }
 
 .stencil-hint:empty {
@@ -205,14 +300,21 @@ body {
 
 .stencil-hint {
   font-weight: 700;
+  font-size: 0.8rem;
   color: #6b4a72;
 }
 
+/* Menus float over the hand instead of pushing the toolbar taller. */
 .stencil-menu {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 8px;
+  right: 8px;
+  z-index: 30;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px;
+  gap: 8px;
+  padding: 10px;
   background: #ffffff;
   border: 3px solid #3a2340;
   border-radius: 14px;
@@ -224,75 +326,26 @@ body {
 
 .stencil-menu-title {
   font-weight: 800;
+  font-size: 0.9rem;
 }
 
 .stencil-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-.tool-btn {
-  min-width: 44px;
-  height: 44px;
-  padding: 0 8px;
-  font-size: 1.3rem;
-  background: #ffffff;
-  border: 2px solid #3a2340;
-  border-radius: 12px;
-  cursor: pointer;
-}
-
-.tool-btn.on {
-  background: #ffd23f;
-  box-shadow: 2px 3px 0 rgba(58, 35, 64, 0.35);
-}
-
-.swatch {
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  border: 2px solid #3a2340;
-  cursor: pointer;
-  padding: 0;
-}
-
-.swatch.on {
-  outline: 3px solid #ffd23f;
-  outline-offset: 2px;
-}
-
-.colour-picker {
-  width: 44px;
-  height: 38px;
-  border: 2px solid #3a2340;
-  border-radius: 10px;
-  background: #ffffff;
-  padding: 2px;
-  cursor: pointer;
-}
-
-.size-label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 700;
-}
-
-.size-input {
-  width: 120px;
-}
-
-.actions .btn {
-  margin-left: 0;
-}
-
-.btn.danger {
-  color: #b3261e;
+  gap: 6px;
 }
 
 /* Wide screens (iPad in landscape): hand on the left, full height; tools on the right. */
 @media (min-aspect-ratio: 4 / 3) and (min-width: 700px) {
+  #top {
+    padding: 10px 14px;
+  }
+
+  #top .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+
   .screen.paint {
     flex-direction: row;
     gap: 16px;
@@ -308,7 +361,7 @@ body {
     width: auto;
     flex: 1;
     min-width: 0;
-    height: calc(100dvh - 110px);
+    height: 100%;
   }
 
   .paint-stage {
@@ -317,10 +370,93 @@ body {
   }
 
   .toolbar {
+    position: static;
     width: 300px;
     max-width: 300px;
     flex: none;
     margin: 0;
+    padding: 0;
+    background: none;
+    border-top: 0;
     overflow-y: auto;
+    overflow-x: hidden;
+    gap: 8px;
+  }
+
+  .tool-row {
+    gap: 6px;
+  }
+
+  .tool-row.primary,
+  .actions {
+    flex-wrap: wrap;
+  }
+
+  .compact-btn {
+    padding: 0 10px;
+    font-size: 0.9rem;
+  }
+
+  .tool-btn {
+    min-width: 44px;
+    width: 44px;
+    height: 44px;
+    font-size: 1.3rem;
+    border-radius: 12px;
+  }
+
+  .toolbar .btn {
+    min-height: 40px;
+    font-size: 0.9rem;
+    padding: 0 10px;
+    white-space: normal;
+  }
+
+  .view-grid {
+    gap: 8px;
+  }
+
+  .view-grid .view-btn {
+    min-height: 44px;
+    font-size: 0.95rem;
+  }
+
+  .french-toggle {
+    font-size: 0.95rem;
+  }
+
+  .palette {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 6px;
+  }
+
+  .swatch {
+    width: 34px;
+    height: 34px;
+  }
+
+  .palette .colour-picker {
+    width: 42px;
+    height: 34px;
+  }
+
+  .size-label {
+    font-size: 1rem;
+    gap: 8px;
+  }
+
+  .size-input {
+    width: 110px;
+  }
+
+  .stencil-menu {
+    position: static;
+    padding: 12px;
+  }
+
+  .stencil-grid {
+    gap: 8px;
   }
 }

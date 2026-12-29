@@ -33,10 +33,10 @@ Environment: `PORT` (8105), `STATIC_DIR` (`client/dist`).
 - **Freehand.** Drag or tap to paint inside a nail, with a colour palette, any colour
   from the picker, and a brush size. Paint never lands on skin or cloth — strokes are
   clipped to the current nail shape. The **eraser** wipes paint only.
-- **Zoom.** By default you see one nail close up. **− Zoom out** and **Zoom in +**
-  jump between seven steps, from the whole hand right down to a single nail.
-  **← Prev** / **Next →** step through nails without changing the zoom. Painting
-  never switches which nail you are on.
+- **Zoom.** By default you see one nail close up. **−** and **+** jump between seven
+  steps, from the whole hand right down to a single nail. **← Prev** / **Next →**
+  step through nails without changing the zoom. Painting never switches which nail
+  you are on.
 - **Stencils.** The ✂️ button opens a menu: butterfly, dots, stripes, heart and star.
   Pick a stencil and a colour, then tap a nail — the pattern is clipped to that nail's
   current shape.
