@@ -49,7 +49,6 @@ export function createPaintScreen(initial: string): { el: HTMLElement; destroy: 
       b.classList.toggle('on', on);
       b.setAttribute('aria-pressed', String(on));
     }
-    frenchBtn.textContent = `French tips (white, all 10): ${state.french ? 'On' : 'Off'}`;
     frenchBtn.classList.toggle('on', state.french);
     frenchBtn.setAttribute('aria-pressed', String(state.french));
   };
@@ -194,7 +193,7 @@ export function createPaintScreen(initial: string): { el: HTMLElement; destroy: 
       sfx.pop();
       refresh();
     },
-  }, 'French tips (white, all 10): Off');
+  }, 'French tips');
 
   const zoomCloseBtn = h('button', {
     class: 'btn view-btn', type: 'button', onclick: () => { canvas?.setZoom('close'); sfx.pop(); },
@@ -204,10 +203,10 @@ export function createPaintScreen(initial: string): { el: HTMLElement; destroy: 
   }, '✋ Whole hand');
   const prevNailBtn = h('button', {
     class: 'btn view-btn', type: 'button', onclick: () => { canvas?.stepNail(-1); sfx.pop(); },
-  }, '← Prev nail');
+  }, '← Prev');
   const nextNailBtn = h('button', {
     class: 'btn view-btn', type: 'button', onclick: () => { canvas?.stepNail(1); sfx.pop(); },
-  }, 'Next nail →');
+  }, 'Next →');
 
   const undoBtn = h('button', {
     class: 'btn small', type: 'button', onclick: () => { if (canvas?.undo()) sfx.pop(); },

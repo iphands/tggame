@@ -338,10 +338,7 @@ export class PlateCanvas {
     const p = this.toLogical(e);
     const nail = this.nailAtPoint(p);
     if (!nail) { sfx.nope(); return; }
-    // Painting a nail focuses it: zoom after the stroke, so the stage never
-    // slides under the finger mid-stroke.
-    this.focus = nail;
-    this.zoomMode = 'close';
+    // The focused nail only changes with Prev / Next; painting never moves the view.
     if (this.state.tool === 'stencil') {
       const op: Op = { kind: 'stencil', stencil: this.state.stencil, nail: nail.id, colour: this.state.colour };
       this.ops.push(op);
@@ -349,7 +346,6 @@ export class PlateCanvas {
       this.applyOp(op);
       this.persist();
       this.onEdit();
-      this.applyZoom();
       sfx.place();
       return;
     }
@@ -382,7 +378,6 @@ export class PlateCanvas {
     this.redoStack.length = 0;
     this.persist();
     this.onEdit();
-    this.applyZoom();
   };
 
   private persist(): void {
