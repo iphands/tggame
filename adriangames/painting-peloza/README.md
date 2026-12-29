@@ -23,6 +23,7 @@ Environment: `PORT` (8105), `STATIC_DIR` (`client/dist`).
 
 ## How it plays
 
+- **Straight to the nails.** No start screen or menu to click through; the left hand opens ready to paint.
 - **Two hands.** Left Hand and Right Hand, one at a time, five nails each. Switch
   with the buttons above the palette. Each hand saves separately.
 - **Shape and length.** **Shape** offers Almond, Square, Oval and Stiletto; **Length**
@@ -52,7 +53,7 @@ Environment: `PORT` (8105), `STATIC_DIR` (`client/dist`).
 | `shared/src/ops.ts` | a painting as strokes, and saved text cleaned on the way back in |
 | `client/src/nailRenderer.ts` | vector nail art, matching masks, local stencils and skin-matched removal of old nails |
 | `client/src/paint.ts` | plate picture + paint layer masked to the current nails; gestures and replay |
-| `client/src/screens/` | `home`, `paintScreen` (one hand, Left / Right switch, Shape and Length menus) |
+| `client/src/screens/paintScreen.ts` | one hand, Left / Right switch, Shape and Length menus (opens straight away) |
 | `client/src/store.ts` | what is kept in `localStorage`, under `pz-…` keys |
 | `client/public/plates/` | the two generated hand pictures and their original pixel masks (see the exception in `AGENTS.md`) |
 | `server/src/index.ts` | hands out the page and answers `/health`; no game state |

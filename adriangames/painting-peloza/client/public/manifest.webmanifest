@@ -1,7 +1,7 @@
 {
   "name": "Painting Peloza",
   "short_name": "Peloza",
-  "description": "Paint a phone case, ten nails, and the rooms of your house.",
+  "description": "Paint the nails on beautiful hands. Freehand, calm, no scores, no timers.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
