@@ -8,6 +8,7 @@ import {
 import { findPlate, PLATES, type Plate } from '../../../shared/src/surfaces';
 import { sfx } from '../audio';
 import { defaultState, PlateCanvas, type PaintState } from '../paint';
+import { saveFrench } from '../store';
 
 export function createPaintScreen(initial: string): { el: HTMLElement; destroy: () => void } {
   const state: PaintState = defaultState();
@@ -48,6 +49,9 @@ export function createPaintScreen(initial: string): { el: HTMLElement; destroy: 
       b.classList.toggle('on', on);
       b.setAttribute('aria-pressed', String(on));
     }
+    frenchBtn.textContent = `French tips (white, all 10): ${state.french ? 'On' : 'Off'}`;
+    frenchBtn.classList.toggle('on', state.french);
+    frenchBtn.setAttribute('aria-pressed', String(state.french));
   };
 
   const show = (next: Plate): void => {
@@ -181,6 +185,17 @@ export function createPaintScreen(initial: string): { el: HTMLElement; destroy: 
     onclick: () => { if (p.id !== plate.id) { sfx.pop(); show(p); } },
   }, p.title));
 
+  const frenchBtn = h('button', {
+    class: 'btn view-btn french-toggle', type: 'button', 'aria-pressed': 'false',
+    onclick: () => {
+      state.french = !state.french;
+      saveFrench(state.french);
+      canvas?.setFrench(state.french);
+      sfx.pop();
+      refresh();
+    },
+  }, 'French tips (white, all 10): Off');
+
   const zoomCloseBtn = h('button', {
     class: 'btn view-btn', type: 'button', onclick: () => { canvas?.setZoom('close'); sfx.pop(); },
   }, '🔍 Nail');
@@ -228,6 +243,7 @@ export function createPaintScreen(initial: string): { el: HTMLElement; destroy: 
       stencilHint,
       stencilMenu,
       h('div', { class: 'view-grid' }, shapeBtn, lengthBtn, prevNailBtn, nextNailBtn, zoomCloseBtn, zoomWholeBtn),
+      h('div', { class: 'french-row' }, frenchBtn),
       shapeMenu,
       lengthMenu,
       h('div', { class: 'tool-row palette' }, [...swatches, picker]),

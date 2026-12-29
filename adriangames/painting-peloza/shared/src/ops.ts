@@ -16,7 +16,6 @@ export interface StrokeOp {
 export type StencilId = 'french' | 'butterfly' | 'dots' | 'stripes' | 'heart' | 'star';
 
 export const STENCILS: { id: StencilId; name: string }[] = [
-  { id: 'french', name: 'French tip' },
   { id: 'butterfly', name: 'Butterfly' },
   { id: 'dots', name: 'Dots' },
   { id: 'stripes', name: 'Stripes' },
@@ -34,7 +33,7 @@ export interface StencilOp {
 
 export type Op = StrokeOp | StencilOp;
 
-/** The colours on the home palette. The picker can add any other. */
+/** The colours on the palette. The picker can add any other. */
 export const PALETTE: string[] = [
   '#ff6fa5', '#ff8fb8', '#ff3b30', '#ff9500', '#ffd23f', '#8fe388',
   '#2ecc71', '#7bd3ff', '#2b59c3', '#b388ff', '#9b59b6', '#ffffff',
@@ -49,7 +48,8 @@ export const isColour = (v: unknown): v is string => typeof v === 'string' && /^
 
 const isPt = (v: unknown): v is Pt => isRecord(v) && isFiniteNum(v.x) && isFiniteNum(v.y) && Math.abs(v.x) <= 4000 && Math.abs(v.y) <= 4000;
 
-const STENCIL_IDS: readonly string[] = STENCILS.map((s) => s.id);
+/** 'french' is no longer in the menu (it is a global switch now), but saved paintings may have it. */
+const STENCIL_IDS: readonly string[] = [...STENCILS.map((s) => s.id), 'french'];
 
 /** A saved stroke or stencil that is safe to replay. Anything odd is refused whole. */
 export function isOp(v: unknown): v is Op {

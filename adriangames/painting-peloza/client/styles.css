@@ -141,7 +141,12 @@ body {
   touch-action: none;
 }
 
-.paint-layer:last-child {
+/* Tips and shine sit above the paint without catching the finger. */
+.paint-layer.overlay {
+  pointer-events: none;
+}
+
+.paint-layer:not(.overlay) {
   cursor: crosshair;
 }
 
@@ -177,6 +182,17 @@ body {
   line-height: 1.15;
   white-space: normal;
   text-align: center;
+}
+
+.french-row .french-toggle {
+  width: 100%;
+  min-height: 48px;
+  font-weight: 700;
+}
+
+.french-toggle.on {
+  background: #ffd23f;
+  box-shadow: 2px 3px 0 rgba(58, 35, 64, 0.35);
 }
 
 .toolbar .btn {

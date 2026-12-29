@@ -36,11 +36,14 @@ Environment: `PORT` (8105), `STATIC_DIR` (`client/dist`).
 - **Zoom.** By default you see one nail close up. Tap another nail to zoom to it, use
   **Prev nail** / **Next nail** to step through them, or tap **Whole hand** to see
   everything at once, and **Nail** to zoom back in.
-- **Stencils.** The ✂️ button opens a menu: French tip, butterfly, dots, stripes,
-  heart and star. Pick a stencil and a colour, then tap a nail — the pattern is
-  clipped to that nail's current shape.
+- **Stencils.** The ✂️ button opens a menu: butterfly, dots, stripes, heart and star.
+  Pick a stencil and a colour, then tap a nail — the pattern is clipped to that nail's
+  current shape.
+- **French tips.** One switch turns white French tips on or off on all ten nails at
+  once, on top of whatever colour you painted, with the nail's natural shine still
+  on top.
 - **Undo / Redo / Clear.** Clear asks twice. **Save picture** downloads the hand
-  with your painting as a PNG.
+  with your painting, tips and shine as a PNG.
 - **Saving.** Each hand's painting is kept in the browser as a list of strokes,
   auto-saved as you paint. Its shape and length are saved too. Nothing is sent anywhere.
 
@@ -48,19 +51,21 @@ Environment: `PORT` (8105), `STATIC_DIR` (`client/dist`).
 
 | Path | What |
 |---|---|
-| `shared/src/surfaces.ts` | the two stable hand plates, original masks and nail geometry |
-| `shared/src/nails.ts` | pure shape/length definitions and the paths shared by art and masks |
+| `shared/src/surfaces.ts` | the two stable hand plates, nail geometry and exact contours |
+| `shared/src/nailContours.ts` | exact traced outlines of all ten nails, generated from the artwork |
+| `shared/src/nails.ts` | pure shape/length definitions and the paths shared by art and clips |
 | `shared/src/ops.ts` | a painting as strokes, and saved text cleaned on the way back in |
-| `client/src/nailRenderer.ts` | vector nail art, matching masks, local stencils and skin-matched removal of old nails |
-| `client/src/paint.ts` | plate picture + paint layer masked to the current nails; gestures and replay |
-| `client/src/screens/paintScreen.ts` | one hand, Left / Right switch, Shape and Length menus (opens straight away) |
+| `client/src/nailRenderer.ts` | vector nail art, clip paths, French tip band, shine and removal of old nails |
+| `client/src/paint.ts` | base, paint, tip and gloss layers; gestures, exact clips and replay |
+| `client/src/screens/paintScreen.ts` | one hand, Left / Right switch, Shape, Length and French tip switches (opens straight away) |
 | `client/src/store.ts` | what is kept in `localStorage`, under `pz-…` keys |
-| `client/public/plates/` | the two generated hand pictures and their original pixel masks (see the exception in `AGENTS.md`) |
+| `scripts/make-nail-assets.py` | traces nail contours and splits the specular shine out of the hand picture |
+| `client/public/plates/` | the two hand pictures, clean plate, gloss streaks and original per-nail masks (see the exception in `AGENTS.md`) |
 | `server/src/index.ts` | hands out the page and answers `/health`; no game state |
 
 What the browser keeps: `pz-nails-left`, `pz-nails-right` (stroke lists),
 `pz-shape-nails-left`, `pz-shape-nails-right`, `pz-length-nails-left`,
-`pz-length-nails-right`, and `pz-muted`.
+`pz-length-nails-right`, `pz-french`, and `pz-muted`.
 
 ## Later
 

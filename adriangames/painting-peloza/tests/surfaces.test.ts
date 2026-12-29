@@ -12,7 +12,8 @@ describe('plates', () => {
       expect(plate.nails).toHaveLength(5);
       expect(new Set(plate.nails.map((n) => n.id)).size).toBe(5);
       expect(plate.image).toMatch(/^\.\/plates\/.+\.png$/);
-      expect(plate.mask).toMatch(/^\.\/plates\/mask-.+\.png$/);
+      expect(plate.cleanImage).toMatch(/^\.\/plates\/.+\.png$/);
+      expect(plate.glossImage).toMatch(/^\.\/plates\/.+\.png$/);
       expect(plate.maskTemplate).toContain('{nail}');
       expect(plate.w).toBe(864);
       expect(plate.h).toBe(1536);
@@ -23,6 +24,7 @@ describe('plates', () => {
         expect(nail.centre[1]).toBeLessThanOrEqual(plate.h);
         expect(nail.geometry.width).toBeGreaterThan(0);
         expect(nail.geometry.length).toBeGreaterThan(0);
+        expect(nail.contour).toMatch(/^M[\d.\sCLZ-]+Z$/);
       }
     }
   });
@@ -44,6 +46,13 @@ describe('plates', () => {
       expect(r.geometry.angle).toBe(180 - l.geometry.angle);
       expect(r.geometry.flipX).toBe(true);
       expect(l.geometry.flipX).toBe(false);
+      const lNums = l.contour.match(/-?\d+(?:\.\d+)?/g)!.map(Number);
+      const rNums = r.contour.match(/-?\d+(?:\.\d+)?/g)!.map(Number);
+      expect(lNums.length).toBe(rNums.length);
+      for (let k = 0; k < lNums.length; k += 2) {
+        expect(rNums[k]).toBeCloseTo(864 - lNums[k]);
+        expect(rNums[k + 1]).toBeCloseTo(lNums[k + 1]);
+      }
     }
   });
 });

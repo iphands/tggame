@@ -6,7 +6,7 @@ import {
 import type { Nail } from '../../shared/src/surfaces';
 import type { Op } from '../../shared/src/ops';
 
-/** Trace a nail in plate coordinates, using the same path for art and masks. */
+/** Trace a nail in plate coordinates, using the same path for art and clip. */
 export function traceNailPath(
   ctx: CanvasRenderingContext2D,
   geometry: NailGeometry,
@@ -38,6 +38,79 @@ export function traceNailPath(
   }
 }
 
+/** The exact clip path for one nail: traced original outline, or the chosen vector shape. */
+export function nailClipPath(nail: Nail, shape: ShapeId, length: LengthId, original: boolean): Path2D {
+  if (original) return new Path2D(nail.contour);
+  const path = new Path2D();
+  const g = nail.geometry;
+  for (const command of nailPath(g, shape, length)) {
+    switch (command.kind) {
+      case 'move': {
+        const [x, y] = nailPoint(g, command.x, command.y);
+        path.moveTo(x, y);
+        break;
+      }
+      case 'line': {
+        const [x, y] = nailPoint(g, command.x, command.y);
+        path.lineTo(x, y);
+        break;
+      }
+      case 'curve': {
+        const [c1x, c1y] = nailPoint(g, command.c1x, command.c1y);
+        const [c2x, c2y] = nailPoint(g, command.c2x, command.c2y);
+        const [x, y] = nailPoint(g, command.x, command.y);
+        path.bezierCurveTo(c1x, c1y, c2x, c2y, x, y);
+        break;
+      }
+      case 'close': path.closePath(); break;
+    }
+  }
+  return path;
+}
+
+/** Draw the classic white French tip band in the nail's local coordinates. */
+export function drawFrenchTip(
+  ctx: CanvasRenderingContext2D,
+  nail: Nail,
+  length: LengthId,
+): void {
+  const w = nail.geometry.width;
+  const h = nail.geometry.length * lengthScale(length);
+  ctx.save();
+  ctx.transform(...nailMatrix(nail.geometry));
+  ctx.beginPath();
+  ctx.moveTo(-w / 2 - 2, h * 0.76);
+  ctx.quadraticCurveTo(0, h * 0.70, w / 2 + 2, h * 0.76);
+  ctx.lineTo(w / 2 + 2, h + 4);
+  ctx.lineTo(-w / 2 - 2, h + 4);
+  ctx.closePath();
+  ctx.fillStyle = '#fff6ea';
+  ctx.fill();
+  ctx.restore();
+}
+
+/** The specular streak for the drawn (non-original) nail styles, in plate coordinates. */
+export function drawVectorGloss(
+  ctx: CanvasRenderingContext2D,
+  nail: Nail,
+  shape: ShapeId,
+  length: LengthId,
+): void {
+  const g = nail.geometry;
+  const h = g.length * lengthScale(length);
+  ctx.save();
+  ctx.clip(nailClipPath(nail, shape, length, false));
+  ctx.transform(...nailMatrix(g));
+  ctx.beginPath();
+  ctx.moveTo(-g.width * 0.18, h * 0.18);
+  ctx.lineTo(-g.width * 0.18, h * 0.62);
+  ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+  ctx.lineWidth = Math.max(2, g.width * 0.09);
+  ctx.lineCap = 'round';
+  ctx.stroke();
+  ctx.restore();
+}
+
 interface CoverBox { x: number; y: number; w: number; h: number }
 
 function coverBox(nail: Nail, plateW: number, plateH: number): CoverBox {
@@ -59,7 +132,7 @@ export function drawNailCover(
   ctx: CanvasRenderingContext2D,
   nail: Nail,
   maskImage: HTMLImageElement,
-  plateImage: HTMLImageElement,
+  plateImage: CanvasImageSource,
   plateW: number,
   plateH: number,
 ): void {
@@ -83,6 +156,16 @@ export function drawNailCover(
   for (const [dx, dy] of offsets) {
     mctx.drawImage(maskImage, box.x, box.y, box.w, box.h, dx, dy, box.w, box.h);
   }
+  // Also erase the exact traced contour and its outline, so switching away from
+  // the original style never leaves a pale nail fringe on the skin.
+  mctx.save();
+  mctx.translate(-box.x, -box.y);
+  mctx.fillStyle = '#ffffff';
+  mctx.strokeStyle = '#ffffff';
+  mctx.lineWidth = 8;
+  mctx.fill(new Path2D(nail.contour));
+  mctx.stroke(new Path2D(nail.contour));
+  mctx.restore();
 
   const image = sctx.getImageData(0, 0, box.w, box.h);
   const maskData = mctx.getImageData(0, 0, box.w, box.h).data;
@@ -182,7 +265,7 @@ function nailGradient(
   return gradient;
 }
 
-/** Draw the visible nail with one outline and a restrained highlight. */
+/** Draw the visible nail with one outline; the shine lives in the gloss layer above paint. */
 export function drawVectorNail(
   ctx: CanvasRenderingContext2D,
   nail: Nail,
@@ -190,7 +273,6 @@ export function drawVectorNail(
   length: LengthId,
 ): void {
   const g = nail.geometry;
-  const h = g.length * lengthScale(length);
 
   ctx.save();
   traceNailPath(ctx, g, shape, length);
@@ -200,35 +282,6 @@ export function drawVectorNail(
   ctx.lineWidth = 1.8;
   ctx.lineJoin = 'round';
   ctx.stroke();
-  ctx.restore();
-
-  // A restrained highlight, clipped to the exact same nail path.
-  ctx.save();
-  traceNailPath(ctx, g, shape, length);
-  ctx.clip();
-  ctx.transform(...nailMatrix(g));
-  ctx.beginPath();
-  ctx.moveTo(-g.width * 0.18, h * 0.18);
-  ctx.lineTo(-g.width * 0.18, h * 0.62);
-  ctx.strokeStyle = 'rgba(255,255,255,0.55)';
-  ctx.lineWidth = Math.max(2, g.width * 0.09);
-  ctx.lineCap = 'round';
-  ctx.stroke();
-  ctx.restore();
-}
-
-/** Fill one nail mask from precisely the visible nail's path. */
-export function drawVectorMask(
-  ctx: CanvasRenderingContext2D,
-  nail: Nail,
-  shape: ShapeId,
-  length: LengthId,
-): void {
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  traceNailPath(ctx, nail.geometry, shape, length);
-  ctx.fillStyle = '#ffffff';
-  ctx.fill();
   ctx.restore();
 }
 

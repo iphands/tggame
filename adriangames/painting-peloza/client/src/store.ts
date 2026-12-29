@@ -37,3 +37,10 @@ export function loadLength(plateId: string): LengthId | null {
 export function saveLength(plateId: string, length: LengthId): void {
   setItem(`pz-length-${plateId}`, length);
 }
+
+/** French tips are one look for all ten nails, so this is saved once, not per hand. */
+export const loadFrench = (): boolean => getItem('pz-french') === '1';
+
+export function saveFrench(on: boolean): void {
+  setItem('pz-french', on ? '1' : null);
+}

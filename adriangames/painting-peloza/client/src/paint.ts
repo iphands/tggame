@@ -1,7 +1,9 @@
 /**
- * One hand plate with a paint layer over it. The approved hand picture stays
- * fixed; selectable nail beds are drawn over it and their masks are generated
- * from the same paths. Paintings remain stroke/stencil lists replayed from scratch.
+ * One hand plate with layered paint, French tips and specular shine.
+ * The approved hand picture stays fixed; every nail has an exact clip path
+ * traced from its outline (or the chosen vector shape), so paint reaches the
+ * edge at the canvas's full backing resolution with no pale fringe.
+ * Paintings remain stroke/stencil lists replayed from scratch on undo or load.
  */
 import { downloadBlob } from '@tggame/base/client/download';
 import { h } from '@tggame/base/client/dom';
@@ -12,19 +14,24 @@ import {
   type LengthId, type ShapeId,
 } from '../../shared/src/nails';
 import type { Nail, Plate } from '../../shared/src/surfaces';
-import { drawNailCover, drawStencilPattern, drawVectorMask, drawVectorNail } from './nailRenderer';
+import {
+  drawFrenchTip, drawNailCover, drawStencilPattern, drawVectorGloss,
+  drawVectorNail, nailClipPath,
+} from './nailRenderer';
 import { sfx } from './audio';
-import { loadLength, loadOps, loadShape, saveLength, saveOps, saveShape } from './store';
+import { loadFrench, loadLength, loadOps, loadShape, saveLength, saveOps, saveShape } from './store';
 
 export interface PaintState {
   tool: StrokeTool | 'stencil';
   colour: string;
   size: number;
   stencil: StencilId;
+  /** French tips are one look for all ten nails. */
+  french: boolean;
 }
 
 export const defaultState = (): PaintState => ({
-  tool: 'brush', colour: PALETTE[0], size: 16, stencil: STENCILS[0].id,
+  tool: 'brush', colour: PALETTE[0], size: 16, stencil: STENCILS[0].id, french: loadFrench(),
 });
 
 /** The backing store is twice the plate size: sharp on phones, fixed once, never resized. */
@@ -47,20 +54,24 @@ export class PlateCanvas {
   private readonly state: PaintState;
   private readonly base: HTMLCanvasElement;
   private readonly paint: HTMLCanvasElement;
+  private readonly tips: HTMLCanvasElement;
+  private readonly gloss: HTMLCanvasElement;
   private readonly bctx: CanvasRenderingContext2D;
   private readonly pctx: CanvasRenderingContext2D;
-  private readonly maskCanvas: HTMLCanvasElement;
-  private readonly mctx: CanvasRenderingContext2D;
-  private readonly nailMasks = new Map<string, HTMLCanvasElement>();
+  private readonly tctx: CanvasRenderingContext2D;
+  private readonly gctx: CanvasRenderingContext2D;
+  private readonly hitCtx: CanvasRenderingContext2D;
   private readonly originalNailImages = new Map<string, HTMLImageElement>();
+  private nailPaths: { nail: Nail; path: Path2D }[] = [];
+  private clipPath = new Path2D();
   private plateImage: HTMLImageElement | null = null;
-  private maskImage: HTMLImageElement | null = null;
+  private cleanPlate: HTMLCanvasElement | null = null;
+  private glossImage: HTMLImageElement | null = null;
   private artReady = false;
-  private maskReady = false;
-  private nailsReady = false;
   private loadToken = 0;
   private shape: ShapeId;
   private length: LengthId;
+  private french: boolean;
   private readonly onEdit: () => void;
   private drawing: Op | null = null;
   private pointerId = -1;
@@ -78,22 +89,29 @@ export class PlateCanvas {
     this.onEdit = opts.onEdit;
     this.shape = loadShape(plate.id) ?? DEFAULT_SHAPE;
     this.length = loadLength(plate.id) ?? DEFAULT_LENGTH;
+    this.french = state.french;
     this.base = document.createElement('canvas');
     this.paint = document.createElement('canvas');
-    this.maskCanvas = document.createElement('canvas');
-    for (const c of [this.base, this.paint]) {
+    this.tips = document.createElement('canvas');
+    this.gloss = document.createElement('canvas');
+    for (const c of [this.base, this.paint, this.tips, this.gloss]) {
       c.width = plate.w * SCALE;
       c.height = plate.h * SCALE;
       c.className = 'paint-layer';
     }
-    this.maskCanvas.width = plate.w;
-    this.maskCanvas.height = plate.h;
+    this.tips.classList.add('overlay');
+    this.gloss.classList.add('overlay');
     this.bctx = this.base.getContext('2d')!;
     this.pctx = this.paint.getContext('2d')!;
-    this.mctx = this.maskCanvas.getContext('2d')!;
-    for (const ctx of [this.bctx, this.pctx]) ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+    this.tctx = this.tips.getContext('2d')!;
+    this.gctx = this.gloss.getContext('2d')!;
+    for (const ctx of [this.bctx, this.pctx, this.tctx, this.gctx]) {
+      ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+    }
+    // Identity-transform context for exact hit-testing in plate coordinates.
+    this.hitCtx = document.createElement('canvas').getContext('2d')!;
     this.el = h('div', { class: 'paint-stage', style: `aspect-ratio: ${plate.w} / ${plate.h}` },
-      this.base, this.paint);
+      this.base, this.paint, this.tips, this.gloss);
     this.paint.addEventListener('pointerdown', this.onDown);
     this.paint.addEventListener('pointermove', this.onMove);
     this.paint.addEventListener('pointerup', this.onUp);
@@ -143,74 +161,116 @@ export class PlateCanvas {
     this.onEdit();
   }
 
+  /** Turn the white French tips on or off for this hand without touching the strokes. */
+  setFrench(on: boolean): void {
+    if (on === this.french) return;
+    this.french = on;
+    this.renderTips();
+  }
+
   private loadArt(): void {
     const token = ++this.loadToken;
     const nailLoads = this.plate.nails.map((n) =>
       loadImage(this.plate.maskTemplate.replace('{nail}', n.id)));
-    Promise.all([loadImage(this.plate.image), loadImage(this.plate.mask), ...nailLoads])
-      .then((images) => {
-        if (token !== this.loadToken) return;
-        this.plateImage = images[0];
-        this.maskImage = images[1];
-        this.plate.nails.forEach((n, i) => this.originalNailImages.set(n.id, images[i + 2]));
-        this.artReady = true;
-        this.renderArt();
-      })
-      .catch(() => {
-        if (token === this.loadToken) toast('The hand picture could not load.');
-      });
+    Promise.all([
+      loadImage(this.plate.image), loadImage(this.plate.cleanImage),
+      loadImage(this.plate.glossImage), ...nailLoads,
+    ]).then((images) => {
+      if (token !== this.loadToken) return;
+      this.plateImage = images[0];
+      this.glossImage = images[2];
+      // The clean plate is shared with the left hand; mirror it once for the right
+      // so nail removal and vector art line up with the right-hand plate pixels.
+      this.cleanPlate = document.createElement('canvas');
+      this.cleanPlate.width = this.plate.w;
+      this.cleanPlate.height = this.plate.h;
+      const cctx = this.cleanPlate.getContext('2d')!;
+      if (this.plate.id === 'nails-right') {
+        cctx.translate(this.plate.w, 0);
+        cctx.scale(-1, 1);
+      }
+      cctx.drawImage(images[1], 0, 0, this.plate.w, this.plate.h);
+      this.plate.nails.forEach((n, i) => this.originalNailImages.set(n.id, images[i + 3]));
+      this.artReady = true;
+      this.renderArt();
+    }).catch(() => {
+      if (token === this.loadToken) toast('The hand picture could not load.');
+    });
   }
 
-  /** Draw the current style and make its visible paths and masks agree exactly. */
+  /** The right plate mirrors the left, so the shared clean and gloss pictures are mirrored. */
+  private drawShared(ctx: CanvasRenderingContext2D, img: HTMLImageElement): void {
+    ctx.save();
+    if (this.plate.id === 'nails-right') {
+      ctx.translate(this.plate.w, 0);
+      ctx.scale(-1, 1);
+    }
+    ctx.drawImage(img, 0, 0, this.plate.w, this.plate.h);
+    ctx.restore();
+  }
+
+  private clearCanvas(ctx: CanvasRenderingContext2D): void {
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, this.base.width, this.base.height);
+    ctx.restore();
+  }
+
+  /** Build one clip path per nail and their union, in plate coordinates. */
+  private rebuildPaths(): void {
+    const original = this.originalStyle;
+    this.clipPath = new Path2D();
+    this.nailPaths = this.plate.nails.map((nail) => {
+      const path = nailClipPath(nail, this.shape, this.length, original);
+      this.clipPath.addPath(path);
+      return { nail, path };
+    });
+  }
+
+  /** Draw the current style with visible nail, tips, shine and paint clips in exact agreement. */
   private renderArt(): void {
-    if (!this.artReady || !this.plateImage || !this.maskImage) return;
-    this.maskReady = false;
-    this.nailsReady = false;
-    this.nailMasks.clear();
+    if (!this.artReady || !this.plateImage || !this.cleanPlate || !this.glossImage) return;
+    this.rebuildPaths();
 
-    this.bctx.save();
-    this.bctx.setTransform(1, 0, 0, 1, 0, 0);
-    this.bctx.clearRect(0, 0, this.base.width, this.base.height);
-    this.bctx.restore();
-    this.bctx.drawImage(this.plateImage, 0, 0, this.plate.w, this.plate.h);
+    this.clearCanvas(this.bctx);
+    this.bctx.drawImage(this.originalStyle ? this.plateImage : this.cleanPlate,
+      0, 0, this.plate.w, this.plate.h);
 
-    this.mctx.save();
-    this.mctx.setTransform(1, 0, 0, 1, 0, 0);
-    this.mctx.clearRect(0, 0, this.plate.w, this.plate.h);
-    this.mctx.restore();
-
-    if (this.originalStyle) {
-      this.mctx.drawImage(this.maskImage, 0, 0, this.plate.w, this.plate.h);
+    if (!this.originalStyle) {
       for (const nail of this.plate.nails) {
-        const image = this.originalNailImages.get(nail.id);
-        if (!image) continue;
-        const c = document.createElement('canvas');
-        c.width = this.plate.w;
-        c.height = this.plate.h;
-        c.getContext('2d')!.drawImage(image, 0, 0);
-        this.nailMasks.set(nail.id, c);
-      }
-    } else {
-      for (const nail of this.plate.nails) {
-        const image = this.originalNailImages.get(nail.id);
-        if (!image) continue;
-        drawNailCover(this.bctx, nail, image, this.plateImage, this.plate.w, this.plate.h);
+        const mask = this.originalNailImages.get(nail.id);
+        if (mask) drawNailCover(this.bctx, nail, mask, this.cleanPlate, this.plate.w, this.plate.h);
         drawVectorNail(this.bctx, nail, this.shape, this.length);
-      }
-      for (const nail of this.plate.nails) {
-        const c = document.createElement('canvas');
-        c.width = this.plate.w;
-        c.height = this.plate.h;
-        drawVectorMask(c.getContext('2d')!, nail, this.shape, this.length);
-        this.nailMasks.set(nail.id, c);
-        drawVectorMask(this.mctx, nail, this.shape, this.length);
       }
     }
 
-    this.maskReady = true;
-    this.nailsReady = true;
+    this.renderTips();
+    this.renderGloss();
     this.replay();
     this.applyZoom();
+  }
+
+  private renderTips(): void {
+    this.clearCanvas(this.tctx);
+    if (!this.artReady || !this.french) return;
+    for (const { nail, path } of this.nailPaths) {
+      this.tctx.save();
+      this.tctx.clip(path);
+      drawFrenchTip(this.tctx, nail, this.length);
+      this.tctx.restore();
+    }
+  }
+
+  private renderGloss(): void {
+    this.clearCanvas(this.gctx);
+    if (!this.artReady || !this.glossImage) return;
+    if (this.originalStyle) {
+      this.drawShared(this.gctx, this.glossImage);
+    } else {
+      for (const nail of this.plate.nails) {
+        drawVectorGloss(this.gctx, nail, this.shape, this.length);
+      }
+    }
   }
 
   /** Zoomed onto the focused nail, or the whole hand. */
@@ -254,14 +314,11 @@ export class PlateCanvas {
     stage.style.transform = `translate(${dx}px, ${dy}px) scale(${scale})`;
   }
 
-  /** The nail under the point, per the current per-nail pixel masks. */
+  /** The nail under the point, per the exact clip paths. */
   private nailAtPoint(p: Pt): Nail | null {
-    if (!this.nailsReady) return null;
-    const x = Math.max(0, Math.min(this.plate.w - 1, Math.round(p.x)));
-    const y = Math.max(0, Math.min(this.plate.h - 1, Math.round(p.y)));
-    for (const nail of this.plate.nails) {
-      const mask = this.nailMasks.get(nail.id);
-      if (mask && mask.getContext('2d')!.getImageData(x, y, 1, 1).data[3] > 40) return nail;
+    if (!this.artReady) return null;
+    for (const { nail, path } of this.nailPaths) {
+      if (this.hitCtx.isPointInPath(path, p.x, p.y)) return nail;
     }
     return null;
   }
@@ -281,10 +338,10 @@ export class PlateCanvas {
     const p = this.toLogical(e);
     const nail = this.nailAtPoint(p);
     if (!nail) { sfx.nope(); return; }
-    // Painting a nail zooms to it: the nail is the whole point of the game.
+    // Painting a nail focuses it: zoom after the stroke, so the stage never
+    // slides under the finger mid-stroke.
     this.focus = nail;
     this.zoomMode = 'close';
-    this.applyZoom();
     if (this.state.tool === 'stencil') {
       const op: Op = { kind: 'stencil', stencil: this.state.stencil, nail: nail.id, colour: this.state.colour };
       this.ops.push(op);
@@ -292,6 +349,7 @@ export class PlateCanvas {
       this.applyOp(op);
       this.persist();
       this.onEdit();
+      this.applyZoom();
       sfx.place();
       return;
     }
@@ -324,6 +382,7 @@ export class PlateCanvas {
     this.redoStack.length = 0;
     this.persist();
     this.onEdit();
+    this.applyZoom();
   };
 
   private persist(): void {
@@ -366,25 +425,26 @@ export class PlateCanvas {
     const ctx = out.getContext('2d')!;
     ctx.drawImage(this.base, 0, 0);
     ctx.drawImage(this.paint, 0, 0);
+    ctx.drawImage(this.tips, 0, 0);
+    ctx.drawImage(this.gloss, 0, 0);
     out.toBlob((blob) => { if (blob) downloadBlob(blob, `${this.plate.id}.png`); }, 'image/png');
   }
 
   // ---- drawing
 
+  /** Replay the whole painting inside one exact clip, with no repeated alpha masking. */
   private replay(): void {
-    const ctx = this.pctx;
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, this.paint.width, this.paint.height);
-    ctx.restore();
-    if (!this.maskReady || !this.nailsReady) return;
+    this.clearCanvas(this.pctx);
+    if (!this.artReady) return;
+    this.pctx.save();
+    this.pctx.clip(this.clipPath);
     for (const op of this.ops) this.applyOp(op);
+    this.pctx.restore();
   }
 
   private applyOp(op: Op): void {
     if (op.kind === 'stroke') {
       drawStroke(this.pctx, op);
-      this.applyMask();
     } else {
       this.applyStencil(op);
     }
@@ -396,41 +456,22 @@ export class PlateCanvas {
     // A zero-length stroke has no visible canvas stroke; use the dot path so a
     // simple tap paints as well as a drag.
     const points = from.x === to.x && from.y === to.y ? [from] : [from, to];
+    this.pctx.save();
+    this.pctx.clip(this.clipPath);
     drawStroke(this.pctx, { kind: 'stroke', tool, colour, size, points });
-    this.applyMask();
+    this.pctx.restore();
   }
 
-  /** Keep paint only where the current nail mask is white. */
-  private applyMask(): void {
-    if (!this.maskReady) return;
+  /** Draw a stencil in nail-local coordinates, clipped to that nail's exact path. */
+  private applyStencil(op: Extract<Op, { kind: 'stencil' }>): void {
+    const entry = this.nailPaths.find((e) => e.nail.id === op.nail);
+    if (!entry) return;
     const ctx = this.pctx;
     ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalCompositeOperation = 'destination-in';
-    ctx.drawImage(this.maskCanvas, 0, 0, this.paint.width, this.paint.height);
+    ctx.clip(entry.path);
+    ctx.transform(...nailMatrix(entry.nail.geometry));
+    drawStencilPattern(ctx, op, entry.nail.geometry, this.length);
     ctx.restore();
-  }
-
-  /** Draw a stencil in nail-local coordinates, then clip it to that nail's mask. */
-  private applyStencil(op: Extract<Op, { kind: 'stencil' }>): void {
-    const nail = this.plate.nails.find((n) => n.id === op.nail);
-    const mask = this.nailMasks.get(op.nail);
-    if (!nail || !mask) return;
-    const tmp = document.createElement('canvas');
-    tmp.width = this.plate.w * SCALE;
-    tmp.height = this.plate.h * SCALE;
-    const ctx = tmp.getContext('2d')!;
-    ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
-    ctx.transform(...nailMatrix(nail.geometry));
-    drawStencilPattern(ctx, op, nail.geometry, this.length);
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalCompositeOperation = 'destination-in';
-    ctx.drawImage(mask, 0, 0, tmp.width, tmp.height);
-    const pctx = this.pctx;
-    pctx.save();
-    pctx.setTransform(1, 0, 0, 1, 0, 0);
-    pctx.drawImage(tmp, 0, 0);
-    pctx.restore();
   }
 }
 

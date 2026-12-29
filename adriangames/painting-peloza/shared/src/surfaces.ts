@@ -6,6 +6,7 @@
  * Pure data: no DOM, no clock, no chance.
  */
 import type { NailGeometry } from './nails.js';
+import { LEFT_NAIL_CONTOURS, RIGHT_NAIL_CONTOURS } from './nailContours.js';
 
 export type Vec = [number, number];
 
@@ -20,6 +21,8 @@ export interface Nail {
   bbox: [number, number, number, number];
   /** Stable geometry used by every selectable shape and length. */
   geometry: NailGeometry;
+  /** Exact SVG path of the original nail outline, in plate pixels. */
+  contour: string;
 }
 
 export interface Plate {
@@ -27,9 +30,11 @@ export interface Plate {
   title: string;
   /** Original plate image, relative to the page. */
   image: string;
-  /** Original pixel mask of all drawn nails: white nails on transparency. */
-  mask: string;
-  /** Original per-nail mask template; `{nail}` is replaced by the nail id. */
+  /** The plate with the specular streak filled in, so the shine can be drawn above paint. */
+  cleanImage: string;
+  /** White specular streaks with alpha, lifted from the original plate. */
+  glossImage: string;
+  /** Original per-nail mask template, used only to erase the original nail for other styles. */
   maskTemplate: string;
   /** Plate pixel size. */
   w: number;
@@ -44,7 +49,7 @@ const geometry = (
 
 // Traced over the approved left-hand plate (864×1536). Cuticles stay fixed;
 // the opposite end is the tip. The right plate mirrors both position and axis.
-const LEFT_NAILS: Nail[] = [
+const LEFT_NAILS: Omit<Nail, 'contour'>[] = [
   {
     id: 'thumb', name: 'Thumb', centre: [263, 500], bbox: [239, 429, 287, 519],
     geometry: geometry([244.69, 521.04], -66.56, 21.44, 100.87, '#f6c7b5', '#efb09f'),
@@ -67,10 +72,15 @@ const LEFT_NAILS: Nail[] = [
   },
 ];
 
+const LEFT_PLATE_NAILS: Nail[] = LEFT_NAILS.map((n) => ({
+  ...n, contour: LEFT_NAIL_CONTOURS[n.id] ?? '',
+}));
+
 function mirrorNail(n: Nail): Nail {
   const g = n.geometry;
   return {
     ...n,
+    contour: RIGHT_NAIL_CONTOURS[n.id] ?? '',
     centre: [864 - n.centre[0], n.centre[1]],
     bbox: [864 - n.bbox[2], n.bbox[1], 864 - n.bbox[0], n.bbox[3]],
     geometry: {
@@ -82,16 +92,20 @@ function mirrorNail(n: Nail): Nail {
   };
 }
 
+// The right plate is an exact horizontal mirror of the left, so both hands share
+// the clean plate and gloss pictures; PlateCanvas mirrors them for the right hand.
 export const PLATES: Plate[] = [
   {
     id: 'nails-left', title: 'Left Hand', image: './plates/left.png',
-    mask: './plates/mask-left.png', maskTemplate: './plates/mask-left-{nail}.png',
-    w: 864, h: 1536, nails: LEFT_NAILS,
+    cleanImage: './plates/clean-left.png', glossImage: './plates/gloss-left.png',
+    maskTemplate: './plates/mask-left-{nail}.png',
+    w: 864, h: 1536, nails: LEFT_PLATE_NAILS,
   },
   {
     id: 'nails-right', title: 'Right Hand', image: './plates/right.png',
-    mask: './plates/mask-right.png', maskTemplate: './plates/mask-right-{nail}.png',
-    w: 864, h: 1536, nails: LEFT_NAILS.map(mirrorNail),
+    cleanImage: './plates/clean-left.png', glossImage: './plates/gloss-left.png',
+    maskTemplate: './plates/mask-right-{nail}.png',
+    w: 864, h: 1536, nails: LEFT_PLATE_NAILS.map(mirrorNail),
   },
 ];
 
