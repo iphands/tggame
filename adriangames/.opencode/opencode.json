@@ -11,7 +11,7 @@
         { "action": "edit", "resource": ".opencode/*", "effect": "deny" }
       ]
     },
-    "kid-localmind": {
+    "kid-local-mind": {
       "permissions": [
         { "action": "edit", "resource": "*", "effect": "allow" },
         { "action": "edit", "resource": "..", "effect": "deny" },
