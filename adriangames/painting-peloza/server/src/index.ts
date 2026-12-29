@@ -1,5 +1,5 @@
 /**
- * Painting Peloza is played alone and everything the player paints stays in their browser, so
+ * Painting Palooza is played alone and everything the player paints stays in their browser, so
  * the server only hands out the page and answers `/health` for the landing page. No game state,
  * no messages, nothing uploaded.
  */
@@ -8,7 +8,7 @@ import { createGameServer } from '@tggame/base/server/http';
 const PORT = Number(process.env.PORT ?? 8105);
 
 const { server, wss, listen } = createGameServer({
-  title: 'Painting Peloza',
+  title: 'Painting Palooza',
   port: PORT,
   devPort: 5201,
   bg: '#fff6ec',

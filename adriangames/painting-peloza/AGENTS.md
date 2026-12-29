@@ -1,4 +1,6 @@
-# AGENTS.md: Painting Peloza (`painting-peloza/`)
+# AGENTS.md: Painting Palooza (`painting-peloza/`)
+
+The game is called Painting **Palooza**. Only the folder, the address and the commit scope keep the old misspelling, `painting-peloza`.
 
 A calm, single-player nail-painting toy. The server only serves the page and `/health`;
 everything else lives in the browser. Read `README.md` for how it plays.

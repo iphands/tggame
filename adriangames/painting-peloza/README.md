@@ -1,4 +1,4 @@
-# Painting Peloza
+# Painting Palooza
 
 Paint the nails on beautiful hands. Two flat-lay hands, ten nails, freehand brush —
 calm, alone, and everything stays on your device.

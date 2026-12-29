@@ -1,7 +1,7 @@
 {
   "name": "painting-peloza",
   "version": "0.1.0",
-  "description": "Painting Peloza: ten nails, two hands, freehand colour, shapes, lengths and stencils — calm, alone, on your device.",
+  "description": "Painting Palooza: ten nails, two hands, freehand colour, shapes, lengths and stencils — calm, alone, on your device.",
   "type": "module",
   "private": true,
   "scripts": {
