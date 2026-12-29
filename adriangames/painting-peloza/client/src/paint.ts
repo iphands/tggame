@@ -76,11 +76,13 @@ export class PlateCanvas {
   private drawing: Op | null = null;
   private pointerId = -1;
   private lastScribble = 0;
-  private zoomMode: 'close' | 'whole' = 'close';
+  /** Seven discrete zoom levels, from the whole plate (0) to a close-up nail (6). */
+  private static readonly ZOOM_STEPS = 7;
+  private zoomStep = PlateCanvas.ZOOM_STEPS - 1;
   private focus: Nail | null = null;
   /** Close-up magnification: big enough for painting, small enough to back out a little. */
   private static readonly CLOSE_SCALE = 2.6;
-  /** Leave a small margin around the plate in whole-hand view. */
+  /** Leave a small margin around the plate at the widest step. */
   private static readonly WHOLE_MARGIN = 0.96;
 
   constructor(plate: Plate, state: PaintState, opts: { onEdit: () => void }) {
@@ -133,7 +135,9 @@ export class PlateCanvas {
 
   private onResize = (): void => this.applyZoom();
 
-  get zoom(): 'close' | 'whole' { return this.zoomMode; }
+  get zoomStepNow(): number { return this.zoomStep; }
+  get canZoomIn(): boolean { return this.zoomStep < PlateCanvas.ZOOM_STEPS - 1; }
+  get canZoomOut(): boolean { return this.zoomStep > 0; }
   get currentShape(): ShapeId { return this.shape; }
   get currentLength(): LengthId { return this.length; }
   get canUndo(): boolean { return this.ops.length > 0; }
@@ -273,18 +277,22 @@ export class PlateCanvas {
     }
   }
 
-  /** Zoomed onto the focused nail, or the whole hand. */
-  setZoom(mode: 'close' | 'whole'): void {
-    this.zoomMode = mode;
+  /** Jump to one of the seven zoom steps (0 = whole plate, 6 = close-up nail). */
+  setZoomStep(step: number): void {
+    this.zoomStep = Math.max(0, Math.min(PlateCanvas.ZOOM_STEPS - 1, step));
     this.applyZoom();
   }
 
-  /** Move to the previous or next nail, zooming to it (wraps around). */
+  /** Step in or out by one level, stopping at the two extremes. */
+  stepZoom(dir: 1 | -1): void {
+    this.setZoomStep(this.zoomStep + dir);
+  }
+
+  /** Move to the previous or next nail at the current zoom level (wraps around). */
   stepNail(dir: 1 | -1): void {
     const nails = this.plate.nails;
     const i = this.focus ? nails.indexOf(this.focus) : 0;
     this.focus = nails[(i + dir + nails.length) % nails.length];
-    this.zoomMode = 'close';
     this.applyZoom();
   }
 
@@ -295,22 +303,25 @@ export class PlateCanvas {
     return [(x0 + x1) / 2, (y0 + y1) / 2] as const;
   }
 
-  /** Scale about the focused nail, or the plate centre for the whole hand. */
+  /**
+   * One of seven discrete steps between the whole plate and a close-up nail.
+   * Scale jumps geometrically (so each step feels the same size) and the centre
+   * slides from the plate centre toward the focused nail as you zoom in.
+   */
   private applyZoom(): void {
     const stage = this.el as HTMLElement;
     const viewport = stage.parentElement as HTMLElement | null;
     if (!viewport || !stage.offsetWidth || !stage.offsetHeight || !viewport.clientWidth || !viewport.clientHeight) return;
-    const whole = this.zoomMode === 'whole';
-    const target = whole || !this.focus
-      ? ([this.plate.w / 2, this.plate.h / 2] as const)
-      : this.focusCentre();
-    // Fit the entire plate inside the viewport, whatever size the hand has.
+    const t = this.zoomStep / (PlateCanvas.ZOOM_STEPS - 1);
     const fit = Math.min(
       viewport.clientWidth / stage.offsetWidth,
       viewport.clientHeight / stage.offsetHeight,
     );
-    const scale = whole ? Math.min(1, fit * PlateCanvas.WHOLE_MARGIN) : PlateCanvas.CLOSE_SCALE;
-    const [cx, cy] = target;
+    const whole = Math.min(1, fit * PlateCanvas.WHOLE_MARGIN);
+    const scale = whole * Math.pow(PlateCanvas.CLOSE_SCALE / whole, t);
+    const focus = this.focusCentre();
+    const cx = this.plate.w / 2 + (focus[0] - this.plate.w / 2) * t;
+    const cy = this.plate.h / 2 + (focus[1] - this.plate.h / 2) * t;
     stage.style.transformOrigin = `${(cx / this.plate.w) * 100}% ${(cy / this.plate.h) * 100}%`;
     const nx = (cx / this.plate.w) * stage.offsetWidth;
     const ny = (cy / this.plate.h) * stage.offsetHeight;

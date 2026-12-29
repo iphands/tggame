@@ -51,6 +51,8 @@ export function createPaintScreen(initial: string): { el: HTMLElement; destroy: 
     }
     frenchBtn.classList.toggle('on', state.french);
     frenchBtn.setAttribute('aria-pressed', String(state.french));
+    zoomOutBtn.disabled = !canvas?.canZoomOut;
+    zoomInBtn.disabled = !canvas?.canZoomIn;
   };
 
   const show = (next: Plate): void => {
@@ -62,7 +64,7 @@ export function createPaintScreen(initial: string): { el: HTMLElement; destroy: 
       h('div', { class: 'paint-viewport' }, canvas.el),
     ));
     // the first zoom needs the layout: re-apply now that the canvas is mounted
-    canvas.setZoom(canvas.zoom);
+    canvas.setZoomStep(canvas.zoomStepNow);
     refresh();
   };
 
@@ -195,12 +197,12 @@ export function createPaintScreen(initial: string): { el: HTMLElement; destroy: 
     },
   }, 'French tips');
 
-  const zoomCloseBtn = h('button', {
-    class: 'btn view-btn', type: 'button', onclick: () => { canvas?.setZoom('close'); sfx.pop(); },
-  }, '🔍 Nail');
-  const zoomWholeBtn = h('button', {
-    class: 'btn view-btn', type: 'button', onclick: () => { canvas?.setZoom('whole'); sfx.pop(); },
-  }, '✋ Whole hand');
+  const zoomOutBtn = h('button', {
+    class: 'btn view-btn', type: 'button', onclick: () => { canvas?.stepZoom(-1); sfx.pop(); refresh(); },
+  }, '− Zoom out');
+  const zoomInBtn = h('button', {
+    class: 'btn view-btn', type: 'button', onclick: () => { canvas?.stepZoom(1); sfx.pop(); refresh(); },
+  }, 'Zoom in +');
   const prevNailBtn = h('button', {
     class: 'btn view-btn', type: 'button', onclick: () => { canvas?.stepNail(-1); sfx.pop(); },
   }, '← Prev');
@@ -241,7 +243,7 @@ export function createPaintScreen(initial: string): { el: HTMLElement; destroy: 
       h('div', { class: 'tool-row' }, [...toolBtns, stencilsBtn, ...handBtns]),
       stencilHint,
       stencilMenu,
-      h('div', { class: 'view-grid' }, shapeBtn, lengthBtn, prevNailBtn, nextNailBtn, zoomCloseBtn, zoomWholeBtn),
+      h('div', { class: 'view-grid' }, shapeBtn, lengthBtn, prevNailBtn, nextNailBtn, zoomOutBtn, zoomInBtn),
       h('div', { class: 'french-row' }, frenchBtn),
       shapeMenu,
       lengthMenu,
