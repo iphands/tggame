@@ -9,6 +9,7 @@ import { createTarget, drawInto, sizeTarget, type Target } from '@tggame/base/cl
 import { textureFrom, type Picture } from '@tggame/base/client/gl/texture';
 import { SCENE_H, SCENE_W } from '../../shared/src/groom';
 import type { Hair } from '../../shared/src/hair';
+import { accessoryById, expressionKey, FACE_RECT, type AccessoryId, type FaceId } from '../../shared/src/looks';
 import { HairGl, type Gl2, type View } from './hairGl';
 import { FLOATS as BIT_FLOATS, MAX_BITS, type Bits } from './bits';
 
@@ -17,6 +18,8 @@ export interface Shot {
   /** Keys of the pictures given to `picture`. */
   body: string;
   eyes: string;
+  accessory: AccessoryId;
+  face: FaceId;
   /** 0 eyes open … 1 shut. */
   blink: number;
   /** The backdrop, the one being left, and how far between them (1 = there). */
@@ -323,8 +326,15 @@ export class SalonGl {
     if (chair) this.scenePicture('chair', CHAIR, view);
     this.composite(layers.back, scale, w, h, 0.5);
     this.customer(shot.body, [0, 0, SCENE_W, SCENE_H], layers.front, view, scale, w, h, 1, 0);
+    if (shot.face !== 'neutral') {
+      this.customer(expressionKey(shot.body, shot.face), FACE_RECT, layers.front, view, scale, w, h, 1, 0);
+    }
     if (shot.blink > 0.01) this.customer(shot.eyes, EYES, layers.front, view, scale, w, h, shot.blink, 0.16);
     this.composite(layers.front, scale, w, h, 0.85);
+    if (shot.accessory !== 'none') {
+      const accessory = accessoryById(shot.accessory);
+      if (accessory.art) this.scenePicture(accessory.art, accessory.rect, view);
+    }
   }
 
   private use(p: WebGLProgram): Uniforms {

@@ -36,6 +36,9 @@ export const STYLES = [
   { id: 'mermaid', name: 'Mermaid' },
   { id: 'fringe', name: 'Full fringe' },
   { id: 'quiff', name: 'Quiff' },
+  { id: 'braid', name: 'Twin braids' },
+  { id: 'bun', name: 'Top bun' },
+  { id: 'spacebuns', name: 'Space buns' },
 ] as const;
 
 export type StyleId = (typeof STYLES)[number]['id'];
@@ -103,9 +106,22 @@ interface Spec {
   spread?: readonly [number, number];
   /** Overrides the comb direction near the skull. */
   comb?: (root: Root, x: number, y: number, z: number) => [number, number, number];
+  /** Below this height (skull units) front strands may cross under the chin. */
+  clearBelow?: number;
+  /** Keep steering with `comb` after the hair has left the skull. */
+  combAlways?: boolean;
 }
 
 const TAU = Math.PI * 2;
+
+/** Comb every strand towards a bun, swirling round it once it gets there. */
+const bunComb = (bx: number, by: number, bz: number, swirl: number) =>
+  (_root: Root, x: number, y: number, z: number): [number, number, number] => {
+    const dx = bx - x, dy = by - y, dz = bz - z;
+    const d = Math.hypot(dx, dy, dz) || 1;
+    const near = clamp((0.9 - d) / 0.9, 0, 1);
+    return [dx / d - (y - by) * swirl * near, dy / d + (x - bx) * swirl * near, dz / d];
+  };
 
 const SPECS: Record<StyleId, Spec> = {
   long: {
@@ -142,6 +158,29 @@ const SPECS: Record<StyleId, Spec> = {
     part: -0.55, volume: 0.12, gravity: 0.0035, lift: 0.7, ragged: 0.3, curl: 2, freq: 1 / 150, gather: 0.7,
     reach: (r) => (r.y < -0.5 ? 165 + 60 * Math.max(0, r.z) : 52),
     comb: (r, x, _y, z) => (r.y < -0.5 ? [0.75, -0.42, z > 0 ? 0.25 : -0.4] : [x * 0.5, 0.9, -0.3]),
+  },
+  braid: {
+    part: 0, volume: 0.09, gravity: 0.0105, lift: 0.22, ragged: 0.02, curl: 10, freq: 1 / 58, gather: 0.95,
+    combAlways: true, spread: [0.95, 1.12],
+    reach: (r) => 680 + 120 * r.luck,
+    comb: (r, x, _y, z) => {
+      const side = r.x < 0 ? -1 : 1;
+      return [side * 0.9 - x * 0.3, 1, -0.1 - z * 0.2];
+    },
+  },
+  bun: {
+    part: 0, volume: 0.15, gravity: 0.0012, lift: 0.24, ragged: 0.12, curl: 8, freq: 1 / 58, gather: 0.45,
+    combAlways: true,
+    reach: (r) => 310 + 200 * clamp(r.y + 0.8, 0, 1),
+    comb: bunComb(0, -1.16, -0.2, 2.2),
+  },
+  spacebuns: {
+    part: 0, volume: 0.16, gravity: 0.0014, lift: 0.28, ragged: 0.14, curl: 9, freq: 1 / 54, gather: 0.4,
+    reach: (r) => 240 + 170 * clamp(r.y + 0.8, 0, 1),
+    comb: (r, x, y, z) => {
+      const side = r.x < 0 ? -1 : 1;
+      return bunComb(side * 0.72, -1.12, -0.1, 2.2)(r, x, y, z);
+    },
   },
 };
 
@@ -271,6 +310,14 @@ export function groom(roots: readonly Root[], skull: Skull, style: StyleId, seed
           dy += (c[1] - dy) * w;
           dz += (c[2] - dz) * w;
         }
+        if (spec.combAlways && spec.comb) {
+          const c = spec.comb(root, x, y, z);
+          const len = Math.hypot(...c) || 1;
+          const w = 0.22;
+          dx += (c[0] / len - dx) * w;
+          dy += (c[1] / len - dy) * w;
+          dz += (c[2] / len - dz) * w;
+        }
         dy += spec.gravity * step * (1 + gone / 260);
         if (y > 0.4) {
           dx *= 0.93;
@@ -295,8 +342,9 @@ export function groom(roots: readonly Root[], skull: Skull, style: StyleId, seed
           const inward = (dx * x + dy * y + dz * z) / (shell * shell);
           if (inward < 0) { dx -= inward * x; dy -= inward * y; dz -= inward * z; }
         }
-        // Nor hanging over the face, unless it is a fringe that ends above it.
-        if (root.front && z > -0.2 && !(fringe && y < fringeY + 0.15)) {
+        // Nor hanging over the face, unless it is a fringe that ends above it or a braid below the chin.
+        if (root.front && z > -0.2 && !(fringe && y < fringeY + 0.15)
+          && !(spec.clearBelow !== undefined && y > spec.clearBelow)) {
           const edge = faceEdge(y) + 0.06 * r2;
           const lane = x * side;
           if (lane < edge) x += side * (edge - lane) * 0.3;

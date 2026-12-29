@@ -13,11 +13,12 @@ import { DYES } from '../../shared/src/colour';
 import { CUSTOMERS, type Customer } from '../../shared/src/customers';
 import { SCENE_W, STYLES, type StyleId } from '../../shared/src/groom';
 import { rgbOf, type CurlMode, type Hair, type Look } from '../../shared/src/hair';
+import { ACCESSORIES, FACES, accessoryById, expressionKey, type AccessoryId, type FaceId } from '../../shared/src/looks';
 import { HAIR_RADII } from '../../shared/src/radii';
 import { buzz, isMuted, setMuted, sfx, unlockAudio } from './audio';
 import { Bits, HEART, SPARKLE } from './bits';
 import { SalonGl, type Shot } from './salonGl';
-import { freshHair, loadCustomer, loadHair, loadMix, saveCustomer, saveHair, saveMix } from './store';
+import { freshHair, loadAccessory, loadCustomer, loadFace, loadHair, loadMix, saveAccessory, saveCustomer, saveFace, saveHair, saveMix } from './store';
 import { guideGeometry, guideRadius, guideVisible } from './guide';
 import { TOOLS, toolById, wind, work, type Hold, type Station, type Tool, type ToolId } from './tools';
 import { colourWheel } from './wheel';
@@ -36,8 +37,15 @@ const lastAt: Record<Station, ToolId> = { chair: 'scissors', wash: 'shampoo', dr
 let mix = loadMix();
 let dyeHex: string = DYES[0].hex;
 let curl: CurlMode = 'curl';
+let accessory: AccessoryId = loadAccessory(customer);
+let expression: FaceId = loadFace(customer);
 const air = new Bits();
-const undone: Look[] = [];
+interface Moment {
+  look: Look;
+  accessory: AccessoryId;
+  face: FaceId;
+}
+const undone: Moment[] = [];
 const UNDO = 24;
 
 // ---- the page
@@ -45,6 +53,7 @@ const UNDO = 24;
 const canvas = h('canvas', { class: 'scene', 'aria-label': 'Your customer. Drag on the hair to use the tool you are holding.' });
 const bar = h('header', { class: 'bar' });
 const strip = h('div', { class: 'strip' });
+const tray = h('div', { class: 'tray' });
 const hint = h('p', { class: 'hint', 'aria-live': 'polite' });
 const table = h('nav', { class: 'table', 'aria-label': 'Tools' });
 const hand = h('div', { class: 'hand', 'aria-hidden': 'true' });
@@ -66,7 +75,7 @@ const guideCircle = (stroke: string, dash?: string): SVGCircleElement => {
 const guideCream = guideCircle('#fff6ec');
 const guideLilac = guideCircle('#c9b6f4', '7 6');
 guide.append(guideCream, guideLilac);
-app.append(canvas, guide, bar, hint, strip, table, hand, sheet);
+app.append(canvas, guide, bar, hint, strip, tray, table, hand, sheet);
 
 const icon = (path: string): SVGSVGElement => {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -76,6 +85,17 @@ const icon = (path: string): SVGSVGElement => {
 };
 const UNDO_ICON = 'M9 5 4 10l5 5M4.5 10H14a5.5 5.5 0 0 1 0 11h-3';
 const MORE_ICON = 'M5 12h.01M12 12h.01M19 12h.01';
+const BOW_ICON = 'M4 10c3.5-6 6-6 8 0 2-6 4.5-6 8 0l-3 4H7zM12 10v8';
+const FACE_ICON = 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M8.5 10h.01M15.5 10h.01M7.5 14c2.5 2.8 6.5 2.8 9 0';
+const trayAccessory = h('button', {
+  class: 'round tray-btn', 'aria-label': 'Accessories', title: 'Accessories', onclick: () => openAccessories(),
+}, icon(BOW_ICON));
+const trayFace = h('button', {
+  class: 'round tray-btn', 'aria-label': 'Faces', title: 'Faces', onclick: () => openFaces(),
+}, icon(FACE_ICON));
+tray.append(trayAccessory, trayFace);
+trayAccessory.classList.toggle('on', accessory !== 'none');
+trayFace.classList.toggle('on', expression !== 'neutral');
 
 const face = h('button', { class: 'face', 'aria-label': 'Choose a customer', onclick: () => openCustomers() });
 const faceName = h('b');
@@ -108,7 +128,8 @@ let content = 0;
 const room = (id: Station): string => `${id === 'chair' ? 'salon' : id}-${tall ? 'tall' : 'wide'}`;
 
 const shot = (): Shot => ({
-  hair, body: customer.id, eyes: `${customer.id}-eyes`, blink, room: room(station), from: from && room(from), slide, way,
+  hair, body: customer.id, eyes: `${customer.id}-eyes`, accessory, face: expression,
+  blink, room: room(station), from: from && room(from), slide, way,
 });
 
 const loading = new Map<string, Promise<void>>();
@@ -616,17 +637,21 @@ function goTo(next: Station): void {
 }
 
 function remember(look: Look): void {
-  undone.push(look);
+  undone.push({ look, accessory, face: expression });
   if (undone.length > UNDO) undone.shift();
   undoButton.toggleAttribute('disabled', false);
   save();
 }
 
 function undo(): void {
-  const look = undone.pop();
-  if (!look) return;
-  hair.setLook(look);
+  const was = undone.pop();
+  if (!was) return;
+  hair.setLook(was.look);
   hair.offcuts.clear();
+  accessory = was.accessory;
+  expression = was.face;
+  trayAccessory.classList.toggle('on', accessory !== 'none');
+  trayFace.classList.toggle('on', expression !== 'neutral');
   sfx.undo();
   undoButton.toggleAttribute('disabled', !undone.length);
   save();
@@ -643,6 +668,8 @@ function saveNow(): void {
   clearTimeout(saveTimer);
   saveTimer = 0;
   saveHair(customer, hair);
+  saveAccessory(customer, accessory);
+  saveFace(customer, expression);
   showFace();
 }
 addEventListener('pagehide', saveNow);
@@ -651,16 +678,23 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) saveN
 // ---- cards and sheets
 
 /** A painted portrait of someone with some hair, framed like the salon's style cards. */
-function portrait(who: Customer, theirs: Hair, width: number): HTMLCanvasElement {
+function portrait(
+  who: Customer, theirs: Hair, width: number,
+  options: { accessory?: AccessoryId; face?: FaceId } = {},
+): HTMLCanvasElement {
   const px = fitDpr(width, width * 1.18);
   const w = Math.round(width * px), hgt = Math.round(w * 1.18), s = w / 830;
-  return gl!.portrait({ hair: theirs, body: who.id, eyes: '', blink: 0, room: '', from: null, slide: 1, way: 1 }, w, hgt, s, (415 - 512) * s, -62 * s);
+  return gl!.portrait({
+    hair: theirs, body: who.id, eyes: '',
+    accessory: options.accessory ?? 'none', face: options.face ?? 'neutral',
+    blink: 0, room: '', from: null, slide: 1, way: 1,
+  }, w, hgt, s, (415 - 512) * s, -62 * s);
 }
 
 function showFace(): void {
   if (!gl?.has(customer.id)) return;
   faceName.textContent = customer.name;
-  face.replaceChildren(portrait(customer, hair, 60), faceName);
+  face.replaceChildren(portrait(customer, hair, 60, { accessory, face: expression }), faceName);
 }
 
 function openSheet(kind: string, title: string, ...inside: Node[]): void {
@@ -698,7 +732,7 @@ function openStyles(): void {
     if (i >= pics.length || !pics[i].isConnected || sheet.hidden) return;
     theirs.restyle(STYLES[i].id);
     theirs.settle();
-    pics[i].replaceWith(portrait(customer, theirs, 124));
+    pics[i].replaceWith(portrait(customer, theirs, 124, { accessory, face: expression }));
     requestAnimationFrame(() => fill(i + 1));
   };
   requestAnimationFrame(() => fill(0));
@@ -713,6 +747,55 @@ function applyStyle(id: StyleId): void {
   closeSheet();
   if (tool.id !== 'scissors') choose('scissors');
   say('All yours: snip away!');
+  wake();
+}
+
+function openAccessories(): void {
+  if (!sheet.hidden && sheet.classList.contains('accessories')) return closeSheet();
+  unlockAudio();
+  sfx.pick();
+  void Promise.all(ACCESSORIES.map((item) => item.art ? need(item.art) : Promise.resolve())).then(() => {
+    if (!sheet.hidden) return;
+    openSheet('accessories', 'Accessories', h('div', { class: 'cards-row' }, ACCESSORIES.map((item) =>
+      h('button', {
+        class: `card${item.id === accessory ? ' on' : ''}`,
+        onclick: () => setAccessory(item.id),
+      }, portrait(customer, hair, 124, { accessory: item.id, face: expression }), h('b', {}, item.name)))));
+  });
+}
+
+function setAccessory(id: AccessoryId): void {
+  if (id === accessory) return closeSheet();
+  remember(hair.copyLook());
+  accessory = id;
+  trayAccessory.classList.toggle('on', id !== 'none');
+  sfx.pick();
+  closeSheet();
+  wake();
+}
+
+function openFaces(): void {
+  if (!sheet.hidden && sheet.classList.contains('faces')) return closeSheet();
+  unlockAudio();
+  sfx.pick();
+  const keys = FACES.filter((item) => item.id !== 'neutral').map((item) => expressionKey(customer.id, item.id));
+  void Promise.all(keys.map(need)).then(() => {
+    if (!sheet.hidden) return;
+    openSheet('faces', 'Faces', h('div', { class: 'cards-row' }, FACES.map((item) =>
+      h('button', {
+        class: `card${item.id === expression ? ' on' : ''}`,
+        onclick: () => setFace(item.id),
+      }, portrait(customer, hair, 124, { accessory, face: item.id }), h('b', {}, item.name)))));
+  });
+}
+
+function setFace(id: FaceId): void {
+  if (id === expression) return closeSheet();
+  remember(hair.copyLook());
+  expression = id;
+  trayFace.classList.toggle('on', id !== 'neutral');
+  sfx.pick();
+  closeSheet();
   wake();
 }
 
@@ -736,11 +819,16 @@ function seat(next: Customer): void {
   customer = next;
   saveCustomer(next);
   hair = loadHair(next);
+  accessory = loadAccessory(next);
+  expression = loadFace(next);
+  trayAccessory.classList.toggle('on', accessory !== 'none');
+  trayFace.classList.toggle('on', expression !== 'neutral');
   undone.length = 0;
   undoButton.toggleAttribute('disabled', true);
   wasWet = false;
   sfx.style();
   void need(`${next.id}-eyes`);
+  if (expression !== 'neutral') void need(expressionKey(next.id, expression)).then(showFace);
   showFace();
   if (station === 'chair') choose('scissors');
   else goTo('chair');
@@ -832,14 +920,22 @@ async function start(): Promise<void> {
   goTo('chair');
   layout();
   addEventListener('resize', layout);
-  await Promise.all([need('chair'), need(customer.id), need(room('chair'))]);
+  const initial = ['chair', customer.id, room('chair')];
+  const worn = accessoryById(accessory).art;
+  if (worn) initial.push(worn);
+  if (expression !== 'neutral') initial.push(expressionKey(customer.id, expression));
+  await Promise.all(initial.map(need));
   app.classList.add('ready');
   setTimeout(() => document.querySelector('.opening')?.remove(), 500);
   showFace();
   wake();
   setTimeout(blinkNow, 2500);
   // The rest while nobody is waiting for it.
-  const rest = [`${customer.id}-eyes`, room('wash'), room('dry'), ...CUSTOMERS.map((c) => c.id)];
+  const rest = [
+    `${customer.id}-eyes`, room('wash'), room('dry'), ...CUSTOMERS.map((c) => c.id),
+    ...ACCESSORIES.map((item) => item.art).filter((artName): artName is string => !!artName),
+    ...FACES.filter((item) => item.id !== 'neutral').map((item) => expressionKey(customer.id, item.id)),
+  ];
   await Promise.allSettled(rest.map(need));
 }
 

@@ -34,8 +34,13 @@ Open `http://localhost:5202` while developing, or the built game on `PORT`. Envi
 - **Brush** smooths hair and sweeps it where you stroke. **Tongs** make curls, waves or straight hair.
 - **Dye.** Pick a bottle and paint the strands you touch. The bottle with **+ +** opens the colour
   wheel to mix your own.
-- **Styles** is the hairstyle machine: swipe through eight styles, shown on your own customer. Picking
-  one puts it on at once, keeps the colour, and leaves the scissors in your hand.
+- **Styles** is the hairstyle machine: swipe through eleven styles, including twin braids, a top bun
+  and space buns, shown on your own customer. Picking one puts it on at once, keeps the colour, and
+  leaves the scissors in your hand.
+- **Accessories** (the bow button over the table) puts a pink bow, pearl clip, daisy clip, headband,
+  sun hat or beret on your customer. **Faces** (the smile button) gives them a happy, sad, mad or
+  duck-lips face, painted to match their own skin and features. Accessories, faces and undo are saved
+  with each customer.
 - **Wash** and **Dry** are places of their own: shampoo and shower, then towel and hair dryer. Wet hair
   is darker and hangs; dry it and the air pushes it about.
 - **Undo** goes back up to 24 steps. **…** has the photo, the sound and starting again.
@@ -48,7 +53,7 @@ Open `http://localhost:5202` while developing, or the built game on `PORT`. Envi
 | `shared/src/groom.ts` | where hair grows, and how each style combs it |
 | `shared/src/hair.ts` | the head of hair: movement, and what each tool does to it |
 | `shared/src/radii.ts` | the shared tool radii and local-guide choices |
-| `shared/src/customers.ts`, `colour.ts`, `save.ts` | who sits down, dyes, the saved text |
+| `shared/src/customers.ts`, `colour.ts`, `save.ts`, `looks.ts` | who sits down, dyes, accessories and faces, the saved text |
 | `client/src/salonGl.ts`, `hairGl.ts` | the picture: room, customer, hair, in WebGL2 |
 | `client/src/tools.ts` | the ten tools and what each does while held |
 | `client/src/guide.ts` | the local guide's mapping, sizing and visibility rules |
@@ -59,5 +64,4 @@ Open `http://localhost:5202` while developing, or the built game on `PORT`. Envi
 
 ## Later
 
-- More customers and styles; clips, bows and hats.
-- Music.
+- More customers, styles, accessories and faces; music.
