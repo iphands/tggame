@@ -1,9 +1,8 @@
 /**
  * The two approved hand plates: a left hand and a right hand, flat lay on cream
- * cloth. The hand picture never changes when a nail style changes. Original
- * masks are used for the default almond/medium nails; other styles use the
- * matching vector paths in nails.ts for both the visible bed and its mask.
- * Pure data: no DOM, no clock, no chance.
+ * cloth. The hand picture never changes when a nail style changes: Almond /
+ * Medium is the plate itself, and every other style is painted nails laid over
+ * it (nailArt.ts). Pure data: no DOM, no clock, no chance.
  */
 import type { NailGeometry } from './nails.js';
 import { LEFT_NAIL_CONTOURS, RIGHT_NAIL_CONTOURS } from './nailContours.js';
@@ -30,12 +29,10 @@ export interface Plate {
   title: string;
   /** Original plate image, relative to the page. */
   image: string;
-  /** The plate with the specular streak filled in, so the shine can be drawn above paint. */
-  cleanImage: string;
   /** White specular streaks with alpha, lifted from the original plate. */
   glossImage: string;
-  /** Original per-nail mask template, used only to erase the original nail for other styles. */
-  maskTemplate: string;
+  /** The right hand is the left one mirrored; shared pictures are drawn flipped on it. */
+  mirrored: boolean;
   /** Plate pixel size. */
   w: number;
   h: number;
@@ -44,31 +41,31 @@ export interface Plate {
 
 const geometry = (
   cuticle: [number, number], angle: number, width: number, length: number,
-  nail: string, nailShade: string, flipX = false,
-): NailGeometry => ({ cuticle, angle, width, length, nail, nailShade, flipX });
+  flipX = false,
+): NailGeometry => ({ cuticle, angle, width, length, flipX });
 
 // Traced over the approved left-hand plate (864×1536). Cuticles stay fixed;
 // the opposite end is the tip. The right plate mirrors both position and axis.
 const LEFT_NAILS: Omit<Nail, 'contour'>[] = [
   {
     id: 'thumb', name: 'Thumb', centre: [263, 500], bbox: [239, 429, 287, 519],
-    geometry: geometry([244.69, 521.04], -66.56, 21.44, 100.87, '#f6c7b5', '#efb09f'),
+    geometry: geometry([244.69, 521.04], -66.56, 21.44, 100.87),
   },
   {
     id: 'index', name: 'Index', centre: [368, 518], bbox: [341, 454, 394, 537],
-    geometry: geometry([374.41, 453.9], 99.22, 51.14, 83.85, '#f6c7b5', '#efb09f'),
+    geometry: geometry([374.41, 453.9], 99.22, 51.14, 83.85),
   },
   {
     id: 'middle', name: 'Middle', centre: [437, 638], bbox: [410, 571, 464, 664],
-    geometry: geometry([446.48, 570.9], 101.27, 49.22, 94.33, '#f6c7b5', '#efb09f'),
+    geometry: geometry([446.48, 570.9], 101.27, 49.22, 94.33),
   },
   {
     id: 'ring', name: 'Ring', centre: [511, 708], bbox: [484, 642, 538, 729],
-    geometry: geometry([523.61, 643.67], 106.59, 46.57, 88.8, '#f6c7b5', '#efb09f'),
+    geometry: geometry([523.61, 643.67], 106.59, 46.57, 88.8),
   },
   {
     id: 'pinky', name: 'Pinky', centre: [581, 742], bbox: [557, 683, 605, 755],
-    geometry: geometry([596.53, 684.6], 114.35, 35.51, 75.73, '#f6c7b5', '#efb09f'),
+    geometry: geometry([596.53, 684.6], 114.35, 35.51, 75.73),
   },
 ];
 
@@ -93,18 +90,16 @@ function mirrorNail(n: Nail): Nail {
 }
 
 // The right plate is an exact horizontal mirror of the left, so both hands share
-// the clean plate and gloss pictures; PlateCanvas mirrors them for the right hand.
+// the gloss and nail-style pictures; PlateCanvas mirrors them for the right hand.
 export const PLATES: Plate[] = [
   {
     id: 'nails-left', title: 'Left Hand', image: './plates/left.png',
-    cleanImage: './plates/clean-left.png', glossImage: './plates/gloss-left.png',
-    maskTemplate: './plates/mask-left-{nail}.png',
+    glossImage: './plates/gloss-left.png', mirrored: false,
     w: 864, h: 1536, nails: LEFT_PLATE_NAILS,
   },
   {
     id: 'nails-right', title: 'Right Hand', image: './plates/right.png',
-    cleanImage: './plates/clean-left.png', glossImage: './plates/gloss-left.png',
-    maskTemplate: './plates/mask-right-{nail}.png',
+    glossImage: './plates/gloss-left.png', mirrored: true,
     w: 864, h: 1536, nails: LEFT_PLATE_NAILS.map(mirrorNail),
   },
 ];

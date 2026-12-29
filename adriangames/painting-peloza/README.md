@@ -27,9 +27,8 @@ Environment: `PORT` (8105), `STATIC_DIR` (`client/dist`).
 - **Two hands.** Left Hand and Right Hand, one at a time, five nails each. Switch
   with the buttons above the palette. Each hand saves separately.
 - **Shape and length.** **Shape** offers Almond, Square, Oval and Stiletto; **Length**
-  offers Short, Medium and Long. The default Almond / Medium keeps the original
-  picture and masks. Other choices redraw the nails without changing the hand pose,
-  and each hand remembers its own choices.
+  offers Short, Medium and Long. All twelve are painted pictures in the same style;
+  changing one never moves the hand, and each hand remembers its own choices.
 - **Freehand.** Drag or tap to paint inside a nail, with a colour palette, any colour
   from the picker, and a brush size. Paint never lands on skin or cloth — strokes are
   clipped to the current nail shape. The **eraser** wipes paint only.
@@ -52,17 +51,20 @@ Environment: `PORT` (8105), `STATIC_DIR` (`client/dist`).
 
 | Path | What |
 |---|---|
-| `shared/src/surfaces.ts` | the two stable hand plates, nail geometry and exact contours |
-| `shared/src/nailContours.ts` | exact traced outlines of all ten nails, generated from the artwork |
+| `shared/src/surfaces.ts` | the two hand plates and where each nail is on them |
+| `shared/src/nailContours.ts` | exact traced outlines of the original (Almond / Medium) nails, generated from the artwork |
+| `shared/src/nailStyles.ts` | the same for the eleven other styles, with their tips and smile lines; generated too |
+| `shared/src/nailArt.ts` | which pictures and outline a nail has in a given style, on either hand |
 | `shared/src/tipProfile.ts` | the curved smile line of the lighter tip in the artwork |
-| `shared/src/nails.ts` | pure shape/length definitions and the paths shared by art and clips |
+| `shared/src/nails.ts` | the shapes and lengths on offer, and each nail's own frame |
 | `shared/src/ops.ts` | a painting as strokes, and saved text cleaned on the way back in |
-| `client/src/nailRenderer.ts` | vector nail art, clip paths, French tip band, shine and removal of old nails |
+| `client/src/nailRenderer.ts` | French tips and stencils: all that is drawn on a nail in code |
 | `client/src/paint.ts` | base, paint, tip and gloss layers; gestures, exact clips and replay |
 | `client/src/screens/paintScreen.ts` | one hand, Left / Right switch, Shape, Length and French tip switches (opens straight away) |
 | `client/src/store.ts` | what is kept in `localStorage`, under `pz-…` keys |
-| `scripts/make-nail-assets.py` | traces nail contours and splits the specular shine out of the hand picture |
-| `client/public/plates/` | the two hand pictures, clean plate, gloss streaks and original per-nail masks (see the exception in `AGENTS.md`) |
+| `scripts/make-nail-assets.py` | traces the original nails and lifts the shine out of the hand picture |
+| `scripts/make-nail-styles.py` | makes the eleven other styles: guides for the image model, then art, shine and outlines |
+| `client/public/plates/` | the two hand pictures and the shine; `nails/` has the painted styles (see the exception in `AGENTS.md`) |
 | `server/src/index.ts` | hands out the page and answers `/health`; no game state |
 
 What the browser keeps: `pz-nails-left`, `pz-nails-right` (stroke lists),

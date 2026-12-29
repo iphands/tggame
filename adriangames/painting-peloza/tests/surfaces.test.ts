@@ -1,8 +1,7 @@
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import {
-  DEFAULT_LENGTH, DEFAULT_SHAPE, LENGTHS, SHAPES,
-  nailBounds, nailPath, nailPoint,
-} from '../shared/src/nails';
+import { DEFAULT_LENGTH, DEFAULT_SHAPE, LENGTHS, nailPoint, SHAPES } from '../shared/src/nails';
+import { isOriginal, mirrorPath, nailArt, pathCentre, STYLE_PATCH, stylePictures } from '../shared/src/nailArt';
 import { findPlate, PLATES } from '../shared/src/surfaces';
 
 describe('plates', () => {
@@ -12,9 +11,7 @@ describe('plates', () => {
       expect(plate.nails).toHaveLength(5);
       expect(new Set(plate.nails.map((n) => n.id)).size).toBe(5);
       expect(plate.image).toMatch(/^\.\/plates\/.+\.png$/);
-      expect(plate.cleanImage).toMatch(/^\.\/plates\/.+\.png$/);
       expect(plate.glossImage).toMatch(/^\.\/plates\/.+\.png$/);
-      expect(plate.maskTemplate).toContain('{nail}');
       expect(plate.w).toBe(864);
       expect(plate.h).toBe(1536);
       for (const nail of plate.nails) {
@@ -65,42 +62,77 @@ describe('selectable nail geometry', () => {
     expect(DEFAULT_LENGTH).toBe('medium');
   });
 
-  it('keeps the cuticle fixed while the tip moves for each length', () => {
-    const plate = findPlate('nails-left')!;
-    for (const nail of plate.nails) {
-      const g = nail.geometry;
-      for (const length of LENGTHS) {
-        expect(nailPoint(g, 0, 0)).toEqual(g.cuticle);
-        const scale = length.scale;
-        const tip = nailPoint(g, 0, g.length * scale);
-        expect(Math.hypot(tip[0] - g.cuticle[0], tip[1] - g.cuticle[1])).toBeCloseTo(g.length * scale);
-      }
-      const shortTip = nailPoint(g, 0, g.length * LENGTHS[0].scale);
-      const longTip = nailPoint(g, 0, g.length * LENGTHS[2].scale);
-      expect(Math.hypot(longTip[0] - g.cuticle[0], longTip[1] - g.cuticle[1]))
-        .toBeGreaterThan(Math.hypot(shortTip[0] - g.cuticle[0], shortTip[1] - g.cuticle[1]));
-    }
-  });
+  const numbers = (path: string): [number, number][] => {
+    const n = path.match(/-?[\d.]+/g)!.map(Number);
+    return Array.from({ length: n.length / 2 }, (_, i) => [n[2 * i], n[2 * i + 1]]);
+  };
 
-  it('creates a non-empty bounded path for every shape and length on both hands', () => {
-    for (const plate of PLATES) {
-      for (const nail of plate.nails) {
-        for (const shape of SHAPES) {
-          for (const length of LENGTHS) {
-            const commands = nailPath(nail.geometry, shape.id, length.id);
-            expect(commands.length).toBeGreaterThan(0);
-            expect(commands.at(-1)?.kind).toBe('close');
-            const [x0, y0, x1, y1] = nailBounds(nail.geometry, shape.id, length.id);
-            expect(x1).toBeGreaterThan(x0);
-            expect(y1).toBeGreaterThan(y0);
-            expect(x0).toBeGreaterThanOrEqual(-100);
-            expect(y0).toBeGreaterThanOrEqual(-100);
-            expect(x1).toBeLessThan(plate.w + 100);
-            expect(y1).toBeLessThan(plate.h + 100);
-          }
+  it('has painted nails and shine on disk for every style but the original', () => {
+    for (const shape of SHAPES) {
+      for (const length of LENGTHS) {
+        const pictures = stylePictures(shape.id, length.id);
+        expect(pictures === null).toBe(isOriginal(shape.id, length.id));
+        for (const file of pictures ? [pictures.nails, pictures.gloss] : []) {
+          expect(existsSync(`client/public/${file}`), file).toBe(true);
         }
       }
     }
+  });
+
+  it('has its own traced outline for every nail in every style, inside the painted patch', () => {
+    const { x, y, side } = STYLE_PATCH;
+    const plate = findPlate('nails-left')!;
+    for (const nail of plate.nails) {
+      const seen = new Set<string>();
+      for (const shape of SHAPES) {
+        for (const length of LENGTHS) {
+          const art = nailArt(plate, nail, shape.id, length.id);
+          seen.add(art.contour);
+          expect(art.contour).toMatch(/^M[\d.\sCLZ-]+Z$/);
+          for (const [px, py] of numbers(art.contour)) {
+            expect(px).toBeGreaterThan(x);
+            expect(px).toBeLessThan(x + side);
+            expect(py).toBeGreaterThan(y);
+            expect(py).toBeLessThan(y + side);
+          }
+          // The smile line lies on the nail, in its outer half.
+          expect(art.smile[0]).toBeGreaterThan(art.tip * 0.4);
+          expect(art.smile[0]).toBeLessThan(art.tip);
+        }
+      }
+      expect(seen.size).toBe(SHAPES.length * LENGTHS.length);
+    }
+  });
+
+  it('keeps the cuticle where it is while the tip grows with each length', () => {
+    const plate = findPlate('nails-left')!;
+    for (const nail of plate.nails) {
+      const [cx, cy] = nail.geometry.cuticle;
+      const start = (path: string): number => Math.min(...numbers(path).map(([px, py]) => Math.hypot(px - cx, py - cy)));
+      for (const shape of SHAPES) {
+        const arts = LENGTHS.map((l) => nailArt(plate, nail, shape.id, l.id));
+        for (const art of arts) expect(Math.abs(start(art.contour) - start(nail.contour))).toBeLessThan(6);
+        expect(arts[1].tip).toBeGreaterThan(arts[0].tip + 2);
+        expect(arts[2].tip).toBeGreaterThan(arts[1].tip + 8);
+      }
+    }
+  });
+
+  it('mirrors every style onto the right hand', () => {
+    const left = findPlate('nails-left')!, right = findPlate('nails-right')!;
+    left.nails.forEach((nail, i) => {
+      for (const shape of SHAPES) {
+        for (const length of LENGTHS) {
+          const l = nailArt(left, nail, shape.id, length.id);
+          const r = nailArt(right, right.nails[i], shape.id, length.id);
+          expect(r.tip).toBeCloseTo(l.tip);
+          expect(r.smile).toEqual(l.smile);
+          expect(pathCentre(r.contour)[0]).toBeCloseTo(864 - pathCentre(l.contour)[0], 0);
+          expect(pathCentre(r.contour)[1]).toBeCloseTo(pathCentre(l.contour)[1], 0);
+        }
+      }
+    });
+    expect(mirrorPath('M10.5 20 L30 -4.5 Z', 864)).toBe('M853.5 20 L834 -4.5 Z');
   });
 
   it('mirrors local nail points on the right hand', () => {

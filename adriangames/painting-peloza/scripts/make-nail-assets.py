@@ -8,11 +8,12 @@ each nail (flood fill from the old rough mask, stopped by the outline's dark pix
 smooth the result with potrace, and write SVG paths into shared/src/nailContours.ts.
 Canvas clips those paths at the paint canvas's full 2x backing resolution.
 
-We also split the white specular streak out of left.png into plates/gloss-left.png
-(white with alpha) and plates/clean-left.png (the plate with the streak filled in),
-so the exact same reflection can be drawn ABOVE the paint.
+We also lift the white specular streak out of left.png into plates/gloss-left.png
+(white with alpha), so the exact same reflection can be drawn ABOVE the paint.
 The right plate is an exact horizontal mirror of the left, so both hands share
-one contour set and one pair of gloss/clean images (mirrored at draw time).
+one gloss picture (mirrored at draw time).
+
+This is the original Almond / Medium only; make-nail-styles.py makes the others.
 
 Requires: Python 3, Pillow, potrace. Run from the game directory.
 """
@@ -212,17 +213,10 @@ def local_matrix(cuticle, angle):
 
 
 def build_gloss(plate_img, traces):
-    """
-    Split the specular streak out of left.png into two pictures:
-      gloss-left.png: white with the streak's alpha (drawn ABOVE the paint)
-      clean-left.png: the plate with the streak filled from surrounding nail colour
-    Overlaid, they reconstruct the original nail; with paint between them, the
-    same reflection sits on top of the colour.
-    """
+    """Lift the specular streak out of left.png as white with alpha, to draw above the paint."""
     alpha = Image.new('L', (W, H), 0)
     ap = alpha.load()
     pp = plate_img.load()
-    regions = []
     for (nid, _, cuticle, angle, width, length), trace in zip(NAILS, traces):
         x0, y0, w, h, filled, _ = trace
         interior = erode(filled, w, h, 2)
@@ -246,64 +240,11 @@ def build_gloss(plate_img, traces):
                 if strength <= 0:
                     continue
                 ap[px, py] = max(ap[px, py], min(255, round(strength * 255)))
-        regions.append((x0, y0, w, h))
     alpha = alpha.filter(ImageFilter.GaussianBlur(0.8))
-    ap = alpha.load()
-
-    clean = plate_img.copy()
-    cp = clean.load()
-    # Jacobi diffusion inside the streak only, so the surrounding nail colour
-    # flows across the highlight and the rest of the plate stays untouched.
-    for x0, y0, w, h in regions:
-        hole = bytearray(w * h)
-        for y in range(h):
-            for x in range(w):
-                hole[y * w + x] = 1 if ap[x0 + x, y0 + y] > 2 else 0
-        if not any(hole):
-            continue
-        cur = [[list(cp[x0 + x, y0 + y]) for x in range(w)] for y in range(h)]
-        # Start from the average of the nail pixels touching the streak.
-        totals = [0.0, 0.0, 0.0]
-        count = 0
-        for y in range(h):
-            for x in range(w):
-                if not hole[y * w + x]:
-                    continue
-                for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-                    nx, ny = x + dx, y + dy
-                    if 0 <= nx < w and 0 <= ny < h and not hole[ny * w + nx]:
-                        for k in range(3):
-                            totals[k] += cur[ny][nx][k]
-                        count += 1
-        seed = [t / count for t in totals] if count else [253, 208, 175]
-        for y in range(h):
-            for x in range(w):
-                if hole[y * w + x]:
-                    cur[y][x] = list(seed)
-        for _ in range(48):
-            nxt = [[cur[y][x][:] for x in range(w)] for y in range(h)]
-            for y in range(h):
-                for x in range(w):
-                    if not hole[y * w + x]:
-                        continue
-                    for k in range(3):
-                        total, n = 0.0, 0
-                        for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-                            nx, ny = x + dx, y + dy
-                            if 0 <= nx < w and 0 <= ny < h:
-                                total += cur[ny][nx][k]
-                                n += 1
-                        nxt[y][x][k] = total / n
-            cur = nxt
-        for y in range(h):
-            for x in range(w):
-                if hole[y * w + x]:
-                    cp[x0 + x, y0 + y] = tuple(round(v) for v in cur[y][x])
 
     gloss = Image.new('RGBA', (W, H), (255, 255, 255, 0))
     gloss.putalpha(alpha)
     gloss.save(f'{PLATES}/gloss-left.png', optimize=True)
-    clean.save(f'{PLATES}/clean-left.png', optimize=True)
 
 
 def measure_tip_profile(plate_img, traces):
@@ -375,7 +316,7 @@ def main():
     traces = []
     left_paths, right_paths = {}, {}
     for nid, bbox, cuticle, angle, width, length in NAILS:
-        rough = Image.open(f'{PLATES}/mask-left-{nid}.png').convert('RGBA')
+        rough = Image.open(f'{ROOT}/scripts/masks/mask-left-{nid}.png').convert('RGBA')
         trace = trace_nail(plate_img, rough, bbox)
         x0, y0, w, h, filled, pbm = trace
         traces.append(trace)
