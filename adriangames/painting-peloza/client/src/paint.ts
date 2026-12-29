@@ -80,8 +80,8 @@ export class PlateCanvas {
   private focus: Nail | null = null;
   /** Close-up magnification: big enough for painting, small enough to back out a little. */
   private static readonly CLOSE_SCALE = 2.6;
-  /** Whole-hand view sits slightly back, so the whole hand shows with a margin. */
-  private static readonly WHOLE_SCALE = 0.82;
+  /** Leave a small margin around the plate in whole-hand view. */
+  private static readonly WHOLE_MARGIN = 0.96;
 
   constructor(plate: Plate, state: PaintState, opts: { onEdit: () => void }) {
     this.plate = plate;
@@ -299,12 +299,17 @@ export class PlateCanvas {
   private applyZoom(): void {
     const stage = this.el as HTMLElement;
     const viewport = stage.parentElement as HTMLElement | null;
-    if (!viewport) return;
+    if (!viewport || !stage.offsetWidth || !stage.offsetHeight || !viewport.clientWidth || !viewport.clientHeight) return;
     const whole = this.zoomMode === 'whole';
     const target = whole || !this.focus
       ? ([this.plate.w / 2, this.plate.h / 2] as const)
       : this.focusCentre();
-    const scale = whole ? PlateCanvas.WHOLE_SCALE : PlateCanvas.CLOSE_SCALE;
+    // Fit the entire plate inside the viewport, whatever size the hand has.
+    const fit = Math.min(
+      viewport.clientWidth / stage.offsetWidth,
+      viewport.clientHeight / stage.offsetHeight,
+    );
+    const scale = whole ? Math.min(1, fit * PlateCanvas.WHOLE_MARGIN) : PlateCanvas.CLOSE_SCALE;
     const [cx, cy] = target;
     stage.style.transformOrigin = `${(cx / this.plate.w) * 100}% ${(cy / this.plate.h) * 100}%`;
     const nx = (cx / this.plate.w) * stage.offsetWidth;
