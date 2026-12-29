@@ -98,7 +98,7 @@ export type SelfSnap = {
   /** Energy, and whether a boost is on. */
   e: number;
   on: 0 | 1;
-  /** Ms left of: a Beast's burst, the wait for the next, its dash, the wait for the next, the limp, the den, turning into a Beast, the quiet after a creaky board, a Beast winded by her catch. */
+  /** Ms left of: a Beast's burst, the wait for the next, its dash, the wait for the next, the limp, the den, turning into a Beast, the quiet after a creaky board, a Beast winded by her catch or a bump. */
   t: [number, number, number, number, number, number, number, number, number];
   /** Thrown by a bump: ms left in the air, and units a second each way. */
   fl?: [number, number, number];

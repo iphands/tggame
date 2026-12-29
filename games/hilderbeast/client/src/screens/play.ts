@@ -665,7 +665,7 @@ export function playScreen(): Screen {
     else if (performance.now() < newsUntil) {
       words = news;
       kind = newsKind;
-    } else words = !mine ? '' : out ? 'You got out!' : ghost ? 'Ghost · roam and watch' : beast ? (winded ? 'Winded by your catch · slow and harmless' : 'Hilder Beast') : 'Cousin';
+    } else words = !mine ? '' : out ? 'You got out!' : ghost ? 'Ghost · roam and watch' : beast ? (winded ? 'Winded · slow and harmless' : 'Hilder Beast') : 'Cousin';
     setText(role, words);
     if (role.className !== `role ${kind}`) role.className = `role ${kind}`;
 

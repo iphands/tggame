@@ -14,6 +14,7 @@ import {
   F_SCARE_SHIFT,
   F_WORK,
   GHOST_BUMP_COOLDOWN_MS,
+  GHOST_DIZZY_MS,
   GHOST_FLING,
   GHOST_FLING_MS,
   GHOST_SHOVE,
@@ -405,6 +406,9 @@ export class World {
       beast.flingX = (dx * GHOST_SHOVE * 1000) / GHOST_SHOVE_MS;
       beast.flingY = (dy * GHOST_SHOVE * 1000) / GHOST_SHOVE_MS;
       beast.dashMs = 0;
+      // dizzy when she lands: never less than what a catch has left her with
+      beast.windedMs = Math.max(beast.windedMs, GHOST_SHOVE_MS + GHOST_DIZZY_MS);
+      beast.catchWaitMs = Math.max(beast.catchWaitMs, GHOST_SHOVE_MS + GHOST_DIZZY_MS);
       g.flingMs = GHOST_FLING_MS;
       g.flingX = (-dx * GHOST_FLING * 1000) / GHOST_FLING_MS;
       g.flingY = (-dy * GHOST_FLING * 1000) / GHOST_FLING_MS;

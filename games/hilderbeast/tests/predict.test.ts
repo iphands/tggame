@@ -6,7 +6,7 @@ import { seat } from '@tggame/base/testing/party';
 import { Predictor, type Ctl, type Drawn } from '../client/src/predict';
 import { Game } from '../server/src/game';
 import { DID_BURST, DID_CREAK, DID_DASH } from '../shared/src/body';
-import { BEAST_BOOST_MS, CUTSCENE_MS, ENERGY_MAX, F_BEAST, F_BOOST, F_CONVERT, F_DASH, F_HURT, F_WINDED, TICK_MS, TILE, TOUCH_R, WINDED_MS } from '../shared/src/constants';
+import { BEAST_BOOST_MS, CUTSCENE_MS, ENERGY_MAX, F_BEAST, F_BOOST, F_CONVERT, F_DASH, F_HURT, F_WINDED, GHOST_SHOVE_MS, TICK_MS, TILE, TOUCH_R, WINDED_MS } from '../shared/src/constants';
 import { T_CREAK } from '../shared/src/map';
 import { MAP } from '../shared/src/maps';
 import type { ClientMessage, SnapMessage } from '../shared/src/protocol';
@@ -320,6 +320,23 @@ describe('what our own body cannot know ahead', () => {
 });
 
 describe("a catch, on the Beast's own screen", () => {
+  it("a ghost's bump: once she has heard of it, she lands dizzy and gets going again without another correction", () => {
+    const r = rig({ lagMs: 125, jitterMs: 20, as: 'beast', n: 4, mode: 'escape' });
+    r.run(700, NONE);
+    const ghost = place(r.w, r.others[0], r.body.x + 20, r.body.y);
+    ghost.ghost = true;
+    r.w.settle(ghost);
+    // long enough to hear of it, and still in the air or dizzy there
+    r.run(GHOST_SHOVE_MS + 100, NONE);
+    expect(r.body.windedMs).toBeGreaterThan(0);
+    const from = r.frames.length;
+    const before = r.pred.net.corrections;
+    r.run(2000, { x: 0, y: 1, boost: false, act: false });
+    expect(r.w.flags(r.body) & F_WINDED).toBe(0);
+    expect(r.frames[r.frames.length - 1].flags & F_WINDED).toBe(0);
+    expect(r.pred.net.corrections).toBe(before);
+    expect(r.worstMiss(from)).toBeLessThan(0.5);
+  });
   it('in Escape leaves her winded there as on the server, and lets her go again without a correction', () => {
     const r = rig({ lagMs: 125, jitterMs: 20, as: 'beast', n: 4, mode: 'escape' });
     r.run(700, NONE);

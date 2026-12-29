@@ -75,7 +75,7 @@ export type Mover = {
   portalMs: number;
   /** Time left held in the den. */
   heldMs: number;
-  /** Time left winded by a catch (Escape): slow, and no boosts. */
+  /** Time left winded by a catch or a ghost's bump (Escape): slow, and no boosts. It runs on in the air. */
   windedMs: number;
   /** A Cousin in goo right now. */
   slow: boolean;

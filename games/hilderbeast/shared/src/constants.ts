@@ -157,6 +157,8 @@ export const GHOST_SPEED = 1.3;
 /** A ghost that touches the Beast throws her this far (walls stop her), over this long, and she can catch no one meanwhile... */
 export const GHOST_SHOVE = 360;
 export const GHOST_SHOVE_MS = 420;
+/** ...and she lands dizzy: winded (slow, harmless, no boosts) for this long more, so a throw that drops her beside a Cousin is not a catch. */
+export const GHOST_DIZZY_MS = 500;
 /** ...and is itself thrown this far the other way, through the walls, over this long: less far than she goes. */
 export const GHOST_FLING = 280;
 export const GHOST_FLING_MS = 320;
@@ -257,5 +259,5 @@ export const F_SCARE_SHIFT = 11;
 export const SCARE_MAX = 3;
 /** A ghost thrown back from a bump: it goes where it is thrown, not where it steers. */
 export const F_FLUNG = 8192;
-/** A Beast winded by her catch (Escape): slow, and her touch is harmless. */
+/** A Beast winded by her catch, or dizzy from a ghost's bump (Escape): slow, and her touch is harmless. */
 export const F_WINDED = 16384;

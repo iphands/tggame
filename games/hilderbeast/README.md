@@ -57,7 +57,8 @@ win too; with two players, that is how the Cousin wins.
   speed, cannot boost or dash, and her touch is harmless: time for anyone near to get away. She is
   drawn a little faint while it lasts.
 - **Ghosts can bump.** A ghost that touches the Beast throws her about nine squares away from it
-  (a wall stops her), and she can catch no one while she flies. The ghost is thrown about seven
+  (a wall stops her), and she can catch no one while she flies. She lands dizzy: for half a second
+  more she is slow and harmless, as after a catch. The ghost is thrown about seven
   squares back the other way for it. It cannot bump again for 2.5 seconds
   after it lands, so nobody can lean on her. Everyone sees a "Boo!" where it happened.
 - Chores are spread through the house: one more than there are Cousins (3 to 7).
