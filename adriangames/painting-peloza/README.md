@@ -39,9 +39,9 @@ Environment: `PORT` (8105), `STATIC_DIR` (`client/dist`).
 - **Stencils.** The ✂️ button opens a menu: butterfly, dots, stripes, heart and star.
   Pick a stencil and a colour, then tap a nail — the pattern is clipped to that nail's
   current shape.
-- **French tips.** One switch turns white French tips on or off on all ten nails at
-  once, on top of whatever colour you painted, with the nail's natural shine still
-  on top.
+- **French tips.** One switch turns pale French tips on or off on all ten nails at
+  once, following the natural curved tip of the hand picture, on top of whatever
+  colour you painted, with the nail's natural shine still on top.
 - **Undo / Redo / Clear.** Clear asks twice. **Save picture** downloads the hand
   with your painting, tips and shine as a PNG.
 - **Saving.** Each hand's painting is kept in the browser as a list of strokes,
@@ -53,6 +53,7 @@ Environment: `PORT` (8105), `STATIC_DIR` (`client/dist`).
 |---|---|
 | `shared/src/surfaces.ts` | the two stable hand plates, nail geometry and exact contours |
 | `shared/src/nailContours.ts` | exact traced outlines of all ten nails, generated from the artwork |
+| `shared/src/tipProfile.ts` | the curved smile line of the lighter tip in the artwork |
 | `shared/src/nails.ts` | pure shape/length definitions and the paths shared by art and clips |
 | `shared/src/ops.ts` | a painting as strokes, and saved text cleaned on the way back in |
 | `client/src/nailRenderer.ts` | vector nail art, clip paths, French tip band, shine and removal of old nails |

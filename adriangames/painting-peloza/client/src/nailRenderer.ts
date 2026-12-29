@@ -5,6 +5,7 @@ import {
 } from '../../shared/src/nails';
 import type { Nail } from '../../shared/src/surfaces';
 import type { Op } from '../../shared/src/ops';
+import { TIP_PROFILE } from '../../shared/src/tipProfile';
 
 /** Trace a nail in plate coordinates, using the same path for art and clip. */
 export function traceNailPath(
@@ -68,7 +69,11 @@ export function nailClipPath(nail: Nail, shape: ShapeId, length: LengthId, origi
   return path;
 }
 
-/** Draw the classic white French tip band in the nail's local coordinates. */
+/**
+ * Fill the exact lighter-tip profile from the base picture, in nail-local
+ * coordinates. The smile line is a slight quadratic curve, tilted to follow
+ * the artwork's pale tip rather than a straight band.
+ */
 export function drawFrenchTip(
   ctx: CanvasRenderingContext2D,
   nail: Nail,
@@ -76,15 +81,22 @@ export function drawFrenchTip(
 ): void {
   const w = nail.geometry.width;
   const h = nail.geometry.length * lengthScale(length);
+  const smile = (u: number): number =>
+    (TIP_PROFILE.a + TIP_PROFILE.b * u + TIP_PROFILE.c * u * u) * h;
   ctx.save();
   ctx.transform(...nailMatrix(nail.geometry));
   ctx.beginPath();
-  ctx.moveTo(-w / 2 - 2, h * 0.76);
-  ctx.quadraticCurveTo(0, h * 0.70, w / 2 + 2, h * 0.76);
-  ctx.lineTo(w / 2 + 2, h + 4);
-  ctx.lineTo(-w / 2 - 2, h + 4);
+  // Run slightly past the nail walls: the exact nail clip trims the ends.
+  const steps = 16;
+  for (let i = 0; i <= steps; i++) {
+    const u = -0.6 + (1.2 * i) / steps;
+    const x = u * w, y = smile(u);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.lineTo(w * 0.6, h + 4);
+  ctx.lineTo(-w * 0.6, h + 4);
   ctx.closePath();
-  ctx.fillStyle = '#fff6ea';
+  ctx.fillStyle = TIP_PROFILE.colour;
   ctx.fill();
   ctx.restore();
 }

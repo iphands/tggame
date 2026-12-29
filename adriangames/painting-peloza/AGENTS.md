@@ -41,9 +41,11 @@ private server on a `PORT=18xxx`, stopping it by the pid that owns the port
   Non-default styles draw their vector streak on the same top layer. The right hand
   mirrors both images.
 - **French tips are one look for all ten nails.** `pz-french` is a single global boolean
-  drawn as a white tip band above paint and below gloss (`tctx` in `paint.ts`), switched
-  in `paintScreen.ts` without replaying strokes. Legacy `'french'` stencil ops stay
-  valid in `decodeOps` so saved paintings do not lose their tips.
+  drawn above paint and below gloss (`tctx` in `paint.ts`), switched in `paintScreen.ts`
+  without replaying strokes. `drawFrenchTip` uses `TIP_PROFILE` (`shared/src/tipProfile.ts`),
+  the smile line fitted to the lighter tip portion of the base picture, so the tip
+  follows the artwork's natural curve. Legacy `'french'` stencil ops stay valid in
+  `decodeOps` so saved paintings do not lose their tips.
 - **The painting is strokes, never a picture.** A hand is a plate image; what the player
   did is a stroke list in `shared/src/ops.ts`, replayed from scratch on undo or load.
   Saved text is decoded through `decodeOps`, which drops anything odd.
