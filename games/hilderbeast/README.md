@@ -31,7 +31,7 @@ Phones on the same Wi-Fi join at `http://<your-ip>:5180`.
   Beast's own screen shows, so on a slow connection a Cousin can be caught a step past her reach. On foot it is no faster than a Cousin, so
   it has two boosts: **Boost** (Space), a big burst on a 10-second cooldown, and **Dash** (E), a
   quick small one every 4 seconds. After a catch its touch is harmless for a moment, so a
-  huddle is not swept in one step.
+  huddle is not swept in one step (in Escape it is for longer: see there).
 - **Beast doors** (paired swirls in the floor that carried a Beast across the map) are switched
   off for now: they took away from the chase. `PORTALS_ON` in `shared/src/constants.ts` brings
   them back.
@@ -53,6 +53,9 @@ win too; with two players, that is how the Cousin wins.
 - **One Beast, all round.** A Cousin caught in Escape does not become a Beast. They become a
   **ghost**: out of the game, but free to drift through the walls and watch the whole house. The
   living cannot see ghosts.
+- **A catch winds her.** For 3 seconds after the round goes on, the Beast moves at a third of her
+  speed, cannot boost or dash, and her touch is harmless: time for anyone near to get away. She is
+  drawn a little faint while it lasts.
 - **Ghosts can bump.** A ghost that touches the Beast throws her about nine squares away from it
   (a wall stops her), and she can catch no one while she flies. The ghost is thrown about seven
   squares back the other way for it. It cannot bump again for 2.5 seconds
@@ -60,7 +63,9 @@ win too; with two players, that is how the Cousin wins.
 - Chores are spread through the house: one more than there are Cousins (3 to 7).
 - Stand at a chore and hold the action (E) to work on it. One Cousin takes 8 seconds; each helper
   adds 60 %. Walk away whenever you like: the work done is kept.
-- **Working makes noise.** The Beasts hear a chore being worked on: at once, then every 3 seconds.
+- **A chore pays.** Everyone at a chore when it is finished gets 40 % energy, as from a pill.
+- **Working makes noise.** The first 3 seconds of work on each chore are quiet (once: leaving and
+  coming back does not make it quiet again). Then the Beasts hear it, at once and every 3 seconds.
   They are shown roughly where, never exactly, and the workers are told they were heard.
 - **Two exits.** The last chore but one opens the first exit, whichever chores those were, so
   the Beast cannot win by guarding one chore. The last chore opens the second. Which exit opens

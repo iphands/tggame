@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Bots } from '../server/src/bots';
-import { BODY_R, WALL_T, BEAST_START_CLEAR, F_FLUNG, GHOST_BUMP_COOLDOWN_MS, GHOST_FLING, GHOST_FLING_MS, GHOST_SHOVE, GHOST_SHOVE_MS, SPEEDS, F_SCARE_SHIFT, SCARE_MAX, COUNTDOWN_MS, CUTSCENE_MS, BOT_HEARS_CREAK, DREAD_STEPS, ESCAPE_CLOCK_MS, F_HELD, HEAD_START_MS, LAST_CLOCK_MS, MAX_PLAYERS, TICK_MS, TILE, tasksFor } from '../shared/src/constants';
+import { BODY_R, WALL_T, BEAST_START_CLEAR, F_FLUNG, GHOST_BUMP_COOLDOWN_MS, GHOST_FLING, GHOST_FLING_MS, GHOST_SHOVE, GHOST_SHOVE_MS, SPEEDS, F_SCARE_SHIFT, SCARE_MAX, COUNTDOWN_MS, CUTSCENE_MS, BOT_HEARS_CREAK, DREAD_STEPS, ESCAPE_CLOCK_MS, F_HELD, HEAD_START_MS, LAST_CLOCK_MS, MAX_PLAYERS, TICK_MS, TILE, WINDED_MS, tasksFor } from '../shared/src/constants';
 import { T_CREAK } from '../shared/src/map';
 import { MAP, MAPS } from '../shared/src/maps';
 import { Game } from '../server/src/game';
@@ -293,6 +293,20 @@ describe('Escape', () => {
     expect(g.viewFor(ids[0]).round!.tasks).toHaveLength(tasksFor(3));
     expect(snap(g, ids[0]).tk).toHaveLength(tasksFor(3));
   });
+  it('tells only the Cousin who was at a finished chore of the energy it gave', () => {
+    const { g, ids, w } = started(4, 'escape');
+    const [a] = w.cousins();
+    const t = w.tasks[0];
+    t.progress = 0.999;
+    place(w, a.id, t.x, t.y);
+    a.energy = 0;
+    w.fx = [];
+    g.input(a.id, 0, 0, false, true);
+    run(g, 100);
+    const frame = g.frame()!;
+    const told = ids.filter((id) => g.snapFor(id, frame)!.fx.some((e) => e[0] === 'e'));
+    expect(told).toEqual([a.id]);
+  });
   it('goes on until every Cousin still free has got out or been caught', () => {
     const { g, ids, w } = started(4, 'escape');
     for (const t of w.tasks) t.progress = 1;
@@ -573,8 +587,8 @@ describe('ghosts', () => {
     expect(w.cousins()).toHaveLength(2);
     expect(g.viewFor(ids[0]).round!.sides[a.id]).toBe('g');
     expect(g.phase).toBe('play');
-    // cannot be caught again, and does not stop the Beast catching someone else behind it
-    run(g, CUTSCENE_MS + 1000);
+    // cannot be caught again, and does not stop the Beast, once she has her breath back, catching someone else behind it
+    run(g, CUTSCENE_MS + WINDED_MS + 100);
     expect(w.catches).toHaveLength(1);
     place(w, b.id, beast.x + 12, beast.y);
     run(g, TICK_MS * 2);

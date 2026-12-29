@@ -10,7 +10,7 @@ import { MODE_NAMES, type Screen } from './index';
 
 const BLURB = {
   last: 'No chores, no way out. The last Cousin left uncaught wins.',
-  escape: 'One Beast all round. Do the chores together: the last but one opens an exit, the last opens the other. Then get out. Working makes noise. Get caught and you are a ghost.',
+  escape: 'One Beast all round. Do the chores together: the last but one opens an exit, the last opens the other. Then get out. A finished chore gives you energy, but working makes noise. Get caught and you are a ghost.',
 } as const;
 
 export function lobbyScreen(): Screen {

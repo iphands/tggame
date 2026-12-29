@@ -26,7 +26,7 @@ import { Mat2d } from '@tggame/base/client/gl/mat';
 import { about, theStage, type Box, type Sprite, type Stage } from '@tggame/base/client/gl/stage';
 import { createTarget, drawInto, sizeTarget, type Target } from '@tggame/base/client/gl/target';
 import { textureFrom } from '@tggame/base/client/gl/texture';
-import { F_BEAST, F_BOOST, F_CONVERT, F_DASH, F_GHOST, F_HELD, F_SCARE_SHIFT, NOISE_SHOW_MS, SCARE_MAX, SIGHT_R, TILE } from '../../../shared/src/constants';
+import { F_BEAST, F_BOOST, F_CONVERT, F_DASH, F_GHOST, F_HELD, F_SCARE_SHIFT, F_WINDED, NOISE_SHOW_MS, SCARE_MAX, SIGHT_R, TILE } from '../../../shared/src/constants';
 import { SPIKES_UP, SPIKES_WARN, T_CREAK, T_GOO, T_SPIKE, spikesAt, type GameMap } from '../../../shared/src/map';
 import {
   BEAST_R,
@@ -452,7 +452,7 @@ export function createGlRenderer(map: GameMap): Renderer | null {
     // standing on her feet: leaning the way she is going, a waddle, and bigger in a dash
     m.copy(outer).translate(x, y + HILDER_AT.feet).rotate(beastTilt(facing, sc.now));
     if (flags & F_DASH) m.scale(1.12, 1.12);
-    putThrough(m, S.hilder(color, fast), 0, 0, flags & (F_HELD | F_CONVERT) ? alpha * 0.75 : alpha);
+    putThrough(m, S.hilder(color, fast), 0, 0, flags & (F_HELD | F_CONVERT | F_WINDED) ? alpha * 0.75 : alpha);
   }
 
   function ghost(x: number, y: number, color: string, facing: number, alpha: number): void {

@@ -28,6 +28,7 @@ import {
   F_OUT,
   F_PORTAL,
   F_SLOW,
+  F_WINDED,
   HURT_MS,
   PILL_R,
   SPIKE_ENERGY,
@@ -74,6 +75,8 @@ export type Mover = {
   portalMs: number;
   /** Time left held in the den. */
   heldMs: number;
+  /** Time left winded by a catch (Escape): slow, and no boosts. */
+  windedMs: number;
   /** A Cousin in goo right now. */
   slow: boolean;
   /** Time left limping after the spikes; while it lasts they cannot hurt again. */
@@ -135,6 +138,7 @@ export function moverFlags(b: Mover): number {
   if (b.convertMs > 0) f |= F_CONVERT;
   if (b.portalMs > 0) f |= F_PORTAL;
   if (b.heldMs > 0) f |= F_HELD;
+  if (b.windedMs > 0) f |= F_WINDED;
   if (b.out) f |= F_OUT;
   if (b.ghost) f |= F_GHOST;
   if (b.flingMs > 0) f |= F_FLUNG;
@@ -148,6 +152,7 @@ export function stepMover(b: Mover, g: Ground): number {
   if (b.out) return 0;
   const dtS = TICK_MS / 1000;
   if (b.heldMs > 0) b.heldMs -= TICK_MS;
+  if (b.windedMs > 0) b.windedMs -= TICK_MS;
   if (b.boostWaitMs > 0) b.boostWaitMs -= TICK_MS;
   if (b.dashWaitMs > 0) b.dashWaitMs -= TICK_MS;
   if (b.convertMs > 0) {
@@ -186,7 +191,7 @@ export function stepMover(b: Mover, g: Ground): number {
     if (b.boostMs > 0) {
       b.boostMs -= TICK_MS;
       if (b.boostMs <= 0) b.boosting = false;
-    } else if (b.boostTap && b.boostWaitMs <= 0) {
+    } else if (b.boostTap && b.boostWaitMs <= 0 && b.windedMs <= 0) {
       b.boosting = true;
       b.boostMs = BEAST_BOOST_MS;
       b.boostWaitMs = BEAST_BOOST_COOLDOWN_MS;
@@ -194,7 +199,7 @@ export function stepMover(b: Mover, g: Ground): number {
     }
     // the dash: the smaller boost, on the action button
     if (b.dashMs > 0) b.dashMs -= TICK_MS;
-    else if (b.actTap && b.dashWaitMs <= 0) {
+    else if (b.actTap && b.dashWaitMs <= 0 && b.windedMs <= 0) {
       b.dashMs = DASH_MS;
       b.dashWaitMs = DASH_COOLDOWN_MS;
       did |= DID_DASH;

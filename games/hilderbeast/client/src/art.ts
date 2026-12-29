@@ -1,5 +1,5 @@
 /** Everything on the floor of the house, drawn in code. */
-import { BODY_R, F_BEAST, F_BOOST, F_CONVERT, F_DASH, F_GHOST, F_HELD, F_HURT, F_SCARE_SHIFT, F_WORK, SCARE_MAX, TILE } from '../../shared/src/constants';
+import { BODY_R, F_BEAST, F_BOOST, F_CONVERT, F_DASH, F_GHOST, F_HELD, F_HURT, F_SCARE_SHIFT, F_WINDED, F_WORK, SCARE_MAX, TILE } from '../../shared/src/constants';
 import { SPIKES_UP, SPIKES_WARN, T_FLOOR, T_GOO, T_SPIKE, T_WALL, outsideAt, type GameMap } from '../../shared/src/map';
 import { WALL_H, dressingOf, hash, type Dressing, type Mat } from './dressing';
 import { HILDER_BOX, hilderSprite } from './hilder';
@@ -693,7 +693,7 @@ export function drawBeast(c: Ctx, x: number, y: number, color: string, facing: n
   c.translate(x, y + FEET_AT);
   c.rotate(beastTilt(facing, t));
   if (flags & F_DASH) c.scale(1.12, 1.12);
-  if (flags & (F_HELD | F_CONVERT)) c.globalAlpha = 0.75;
+  if (flags & (F_HELD | F_CONVERT | F_WINDED)) c.globalAlpha = 0.75;
   if (!hilderPicture(c, color, (flags & (F_BOOST | F_DASH)) !== 0)) {
     // the frame or two before her picture is ready
     c.fillStyle = '#b9a3c9';

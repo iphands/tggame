@@ -6,11 +6,11 @@ import { seat } from '@tggame/base/testing/party';
 import { Predictor, type Ctl, type Drawn } from '../client/src/predict';
 import { Game } from '../server/src/game';
 import { DID_BURST, DID_CREAK, DID_DASH } from '../shared/src/body';
-import { BEAST_BOOST_MS, CUTSCENE_MS, ENERGY_MAX, F_BEAST, F_BOOST, F_CONVERT, F_DASH, F_HURT, TICK_MS, TILE, TOUCH_R } from '../shared/src/constants';
+import { BEAST_BOOST_MS, CUTSCENE_MS, ENERGY_MAX, F_BEAST, F_BOOST, F_CONVERT, F_DASH, F_HURT, F_WINDED, TICK_MS, TILE, TOUCH_R, WINDED_MS } from '../shared/src/constants';
 import { T_CREAK } from '../shared/src/map';
 import { MAP } from '../shared/src/maps';
 import type { ClientMessage, SnapMessage } from '../shared/src/protocol';
-import type { Fx } from '../shared/src/types';
+import type { Fx, Mode } from '../shared/src/types';
 import { place, seeded } from './helpers';
 
 const NONE: Ctl = { x: 0, y: 0, boost: false, act: false };
@@ -25,6 +25,7 @@ type Opts = {
   /** How many are in the round (the others stand where they are put). */
   n?: number;
   seed?: number;
+  mode?: Mode;
 };
 
 /**
@@ -35,6 +36,7 @@ type Opts = {
 function rig(o: Opts) {
   const g = new Game(seeded(o.seed ?? 3), [MAP]);
   g.settings.map = 0;
+  if (o.mode) g.settings.mode = o.mode;
   const { ids } = seat(g, o.n ?? 2);
   g.start(ids[0]);
   const w = g.world!;
@@ -318,6 +320,24 @@ describe('what our own body cannot know ahead', () => {
 });
 
 describe("a catch, on the Beast's own screen", () => {
+  it('in Escape leaves her winded there as on the server, and lets her go again without a correction', () => {
+    const r = rig({ lagMs: 125, jitterMs: 20, as: 'beast', n: 4, mode: 'escape' });
+    r.run(700, NONE);
+    r.w.settle(place(r.w, r.others[0], r.body.x + 10, r.body.y));
+    r.run(CUTSCENE_MS + 500, NONE);
+    expect(r.w.catches).toHaveLength(1);
+    const from = r.frames.length;
+    const before = r.pred.net.corrections;
+    // pushing on all the while, with both buttons: slow to begin with, then off she goes
+    r.run(WINDED_MS / 2, { x: -1, y: 0, boost: true, act: true });
+    expect(r.frames[r.frames.length - 1].flags & F_WINDED).toBeTruthy();
+    expect(r.frames[r.frames.length - 1].flags & (F_BOOST | F_DASH)).toBe(0);
+    r.run(WINDED_MS, { x: 1, y: 0, boost: false, act: false });
+    expect(r.frames[r.frames.length - 1].flags & F_WINDED).toBeFalsy();
+    expect(r.pred.net.corrections).toBe(before);
+    expect(r.worstMiss(from)).toBeLessThan(0.5);
+  });
+
   for (const lagMs of [2, 60, 125]) {
     it(`comes as the two touch there (${2 * lagMs} ms away)`, () => {
       const r = rig({ lagMs, jitterMs: lagMs > 2 ? 20 : 0, as: 'beast', n: 3 });

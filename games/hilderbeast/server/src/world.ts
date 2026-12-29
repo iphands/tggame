@@ -4,6 +4,7 @@
  */
 import {
   CATCH_COOLDOWN_MS,
+  CHORE_ENERGY,
   CONVERT_MS,
   DREAD_FULL_R,
   DREAD_R,
@@ -21,6 +22,7 @@ import {
   HELP_RATE,
   NOISE_BLUR,
   NOISE_EVERY_MS,
+  NOISE_QUIET_MS,
   PILL_BACK_MS,
   PILL_ENERGY,
   PORTALS_ON,
@@ -32,6 +34,7 @@ import {
   TASK_WORK_MS,
   TICK_MS,
   TRAIL_TICKS,
+  WINDED_MS,
   tasksNeeded,
   TOUCH_R,
 } from '../../shared/src/constants.js';
@@ -67,7 +70,9 @@ export type Task = Spot & {
   /** 0 to 1. */
   progress: number;
   workers: number;
-  /** Time until the Beasts next hear it; they hear it at once when work starts after a quiet spell. */
+  /** Work still to be done on it before the Beasts can hear any: runs down only while somebody is at it, and never comes back. */
+  quietMs: number;
+  /** Time until the Beasts next hear it. Once the quiet is used up, work after a break is heard at once. */
   noiseMs: number;
 };
 
@@ -143,6 +148,7 @@ export class World {
         portalMs: 0,
         portalWaitMs: 0,
         heldMs: beast ? HEAD_START_MS : 0,
+        windedMs: 0,
         working: false,
         slow: false,
         hurtMs: 0,
@@ -161,7 +167,7 @@ export class World {
     const first = exitNo % Math.max(1, map.exits.length);
     this.exits = map.exits.length ? [map.exits[first], ...map.exits.filter((_, i) => i !== first)] : [map.den];
     this.pills = map.pills.map((p) => ({ ...p, on: true, backMs: 0 }));
-    this.tasks = mode === 'escape' ? taskSpots.map((spot) => ({ ...map.tasks[spot], spot, progress: 0, workers: 0, noiseMs: 0 })) : [];
+    this.tasks = mode === 'escape' ? taskSpots.map((spot) => ({ ...map.tasks[spot], spot, progress: 0, workers: 0, quietMs: NOISE_QUIET_MS, noiseMs: 0 })) : [];
   }
 
   /** The exits that are open right now. */
@@ -306,6 +312,12 @@ export class World {
       }
       if (!best) continue;
       beast.catchWaitMs = CATCH_COOLDOWN_MS;
+      if (this.mode === 'escape') {
+        // slow and harmless while the others get away; what was left of a boost is gone, not kept for after
+        beast.catchWaitMs = beast.windedMs = WINDED_MS;
+        beast.boosting = false;
+        beast.boostMs = beast.dashMs = 0;
+      }
       this.convert(best, beast.id);
     }
   }
@@ -435,7 +447,8 @@ export class World {
       if (!workers.length) return;
       for (const b of workers) b.working = true;
       task.progress = Math.min(1, task.progress + (TICK_MS / TASK_WORK_MS) * (1 + HELP_RATE * (workers.length - 1)));
-      if (task.noiseMs <= 0) {
+      if (task.quietMs > 0) task.quietMs -= TICK_MS;
+      if (task.quietMs <= 0 && task.noiseMs <= 0) {
         task.noiseMs = NOISE_EVERY_MS;
         const a = rng() * Math.PI * 2;
         const d = rng() * NOISE_BLUR;
@@ -444,6 +457,11 @@ export class World {
       if (task.progress >= 1) {
         task.workers = 0;
         this.fx.push(['d', i]);
+        for (const b of workers) {
+          if (b.energy >= ENERGY_MAX) continue;
+          b.energy = Math.min(ENERGY_MAX, b.energy + CHORE_ENERGY);
+          this.fx.push(['e', b.id]);
+        }
         // the last chore but one opens the first exit, the last chore the second
         const done = this.tasks.filter((t) => t.progress >= 1).length;
         if (this.open < 1 && done >= tasksNeeded(this.tasks.length)) {

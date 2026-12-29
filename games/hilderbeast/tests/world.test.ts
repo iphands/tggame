@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BASE_SPEED, BEAST_BOOST_COOLDOWN_MS, BEAST_BOOST_MS, CATCH_COOLDOWN_MS, CONVERT_MS, ENERGY_MAX, ENERGY_START,
-  DASH_COOLDOWN_MS, DASH_MS, PORTALS_ON, DASH_SPEED, F_BOOST, F_CONVERT, F_DASH, F_HURT, F_SLOW, GOO_SPEED, HURT_SPEED, SPIKE_CYCLE_MS, SPIKE_ENERGY, SPIKE_UP_AT_MS, SPIKE_WARN_AT_MS, NOISE_EVERY_MS, PILL_BACK_MS, PILL_ENERGY, PORTAL_COOLDOWN_MS, PORTAL_TRANSIT_MS, ROLE,
+  DASH_COOLDOWN_MS, DASH_MS, PORTALS_ON, DASH_SPEED, F_BOOST, F_CONVERT, F_DASH, F_HURT, F_SLOW, GOO_SPEED, HURT_SPEED, SPIKE_CYCLE_MS, SPIKE_ENERGY, SPIKE_UP_AT_MS, SPIKE_WARN_AT_MS, NOISE_EVERY_MS, NOISE_QUIET_MS, CHORE_ENERGY, WINDED_MS, WINDED_SPEED, PILL_BACK_MS, PILL_ENERGY, PORTAL_COOLDOWN_MS, PORTAL_TRANSIT_MS, ROLE,
   MAX_PLAYERS, TASK_WORK_MS, TICK_MS, TILE, TOUCH_R, TRAIL_TICKS, VIEW_INTERP_MS, VIEW_LAG_MAX_MS, tasksNeeded, viewTicks,
 } from '../shared/src/constants';
 import { T_WALL, kindAt, parseMap, spikesAt } from '../shared/src/map';
@@ -151,6 +151,32 @@ describe('catching', () => {
     expect(w.catches).toHaveLength(1);
     steps(w, 200);
     expect(w.catches.map((c) => c.who)).toEqual(['c', 'd']);
+  });
+  it('winds the Beast in Escape: slow, no boosts and harmless for a while, then herself again', () => {
+    const w = world(['beast', 'a', 'c'], 'escape', YARD);
+    const b = place(w, 'beast', ...at(1, 4));
+    place(w, 'a', b.x + 10, b.y);
+    const c = place(w, 'c', ...at(8, 1));
+    // caught in the middle of a dash and a burst: neither carries on
+    w.setInput('beast', 0, 0, true, true);
+    steps(w, TICK_MS);
+    expect(w.catches.map((x) => x.who)).toEqual(['a']);
+    // (the new ghost is right on top of her: out of the way, or it bumps her)
+    place(w, 'a', ...at(8, 1));
+    w.setInput('beast', 0, 0, false, false);
+    b.boostWaitMs = b.dashWaitMs = 0;
+    steps(w, TICK_MS);
+    const x0 = b.x;
+    w.setInput('beast', 1, 0, true, true);
+    steps(w, 1000);
+    expect(b.x - x0).toBeCloseTo(BASE_SPEED * WINDED_SPEED, 0);
+    expect(w.flags(b) & (F_BOOST | F_DASH)).toBe(0);
+    w.setInput('beast', 0, 0, false, false);
+    place(w, 'c', b.x + 5, b.y);
+    steps(w, WINDED_MS - 1000 - 100);
+    expect(c.ghost).toBe(false);
+    steps(w, 200);
+    expect(c.ghost).toBe(true);
   });
   it('is not open to a Beast still held in its den, or still turning', () => {
     const w = world(['beast', 'a', 'c'], 'last', YARD);
@@ -332,16 +358,53 @@ describe('chores and exits', () => {
     expect(t.progress).toBeGreaterThan(0.75);
     expect(t.progress).toBeLessThan(0.85);
   });
-  it('are heard by the Beasts: at once, then every few seconds, never exactly', () => {
+  it('are quiet at first, once for each chore, however often the work is broken off', () => {
+    const w = escapeWorld();
+    const t = w.tasks[0];
+    place(w, 'a', t.x, t.y);
+    const noises = () => w.fx.filter((e) => e[0] === 'n').length;
+    const work = (ms: number) => {
+      w.setInput('a', 0, 0, false, true);
+      steps(w, ms);
+      w.setInput('a', 0, 0, false, false);
+      steps(w, NOISE_EVERY_MS + 100);
+    };
+    work(NOISE_QUIET_MS / 2);
+    work(NOISE_QUIET_MS / 2 - 100);
+    expect(noises()).toBe(0);
+    work(200);
+    expect(noises()).toBe(1);
+    // and from now on, at once
+    work(TICK_MS);
+    expect(noises()).toBe(2);
+  });
+  it('give energy to everyone at them when they are finished, and to nobody else', () => {
+    const w = world(['beast', 'a', 'c', 'd'], 'escape', MAP, [0, 1]);
+    place(w, 'beast', MAP.den.x, MAP.den.y);
+    const t = w.tasks[0];
+    t.progress = 0.999;
+    const a = place(w, 'a', t.x + 20, t.y);
+    const c = place(w, 'c', t.x - 20, t.y);
+    const d = place(w, 'd', t.x, t.y);
+    a.energy = 10;
+    c.energy = ENERGY_MAX - 5;
+    d.energy = 10;
+    w.setInput('a', 0, 0, false, true);
+    w.setInput('c', 0, 0, false, true);
+    steps(w, 100);
+    expect([a.energy, c.energy, d.energy]).toEqual([10 + CHORE_ENERGY, ENERGY_MAX, 10]);
+    expect(w.fx.filter((e) => e[0] === 'e')).toEqual([['e', 'a'], ['e', 'c']]);
+  });
+  it('are heard by the Beasts: once the quiet is over, then every few seconds, never exactly', () => {
     const w = escapeWorld();
     const t = w.tasks[0];
     place(w, 'a', t.x, t.y);
     w.setInput('a', 0, 0, false, true);
-    steps(w, TICK_MS);
+    steps(w, NOISE_QUIET_MS + TICK_MS);
     expect(w.fx.filter((e) => e[0] === 'n')).toHaveLength(1);
-    steps(w, NOISE_EVERY_MS * 2 + 100);
+    steps(w, NOISE_EVERY_MS + 100);
     const noises = w.fx.filter((e) => e[0] === 'n');
-    expect(noises).toHaveLength(3);
+    expect(noises).toHaveLength(2);
     expect(noises.some((e) => e[1] !== Math.round(t.x) || e[2] !== Math.round(t.y))).toBe(true);
   });
   it('open the exits only when every chore is done; then a Cousin can get out', () => {

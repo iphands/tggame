@@ -1,5 +1,5 @@
 /** The rules both sides must agree on: the server runs them, the client predicts its own body with them. */
-import { BASE_SPEED, BODY_R, F_BEAST, F_BOOST, F_CONVERT, DASH_SPEED, F_DASH, F_FLUNG, F_GHOST, F_HELD, F_HURT, F_SLOW, GHOST_SPEED, GOO_SPEED, HURT_SPEED, F_OUT, F_PORTAL, ROLE, TILE } from './constants.js';
+import { BASE_SPEED, BODY_R, F_BEAST, F_BOOST, F_CONVERT, DASH_SPEED, F_DASH, F_FLUNG, F_GHOST, F_HELD, F_HURT, F_SLOW, GHOST_SPEED, GOO_SPEED, HURT_SPEED, F_OUT, F_PORTAL, F_WINDED, ROLE, TILE, WINDED_SPEED } from './constants.js';
 import type { GameMap } from './map.js';
 
 export type Point = { x: number; y: number };
@@ -24,6 +24,7 @@ function unpaced(flags: number): number {
   if (flags & (F_CONVERT | F_PORTAL | F_HELD | F_OUT | F_FLUNG)) return 0;
   if (flags & F_GHOST) return BASE_SPEED * GHOST_SPEED;
   const role = flags & F_BEAST ? ROLE.beast : ROLE.cousin;
+  if (flags & F_WINDED) return BASE_SPEED * role.speed * WINDED_SPEED;
   if (flags & F_DASH) return BASE_SPEED * role.speed * DASH_SPEED;
   // goo and a limp: a limping Cousin has no boost
   const drag = (flags & F_SLOW ? GOO_SPEED : 1) * (flags & F_HURT ? HURT_SPEED : 1);

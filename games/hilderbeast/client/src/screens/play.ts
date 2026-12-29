@@ -21,8 +21,10 @@ import {
   F_OUT,
   F_PORTAL,
   F_SCARE_SHIFT,
+  F_WINDED,
   F_WORK,
   NOISE_SHOW_MS,
+  CHORE_ENERGY,
   PILL_ENERGY,
   PORTALS_ON,
   SCARE_MAX,
@@ -270,6 +272,11 @@ export function playScreen(): Screen {
           buzz(10);
           if (self.ready) floats.push({ x: self.x, y: self.y - 26, at: performance.now(), text: `+${PILL_ENERGY}`, color: '#ffd23f' });
         }
+        break;
+      case 'e':
+        // (told to us alone: a chore we were at is done)
+        buzz(10);
+        if (self.ready) floats.push({ x: self.x, y: self.y - 26, at: performance.now(), text: `+${CHORE_ENERGY}`, color: '#ffd23f' });
         break;
       case 't':
         flares[e[2]] = flares[e[3]] = 1;
@@ -652,12 +659,13 @@ export function playScreen(): Screen {
 
     // the one line of words: the countdown, then news while it is fresh, otherwise what you are
     let words: string;
+    const winded = !!own && (own.flags & F_WINDED) !== 0;
     let kind = beast ? 'beast' : 'cousin';
     if (cd > 0) words = !mine ? `Hilder is loose in ${cd}` : beast ? `You are the Hilder Beast · loose in ${cd}` : `You are a Cousin · run! Hilder is loose in ${cd}`;
     else if (performance.now() < newsUntil) {
       words = news;
       kind = newsKind;
-    } else words = !mine ? '' : out ? 'You got out!' : ghost ? 'Ghost · roam and watch' : beast ? 'Hilder Beast' : 'Cousin';
+    } else words = !mine ? '' : out ? 'You got out!' : ghost ? 'Ghost · roam and watch' : beast ? (winded ? 'Winded by your catch · slow and harmless' : 'Hilder Beast') : 'Cousin';
     setText(role, words);
     if (role.className !== `role ${kind}`) role.className = `role ${kind}`;
 
@@ -710,7 +718,7 @@ export function playScreen(): Screen {
     if (playing && own) {
       const { energy, boostWaitMs: boostWait, dashWaitMs: dashWait } = own;
       boostFill.style.height = `${Math.round(100 * (beast ? 1 - boostWait / BEAST_BOOST_COOLDOWN_MS : energy / ENERGY_MAX))}%`;
-      boostPad.classList.toggle('off', beast ? boostWait > 0 : energy < ENERGY_TO_START && !(own.flags & F_BOOST));
+      boostPad.classList.toggle('off', beast ? boostWait > 0 || winded : energy < ENERGY_TO_START && !(own.flags & F_BOOST));
       let act = '';
       if (beast) act = 'DASH';
       else if (escape() && round && self.ready) {
@@ -719,7 +727,7 @@ export function playScreen(): Screen {
       actPad.hidden = !act;
       setText(actText, act);
       actFill.style.height = `${beast ? Math.round(100 * (1 - dashWait / DASH_COOLDOWN_MS)) : 100}%`;
-      actPad.classList.toggle('off', beast && dashWait > 0);
+      actPad.classList.toggle('off', beast && (dashWait > 0 || winded));
     } else actPad.hidden = true;
 
     // (not for a screen that is not shown it: a picture nobody sees still costs its drawing)

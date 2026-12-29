@@ -443,7 +443,7 @@ export class Game extends Roster<Player> {
       held: (b.boostHeld ? 1 : 0) | (b.actHeld ? 2 : 0),
       e: b.energy,
       on: b.boosting ? 1 : 0,
-      t: [b.boostMs, b.boostWaitMs, b.dashMs, b.dashWaitMs, b.hurtMs, b.heldMs, b.convertMs, b.creakMs].map((ms) => Math.max(0, ms)) as SelfSnap['t'],
+      t: [b.boostMs, b.boostWaitMs, b.dashMs, b.dashWaitMs, b.hurtMs, b.heldMs, b.convertMs, b.creakMs, b.windedMs].map((ms) => Math.max(0, ms)) as SelfSnap['t'],
       ...(b.flingMs > 0 ? { fl: [b.flingMs, b.flingX, b.flingY] as [number, number, number] } : {}),
       dread: world.dread(b),
     };
@@ -471,6 +471,8 @@ export class Game extends Roster<Player> {
         if (all || me.role === 'beast' || near(e[2]) || near(e[3])) fx.push(e);
       } else if (e[0] === 'n') {
         if (me?.role === 'beast') fx.push(e);
+      } else if (e[0] === 'e') {
+        if (e[1] === id) fx.push(e);
       } else {
         fx.push(e);
       }

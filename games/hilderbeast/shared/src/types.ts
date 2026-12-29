@@ -98,8 +98,8 @@ export type SelfSnap = {
   /** Energy, and whether a boost is on. */
   e: number;
   on: 0 | 1;
-  /** Ms left of: a Beast's burst, the wait for the next, its dash, the wait for the next, the limp, the den, turning into a Beast, the quiet after a creaky board. */
-  t: [number, number, number, number, number, number, number, number];
+  /** Ms left of: a Beast's burst, the wait for the next, its dash, the wait for the next, the limp, the den, turning into a Beast, the quiet after a creaky board, a Beast winded by her catch. */
+  t: [number, number, number, number, number, number, number, number, number];
   /** Thrown by a bump: ms left in the air, and units a second each way. */
   fl?: [number, number, number];
   /** How near the nearest Beast is to a Cousin, 0 to `DREAD_STEPS`: a distance only, never a direction. */
@@ -118,6 +118,7 @@ export type SelfSnap = {
  * - `['d', task]` a chore is finished
  * - `['o', n]` an exit opened: 0 the first (one chore to spare), 1 the second (every chore done)
  * - `['x', id]` a Cousin got out
+ * - `['e', id]` a chore this Cousin was at is finished, and gave them energy (told to them alone)
  * - `['s', id, x, y]` a Cousin was caught on the spikes
  * - `['g', ghost, beast, x, y]` a ghost bumped a Beast, here
  */
@@ -130,6 +131,7 @@ export type Fx =
   | ['n', number, number, number]
   | ['h']
   | ['d', number]
+  | ['e', string]
   | ['o', number]
   | ['x', string]
   | ['s', string, number, number]

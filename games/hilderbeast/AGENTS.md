@@ -54,6 +54,8 @@ loop come from `slurp/`. Shared code is imported from `@tggame/base`. Read `READ
 - **A catch holds the round.** `Game` stops stepping the world for `CUTSCENE_MS` after a catch by
   a Beast and says so in every snapshot (`hold`, and to each player `me.still`, in whole
   ticks). Controls are still taken meanwhile, but a press made then is not kept. The round is judged when the hold ends, so the last catch is seen before the result.
+- **A catch in Escape winds her** (`WINDED_MS`, `F_WINDED`): slow, no boosts, no catching. `windedMs`
+  is part of the body's own tick, so her screen predicts it; `catchWaitMs` beside it is the server's.
 - **Two channels.** `state` is per player and sent only when its JSON changes: keep anything that
   changes every tick (clock, positions, energy, chore progress) out of `StateView`. Sides are in
   `StateView` because they change only on a catch; bump `World.sidesRev` when they do.

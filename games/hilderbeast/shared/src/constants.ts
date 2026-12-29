@@ -105,6 +105,10 @@ export const BEAST_BOOST_COOLDOWN_MS = 10_000;
 export const TOUCH_R = BODY_R * 2 + 2;
 /** After a catch that Beast cannot catch again for this long, so a huddle is not swept in one step. */
 export const CATCH_COOLDOWN_MS = 800;
+/** In Escape a catch leaves her winded for this long once the round goes on: harmless, slow and with no boosts, so the others can get away. */
+export const WINDED_MS = 3000;
+/** How fast she goes meanwhile. */
+export const WINDED_SPEED = 0.33;
 /** The Beast's second, smaller boost: a quick dash on its own short cooldown. */
 export const DASH_MS = 260;
 export const DASH_SPEED = 2;
@@ -194,8 +198,12 @@ export const TASK_WORK_MS = 8000;
 export const TASK_R = 46;
 /** Each helper after the first adds this much speed. */
 export const HELP_RATE = 0.6;
-/** A chore being worked on is heard by the Beasts this often. */
+/** The first of the work on each chore is quiet, for this long in all: walking off and coming back does not make it quiet again. */
+export const NOISE_QUIET_MS = 3000;
+/** After that, a chore being worked on is heard by the Beasts this often. */
 export const NOISE_EVERY_MS = 3000;
+/** Everyone at a chore when it is finished gets this much energy: something to run on, as she may be on her way. */
+export const CHORE_ENERGY = 40;
 /** How far off the true spot a noise may be reported. */
 export const NOISE_BLUR = 110;
 /** How long a noise stays on a Beast's screen. */
@@ -249,3 +257,5 @@ export const F_SCARE_SHIFT = 11;
 export const SCARE_MAX = 3;
 /** A ghost thrown back from a bump: it goes where it is thrown, not where it steers. */
 export const F_FLUNG = 8192;
+/** A Beast winded by her catch (Escape): slow, and her touch is harmless. */
+export const F_WINDED = 16384;
