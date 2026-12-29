@@ -32,6 +32,7 @@ import {
   BEAST_R,
   BEAST_STREAK_W,
   COUSIN_R,
+  DIZZY,
   GHOST_ALPHA,
   GOO_BLOB,
   HILDER_AT,
@@ -42,6 +43,7 @@ import {
   PILL_GLOW_R,
   TASK_RING,
   WALL_MARGIN,
+  WINDED_RING,
   beastStreakColor,
   beastStreaks,
   beastTilt,
@@ -50,6 +52,8 @@ import {
   cousinMouth,
   cousinPose,
   cousinTorso,
+  dizzyStar,
+  dizzyStarAt,
   drawCreak,
   drawMarker,
   drawPill,
@@ -123,6 +127,7 @@ const BOX = {
   ghostMouth: about(R * 0.13 + 1, R * 0.17 + 1),
   pill: about(16, 14),
   star: about(6.5),
+  dizzy: about(DIZZY.r + 2),
   square: { x0: -1, y0: -1, x1: TILE + 1, y1: TILE + 1 },
   task: about(TASK_RING.r + TASK_RING.w / 2 + 1),
   handle: { x0: -3, y0: -6, x1: 15, y1: 6 },
@@ -295,6 +300,7 @@ export function createGlRenderer(map: GameMap): Renderer | null {
     ghostMouth: () => st.had('gMouth') ?? sprite('gMouth', BOX.ghostMouth, faint(GHOST_ALPHA, (g) => ghostMouth(g, 0, 0, R))),
     pill: (there: boolean) => st.had(there ? 'pill|1' : 'pill|0') ?? sprite(there ? 'pill|1' : 'pill|0', BOX.pill, (g) => drawPill(g, 0, 0, 0, there)),
     star: () => st.had('star') ?? sprite('star', BOX.star, (g) => pillStar(g, 0, 0, STAR_R)),
+    dizzy: () => st.had('dizzy') ?? sprite('dizzy', BOX.dizzy, dizzyStar),
     goo: () => st.had('goo') ?? sprite('goo', BOX.square, (g) => gooPool(g, 0, 0)),
     spikes: (state: number) => st.had(K.spikes[state]) ?? sprite(K.spikes[state], BOX.square, (g) => drawSpikes(g, 0, 0, state)),
     creak: () => st.had('creak') ?? sprite('creak', BOX.square, (g) => drawCreak(g, 0, 0)),
@@ -492,6 +498,21 @@ export function createGlRenderer(map: GameMap): Renderer | null {
     if (!b.self) put(S.name(b.name), b.x, b.y - 26 * big - (b.flags & F_BEAST ? 14 * big : 0));
   }
 
+  /**
+   * That a Beast is winded, over the dark, so it is as plain at the end of the lamp's reach as under
+   * it. Only for a body that is drawn at all. (The stars stand still for whoever asked for less motion.)
+   */
+  function winded(b: SceneBody): void {
+    const { big, now, lively } = sc;
+    ring(b.x, b.y, WINDED_RING.r * big, (WINDED_RING.w + 3) * big, WINDED_RING.track, 1);
+    ring(b.x, b.y, WINDED_RING.r * big, WINDED_RING.w * big, WINDED_RING.color, 1, -Math.PI / 2, -Math.PI / 2 + b.winded * Math.PI * 2);
+    outer.identity().translate(b.x, b.y).scale(big, big);
+    for (let i = 0; i < DIZZY.n; i++) {
+      dizzyStarAt(0, 0, lively ? now : 0, i, spot);
+      putThrough(m.copy(outer).translate(spot[0], spot[1]).scale(spot[2], spot[2]), S.dizzy(), 0, 0);
+    }
+  }
+
   /** Dust, drops, sparks and rings: only what is wholly in sight, or a Beast round the corner would give herself away. */
   function parts(): void {
     const { eye, rays, lit } = sc;
@@ -676,6 +697,7 @@ export function createGlRenderer(map: GameMap): Renderer | null {
         }
       }
 
+      for (const b of sc.shown) if (b.winded > 0) winded(b);
       // a Beast has just come into sight of us, a Cousin: an ! over our head
       if (sc.alert >= 0) {
         const pop = alertPop(sc.alert);

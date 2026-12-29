@@ -26,6 +26,7 @@ import {
   NOISE_SHOW_MS,
   CHORE_ENERGY,
   PILL_ENERGY,
+  WINDED_MS,
   PORTALS_ON,
   SCARE_MAX,
   SIGHT_R,
@@ -91,6 +92,10 @@ export function playScreen(): Screen {
   const chores = h('div', { class: 'chores' });
   /** The count before the Beast is let loose: big, faint, and on every screen. */
   const count = h('div', { class: 'count' });
+  /** That the Beast is winded, and for how much longer: on every screen, whether she is in sight or not. */
+  const windedText = h('span');
+  const windedBar = h('i');
+  const windedSign = h('div', { class: 'winded', hidden: true }, windedText, windedBar);
   const watching = h('div', { class: 'watching', hidden: true });
   const boostFill = h('i');
   const boostPad = h('button', { class: 'pad boost', type: 'button' }, boostFill, h('span', null, 'BOOST'), h('small', null, 'Space'));
@@ -98,7 +103,7 @@ export function playScreen(): Screen {
   const actText = h('span', null, 'DASH');
   const actPad = h('button', { class: 'pad act', type: 'button' }, actFill, actText, h('small', null, 'E'));
   const mini = h('canvas', { class: 'minimap', width: MAP.cols * MINI, height: MAP.lines * MINI });
-  const hud = h('div', { class: 'hud' }, sides, clock, role, chores, count, watching, mini, boostPad, actPad);
+  const hud = h('div', { class: 'hud' }, sides, clock, role, windedSign, chores, count, watching, mini, boostPad, actPad);
   const el = h('section', { class: 'screen play' }, renderer.canvas, hud);
   // `?bare`: the picture with nothing laid over it, to tell what the words and the edges cost a slow screen
   if (new URLSearchParams(location.search).has('bare')) el.classList.add('bare');
@@ -416,6 +421,9 @@ export function playScreen(): Screen {
     }
   }
 
+  /** Left of the Beast being winded at the moment this frame is drawn at, in ms: it runs down with the round's own time. */
+  const windedLeft = (): number => (live.w > 0 ? Math.max(0, live.w - Math.max(0, roundMs - live.rt * TICK_MS)) : 0);
+
   function aimCamera(dt: number): void {
     let scale: number;
     let x: number;
@@ -547,9 +555,9 @@ export function playScreen(): Screen {
           if (was) after.push({ x: was.x, y: was.y, facing: was.facing, flags: was.flags & ~(SCARE_MAX << F_SCARE_SHIFT), alpha: 0.34 - k * 0.07 });
         }
       }
-      return { ...b, color: colorOf(b.id), name: nameOf(b.id), self: b.id === s.selfId, walk: lively && juice.moving(trail, now) ? trail.walk : -1, after };
+      return { ...b, color: colorOf(b.id), name: nameOf(b.id), self: b.id === s.selfId, walk: lively && juice.moving(trail, now) ? trail.walk : -1, winded: b.flags & F_WINDED ? Math.min(1, windedLeft() / WINDED_MS) : 0, after };
     });
-    const unseen = hidden.map((b): SceneBody => ({ ...b, color: colorOf(b.id), name: nameOf(b.id), self: false, walk: -1, after: [] }));
+    const unseen = hidden.map((b): SceneBody => ({ ...b, color: colorOf(b.id), name: nameOf(b.id), self: false, walk: -1, winded: 0, after: [] }));
 
     // the lesser lights in the dark
     const glows: Glow[] = [];
@@ -660,12 +668,20 @@ export function playScreen(): Screen {
     // the one line of words: the countdown, then news while it is fresh, otherwise what you are
     let words: string;
     const winded = !!own && (own.flags & F_WINDED) !== 0;
+    // (not under the picture of the catch: it begins to run down when the round goes on)
+    const breath = s.phase === 'play' && stillMs <= 0 ? windedLeft() : 0;
+    windedSign.hidden = breath <= 0;
+    if (breath > 0) {
+      const left = Math.ceil(breath / 1000);
+      setText(windedText, beast ? `You are winded: no catching! ${left}` : sideOf(s.selfId) === 'c' ? `Hilder is winded: run! ${left}` : `Hilder is winded! ${left}`);
+      windedBar.style.transform = `scaleX(${Math.min(1, breath / WINDED_MS).toFixed(3)})`;
+    }
     let kind = beast ? 'beast' : 'cousin';
     if (cd > 0) words = !mine ? `Hilder is loose in ${cd}` : beast ? `You are the Hilder Beast · loose in ${cd}` : `You are a Cousin · run! Hilder is loose in ${cd}`;
     else if (performance.now() < newsUntil) {
       words = news;
       kind = newsKind;
-    } else words = !mine ? '' : out ? 'You got out!' : ghost ? 'Ghost · roam and watch' : beast ? (winded ? 'Winded · slow and harmless' : 'Hilder Beast') : 'Cousin';
+    } else words = !mine ? '' : out ? 'You got out!' : ghost ? 'Ghost · roam and watch' : beast ? 'Hilder Beast' : 'Cousin';
     setText(role, words);
     if (role.className !== `role ${kind}`) role.className = `role ${kind}`;
 

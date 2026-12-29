@@ -528,6 +528,11 @@ export class World {
     return ms;
   }
 
+  /** Time left until no Beast is winded, by a catch or a bump. */
+  windedLeft(): number {
+    return this.bodies.reduce((ms, b) => Math.max(ms, b.role === 'beast' ? b.windedMs : 0), 0);
+  }
+
   /** Bit `i` set while pill `i` is there. */
   pillBits(): number {
     let bits = 0;

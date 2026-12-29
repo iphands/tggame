@@ -54,8 +54,9 @@ win too; with two players, that is how the Cousin wins.
   **ghost**: out of the game, but free to drift through the walls and watch the whole house. The
   living cannot see ghosts.
 - **A catch winds her.** For 3 seconds after the round goes on, the Beast moves at a third of her
-  speed, cannot boost or dash, and her touch is harmless: time for anyone near to get away. She is
-  drawn a little faint while it lasts.
+  speed, cannot boost or dash, and her touch is harmless: time for anyone near to get away. Stars
+  go round over her head and a ring about her runs out, for anyone who can see her, and every
+  screen says she is winded and for how much longer (never where she is).
 - **Ghosts can bump.** A ghost that touches the Beast throws her about nine squares away from it
   (a wall stops her), and she can catch no one while she flies. She lands dizzy: for half a second
   more she is slow and harmless, as after a catch. The ghost is thrown about seven

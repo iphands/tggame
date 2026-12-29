@@ -293,6 +293,28 @@ describe('Escape', () => {
     expect(g.viewFor(ids[0]).round!.tasks).toHaveLength(tasksFor(3));
     expect(snap(g, ids[0]).tk).toHaveLength(tasksFor(3));
   });
+  it('tells everyone that the Beast is winded and for how long, whether they can see her or not', () => {
+    const { g, ids, w } = started(4, 'escape');
+    const beast = w.beasts()[0];
+    const [a, b] = w.cousins();
+    run(g, HEAD_START_MS);
+    for (const id of ids) expect(snap(g, id).w).toBe(0);
+    w.settle(place(w, a.id, beast.x + 10, beast.y));
+    run(g, TICK_MS * 2);
+    expect(a.ghost).toBe(true);
+    // it does not run down while the catch is being shown
+    run(g, CUTSCENE_MS - 100);
+    for (const id of ids) expect(snap(g, id).w).toBe(WINDED_MS);
+    run(g, 1100);
+    const far = snap(g, b.id);
+    expect(far.bodies.map((s) => s[0])).not.toContain(beast.id);
+    expect(far.w).toBeGreaterThan(WINDED_MS - 1100);
+    expect(far.w).toBeLessThan(WINDED_MS - 900);
+    // (a ghost may bump her at the last moment: keep it off)
+    a.bumpWaitMs = 1e9;
+    run(g, WINDED_MS);
+    for (const id of ids) expect(snap(g, id).w).toBe(0);
+  });
   it('tells only the Cousin who was at a finished chore of the energy it gave', () => {
     const { g, ids, w } = started(4, 'escape');
     const [a] = w.cousins();

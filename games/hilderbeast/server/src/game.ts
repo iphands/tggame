@@ -483,6 +483,7 @@ export class Game extends Roster<Player> {
       simTimeMs: Math.round(this.simTimeMs),
       cd: this.phase === 'countdown' ? Math.round(this.countLeft * TICK_MS) : 0,
       go: this.phase === 'finale' ? 0 : Math.max(0, Math.round(world.heldLeft())),
+      w: this.phase === 'finale' ? 0 : Math.round(world.windedLeft()),
       hold: Math.round(this.holdTicks * TICK_MS),
       rt: world.steps,
       bodies,

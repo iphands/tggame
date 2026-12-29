@@ -28,6 +28,8 @@ export type SnapMessage = {
   cd: number;
   /** Left until the first Beast is let loose (0 once it is): the count at the start of a round. */
   go: number;
+  /** Left of a Beast being winded (0 if none is): slow and harmless. Told to everyone, wherever she is: how long, never where. */
+  w: number;
   /**
    * Ticks of the round played so far: the round's own time is this many ticks, exactly. The clock
    * left, the spikes and the count to the Beast's release all go by it (the round's whole clock is

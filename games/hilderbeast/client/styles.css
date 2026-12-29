@@ -245,6 +245,36 @@ input[type='text'] {
   background: var(--mint);
   border-color: var(--ink);
 }
+/* the Beast is winded: on every screen, with a bar that runs out as her breath comes back */
+.winded {
+  position: absolute;
+  z-index: 1;
+  top: 94px;
+  left: 50%;
+  translate: -50% 0;
+  padding: 2px 18px 8px;
+  overflow: hidden;
+  color: var(--ink);
+  background: var(--mint);
+  border: var(--line);
+  border-radius: 14px;
+  box-shadow: 3px 4px 0 rgba(0, 0, 0, 0.4);
+  font-family: var(--display);
+  font-size: 1.35em;
+  white-space: nowrap;
+}
+.winded[hidden] {
+  display: none;
+}
+.winded i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 6px;
+  background: var(--ink);
+  transform-origin: left;
+}
 .role:empty {
   display: none;
 }
@@ -648,6 +678,11 @@ input[type='text'] {
   .sides,
   .chores {
     font-size: 0.85em;
+  }
+  /* clear of the minimap and the line of words beside it */
+  .winded {
+    top: 128px;
+    font-size: 1.15em;
   }
   /* beside the minimap, under the chores: still at the top, and off the floor */
   .role {

@@ -25,6 +25,8 @@ export type SceneBody = {
   self: boolean;
   /** How far it has walked, while it is on the move and may hop; -1 otherwise. */
   walk: number;
+  /** A winded Beast: how much of it is left, 1 (just caught somebody) to 0 (none, or not winded). */
+  winded: number;
   /** Furthest back first. Empty unless it is boosting or dashing. */
   after: After[];
 };

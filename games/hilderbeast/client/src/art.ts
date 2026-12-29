@@ -707,6 +707,36 @@ export function drawBeast(c: Ctx, x: number, y: number, color: string, facing: n
   c.restore();
 }
 
+/** A winded Beast, for all to see: stars going round over her head, and a ring about her that runs out as her breath comes back. */
+export const DIZZY = { n: 4, r: 9, up: 74, rx: 30, ry: 9 };
+export const WINDED_RING = { r: 34, w: 6, color: '#3ddc97', track: 'rgba(0,0,0,0.55)' };
+
+/** Star `i` over a Beast at `(x, y)`: `out` is filled with where it is and how big (1 is full size): smaller as it goes round the back. */
+export function dizzyStarAt(x: number, y: number, t: number, i: number, out: number[]): number[] {
+  const a = t / 260 + (i / DIZZY.n) * Math.PI * 2;
+  out[0] = x + Math.cos(a) * DIZZY.rx;
+  out[1] = y - DIZZY.up + Math.sin(a) * DIZZY.ry;
+  out[2] = 0.8 + 0.2 * Math.sin(a);
+  return out;
+}
+
+/** One of them about its middle: five points, yellow, inked. */
+export function dizzyStar(c: Ctx): void {
+  c.fillStyle = '#ffd23f';
+  c.strokeStyle = INK;
+  c.lineWidth = 2;
+  c.lineJoin = 'round';
+  c.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const r = i % 2 ? DIZZY.r * 0.48 : DIZZY.r;
+    c.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  c.closePath();
+  c.fill();
+  c.stroke();
+}
+
 /** How much of a ghost is there: every part of it is drawn this faint. */
 export const GHOST_ALPHA = 0.72;
 /** How far a ghost at `x` has drifted up or down. */

@@ -22,6 +22,8 @@ export const live = {
   cd: 0,
   /** Left until the Beast is let loose, as of that snapshot. */
   go: 0,
+  /** Left of the Beast being winded, as of that snapshot. */
+  w: 0,
   /** Left of a pause for a catch, as of that snapshot. */
   hold: 0,
   /** Our own energy and waits, or null while only watching. */
@@ -52,6 +54,7 @@ export function clearLive(): void {
   live.rt = 0;
   live.simMs = 0;
   live.go = 0;
+  live.w = 0;
   live.hold = 0;
   live.me = null;
   live.pills = 0;
@@ -67,6 +70,7 @@ export function onSnap(msg: SnapMessage): void {
   live.rt = msg.rt;
   live.cd = msg.cd;
   live.go = msg.go;
+  live.w = msg.w;
   live.hold = msg.hold;
   live.me = msg.me;
   live.pills = msg.pl;
