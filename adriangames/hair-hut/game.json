@@ -5,6 +5,5 @@
   "players": "1 player",
   "accent": "#f49ac1",
   "order": 17,
-  "hidden": true,
   "phases": { "play": "Open" }
 }
