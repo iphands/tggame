@@ -33,15 +33,18 @@ type Mind = {
 /** What the rest of the tower hears about. (Jumps and landings are for the one who made them.) */
 const NEWS = DID_DUCK | DID_CUCUMBER | DID_WATER | DID_PIGEON | DID_STOMP | DID_JEAN | DID_BACK | DID_BOUNCE;
 
-/** What is in a parcel for the lowest cat, once the first person is at the top: shares of one, and nothing that does not go up. */
-const LIFT: Record<number, number> = { [TUNA]: 0.5, [YARN]: 0.25, [TOAST]: 0.2, [CATNIP]: 0.05 };
+/** What is in a parcel for the lowest cat, once the first person is at the top: shares of one, and nothing but the two that take it furthest up. */
+const LIFT: Record<number, number> = { [TUNA]: 0.65, [YARN]: 0.35 };
+/** Alone in the tower there is nobody to be behind: about as many rockets as a cat not far off the lead. */
+const ALONE = 0.2;
 
 /**
- * What is in a parcel, by how far behind its finder is: 0 for the leader, 1 for the last. The further down, the more it helps.
+ * What is in a parcel, by how far behind its finder is: 0 for the leader, 1 for the last. The further down, the more it helps:
+ * four parcels in five are a rocket or yarn for the last, one in five for the leader.
  * `lift` (0 to 1) is how far the odds have gone over to `LIFT`.
  */
 export function unwrap(behind: number, roll: number, lift = 0): number {
-  const odds: [number, number][] = [[LOAF, 3.2 - behind * 2.4], [CATNIP, 3], [YARN, 1.4 + behind * 1.6], [TOAST, 1.6 + behind * 0.8], [TUNA, 0.5 + behind * 3.6]];
+  const odds: [number, number][] = [[LOAF, 3.2 - behind * 3], [CATNIP, 3 - behind * 1.8], [YARN, 1.4 + behind * 3], [TOAST, 1.6 - behind * 0.2], [TUNA, 0.5 + behind * 6.9]];
   const all = odds.reduce((sum, [, w]) => sum + w, 0);
   let at = roll;
   for (const [item, w] of odds) if ((at -= (w / all) * (1 - lift) + (LIFT[item] ?? 0) * lift) < 0) return item;
@@ -260,7 +263,7 @@ export class World {
       this.taken.set(i, this.deck.k + PARCEL_BACK);
       const all = [...this.climbers.values()];
       const above = all.filter((o) => o.stood > c.stood).length;
-      cat.item = unwrap(all.length > 1 ? above / (all.length - 1) : 0.45, this.rng(), this.liftOf(c));
+      cat.item = unwrap(all.length > 1 ? above / (all.length - 1) : ALONE, this.rng(), this.liftOf(c));
       c.tally.parcels++;
       this.fx.push([FX_GOT, c.id, cat.item]);
       return;

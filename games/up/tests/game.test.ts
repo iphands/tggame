@@ -280,10 +280,15 @@ describe('paws', () => {
     const share = (behind: number, item: number): number => Array.from({ length: 200 }, (_, i) => unwrap(behind, i / 200)).filter((x) => x === item).length;
     expect(share(1, 2)).toBeGreaterThan(share(0, 2) * 3);
     expect(share(0, 4)).toBeGreaterThan(share(1, 4) * 2);
+    // a rocket or yarn: four in five for the last, one in five for the leader, and never fewer for being further down
+    const up = [0, 0.25, 0.5, 0.75, 1].map((behind) => (share(behind, 2) + share(behind, 5)) / 200);
+    expect(up[4]).toBeGreaterThan(0.78);
+    expect(up[0]).toBeLessThan(0.22);
+    expect(up).toEqual([...up].sort((a, b) => a - b));
   });
-  it('has nothing but a way up for the lowest, once it is the last call', () => {
+  it('has nothing but rockets and yarn for the lowest, once it is the last call', () => {
     const share = (lift: number, item: number): number => Array.from({ length: 200 }, (_, i) => unwrap(1, (i + 0.5) / 200, lift)).filter((x) => x === item).length / 200;
-    expect([1, 2, 3, 4, 5].map((item) => share(1, item))).toEqual([0.05, 0.5, 0.2, 0, 0.25]);
+    expect([1, 2, 3, 4, 5].map((item) => share(1, item))).toEqual([0, 0.65, 0, 0, 0.35]);
     expect(share(0.5, 2)).toBeGreaterThan(share(0, 2));
     expect(share(0.5, 2)).toBeLessThan(share(1, 2));
   });
