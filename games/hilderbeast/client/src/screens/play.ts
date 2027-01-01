@@ -319,6 +319,18 @@ export function playScreen(): Screen {
         } else if (e[1] === me) say('Boo! And back you go…', 2200);
         break;
       }
+      case 'k':
+        // a ghost ran into her dash: it is the one sent flying
+        sfx.bonk();
+        floats.push({ x: e[3], y: e[4] - 30, at: performance.now(), text: 'Bonk!' });
+        if (e[2] === me) {
+          buzz(30);
+          say(`${who(e[1])} bounced off your dash!`, 2200);
+        } else if (e[1] === me) {
+          buzz(80);
+          say('Bonk! You cannot bump her in her dash', 2200);
+        }
+        break;
       case 's':
         sfx.ouch(e[1] === me);
         floats.push({ x: e[2], y: e[3] - 24, at: performance.now(), text: 'Ouch!' });
@@ -642,6 +654,12 @@ export function playScreen(): Screen {
     }
   }
 
+  /** What a ghost is told of itself: whether it can bump her, and if not, how long until it can (that runs down with the round's own time). */
+  function ghostWords(): string {
+    const left = Math.ceil(((live.me?.bw ?? 0) - Math.max(0, roundMs - live.rt * TICK_MS)) / 1000);
+    return left > 0 ? `Ghost · next bump in ${left}` : 'Ghost · go and bump Hilder!';
+  }
+
   function labels(now: number): void {
     const s = store.state!;
     const mine = live.buffer.latest?.bodies.find((o) => o[0] === s.selfId);
@@ -681,7 +699,7 @@ export function playScreen(): Screen {
     else if (performance.now() < newsUntil) {
       words = news;
       kind = newsKind;
-    } else words = !mine ? '' : out ? 'You got out!' : ghost ? 'Ghost · roam and watch' : beast ? 'Hilder Beast' : 'Cousin';
+    } else words = !mine ? '' : out ? 'You got out!' : ghost ? ghostWords() : beast ? 'Hilder Beast' : 'Cousin';
     setText(role, words);
     if (role.className !== `role ${kind}`) role.className = `role ${kind}`;
 

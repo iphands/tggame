@@ -46,8 +46,11 @@ loop come from `slurp/`. Shared code is imported from `@tggame/base`. Read `READ
 - **A ghost is a Cousin with `ghost` set** (Escape only). It is skipped by everything that acts on
   Cousins (`World.cousins()` leaves it out), is sent the whole house, and is never sent to the living.
 - **A ghost's one power is the bump** (`World.bumpBeasts`): a throw for the Beast (`GHOST_SHOVE`,
-  walls stop her, no catching on the way, and winded for `GHOST_DIZZY_MS` after she lands), a longer throw back for the ghost (both `F_FLUNG`), then a wait. Keep the throw far and the
-  wait real, or ghosts can pin her.
+  walls stop her, no catching on the way, and winded for `GHOST_DIZZY_MS` after she lands), a longer throw back for the ghost (both `F_FLUNG`), then a wait.
+  Three things keep a crowd from pinning her, and must stay: the wait grows with the number of ghosts
+  (`ghostWaitMs`), nobody can bump her until `GHOST_STEADY_MS` after she has her breath back (`steadyMs`,
+  the server's own; `F_STEADY` and a golden ring tell everyone who sees her), and a ghost that touches
+  her in her dash bounces off (`'k'`). `me.bw` tells a ghost its wait.
 - **A watcher has no body.** `Roster.watch` (in `base`, the same in every game) marks a player
   who only watches: never seated, sent the whole house. `Game.unseat` takes their body out of a
   round that is on. Keep watchers out of anything that counts or seats players.

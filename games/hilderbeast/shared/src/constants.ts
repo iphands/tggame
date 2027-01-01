@@ -162,8 +162,11 @@ export const GHOST_DIZZY_MS = 500;
 /** ...and is itself thrown this far the other way, through the walls, over this long: less far than she goes. */
 export const GHOST_FLING = 280;
 export const GHOST_FLING_MS = 320;
-/** After a bump, that ghost cannot bump again for this long, counted from when it lands. */
+/** After a bump, that ghost cannot bump again for this long for every ghost there is, counted from when it lands: a crowd of them bumps no oftener than one. */
 export const GHOST_BUMP_COOLDOWN_MS = 2500;
+export const ghostWaitMs = (ghosts: number): number => GHOST_BUMP_COOLDOWN_MS * Math.max(1, ghosts);
+/** Once she has her breath back from a bump, no ghost can bump her for this long: always a moment to run or to catch. */
+export const GHOST_STEADY_MS = 1000;
 
 // ---- Beast doors
 
@@ -261,3 +264,5 @@ export const SCARE_MAX = 3;
 export const F_FLUNG = 8192;
 /** A Beast winded by her catch, or dizzy from a ghost's bump (Escape): slow, and her touch is harmless. */
 export const F_WINDED = 16384;
+/** A Beast no ghost can bump just now: bumped a moment ago. */
+export const F_STEADY = 32768;

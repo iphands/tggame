@@ -107,6 +107,11 @@ export const sfx = {
     tone('sine', 300, 720, 0.18, 0.3);
     tone('sine', 720, 240, 0.3, 0.22, 0.16);
   },
+  /** A ghost bounced off a Beast in her dash. */
+  bonk: () => {
+    tone('triangle', 260, 90, 0.16, 0.3);
+    noise(0.05, 0.12, 1800, 500);
+  },
   /** Somebody trod on the spikes. */
   ouch: (mine: boolean) => {
     tone('square', 620, 180, 0.16, mine ? 0.3 : 0.12);

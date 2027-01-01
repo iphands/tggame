@@ -711,6 +711,11 @@ export function drawBeast(c: Ctx, x: number, y: number, color: string, facing: n
 export const DIZZY = { n: 4, r: 9, up: 74, rx: 30, ry: 9 };
 export const WINDED_RING = { r: 34, w: 6, color: '#3ddc97', track: 'rgba(0,0,0,0.55)' };
 
+/** A Beast no ghost can bump just now: a golden ring outside that one, breathing, with a soft glow about it. */
+export const STEADY_RING = { r: 45, w: 4, color: '#ffd23f', glow: 14 };
+/** How strongly it shows at `t`. */
+export const steadyAlpha = (t: number): number => 0.75 + 0.25 * Math.sin(t / 90);
+
 /** Star `i` over a Beast at `(x, y)`: `out` is filled with where it is and how big (1 is full size): smaller as it goes round the back. */
 export function dizzyStarAt(x: number, y: number, t: number, i: number, out: number[]): number[] {
   const a = t / 260 + (i / DIZZY.n) * Math.PI * 2;

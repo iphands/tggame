@@ -60,8 +60,14 @@ win too; with two players, that is how the Cousin wins.
 - **Ghosts can bump.** A ghost that touches the Beast throws her about nine squares away from it
   (a wall stops her), and she can catch no one while she flies. She lands dizzy: for half a second
   more she is slow and harmless, as after a catch. The ghost is thrown about seven
-  squares back the other way for it. It cannot bump again for 2.5 seconds
-  after it lands, so nobody can lean on her. Everyone sees a "Boo!" where it happened.
+  squares back the other way for it. Everyone sees a "Boo!" where it happened.
+- **Ghosts share the wait.** After a bump that ghost cannot bump again for 2.5 seconds for every ghost
+  there is: 2.5 with one, 7.5 with three. A crowd of them bumps her no oftener than one would. A
+  ghost's own screen counts down to its next bump.
+- **No pinning her down.** Once the Beast has her breath back from a bump, no ghost can bump her for a
+  second more. All that while a golden ring glows about her; a ghost that touches her then keeps its bump.
+- **Her dash beats a ghost.** A ghost that runs into the Beast in her dash is the one sent flying
+  ("Bonk!"), and has its wait all the same. She carries on.
 - Chores are spread through the house: one more than there are Cousins (3 to 7).
 - Stand at a chore and hold the action (E) to work on it. One Cousin takes 8 seconds; each helper
   adds 60 %. Walk away whenever you like: the work done is kept.

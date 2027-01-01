@@ -26,7 +26,7 @@ import { Mat2d } from '@tggame/base/client/gl/mat';
 import { about, theStage, type Box, type Sprite, type Stage } from '@tggame/base/client/gl/stage';
 import { createTarget, drawInto, sizeTarget, type Target } from '@tggame/base/client/gl/target';
 import { textureFrom } from '@tggame/base/client/gl/texture';
-import { F_BEAST, F_BOOST, F_CONVERT, F_DASH, F_GHOST, F_HELD, F_SCARE_SHIFT, F_WINDED, NOISE_SHOW_MS, SCARE_MAX, SIGHT_R, TILE } from '../../../shared/src/constants';
+import { F_BEAST, F_BOOST, F_CONVERT, F_DASH, F_GHOST, F_HELD, F_SCARE_SHIFT, F_STEADY, F_WINDED, NOISE_SHOW_MS, SCARE_MAX, SIGHT_R, TILE } from '../../../shared/src/constants';
 import { SPIKES_UP, SPIKES_WARN, T_CREAK, T_GOO, T_SPIKE, spikesAt, type GameMap } from '../../../shared/src/map';
 import {
   BEAST_R,
@@ -43,6 +43,7 @@ import {
   PILL_GLOW_R,
   TASK_RING,
   WALL_MARGIN,
+  STEADY_RING,
   WINDED_RING,
   beastStreakColor,
   beastStreaks,
@@ -54,6 +55,7 @@ import {
   cousinTorso,
   dizzyStar,
   dizzyStarAt,
+  steadyAlpha,
   drawCreak,
   drawMarker,
   drawPill,
@@ -513,6 +515,14 @@ export function createGlRenderer(map: GameMap): Renderer | null {
     }
   }
 
+  /** That no ghost can bump her just now: drawn like that, over the dark, and only for a body that is drawn at all. */
+  function steady(b: SceneBody): void {
+    const { big, now, lively } = sc;
+    const a = lively ? steadyAlpha(now) : 1;
+    ring(b.x, b.y, STEADY_RING.r * big, STEADY_RING.glow * big, STEADY_RING.color, a * 0.3);
+    ring(b.x, b.y, STEADY_RING.r * big, STEADY_RING.w * big, STEADY_RING.color, a);
+  }
+
   /** Dust, drops, sparks and rings: only what is wholly in sight, or a Beast round the corner would give herself away. */
   function parts(): void {
     const { eye, rays, lit } = sc;
@@ -697,7 +707,10 @@ export function createGlRenderer(map: GameMap): Renderer | null {
         }
       }
 
-      for (const b of sc.shown) if (b.winded > 0) winded(b);
+      for (const b of sc.shown) {
+        if (b.flags & F_STEADY) steady(b);
+        if (b.winded > 0) winded(b);
+      }
       // a Beast has just come into sight of us, a Cousin: an ! over our head
       if (sc.alert >= 0) {
         const pop = alertPop(sc.alert);

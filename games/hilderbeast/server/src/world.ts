@@ -12,13 +12,15 @@ import {
   ENERGY_MAX,
   ENERGY_START,
   F_SCARE_SHIFT,
+  F_STEADY,
   F_WORK,
-  GHOST_BUMP_COOLDOWN_MS,
   GHOST_DIZZY_MS,
   GHOST_FLING,
   GHOST_FLING_MS,
   GHOST_SHOVE,
   GHOST_SHOVE_MS,
+  GHOST_STEADY_MS,
+  ghostWaitMs,
   HEAD_START_MS,
   HELP_RATE,
   NOISE_BLUR,
@@ -57,6 +59,8 @@ export type Body = Mover & {
   working: boolean;
   /** Time until this ghost can bump the Beast again. */
   bumpWaitMs: number;
+  /** Time until a ghost can bump this Beast again, whichever ghost it is. */
+  steadyMs: number;
   /** Where it was at each of the last `TRAIL_TICKS` ticks (a ring: see `World.seen`). */
   trailX: Float64Array;
   trailY: Float64Array;
@@ -158,6 +162,7 @@ export class World {
         flingX: 0,
         flingY: 0,
         bumpWaitMs: 0,
+        steadyMs: 0,
         trailX: new Float64Array(TRAIL_TICKS).fill(at.x),
         trailY: new Float64Array(TRAIL_TICKS).fill(at.y),
         view: 0,
@@ -284,6 +289,7 @@ export class World {
     if (b.catchWaitMs > 0) b.catchWaitMs -= TICK_MS;
     if (b.portalWaitMs > 0) b.portalWaitMs -= TICK_MS;
     if (b.ghost && b.bumpWaitMs > 0) b.bumpWaitMs -= TICK_MS;
+    if (b.steadyMs > 0) b.steadyMs -= TICK_MS;
     const did = stepMover(b, this);
     if (did & DID_TURNED) this.fx.push(['b', b.id]);
     if (did & DID_ARRIVED) b.portalWaitMs = PORTAL_COOLDOWN_MS;
@@ -383,14 +389,19 @@ export class World {
 
   /**
    * A ghost that touches a Beast gives her a shove, and is thrown most of a room back the other
-   * way for it, so it cannot simply lean on her. One ghost, one bump, then a wait.
+   * way for it, so it cannot simply lean on her. One ghost, one bump, then a wait: the longer the
+   * more ghosts there are. After a bump she has a moment in which none can touch her, and in her
+   * dash it is the ghost that bounces off.
    */
   private bumpBeasts(): void {
+    const waitMs = GHOST_FLING_MS + ghostWaitMs(this.bodies.filter((b) => b.ghost && !b.out).length);
     for (const g of this.bodies) {
       if (!g.ghost || g.out || g.flingMs > 0 || g.bumpWaitMs > 0) continue;
       // (the ghost's own screen decides, as a Beast's does for a catch)
       const beast = this.bodies.find((b) => b.role === 'beast' && this.free(b) && Math.hypot(this.seen(b, g).x - g.x, this.seen(b, g).y - g.y) <= TOUCH_R);
-      if (!beast) continue;
+      // (a ghost that touches her too soon keeps its bump)
+      const dashing = !!beast && beast.dashMs > 0;
+      if (!beast || (beast.steadyMs > 0 && !dashing)) continue;
       // from the ghost to the Beast; a ghost right on top of her shoves the way it faces
       let dx = beast.x - g.x;
       let dy = beast.y - g.y;
@@ -402,18 +413,19 @@ export class World {
         dx = g.fx;
         dy = g.fy;
       }
-      beast.flingMs = GHOST_SHOVE_MS;
-      beast.flingX = (dx * GHOST_SHOVE * 1000) / GHOST_SHOVE_MS;
-      beast.flingY = (dy * GHOST_SHOVE * 1000) / GHOST_SHOVE_MS;
-      beast.dashMs = 0;
-      // dizzy when she lands: never less than what a catch has left her with
-      beast.windedMs = Math.max(beast.windedMs, GHOST_SHOVE_MS + GHOST_DIZZY_MS);
-      beast.catchWaitMs = Math.max(beast.catchWaitMs, GHOST_SHOVE_MS + GHOST_DIZZY_MS);
       g.flingMs = GHOST_FLING_MS;
       g.flingX = (-dx * GHOST_FLING * 1000) / GHOST_FLING_MS;
       g.flingY = (-dy * GHOST_FLING * 1000) / GHOST_FLING_MS;
-      g.bumpWaitMs = GHOST_FLING_MS + GHOST_BUMP_COOLDOWN_MS;
-      this.fx.push(['g', g.id, beast.id, Math.round(beast.x), Math.round(beast.y)]);
+      g.bumpWaitMs = waitMs;
+      this.fx.push([dashing ? 'k' : 'g', g.id, beast.id, Math.round(beast.x), Math.round(beast.y)]);
+      if (dashing) continue;
+      beast.flingMs = GHOST_SHOVE_MS;
+      beast.flingX = (dx * GHOST_SHOVE * 1000) / GHOST_SHOVE_MS;
+      beast.flingY = (dy * GHOST_SHOVE * 1000) / GHOST_SHOVE_MS;
+      // dizzy when she lands: never less than what a catch has left her with
+      beast.windedMs = Math.max(beast.windedMs, GHOST_SHOVE_MS + GHOST_DIZZY_MS);
+      beast.catchWaitMs = Math.max(beast.catchWaitMs, GHOST_SHOVE_MS + GHOST_DIZZY_MS);
+      beast.steadyMs = beast.windedMs + GHOST_STEADY_MS;
     }
   }
 
@@ -500,6 +512,7 @@ export class World {
   flags(b: Body): number {
     let f = moverFlags(b);
     if (b.working) f |= F_WORK;
+    if (b.steadyMs > 0) f |= F_STEADY;
     // how scared: anyone who can see this Cousin can see them shiver
     f |= Math.ceil((this.dread(b) * SCARE_MAX) / DREAD_STEPS) << F_SCARE_SHIFT;
     return f;

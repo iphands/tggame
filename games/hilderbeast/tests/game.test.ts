@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Bots } from '../server/src/bots';
-import { BODY_R, WALL_T, BEAST_START_CLEAR, F_FLUNG, GHOST_BUMP_COOLDOWN_MS, GHOST_FLING, GHOST_FLING_MS, GHOST_SHOVE, GHOST_SHOVE_MS, SPEEDS, F_SCARE_SHIFT, SCARE_MAX, COUNTDOWN_MS, CUTSCENE_MS, BOT_HEARS_CREAK, DREAD_STEPS, ESCAPE_CLOCK_MS, F_HELD, HEAD_START_MS, LAST_CLOCK_MS, MAX_PLAYERS, TICK_MS, TILE, WINDED_MS, tasksFor } from '../shared/src/constants';
+import { BODY_R, WALL_T, BEAST_START_CLEAR, F_FLUNG, F_STEADY, GHOST_BUMP_COOLDOWN_MS, GHOST_FLING, GHOST_FLING_MS, GHOST_SHOVE, GHOST_SHOVE_MS, SPEEDS, F_SCARE_SHIFT, SCARE_MAX, COUNTDOWN_MS, CUTSCENE_MS, BOT_HEARS_CREAK, DREAD_STEPS, ESCAPE_CLOCK_MS, F_HELD, HEAD_START_MS, LAST_CLOCK_MS, MAX_PLAYERS, TICK_MS, TILE, WINDED_MS, tasksFor } from '../shared/src/constants';
 import { T_CREAK } from '../shared/src/map';
 import { MAP, MAPS } from '../shared/src/maps';
 import { Game } from '../server/src/game';
@@ -690,6 +690,32 @@ describe('ghosts', () => {
     expect(w.flags(beast) & F_FLUNG).toBeTruthy();
     run(g, GHOST_SHOVE_MS);
     expect(beast.x - at).toBeGreaterThan(GHOST_SHOVE - 20);
+  });
+  it('tells a ghost its wait, whoever sees her that she cannot be bumped, and of a bounce off her dash only those who see her', () => {
+    const { g, w } = started(5, 'escape');
+    const beast = w.beasts()[0];
+    const [a, near, far] = w.cousins();
+    run(g, HEAD_START_MS);
+    turn(g, a.id);
+    expect(snap(g, a.id).me!.bw).toBeUndefined();
+    place(w, beast.id, 14.5 * 40, 9.5 * 40);
+    place(w, near.id, 14.5 * 40, 9.5 * 40 + 90);
+    place(w, far.id, 38.5 * 40, 3.5 * 40);
+    place(w, a.id, 14.5 * 40 - 20, 9.5 * 40);
+    g.input(beast.id, 1, 0, false, true);
+    run(g, TICK_MS);
+    const frame = g.frame()!;
+    const bonks = (id: string) => g.snapFor(id, frame)!.fx.filter((e) => e[0] === 'k').length;
+    expect([beast, a, near, far].map((b) => bonks(b.id))).toEqual([1, 1, 1, 0]);
+    expect(snap(g, a.id).me!.bw).toBe(GHOST_FLING_MS + GHOST_BUMP_COOLDOWN_MS);
+    expect(snap(g, near.id).me!.bw).toBeUndefined();
+    // and a bump, once the dash is over
+    run(g, 500);
+    a.bumpWaitMs = 0;
+    place(w, a.id, beast.x - 20, beast.y);
+    run(g, TICK_MS);
+    place(w, near.id, beast.x, beast.y + 90);
+    expect(snap(g, near.id).bodies.find((s) => s[0] === beast.id)![3] & F_STEADY).toBeTruthy();
   });
   it('cannot shove the Beast through a wall, or bump one still held at the start', () => {
     const { g, w } = started(3, 'escape');

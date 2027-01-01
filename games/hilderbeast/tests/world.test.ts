@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BASE_SPEED, BEAST_BOOST_COOLDOWN_MS, BEAST_BOOST_MS, CATCH_COOLDOWN_MS, CONVERT_MS, ENERGY_MAX, ENERGY_START,
-  DASH_COOLDOWN_MS, DASH_MS, PORTALS_ON, DASH_SPEED, F_BOOST, F_CONVERT, F_DASH, F_HURT, F_SLOW, GOO_SPEED, HURT_SPEED, SPIKE_CYCLE_MS, SPIKE_ENERGY, SPIKE_UP_AT_MS, SPIKE_WARN_AT_MS, NOISE_EVERY_MS, NOISE_QUIET_MS, CHORE_ENERGY, GHOST_DIZZY_MS, GHOST_SHOVE_MS, WINDED_MS, WINDED_SPEED, PILL_BACK_MS, PILL_ENERGY, PORTAL_COOLDOWN_MS, PORTAL_TRANSIT_MS, ROLE,
+  DASH_COOLDOWN_MS, DASH_MS, PORTALS_ON, DASH_SPEED, F_BOOST, F_CONVERT, F_DASH, F_HURT, F_SLOW, GOO_SPEED, HURT_SPEED, SPIKE_CYCLE_MS, SPIKE_ENERGY, SPIKE_UP_AT_MS, SPIKE_WARN_AT_MS, NOISE_EVERY_MS, NOISE_QUIET_MS, CHORE_ENERGY, F_FLUNG, F_STEADY, F_WINDED, GHOST_DIZZY_MS, GHOST_FLING_MS, GHOST_SHOVE_MS, GHOST_STEADY_MS, ghostWaitMs, WINDED_MS, WINDED_SPEED, PILL_BACK_MS, PILL_ENERGY, PORTAL_COOLDOWN_MS, PORTAL_TRANSIT_MS, ROLE,
   MAX_PLAYERS, TASK_WORK_MS, TICK_MS, TILE, TOUCH_R, TRAIL_TICKS, VIEW_INTERP_MS, VIEW_LAG_MAX_MS, tasksNeeded, viewTicks,
 } from '../shared/src/constants';
 import { T_WALL, kindAt, parseMap, spikesAt } from '../shared/src/map';
@@ -208,6 +208,73 @@ describe('catching', () => {
     expect(w.fx.filter((e) => e[0] === 'g')).toHaveLength(1);
     expect(b.windedMs).toBeCloseTo(WINDED_MS - TICK_MS, 3);
     expect(b.catchWaitMs).toBeCloseTo(WINDED_MS - TICK_MS, 3);
+  });
+  const boos = (w: ReturnType<typeof world>) => w.fx.filter((e) => e[0] === 'g').map((e) => e[1]);
+  it('gives her a moment after a bump in which no ghost can bump her, and a ghost that tries keeps its bump', () => {
+    const w = world(['beast', 'a', 'c', 'd'], 'escape', YARD);
+    const b = place(w, 'beast', ...at(2, 4));
+    place(w, 'a', b.x - 20, b.y).ghost = true;
+    const c = place(w, 'c', ...at(9, 1));
+    c.ghost = true;
+    place(w, 'd', ...at(1, 1));
+    steps(w, TICK_MS);
+    expect(boos(w)).toEqual(['a']);
+    steps(w, GHOST_SHOVE_MS);
+    // the other ghost sits on her from the moment she lands: through the dizziness, and a second more
+    const sit = (ms: number) => {
+      for (let t = 0; t < ms; t += TICK_MS) {
+        place(w, 'c', b.x - 20, b.y);
+        steps(w, TICK_MS);
+      }
+    };
+    sit(GHOST_DIZZY_MS + 50);
+    expect(w.flags(b) & F_WINDED).toBe(0);
+    expect(w.flags(b) & F_STEADY).toBeTruthy();
+    sit(GHOST_STEADY_MS - 150);
+    expect(boos(w)).toEqual(['a']);
+    expect(c.bumpWaitMs).toBeLessThanOrEqual(0);
+    sit(200);
+    expect(boos(w)).toEqual(['a', 'c']);
+  });
+  it('gives her that moment after a catch too: it counts from when she has her breath back', () => {
+    const w = world(['beast', 'a', 'c'], 'escape', YARD);
+    const b = place(w, 'beast', ...at(2, 4));
+    place(w, 'a', b.x + 10, b.y);
+    place(w, 'c', ...at(9, 1));
+    steps(w, TICK_MS * 2);
+    expect(boos(w)).toEqual(['a']);
+    expect(b.steadyMs - b.windedMs).toBeCloseTo(GHOST_STEADY_MS, 3);
+  });
+  it('makes a ghost wait longer the more ghosts there are', () => {
+    for (const ghosts of [1, 2, 3]) {
+      const ids = ['a', 'c', 'd'].slice(0, ghosts);
+      const w = world(['beast', ...ids, 'z'], 'escape', YARD);
+      const b = place(w, 'beast', ...at(2, 4));
+      for (const id of ids) place(w, id, ...at(9, 1)).ghost = true;
+      place(w, 'z', ...at(9, 2));
+      const a = place(w, 'a', b.x - 20, b.y);
+      steps(w, TICK_MS);
+      expect(a.bumpWaitMs).toBeCloseTo(GHOST_FLING_MS + ghostWaitMs(ghosts), 3);
+    }
+    expect(ghostWaitMs(3)).toBe(3 * ghostWaitMs(1));
+  });
+  it('sends a ghost flying that runs into her dash, and she carries on', () => {
+    const w = world(['beast', 'a', 'c'], 'escape', YARD);
+    const b = place(w, 'beast', ...at(1, 4));
+    const g = place(w, 'a', b.x + 20, b.y);
+    g.ghost = true;
+    place(w, 'c', ...at(9, 1));
+    const x0 = b.x;
+    w.setInput('beast', 1, 0, false, true);
+    steps(w, TICK_MS);
+    expect(w.fx.filter((e) => e[0] === 'k' || e[0] === 'g').map((e) => e.slice(0, 3))).toEqual([['k', 'a', 'beast']]);
+    expect(w.flags(g) & F_FLUNG).toBeTruthy();
+    expect(g.flingX).toBeGreaterThan(0);
+    expect(g.bumpWaitMs).toBeGreaterThan(GHOST_FLING_MS);
+    steps(w, DASH_MS - TICK_MS * 2);
+    expect(w.flags(b) & F_DASH).toBeTruthy();
+    expect(w.flags(b) & (F_FLUNG | F_WINDED | F_STEADY)).toBe(0);
+    expect(b.x - x0).toBeCloseTo((BASE_SPEED * ROLE.beast.speed * DASH_SPEED * (DASH_MS - TICK_MS)) / 1000, -1);
   });
   it('is not open to a Beast still held in its den, or still turning', () => {
     const w = world(['beast', 'a', 'c'], 'last', YARD);

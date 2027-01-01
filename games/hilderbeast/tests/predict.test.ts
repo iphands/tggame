@@ -337,6 +337,22 @@ describe("a catch, on the Beast's own screen", () => {
     expect(r.pred.net.corrections).toBe(before);
     expect(r.worstMiss(from)).toBeLessThan(0.5);
   });
+  it('a ghost in the way of her dash: she dashes on, without a correction', () => {
+    const r = rig({ lagMs: 125, jitterMs: 20, as: 'beast', n: 4, mode: 'escape' });
+    r.run(700, NONE);
+    const before = r.pred.net.corrections;
+    // (a ghost that touches her before the dash would bump her: it is put there as the dash begins on the server)
+    const ghost = place(r.w, r.others[0], r.body.x, r.body.y + 600);
+    ghost.ghost = true;
+    r.w.settle(ghost);
+    for (let i = 0; i < 60; i++) {
+      r.run(TICK_MS, { x: 0, y: 1, boost: false, act: true });
+      if (r.body.dashMs > 0 && ghost.bumpWaitMs <= 0) r.w.settle(place(r.w, ghost.id, r.body.x, r.body.y + 20));
+    }
+    expect(ghost.bumpWaitMs).toBeGreaterThan(0);
+    expect(r.w.flags(r.body) & F_WINDED).toBe(0);
+    expect(r.pred.net.corrections).toBe(before);
+  });
   it('in Escape leaves her winded there as on the server, and lets her go again without a correction', () => {
     const r = rig({ lagMs: 125, jitterMs: 20, as: 'beast', n: 4, mode: 'escape' });
     r.run(700, NONE);

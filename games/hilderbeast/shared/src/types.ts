@@ -102,6 +102,8 @@ export type SelfSnap = {
   t: [number, number, number, number, number, number, number, number, number];
   /** Thrown by a bump: ms left in the air, and units a second each way. */
   fl?: [number, number, number];
+  /** A ghost's wait for its next bump, in ms; left out when it is ready. */
+  bw?: number;
   /** How near the nearest Beast is to a Cousin, 0 to `DREAD_STEPS`: a distance only, never a direction. */
   dread: number;
 };
@@ -121,6 +123,7 @@ export type SelfSnap = {
  * - `['e', id]` a chore this Cousin was at is finished, and gave them energy (told to them alone)
  * - `['s', id, x, y]` a Cousin was caught on the spikes
  * - `['g', ghost, beast, x, y]` a ghost bumped a Beast, here
+ * - `['k', ghost, beast, x, y]` a ghost ran into a Beast in her dash, here, and bounced off (told to whoever sees her)
  */
 export type Fx =
   | ['c', string, string, number, number]
@@ -135,4 +138,5 @@ export type Fx =
   | ['o', number]
   | ['x', string]
   | ['s', string, number, number]
-  | ['g', string, string, number, number];
+  | ['g', string, string, number, number]
+  | ['k', string, string, number, number];
